@@ -1,0 +1,96 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+uniform samplerBuffer ResolvedBoneSampler;
+uniform samplerBuffer LocatorDefinitionSampler;
+uniform int LocatorCount;
+
+layout(std430, binding = 0) buffer ResolvedLocatorBuffer {
+    vec4 locatorData[];
+};
+
+vec4 readBoneTexel(int texelIndex) {
+    return texelFetch(ResolvedBoneSampler, texelIndex);
+}
+
+mat4 readBoneMatrix(int boneIndex) {
+    int base = boneIndex * 4;
+    return mat4(
+        readBoneTexel(base),
+        readBoneTexel(base + 1),
+        readBoneTexel(base + 2),
+        readBoneTexel(base + 3)
+    );
+}
+
+vec4 readLocatorDef(int texelIndex) {
+    return texelFetch(LocatorDefinitionSampler, texelIndex);
+}
+
+mat4 translationMatrix(vec3 offset) {
+    mat4 matrix = mat4(1.0);
+    matrix[3] = vec4(offset, 1.0);
+    return matrix;
+}
+
+mat4 rotationXMatrix(float angle) {
+    float c = cos(angle);
+    float s = sin(angle);
+    return mat4(
+        1.0, 0.0, 0.0, 0.0,
+        0.0, c, s, 0.0,
+        0.0, -s, c, 0.0,
+        0.0, 0.0, 0.0, 1.0
+    );
+}
+
+mat4 rotationYMatrix(float angle) {
+    float c = cos(angle);
+    float s = sin(angle);
+    return mat4(
+        c, 0.0, -s, 0.0,
+        0.0, 1.0, 0.0, 0.0,
+        s, 0.0, c, 0.0,
+        0.0, 0.0, 0.0, 1.0
+    );
+}
+
+mat4 rotationZMatrix(float angle) {
+    float c = cos(angle);
+    float s = sin(angle);
+    return mat4(
+        c, s, 0.0, 0.0,
+        -s, c, 0.0, 0.0,
+        0.0, 0.0, 1.0, 0.0,
+        0.0, 0.0, 0.0, 1.0
+    );
+}
+
+void main() {
+    uint index = gl_GlobalInvocationID.x;
+    if (index >= uint(LocatorCount)) {
+        return;
+    }
+
+    int locatorIndex = int(index);
+    vec4 meta = readLocatorDef(locatorIndex * 2);
+    vec4 rot = readLocatorDef(locatorIndex * 2 + 1);
+
+    int boneIndex = int(round(meta.x));
+    vec3 offset = meta.yzw / 16.0;
+    vec3 rotation = rot.xyz;
+
+    mat4 boneMatrix = readBoneMatrix(boneIndex);
+    mat4 locatorMatrix = boneMatrix
+        * translationMatrix(offset)
+        * rotationZMatrix(rotation.z)
+        * rotationYMatrix(rotation.y)
+        * rotationXMatrix(rotation.x);
+
+    int base = locatorIndex * 4;
+    locatorData[base] = locatorMatrix[0];
+    locatorData[base + 1] = locatorMatrix[1];
+    locatorData[base + 2] = locatorMatrix[2];
+    locatorData[base + 3] = locatorMatrix[3];
+}

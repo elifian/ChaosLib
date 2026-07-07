@@ -1,0 +1,37 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+uniform samplerBuffer ClipSampler;
+uniform samplerBuffer ChannelSampler;
+uniform samplerBuffer KeyframeSampler;
+uniform samplerBuffer BoneDefinitionSampler;
+uniform samplerBuffer ActiveStateSampler;
+uniform samplerBuffer TransitionPoseSampler;
+uniform samplerBuffer RuntimeChannelSampler;
+uniform samplerBuffer ControllerStateSampler;
+uniform int BoneCount;
+uniform int ControllerStateCount;
+
+layout(std430, binding = 0) buffer SampledPoseBuffer {
+    vec4 poseData[];
+};
+
+#include "shared.glsl"
+
+void main() {
+    uint index = gl_GlobalInvocationID.x;
+    if (index >= uint(BoneCount)) {
+        return;
+    }
+    int base = int(index) * 4;
+    vec4 pose0;
+    vec4 pose1;
+    vec4 pose2;
+    vec4 pose3;
+    sampleBonePose(int(index), pose0, pose1, pose2, pose3);
+    poseData[base] = pose0;
+    poseData[base + 1] = pose1;
+    poseData[base + 2] = pose2;
+    poseData[base + 3] = pose3;
+}

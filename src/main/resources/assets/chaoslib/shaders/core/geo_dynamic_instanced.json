@@ -1,0 +1,48 @@
+{
+  "vertex": "chaoslib:geo_dynamic_instanced",
+  "fragment": "chaoslib:geo_dynamic",
+  "attributes": [
+    "Position",
+    "Color",
+    "UV0",
+    "BoneIndex",
+    "Normal"
+  ],
+  "samplers": [
+    { "name": "Sampler0" },
+    { "name": "Sampler1" },
+    { "name": "Sampler2" }
+  ],
+  "uniforms": [
+    { "name": "ProjMat", "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+    { "name": "IViewRotMat", "type": "matrix3x3", "count": 9, "values": [ 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0 ] },
+    { "name": "TextureMat", "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+    { "name": "ColorModulator", "type": "float", "count": 4, "values": [ 1.0, 1.0, 1.0, 1.0 ] },
+    { "name": "Light0_Direction", "type": "float", "count": 3, "values": [ 0.0, 0.0, 0.0 ] },
+    { "name": "Light1_Direction", "type": "float", "count": 3, "values": [ 0.0, 0.0, 0.0 ] },
+    { "name": "FogStart", "type": "float", "count": 1, "values": [ 0.0 ] },
+    { "name": "FogEnd", "type": "float", "count": 1, "values": [ 1.0 ] },
+    { "name": "FogColor", "type": "float", "count": 4, "values": [ 0.0, 0.0, 0.0, 0.0 ] },
+    { "name": "FogShape", "type": "int", "count": 1, "values": [ 0 ] },
+    { "name": "UseEmissiveLayer", "type": "int", "count": 1, "values": [ 0 ] },
+    { "name": "UseBoneLightSampler", "type": "int", "count": 1, "values": [ 0 ] },
+    { "name": "UseWorldLightVolume", "type": "int", "count": 1, "values": [ 0 ] },
+    { "name": "BoneCount", "type": "int", "count": 1, "values": [ 0 ] },
+    { "name": "BoneDataResolved", "type": "int", "count": 1, "values": [ 0 ] },
+    { "name": "CameraWorldPos", "type": "float", "count": 3, "values": [ 0.0, 0.0, 0.0 ] },
+    { "name": "LightVolumeBlockOrigin", "type": "int", "count": 3, "values": [ 0, 0, 0 ] },
+    { "name": "LightVolumeSize", "type": "int", "count": 3, "values": [ 0, 0, 0 ] },
+    { "name": "InstanceMatrixSampler", "type": "int", "count": 1, "values": [ 13 ] },
+    { "name": "InstanceColorSampler", "type": "int", "count": 1, "values": [ 14 ] },
+    { "name": "InstancePackedLightSampler", "type": "int", "count": 1, "values": [ 5 ] },
+    { "name": "InstanceEmissiveStrengthSampler", "type": "int", "count": 1, "values": [ 6 ] },
+    { "name": "InstancePoseBaseSampler", "type": "int", "count": 1, "values": [ 7 ] },
+    { "name": "InstanceEmissiveBaseSampler", "type": "int", "count": 1, "values": [ 8 ] },
+    { "name": "InstanceLightBaseSampler", "type": "int", "count": 1, "values": [ 10 ] },
+    { "name": "BonePoseSampler", "type": "int", "count": 1, "values": [ 3 ] },
+    { "name": "EmissiveBoneMaskSampler", "type": "int", "count": 1, "values": [ 4 ] },
+    { "name": "BoneLightSampler", "type": "int", "count": 1, "values": [ 9 ] },
+    { "name": "BlockLightVolumeSampler", "type": "int", "count": 1, "values": [ 11 ] },
+    { "name": "SkyLightVolumeSampler", "type": "int", "count": 1, "values": [ 12 ] }
+  ]
+}
