@@ -3,8 +3,9 @@ package dev.elifian.chaoslib.gpu.backend;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.elifian.chaoslib.gpu.debug.ChaosGlDebug;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import org.jetbrains.annotations.Nullable;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import org.lwjgl.opengl.ARBTextureBufferObject;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL11;
@@ -132,6 +133,45 @@ public final class ChaosGpuInstanceDataStorage {
         lightBaseBufferCapacity = 0;
         instanceMatrixBufferCapacity = 0;
         instanceColorBufferCapacity = 0;
+    }
+
+    public static @Nullable InstanceTextures uploadForInstancedShaders(
+            int[] packedLightData,
+            int packedLightCount,
+            int[] poseBaseData,
+            int poseBaseCount,
+            int[] boneLightData,
+            int boneLightCount,
+            int[] lightBaseData,
+            int lightBaseCount,
+            float[] instanceMatrixData,
+            int matrixFloatCount) {
+        if (!isSupported()) {
+            return null;
+        }
+
+        ensureInitialized();
+        uploadPackedLightIfNeeded(packedLightData, packedLightCount);
+        uploadPoseBaseIfNeeded(poseBaseData, poseBaseCount);
+        uploadBoneLightIfNeeded(boneLightData, boneLightCount);
+        uploadLightBaseIfNeeded(lightBaseData, lightBaseCount);
+        uploadInstanceMatricesIfNeeded(instanceMatrixData, matrixFloatCount);
+        return new InstanceTextures(
+                packedLightTextureId,
+                poseBaseTextureId,
+                boneLightTextureId,
+                lightBaseTextureId,
+                instanceMatrixTextureId
+        );
+    }
+
+    public record InstanceTextures(
+            int packedLightTextureId,
+            int poseBaseTextureId,
+            int boneLightTextureId,
+            int lightBaseTextureId,
+            int instanceMatrixTextureId
+    ) {
     }
 
     public static boolean bindInstanceMatrices(float[] instanceMatrixData, int matrixFloatCount) {

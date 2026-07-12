@@ -4,12 +4,12 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.elifian.chaoslib.molang.MolangRuntime;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.resource.ResourceManager;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.JsonHelper;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraft.client.Minecraft;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.GsonHelper;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.InputStreamReader;
@@ -25,17 +25,17 @@ import java.util.concurrent.ConcurrentHashMap;
 
 @OnlyIn(Dist.CLIENT)
 public final class GeoAnimationLoader {
-    private static final Map<Identifier, GeoAnimationData> CACHE = new ConcurrentHashMap<>();
-    private static final Set<Identifier> USED = ConcurrentHashMap.newKeySet();
+    private static final Map<ResourceLocation, GeoAnimationData> CACHE = new ConcurrentHashMap<>();
+    private static final Set<ResourceLocation> USED = ConcurrentHashMap.newKeySet();
 
     private GeoAnimationLoader() {
     }
 
-    public static GeoAnimationData load(Identifier id) {
-        return load(id, MinecraftClient.getInstance().getResourceManager());
+    public static GeoAnimationData load(ResourceLocation id) {
+        return load(id, Minecraft.getInstance().getResourceManager());
     }
 
-    public static GeoAnimationData load(Identifier id, ResourceManager resourceManager) {
+    public static GeoAnimationData load(ResourceLocation id, ResourceManager resourceManager) {
         USED.add(id);
         return CACHE.computeIfAbsent(id, key -> read(key, resourceManager));
     }
@@ -45,7 +45,7 @@ public final class GeoAnimationLoader {
     }
 
     public static void preload(ResourceManager resourceManager) {
-        for (Identifier id : resourceManager.findResources("animations", path -> path.getPath().endsWith(".animation.json")).keySet()) {
+        for (ResourceLocation id : resourceManager.listResources("animations", path -> path.getPath().endsWith(".animation.json")).keySet()) {
             load(id, resourceManager);
         }
     }
@@ -53,8 +53,8 @@ public final class GeoAnimationLoader {
     /**
      * Preloads only the provided animation IDs (no resource manager scanning).
      */
-    public static void preload(ResourceManager resourceManager, Iterable<Identifier> ids) {
-        for (Identifier id : ids) {
+    public static void preload(ResourceManager resourceManager, Iterable<ResourceLocation> ids) {
+        for (ResourceLocation id : ids) {
             if (id != null) {
                 load(id, resourceManager);
             }
@@ -62,15 +62,15 @@ public final class GeoAnimationLoader {
     }
 
     /**
-     * Preloads only animations that have been requested via {@link #load(Identifier)} so far.
+     * Preloads only animations that have been requested via {@link #load(ResourceLocation)} so far.
      */
     public static void preloadUsed(ResourceManager resourceManager) {
         preload(resourceManager, List.copyOf(USED));
     }
 
-    private static GeoAnimationData read(Identifier id, ResourceManager resourceManager) {
+    private static GeoAnimationData read(ResourceLocation id, ResourceManager resourceManager) {
         try (InputStreamReader reader = new InputStreamReader(
-                resourceManager.getResource(id).orElseThrow().getInputStream(),
+                resourceManager.getResource(id).orElseThrow().open(),
                 StandardCharsets.UTF_8)) {
             return parse(JsonParser.parseReader(reader).getAsJsonObject());
         } catch (Exception exception) {
@@ -82,17 +82,17 @@ public final class GeoAnimationLoader {
         GeoAnimationData.Format format = root.has("geckolib_format_version")
                 ? GeoAnimationData.Format.GECKOLIB
                 : GeoAnimationData.Format.BEDROCK;
-        JsonObject animationsJson = JsonHelper.getObject(root, "animations");
+        JsonObject animationsJson = GsonHelper.getAsJsonObject(root, "animations");
         LinkedHashMap<String, GeoAnimationData.AnimationClip> animations = new LinkedHashMap<>();
         for (Map.Entry<String, JsonElement> animationEntry : animationsJson.entrySet()) {
             JsonObject animationObject = animationEntry.getValue().getAsJsonObject();
             boolean loop = parseLoop(animationObject.get("loop"));
             float animationLength = animationObject.has("animation_length")
-                    ? JsonHelper.getFloat(animationObject, "animation_length")
+                    ? GsonHelper.getAsFloat(animationObject, "animation_length")
                     : 0.0f;
             LinkedHashMap<String, GeoAnimationData.BoneAnimation> bones = new LinkedHashMap<>();
             if (animationObject.has("bones")) {
-                JsonObject bonesObject = JsonHelper.getObject(animationObject, "bones");
+                JsonObject bonesObject = GsonHelper.getAsJsonObject(animationObject, "bones");
                 for (Map.Entry<String, JsonElement> boneEntry : bonesObject.entrySet()) {
                     JsonObject boneObject = boneEntry.getValue().getAsJsonObject();
                     GeoAnimationData.RelativeTo relativeTo = parseRelativeTo(boneObject.get("relative_to"));
@@ -176,7 +176,7 @@ public final class GeoAnimationLoader {
         GeoAnimationData.VectorExpression leftBezier = object.has("left_bezier") ? parseVectorExpression(object.get("left_bezier")) : pre;
         GeoAnimationData.VectorExpression rightBezier = object.has("right_bezier") ? parseVectorExpression(object.get("right_bezier")) : post;
         GeoAnimationData.LerpMode lerpMode = object.has("lerp_mode")
-                ? parseLerpMode(JsonHelper.getString(object, "lerp_mode"))
+                ? parseLerpMode(GsonHelper.getAsString(object, "lerp_mode"))
                 : GeoAnimationData.LerpMode.LINEAR;
         GeoAnimationData.Easing easing = parseEasing(object);
         return new GeoAnimationData.Keyframe(timeSeconds, pre, post, leftBezier, rightBezier, lerpMode, easing);
@@ -272,7 +272,7 @@ public final class GeoAnimationLoader {
             return null;
         }
 
-        String type = JsonHelper.getString(object, "easing").trim();
+        String type = GsonHelper.getAsString(object, "easing").trim();
         if (type.isEmpty()) {
             return null;
         }
@@ -305,7 +305,7 @@ public final class GeoAnimationLoader {
             return GeoAnimationData.Space.LOCAL;
         }
 
-        String value = JsonHelper.getString(object, key, "local").trim().toLowerCase(Locale.ROOT);
+        String value = GsonHelper.getAsString(object, key, "local").trim().toLowerCase(Locale.ROOT);
         return switch (value) {
             case "entity" -> GeoAnimationData.Space.ENTITY;
             default -> GeoAnimationData.Space.LOCAL;

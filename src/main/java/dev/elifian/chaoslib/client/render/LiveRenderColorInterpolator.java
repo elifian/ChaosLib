@@ -2,10 +2,10 @@ package dev.elifian.chaoslib.client.render;
 
 import dev.elifian.chaoslib.api.animatable.GeoAnimatable;
 import dev.elifian.chaoslib.client.color.ChaosColorUtils;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.util.Util;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraft.client.Minecraft;
+import net.minecraft.Util;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -47,11 +47,11 @@ public final class LiveRenderColorInterpolator {
     }
 
     private static double currentRenderTime(float partialTick) {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client != null && client.world != null) {
-            return client.world.getTime() + partialTick;
+        Minecraft client = Minecraft.getInstance();
+        if (client != null && client.level != null) {
+            return client.level.getGameTime() + partialTick;
         }
-        return Util.getMeasuringTimeMs() / 50.0d;
+        return Util.getMillis() / 50.0d;
     }
 
     private static boolean isCloseEnough(int current, int target) {

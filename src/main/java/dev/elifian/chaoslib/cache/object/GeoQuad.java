@@ -1,8 +1,8 @@
 package dev.elifian.chaoslib.cache.object;
 
-import net.minecraft.util.math.Direction;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraft.core.Direction;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 
 @OnlyIn(Dist.CLIENT)
 public record GeoQuad(GeoVertex[] vertices, float normalX, float normalY, float normalZ, Direction direction) {
@@ -23,9 +23,9 @@ public record GeoQuad(GeoVertex[] vertices, float normalX, float normalY, float 
         float vHeight = (v + vSize) / texHeight;
         u /= texWidth;
         v /= texHeight;
-        float normalX = direction.getOffsetX();
-        float normalY = direction.getOffsetY();
-        float normalZ = direction.getOffsetZ();
+        float normalX = direction.getStepX();
+        float normalY = direction.getStepY();
+        float normalZ = direction.getStepZ();
 
         if (!mirror) {
             float tempWidth = uWidth;

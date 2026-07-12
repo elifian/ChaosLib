@@ -4,8 +4,8 @@ import dev.elifian.chaoslib.cache.object.BakedGeoModel;
 import dev.elifian.chaoslib.cache.object.GeoBone;
 import dev.elifian.chaoslib.gpu.mesh.ChaosGpuGeoMesh;
 import dev.elifian.chaoslib.model.baked.StaticGeoBonePose;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 
 import java.util.*;
 

@@ -5,15 +5,15 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.client.texture.TextureManager;
-import net.minecraft.resource.ResourceManager;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.Util;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraft.client.Minecraft;
+import com.mojang.blaze3d.platform.NativeImage;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.TextureManager;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.Util;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 
@@ -24,13 +24,13 @@ import java.util.Optional;
 
 @OnlyIn(Dist.CLIENT)
 public final class AnimatedTextureSupport {
-    private static final Map<Identifier, AnimationData> CACHE = new HashMap<>();
+    private static final Map<ResourceLocation, AnimationData> CACHE = new HashMap<>();
     private static ResourceManager lastResourceManager;
 
     private AnimatedTextureSupport() {
     }
 
-    public static Identifier resolveRenderTexture(@Nullable Identifier texture) {
+    public static ResourceLocation resolveRenderTexture(@Nullable ResourceLocation texture) {
         if (texture == null) {
             return null;
         }
@@ -40,11 +40,11 @@ public final class AnimatedTextureSupport {
             return texture;
         }
 
-        Identifier frameTexture = data.resolveFrameTexture(texture);
+        ResourceLocation frameTexture = data.resolveFrameTexture(texture);
         return frameTexture != null ? frameTexture : texture;
     }
 
-    public static Matrix4f pushTextureMatrix(@Nullable Identifier texture) {
+    public static Matrix4f pushTextureMatrix(@Nullable ResourceLocation texture) {
         Matrix4f previous = new Matrix4f(RenderSystem.getTextureMatrix());
         Matrix4f animationMatrix = texture != null ? resolveTextureMatrix(texture) : null;
         if (animationMatrix != null) {
@@ -53,7 +53,7 @@ public final class AnimatedTextureSupport {
         return previous;
     }
 
-    public static Matrix4f pushTextureMatrix(@Nullable Identifier texture, @Nullable UvRegion uvRegion) {
+    public static Matrix4f pushTextureMatrix(@Nullable ResourceLocation texture, @Nullable UvRegion uvRegion) {
         Matrix4f previous = new Matrix4f(RenderSystem.getTextureMatrix());
         Matrix4f textureMatrix = resolveTextureMatrix(texture, uvRegion);
         if (textureMatrix != null) {
@@ -66,15 +66,15 @@ public final class AnimatedTextureSupport {
         RenderSystem.setTextureMatrix(previous);
     }
 
-    private static Matrix4f resolveTextureMatrix(Identifier texture) {
+    private static Matrix4f resolveTextureMatrix(ResourceLocation texture) {
         return resolveTextureMatrix(texture, null);
     }
 
-    public static boolean isAnimated(@Nullable Identifier texture) {
+    public static boolean isAnimated(@Nullable ResourceLocation texture) {
         return texture != null && resolveAnimationData(texture).animated();
     }
 
-    public static boolean requiresUvNormalization(@Nullable Identifier texture) {
+    public static boolean requiresUvNormalization(@Nullable ResourceLocation texture) {
         if (texture == null) {
             return false;
         }
@@ -84,11 +84,11 @@ public final class AnimatedTextureSupport {
         return resolveAnimationData(texture).animated();
     }
 
-    private static boolean isGeneratedFrameTexture(Identifier texture) {
+    private static boolean isGeneratedFrameTexture(ResourceLocation texture) {
         return "chaoslib".equals(texture.getNamespace()) && texture.getPath().startsWith("generated/animated_frame/");
     }
 
-    private static @Nullable Matrix4f resolveTextureMatrix(@Nullable Identifier texture, @Nullable UvRegion uvRegion) {
+    private static @Nullable Matrix4f resolveTextureMatrix(@Nullable ResourceLocation texture, @Nullable UvRegion uvRegion) {
         if (texture == null) {
             return uvRegion == null || uvRegion.isFullCoverage() ? null : normalizationMatrix(uvRegion);
         }
@@ -118,8 +118,8 @@ public final class AnimatedTextureSupport {
                 .translate(-uvRegion.minU(), -uvRegion.minV(), 0.0f);
     }
 
-    private static AnimationData resolveAnimationData(Identifier texture) {
-        MinecraftClient client = MinecraftClient.getInstance();
+    private static AnimationData resolveAnimationData(ResourceLocation texture) {
+        Minecraft client = Minecraft.getInstance();
         if (client == null) {
             return AnimationData.NONE;
         }
@@ -133,12 +133,12 @@ public final class AnimatedTextureSupport {
         return CACHE.computeIfAbsent(texture, id -> loadAnimationData(resourceManager, id).orElse(AnimationData.NONE));
     }
 
-    private static Optional<AnimationData> loadAnimationData(ResourceManager resourceManager, Identifier texture) {
-        Identifier textureId = resolveTextureResourceId(texture);
-        Identifier metadataId = resolveTextureMetadataId(texture);
+    private static Optional<AnimationData> loadAnimationData(ResourceManager resourceManager, ResourceLocation texture) {
+        ResourceLocation textureId = resolveTextureResourceId(texture);
+        ResourceLocation metadataId = resolveTextureMetadataId(texture);
 
         Optional<JsonObject> metadata = resourceManager.getResource(metadataId).map(resource -> {
-            try (var inputStream = resource.getInputStream();
+            try (var inputStream = resource.open();
                  InputStreamReader reader = new InputStreamReader(inputStream)) {
                 JsonElement parsed = JsonParser.parseReader(reader);
                 return parsed.isJsonObject() ? parsed.getAsJsonObject() : null;
@@ -160,7 +160,7 @@ public final class AnimatedTextureSupport {
         NativeImage image;
         int width;
         int height;
-        try (var inputStream = resourceManager.getResource(textureId).orElseThrow().getInputStream()) {
+        try (var inputStream = resourceManager.getResource(textureId).orElseThrow().open()) {
             image = NativeImage.read(inputStream);
             if (image == null) {
                 return Optional.empty();
@@ -185,7 +185,7 @@ public final class AnimatedTextureSupport {
         return Optional.of(new AnimationData(image, width, height, frameSize.width(), frameSize.height(), columns, frameCount, frames));
     }
 
-    private static void clearCache(@Nullable MinecraftClient client) {
+    private static void clearCache(@Nullable Minecraft client) {
         TextureManager textureManager = client != null ? client.getTextureManager() : null;
         for (AnimationData data : CACHE.values()) {
             data.close(textureManager);
@@ -211,7 +211,7 @@ public final class AnimatedTextureSupport {
         return new FrameSize(frameWidth, frameHeight);
     }
 
-    static Identifier resolveTextureResourceId(Identifier texture) {
+    static ResourceLocation resolveTextureResourceId(ResourceLocation texture) {
         String path = texture.getPath();
         if (!path.startsWith("textures/")) {
             path = "textures/" + path;
@@ -219,12 +219,12 @@ public final class AnimatedTextureSupport {
         if (!path.endsWith(".png")) {
             path = path + ".png";
         }
-        return new Identifier(texture.getNamespace(), path);
+        return ResourceLocation.fromNamespaceAndPath(texture.getNamespace(), path);
     }
 
-    static Identifier resolveTextureMetadataId(Identifier texture) {
-        Identifier textureResourceId = resolveTextureResourceId(texture);
-        return new Identifier(textureResourceId.getNamespace(), textureResourceId.getPath() + ".mcmeta");
+    static ResourceLocation resolveTextureMetadataId(ResourceLocation texture) {
+        ResourceLocation textureResourceId = resolveTextureResourceId(texture);
+        return ResourceLocation.fromNamespaceAndPath(textureResourceId.getNamespace(), textureResourceId.getPath() + ".mcmeta");
     }
 
     private static Frame[] parseFrames(JsonArray framesJson, int frameCount, int defaultFrameTime) {
@@ -299,9 +299,9 @@ public final class AnimatedTextureSupport {
         private final int columns;
         private final int frameCount;
         private final Frame[] frames;
-        private @Nullable Identifier frameTextureId;
+        private @Nullable ResourceLocation frameTextureId;
         private @Nullable NativeImage frameImage;
-        private @Nullable NativeImageBackedTexture frameTexture;
+        private @Nullable DynamicTexture frameTexture;
         private int uploadedFrame = -1;
 
         private AnimationData(@Nullable NativeImage image, int imageWidth, int imageHeight, int frameWidth, int frameHeight, int columns, int frameCount, Frame[] frames) {
@@ -344,7 +344,7 @@ public final class AnimatedTextureSupport {
                 return 0;
             }
 
-            long gameTicks = Util.getMeasuringTimeMs() / 50L;
+            long gameTicks = Util.getMillis() / 50L;
             long totalDuration = 0L;
             for (Frame frame : this.frames) {
                 totalDuration += frame.time();
@@ -364,12 +364,12 @@ public final class AnimatedTextureSupport {
             return this.frames[this.frames.length - 1].index();
         }
 
-        private @Nullable Identifier resolveFrameTexture(Identifier sourceTexture) {
+        private @Nullable ResourceLocation resolveFrameTexture(ResourceLocation sourceTexture) {
             if (this.image == null || !this.animated()) {
                 return null;
             }
 
-            MinecraftClient client = MinecraftClient.getInstance();
+            Minecraft client = Minecraft.getInstance();
             if (client == null) {
                 return null;
             }
@@ -388,18 +388,18 @@ public final class AnimatedTextureSupport {
             return this.frameTextureId;
         }
 
-        private void ensureFrameTexture(TextureManager textureManager, Identifier sourceTexture) {
+        private void ensureFrameTexture(TextureManager textureManager, ResourceLocation sourceTexture) {
             if (this.frameTexture != null && this.frameTextureId != null) {
                 return;
             }
 
             this.frameImage = new NativeImage(this.frameWidth, this.frameHeight, false);
-            this.frameTexture = new NativeImageBackedTexture(this.frameImage);
-            this.frameTextureId = new Identifier(
+            this.frameTexture = new DynamicTexture(this.frameImage);
+            this.frameTextureId = ResourceLocation.fromNamespaceAndPath(
                     "chaoslib",
                     "generated/animated_frame/" + sanitize(sourceTexture.getNamespace()) + "/" + sanitize(sourceTexture.getPath())
             );
-            textureManager.registerTexture(this.frameTextureId, this.frameTexture);
+            textureManager.register(this.frameTextureId, this.frameTexture);
         }
 
         private void copyFrame(int frame) {
@@ -411,14 +411,14 @@ public final class AnimatedTextureSupport {
             int sourceY = (frame / this.columns) * this.frameHeight;
             for (int y = 0; y < this.frameHeight; y++) {
                 for (int x = 0; x < this.frameWidth; x++) {
-                    this.frameImage.setColor(x, y, this.image.getColor(sourceX + x, sourceY + y));
+                    this.frameImage.setPixelRGBA(x, y, this.image.getPixelRGBA(sourceX + x, sourceY + y));
                 }
             }
         }
 
         private void close(@Nullable TextureManager textureManager) {
             if (textureManager != null && this.frameTextureId != null) {
-                textureManager.destroyTexture(this.frameTextureId);
+                textureManager.release(this.frameTextureId);
             } else if (this.frameTexture != null) {
                 this.frameTexture.close();
             }

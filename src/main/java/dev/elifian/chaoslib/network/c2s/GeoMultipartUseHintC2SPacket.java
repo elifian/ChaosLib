@@ -1,15 +1,22 @@
 package dev.elifian.chaoslib.network.c2s;
 
+import dev.elifian.chaoslib.ChaosLib;
 import dev.elifian.chaoslib.api.multipart.GeoMultipartEntity;
 import dev.elifian.chaoslib.multipart.interaction.GeoMultipartUseHintStore;
-import net.minecraft.entity.Entity;
-import net.minecraft.network.PacketByteBuf;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraftforge.network.NetworkEvent;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-import java.util.function.Supplier;
+public final class GeoMultipartUseHintC2SPacket implements CustomPacketPayload {
+    public static final CustomPacketPayload.Type<GeoMultipartUseHintC2SPacket> TYPE =
+            new CustomPacketPayload.Type<>(ChaosLib.id("multipart_use_hint"));
 
-public final class GeoMultipartUseHintC2SPacket {
+    public static final StreamCodec<FriendlyByteBuf, GeoMultipartUseHintC2SPacket> STREAM_CODEC =
+            CustomPacketPayload.codec(GeoMultipartUseHintC2SPacket::encode, GeoMultipartUseHintC2SPacket::decode);
+
     private static final int MAX_BONE_NAME_LENGTH = 64;
     private final int entityId;
     private final String trackedBoneName;
@@ -19,41 +26,43 @@ public final class GeoMultipartUseHintC2SPacket {
         this.trackedBoneName = trackedBoneName;
     }
 
-    public static GeoMultipartUseHintC2SPacket decode(PacketByteBuf buf) {
+    public static GeoMultipartUseHintC2SPacket decode(FriendlyByteBuf buf) {
         return new GeoMultipartUseHintC2SPacket(
                 buf.readVarInt(),
-                buf.readString(MAX_BONE_NAME_LENGTH)
+                buf.readUtf(MAX_BONE_NAME_LENGTH)
         );
     }
 
-    public void encode(PacketByteBuf buf) {
+    public void encode(FriendlyByteBuf buf) {
         buf.writeVarInt(this.entityId);
-        buf.writeString(this.trackedBoneName, MAX_BONE_NAME_LENGTH);
+        buf.writeUtf(this.trackedBoneName, MAX_BONE_NAME_LENGTH);
     }
 
-    public void handle(Supplier<NetworkEvent.Context> supplier) {
-        NetworkEvent.Context context = supplier.get();
+    @Override
+    public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
+        return TYPE;
+    }
+
+    public static void handle(GeoMultipartUseHintC2SPacket packet, IPayloadContext context) {
         context.enqueueWork(() -> {
-            ServerPlayerEntity sender = context.getSender();
-            if (sender == null || this.trackedBoneName.isBlank()) {
+            if (!(context.player() instanceof ServerPlayer sender) || packet.trackedBoneName.isBlank()) {
                 return;
             }
 
-            Entity entity = sender.getWorld().getEntityById(this.entityId);
+            Entity entity = sender.level().getEntity(packet.entityId);
             if (!(entity instanceof GeoMultipartEntity multipart)) {
                 return;
             }
 
-            if (sender.squaredDistanceTo(entity) > 8.0d * 8.0d) {
+            if (sender.distanceToSqr(entity) > 8.0d * 8.0d) {
                 return;
             }
 
-            if (!multipart.getTrackedBones().contains(this.trackedBoneName)) {
+            if (!multipart.getTrackedBones().contains(packet.trackedBoneName)) {
                 return;
             }
 
-            GeoMultipartUseHintStore.put(sender, this.entityId, this.trackedBoneName, sender.getWorld().getTime());
+            GeoMultipartUseHintStore.put(sender, packet.entityId, packet.trackedBoneName, sender.level().getGameTime());
         });
-        context.setPacketHandled(true);
     }
 }

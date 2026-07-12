@@ -1,8 +1,8 @@
 package dev.elifian.chaoslib.gpu.backend;
 
 import dev.elifian.chaoslib.gpu.mesh.ChaosGpuGeoMesh;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 
 @OnlyIn(Dist.CLIENT)
 public final class ChaosGpuBoneResolveDispatcher {

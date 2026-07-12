@@ -25,17 +25,17 @@ import dev.elifian.chaoslib.model.*;
 import dev.elifian.chaoslib.model.baked.*;
 import dev.elifian.chaoslib.renderer.block.ChaosBlockEntityRenderFrameClock;
 import dev.elifian.chaoslib.util.IdentifierUtil;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.resource.ResourceManager;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Vec3d;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.RenderType;
+import com.mojang.blaze3d.platform.NativeImage;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
+import net.minecraft.core.registries.BuiltInRegistries;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Vector3d;
@@ -84,9 +84,9 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     private GeoRenderPolicy<T> renderPolicy;
     private GeoStaticModelPolicy<T> staticModelPolicy;
     private List<GeoRenderPass<T>> renderPasses;
-    private Identifier cachedDefaultStaticModelBaseId;
+    private ResourceLocation cachedDefaultStaticModelBaseId;
     private boolean defaultStaticModelBaseIdResolved;
-    private Identifier cachedStaticModelId;
+    private ResourceLocation cachedStaticModelId;
     private boolean staticModelIdResolved;
     private final Map<BakedGeoModel, Set<String>> autoDynamicBoneCache = new WeakHashMap<>();
     private final Map<BakedGeoModel, Set<String>> dynamicStaticSplitBoneCache = new WeakHashMap<>();
@@ -100,19 +100,19 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     /**
      * Returns the geo model resource used to bake the runtime model for the given animatable.
      */
-    public abstract Identifier getModelResource(T animatable);
+    public abstract ResourceLocation getModelResource(T animatable);
 
     /**
      * Returns the primary texture resource used for the given animatable.
      */
-    public abstract Identifier getTextureResource(T animatable);
+    public abstract ResourceLocation getTextureResource(T animatable);
 
     /**
      * Returns the texture resource used when baking or rendering the static representation of this
      * model.
      */
-    public Identifier getStaticTextureResource() {
-        Identifier texture = this.resolveStaticTextureResource();
+    public ResourceLocation getStaticTextureResource() {
+        ResourceLocation texture = this.resolveStaticTextureResource();
         if (texture != null) {
             return texture;
         }
@@ -123,7 +123,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     /**
      * Returns the animation resource containing controller clips for the given animatable.
      */
-    public abstract @Nullable Identifier getAnimationResource(T animatable);
+    public abstract @Nullable ResourceLocation getAnimationResource(T animatable);
 
     public GeoResourceSet<T> getResourceSet() {
         if (this.resourceSet == null) {
@@ -213,7 +213,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
             GeoRenderPass.Builder<T> builder = GeoRenderPass.<T>builder(layer.getName())
                     .liveBones(layer.getLiveBones())
                     .liveTexture(animatable -> {
-                        Identifier texture = layer.getLiveTexture();
+                        ResourceLocation texture = layer.getLiveTexture();
                         return texture != null ? texture : this.getTextureResource(animatable);
                     })
                     .liveRenderLayer((animatable, texture) -> layer.getLiveRenderLayer(texture))
@@ -235,13 +235,13 @@ public abstract class GeoModel<T extends GeoAnimatable> {
             }
 
             if (layer.shouldBakeIntoBlockModel() || layer.shouldBakeIntoItemModel()) {
-                Identifier staticTexture = layer.getStaticTexture();
+                ResourceLocation staticTexture = layer.getStaticTexture();
                 if (staticTexture == null) {
                     staticTexture = this.resolveStaticTextureResource();
                 }
 
                 if (staticTexture != null) {
-                    Identifier resolvedStaticTexture = staticTexture;
+                    ResourceLocation resolvedStaticTexture = staticTexture;
                     builder.staticTexture(resolvedStaticTexture)
                             .staticRenderLayer(texture -> layer.getMaterial().getStaticRenderLayer(texture));
                 }
@@ -261,10 +261,10 @@ public abstract class GeoModel<T extends GeoAnimatable> {
      * Returns the generated static block-model id used for baked world rendering, or {@code null}
      * when this model does not expose a static block form.
      */
-    public Identifier getStaticModelId() {
+    public ResourceLocation getStaticModelId() {
         if (!this.staticModelIdResolved) {
-            Identifier baseId = this.resolveDefaultStaticModelBaseId();
-            this.cachedStaticModelId = baseId == null ? null : Identifier.of(baseId.getNamespace(), "block/" + baseId.getPath());
+            ResourceLocation baseId = this.resolveDefaultStaticModelBaseId();
+            this.cachedStaticModelId = baseId == null ? null : ResourceLocation.fromNamespaceAndPath(baseId.getNamespace(), "block/" + baseId.getPath());
             this.staticModelIdResolved = true;
         }
 
@@ -274,8 +274,8 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     /**
      * Returns the geo model resource used when baking a static block representation.
      */
-    public Identifier getStaticGeoModelResource() {
-        Identifier model = this.resolveStaticModelResource();
+    public ResourceLocation getStaticGeoModelResource() {
+        ResourceLocation model = this.resolveStaticModelResource();
         if (model != null) {
             return model;
         }
@@ -287,14 +287,14 @@ public abstract class GeoModel<T extends GeoAnimatable> {
      * Returns the generated item-model id used for baked inventory and handheld rendering, or
      * {@code null} when this model does not expose a static item form.
      */
-    public Identifier getStaticItemModelId() {
+    public ResourceLocation getStaticItemModelId() {
         return this.resolveDefaultStaticModelBaseId();
     }
 
     /**
      * Returns the geo model resource used when baking a static item representation.
      */
-    public Identifier getStaticItemGeoModelResource() {
+    public ResourceLocation getStaticItemGeoModelResource() {
         return this.getStaticGeoModelResource();
     }
 
@@ -373,22 +373,22 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     /**
      * Returns the render layer used for the model's primary pass.
      */
-    public RenderLayer getRenderType(T animatable, Identifier texture) {
+    public RenderType getRenderType(T animatable, ResourceLocation texture) {
         TextureTransparencyProfile transparency = TextureTransparencyProfile.get(texture);
         if (transparency.isFullyOpaque()) {
-            return RenderLayer.getEntitySolid(texture);
+            return RenderType.entitySolid(texture);
         }
 
         if (transparency.hasTranslucency()) {
-            return RenderLayer.getEntityTranslucent(texture);
+            return RenderType.entityTranslucent(texture);
         }
 
-        return RenderLayer.getEntityCutoutNoCull(texture);
+        return RenderType.entityCutoutNoCull(texture);
     }
 
     /**
      * Returns whether the primary render pass should disable back-face culling when a subclass
-     * fully overrides {@link #getRenderType(GeoAnimatable, Identifier)}.
+     * fully overrides {@link #getRenderType(GeoAnimatable, ResourceLocation)}.
      */
     public boolean useNoCullRenderType(T animatable) {
         return false;
@@ -439,15 +439,15 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     /**
      * Returns the emissive texture resource used for the current live animatable.
      */
-    public Identifier getEmissiveTextureResource(T animatable) {
+    public ResourceLocation getEmissiveTextureResource(T animatable) {
         return IdentifierUtil.deriveEmissiveTexture(this.getTextureResource(animatable));
     }
 
     /**
      * Returns the emissive texture resource used for static baked rendering.
      */
-    public Identifier getStaticEmissiveTextureResource() {
-        Identifier emissiveTexture = this.resolveStaticResource(this::getEmissiveTextureResource);
+    public ResourceLocation getStaticEmissiveTextureResource() {
+        ResourceLocation emissiveTexture = this.resolveStaticResource(this::getEmissiveTextureResource);
         if (emissiveTexture != null) {
             return emissiveTexture;
         }
@@ -458,8 +458,8 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     /**
      * Returns the render layer used for the emissive pass.
      */
-    public RenderLayer getEmissiveRenderType(T animatable, Identifier texture) {
-        return RenderLayer.getEyes(texture);
+    public RenderType getEmissiveRenderType(T animatable, ResourceLocation texture) {
+        return RenderType.eyes(texture);
     }
 
     /**
@@ -527,8 +527,8 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     /**
      * Returns the render layer used for baked static world geometry.
      */
-    public RenderLayer getStaticRenderLayer(@Nullable BlockState state) {
-        return RenderLayer.getCutout();
+    public RenderType getStaticRenderLayer(@Nullable BlockState state) {
+        return RenderType.cutout();
     }
 
     /**
@@ -634,7 +634,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     /**
      * Returns whether a client resource is currently present in the active resource manager.
      */
-    public final boolean hasClientResource(Identifier resourceId) {
+    public final boolean hasClientResource(ResourceLocation resourceId) {
         return CACHE_REGISTRY.clientResourceCache().hasClientResource(resourceId);
     }
 
@@ -716,7 +716,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     /**
      * Returns the baked model for the given geo resource, loading it on first access.
      */
-    public BakedGeoModel getBakedModel(Identifier location) {
+    public BakedGeoModel getBakedModel(ResourceLocation location) {
         this.currentModel = CACHE_REGISTRY.modelCache().get(location);
         return this.currentModel;
     }
@@ -976,7 +976,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     /**
      * Collects world-space positions for all tracked bones configured by this model.
      */
-    public Map<String, Vec3d> collectTrackedBoneWorldPositions(T animatable) {
+    public Map<String, Vec3> collectTrackedBoneWorldPositions(T animatable) {
         return GeoBoneTrackingHelper.collectWorldPositions(this.getTrackedBones(animatable), this::getBone);
     }
 
@@ -1162,6 +1162,10 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     /**
      * Clears cached baked poses and animation resources across all models.
      */
+    public static void clearProceduralFramePoseDedup() {
+        PROCEDURAL_FRAME_POSE_DEDUP.clear();
+    }
+
     public static void clearPoseCache() {
         CACHE_REGISTRY.poseCache().clear();
         lastPoseCacheModel = null;
@@ -1200,7 +1204,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     public static void preloadResourceCaches(ResourceManager resourceManager) {
         GeoAnimationLoader.preloadUsed(resourceManager);
 
-        for (Identifier id : resourceManager.findResources("geo", path -> path.getPath().endsWith(".geo.json")).keySet()) {
+        for (ResourceLocation id : resourceManager.listResources("geo", path -> path.getPath().endsWith(".geo.json")).keySet()) {
             CACHE_REGISTRY.modelCache().get(id, resourceManager);
         }
     }
@@ -1218,8 +1222,8 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     public final void registerStaticModelDefinition() {
         GeoStaticModelPolicy<T> policy = this.getStaticModelPolicy();
 
-        Identifier staticModelId = policy.getStaticModelId();
-        Identifier staticGeoModelId = policy.getStaticGeoModelResource();
+        ResourceLocation staticModelId = policy.getStaticModelId();
+        ResourceLocation staticGeoModelId = policy.getStaticGeoModelResource();
         if (staticModelId != null && staticGeoModelId != null) {
             StaticGeoModelRegistry.register(
                     staticModelId,
@@ -1230,8 +1234,8 @@ public abstract class GeoModel<T extends GeoAnimatable> {
             );
         }
 
-        Identifier staticItemModelId = policy.getStaticItemModelId();
-        Identifier staticItemGeoModelId = policy.getStaticItemGeoModelResource();
+        ResourceLocation staticItemModelId = policy.getStaticItemModelId();
+        ResourceLocation staticItemGeoModelId = policy.getStaticItemGeoModelResource();
         if (staticItemModelId != null && staticItemGeoModelId != null) {
             StaticGeoModelRegistry.register(
                     staticItemModelId,
@@ -1244,7 +1248,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     }
 
     private BlockState resolveStaticBlockStateTemplate() {
-        Identifier staticModelId = this.getStaticModelId();
+        ResourceLocation staticModelId = this.getStaticModelId();
         if (staticModelId == null) {
             return null;
         }
@@ -1254,17 +1258,17 @@ public abstract class GeoModel<T extends GeoAnimatable> {
             return null;
         }
 
-        Identifier blockId = Identifier.of(staticModelId.getNamespace(), path.substring("block/".length()));
-        Block block = ForgeRegistries.BLOCKS.getValue(blockId);
-        return block == null ? null : block.getDefaultState();
+        ResourceLocation blockId = ResourceLocation.fromNamespaceAndPath(staticModelId.getNamespace(), path.substring("block/".length()));
+        Block block = BuiltInRegistries.BLOCK.get(blockId);
+        return block == null ? null : block.defaultBlockState();
     }
 
-    private Identifier resolveDefaultStaticModelBaseId() {
+    private ResourceLocation resolveDefaultStaticModelBaseId() {
         if (this.defaultStaticModelBaseIdResolved) {
             return this.cachedDefaultStaticModelBaseId;
         }
 
-        Identifier staticGeoModelId = this.getStaticGeoModelResource();
+        ResourceLocation staticGeoModelId = this.getStaticGeoModelResource();
         if (staticGeoModelId == null) {
             this.defaultStaticModelBaseIdResolved = true;
             return null;
@@ -1282,20 +1286,20 @@ public abstract class GeoModel<T extends GeoAnimatable> {
             return null;
         }
 
-        this.cachedDefaultStaticModelBaseId = Identifier.of(staticGeoModelId.getNamespace(), basePath);
+        this.cachedDefaultStaticModelBaseId = ResourceLocation.fromNamespaceAndPath(staticGeoModelId.getNamespace(), basePath);
         this.defaultStaticModelBaseIdResolved = true;
         return this.cachedDefaultStaticModelBaseId;
     }
 
-    private @Nullable Identifier resolveStaticModelResource() {
+    private @Nullable ResourceLocation resolveStaticModelResource() {
         return this.resolveStaticResource(this::getModelResource);
     }
 
-    private @Nullable Identifier resolveStaticTextureResource() {
+    private @Nullable ResourceLocation resolveStaticTextureResource() {
         return this.resolveStaticResource(this::getTextureResource);
     }
 
-    private @Nullable Identifier resolveStaticResource(StaticResourceResolver<T> resolver) {
+    private @Nullable ResourceLocation resolveStaticResource(StaticResourceResolver<T> resolver) {
         try {
             return resolver.resolve(null);
         } catch (RuntimeException exception) {
@@ -1383,7 +1387,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     }
 
     private @Nullable GeoAnimationData getAnimationData(T animatable) {
-        Identifier animationResource = this.getAnimationResource(animatable);
+        ResourceLocation animationResource = this.getAnimationResource(animatable);
         return CACHE_REGISTRY.animationCache().get(animationResource);
     }
 
@@ -1454,8 +1458,8 @@ public abstract class GeoModel<T extends GeoAnimatable> {
             return;
         }
 
-        Identifier modelResource = this.getModelResource(animatable);
-        Identifier animationResource = this.getAnimationResource(animatable);
+        ResourceLocation modelResource = this.getModelResource(animatable);
+        ResourceLocation animationResource = this.getAnimationResource(animatable);
         ChaosLib.LOGGER.warn(
                 "Chaos GPU fallback: model={} animatable={} modelResource={} animationResource={} reason={}",
                 modelName,
@@ -1808,17 +1812,17 @@ public abstract class GeoModel<T extends GeoAnimatable> {
 
     private record LegacyGeoResourceSet<T extends GeoAnimatable>(GeoModel<T> model) implements GeoResourceSet<T> {
         @Override
-        public Identifier getModelResource(T animatable) {
+        public ResourceLocation getModelResource(T animatable) {
             return this.model.getModelResource(animatable);
         }
 
         @Override
-        public Identifier getTextureResource(T animatable) {
+        public ResourceLocation getTextureResource(T animatable) {
             return this.model.getTextureResource(animatable);
         }
 
         @Override
-        public Identifier getAnimationResource(T animatable) {
+        public ResourceLocation getAnimationResource(T animatable) {
             return this.model.getAnimationResource(animatable);
         }
     }
@@ -1852,7 +1856,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         }
 
         @Override
-        public RenderLayer getRenderType(T animatable, Identifier texture) {
+        public RenderType getRenderType(T animatable, ResourceLocation texture) {
             return this.model.getRenderType(animatable, texture);
         }
 
@@ -1892,17 +1896,17 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         }
 
         @Override
-        public Identifier getEmissiveTextureResource(T animatable) {
+        public ResourceLocation getEmissiveTextureResource(T animatable) {
             return this.model.getEmissiveTextureResource(animatable);
         }
 
         @Override
-        public Identifier getStaticEmissiveTextureResource() {
+        public ResourceLocation getStaticEmissiveTextureResource() {
             return this.model.getStaticEmissiveTextureResource();
         }
 
         @Override
-        public RenderLayer getEmissiveRenderType(T animatable, Identifier texture) {
+        public RenderType getEmissiveRenderType(T animatable, ResourceLocation texture) {
             return this.model.getEmissiveRenderType(animatable, texture);
         }
 
@@ -1955,27 +1959,27 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     private record LegacyGeoStaticModelPolicy<T extends GeoAnimatable>(
             GeoModel<T> model) implements GeoStaticModelPolicy<T> {
         @Override
-        public Identifier getStaticModelId() {
+        public ResourceLocation getStaticModelId() {
             return this.model.getStaticModelId();
         }
 
         @Override
-        public Identifier getStaticGeoModelResource() {
+        public ResourceLocation getStaticGeoModelResource() {
             return this.model.getStaticGeoModelResource();
         }
 
         @Override
-        public Identifier getStaticItemModelId() {
+        public ResourceLocation getStaticItemModelId() {
             return this.model.getStaticItemModelId();
         }
 
         @Override
-        public Identifier getStaticItemGeoModelResource() {
+        public ResourceLocation getStaticItemGeoModelResource() {
             return this.model.getStaticItemGeoModelResource();
         }
 
         @Override
-        public Identifier getStaticTextureResource() {
+        public ResourceLocation getStaticTextureResource() {
             return this.model.getStaticTextureResource();
         }
 
@@ -2010,7 +2014,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         }
 
         @Override
-        public RenderLayer getStaticRenderLayer(@Nullable BlockState state) {
+        public RenderType getStaticRenderLayer(@Nullable BlockState state) {
             return this.model.getStaticRenderLayer(state);
         }
 
@@ -2067,7 +2071,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
 
     @FunctionalInterface
     private interface StaticResourceResolver<T extends GeoAnimatable> {
-        @Nullable Identifier resolve(@Nullable T animatable);
+        @Nullable ResourceLocation resolve(@Nullable T animatable);
     }
 
     private static final class PoseCacheKey {
@@ -2334,7 +2338,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     }
 
     public static final class TextureTransparencyProfile {
-        private static final Map<Identifier, TextureTransparencyProfile> CACHE = new ConcurrentHashMap<>();
+        private static final Map<ResourceLocation, TextureTransparencyProfile> CACHE = new ConcurrentHashMap<>();
         private static final TextureTransparencyProfile EMPTY = new TextureTransparencyProfile(0, 0, new byte[0], false, false);
 
         private final int width;
@@ -2351,7 +2355,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
             this.hasTranslucency = hasTranslucency;
         }
 
-        public static TextureTransparencyProfile get(Identifier textureId) {
+        public static TextureTransparencyProfile get(ResourceLocation textureId) {
             return CACHE.computeIfAbsent(textureId, TextureTransparencyProfile::load);
         }
 
@@ -2413,14 +2417,14 @@ public abstract class GeoModel<T extends GeoAnimatable> {
             return sawCutout ? QuadTransparency.CUTOUT : QuadTransparency.OPAQUE;
         }
 
-        private static TextureTransparencyProfile load(Identifier textureId) {
+        private static TextureTransparencyProfile load(ResourceLocation textureId) {
             try {
-                var resource = MinecraftClient.getInstance().getResourceManager().getResource(textureId);
+                var resource = Minecraft.getInstance().getResourceManager().getResource(textureId);
                 if (resource.isEmpty()) {
                     return EMPTY;
                 }
 
-                try (var stream = resource.get().getInputStream()) {
+                try (var stream = resource.get().open()) {
                     return from(NativeImage.read(stream));
                 }
             } catch (IOException exception) {
@@ -2437,7 +2441,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
 
             for (int y = 0; y < height; y++) {
                 for (int x = 0; x < width; x++) {
-                    int alphaValue = (image.getColor(x, y) >>> 24) & 0xFF;
+                    int alphaValue = (image.getPixelRGBA(x, y) >>> 24) & 0xFF;
                     alpha[y * width + x] = (byte) alphaValue;
                     if (alphaValue != 255) {
                         fullyOpaque = false;

@@ -4,8 +4,8 @@ import dev.elifian.chaoslib.api.animatable.GeoBlockEntity;
 import dev.elifian.chaoslib.api.renderer.GeoBlockRenderer;
 import dev.elifian.chaoslib.cache.object.BakedGeoModel;
 import dev.elifian.chaoslib.cache.object.GeoBone;
-import dev.elifian.chaoslib.compat.embeddium.ChaosEmbeddiumBlockEntitySettings;
-import dev.elifian.chaoslib.compat.oculus.OculusCompat;
+import dev.elifian.chaoslib.compat.sodium.ChaosSodiumBlockEntitySettings;
+import dev.elifian.chaoslib.compat.iris.IrisCompat;
 import dev.elifian.chaoslib.gpu.render.ChaosShaderRenderPhase;
 import dev.elifian.chaoslib.gpu.backend.ChaosGpuAnimationPoseStorage;
 import dev.elifian.chaoslib.gpu.mesh.ChaosGpuGeoMesh;
@@ -17,25 +17,25 @@ import dev.elifian.chaoslib.gpu.backend.ChaosGpuWorldLightVolumeStorage;
 import dev.elifian.chaoslib.model.baked.StaticGeoBakedModel;
 import dev.elifian.chaoslib.model.baked.StaticGeoBonePose;
 import dev.elifian.chaoslib.model.baked.StaticGeoRenderMode;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.LightmapTextureManager;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.model.json.ModelOverrideList;
-import net.minecraft.client.render.model.json.ModelTransformation;
-import net.minecraft.client.texture.Sprite;
-import net.minecraft.client.texture.SpriteAtlasTexture;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.screen.PlayerScreenHandler;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.math.random.Random;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraftforge.client.model.data.ModelData;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.RenderType;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.block.model.ItemOverrides;
+import net.minecraft.client.renderer.block.model.ItemTransforms;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.util.RandomSource;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
+import net.neoforged.neoforge.client.model.data.ModelData;
 import org.joml.Matrix4f;
 
 import java.util.*;
@@ -54,20 +54,20 @@ public final class GeoBlockFrozenRenderHelper<T extends BlockEntity & GeoBlockEn
     }
 
     public boolean shouldRenderFrozen(GeoBlockRenderer<T> renderer, T animatable) {
-        double radius = ChaosEmbeddiumBlockEntitySettings.resolveFrozenRenderRadius(animatable, renderer.getGeoModel().getFrozenBlockEntityRenderRadius());
+        double radius = ChaosSodiumBlockEntitySettings.resolveFrozenRenderRadius(animatable, renderer.getGeoModel().getFrozenBlockEntityRenderRadius());
         if (radius <= 0.0d) {
             return false;
         }
 
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client.player == null || animatable.getWorld() == null) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null || animatable.getLevel() == null) {
             return false;
         }
 
-        return Vec3d.ofCenter(animatable.getPos()).squaredDistanceTo(client.player.getPos()) > radius * radius;
+        return Vec3.atCenterOf(animatable.getBlockPos()).distanceToSqr(client.player.position()) > radius * radius;
     }
 
-    public boolean renderFrozen(GeoBlockRenderer<T> renderer, MatrixStack poseStack, T animatable, VertexConsumerProvider bufferSource, float partialTick, int packedLight, int packedOverlay) {
+    public boolean renderFrozen(GeoBlockRenderer<T> renderer, PoseStack poseStack, T animatable, MultiBufferSource bufferSource, float partialTick, int packedLight, int packedOverlay) {
         cleanupIfNeeded(animatable);
         FrozenRenderState frozen = this.frozenRenderStates.get(animatable);
         if (frozen == null) {
@@ -94,19 +94,19 @@ public final class GeoBlockFrozenRenderHelper<T extends BlockEntity & GeoBlockEn
             return false;
         }
 
-        poseStack.push();
+        poseStack.pushPose();
         poseStack.translate(0.5d, 0.0d, 0.5d);
         renderer.rotateBlock(renderer.getFacing(animatable), poseStack);
         poseStack.translate(-0.5d, 0.0d, -0.5d);
 
-        BlockState state = animatable.getCachedState();
-        var modelRenderer = MinecraftClient.getInstance().getBlockRenderManager().getModelRenderer();
-        Random random = Random.create(state.getRenderingSeed(animatable.getPos()));
-        for (RenderLayer layer : frozen.model().getRenderTypes(state, random, ModelData.EMPTY)) {
+        BlockState state = animatable.getBlockState();
+        var modelRenderer = Minecraft.getInstance().getBlockRenderer().getModelRenderer();
+        RandomSource random = RandomSource.create(state.getSeed(animatable.getBlockPos()));
+        for (RenderType layer : frozen.model().getRenderTypes(state, random, ModelData.EMPTY)) {
             VertexConsumer consumer = bufferSource.getBuffer(layer);
-            modelRenderer.renderModel(poseStack.peek(), consumer, state, frozen.model(), 1.0f, 1.0f, 1.0f, packedLight, packedOverlay, ModelData.EMPTY, layer);
+            modelRenderer.renderModel(poseStack.last(), consumer, state, frozen.model(), 1.0f, 1.0f, 1.0f, packedLight, packedOverlay, ModelData.EMPTY, layer);
         }
-        poseStack.pop();
+        poseStack.popPose();
         if (!frozen.liveBones().isEmpty()) {
             renderer.renderFrozenLiveBones(poseStack, animatable, bufferSource, partialTick, packedLight, packedOverlay, frozen.liveBones());
         }
@@ -189,11 +189,11 @@ public final class GeoBlockFrozenRenderHelper<T extends BlockEntity & GeoBlockEn
     }
 
     private void cleanupIfNeeded(T animatable) {
-        if (animatable.getWorld() == null) {
+        if (animatable.getLevel() == null) {
             return;
         }
 
-        long worldTime = animatable.getWorld().getTime();
+        long worldTime = animatable.getLevel().getGameTime();
         if (this.lastCleanupWorldTime != Long.MIN_VALUE && worldTime - this.lastCleanupWorldTime < CLEANUP_INTERVAL_TICKS) {
             return;
         }
@@ -207,7 +207,7 @@ public final class GeoBlockFrozenRenderHelper<T extends BlockEntity & GeoBlockEn
         Iterator<Map.Entry<T, V>> iterator = map.entrySet().iterator();
         while (iterator.hasNext()) {
             T entity = iterator.next().getKey();
-            if (entity == null || entity.isRemoved() || entity.getWorld() == null) {
+            if (entity == null || entity.isRemoved() || entity.getLevel() == null) {
                 iterator.remove();
             }
         }
@@ -225,13 +225,13 @@ public final class GeoBlockFrozenRenderHelper<T extends BlockEntity & GeoBlockEn
         Set<String> liveBones = resolveFrozenLiveBones(renderer, animatable, bakedGeoModel);
         FrozenGpuState gpuState = createFrozenGpuState(renderer, animatable, bakedGeoModel, frozenBonePoses, liveBones);
 
-        Identifier geoModelId = renderer.getGeoModel().getStaticGeoModelResource();
-        Identifier textureId = renderer.getGeoModel().getStaticTextureResource();
+        ResourceLocation geoModelId = renderer.getGeoModel().getStaticGeoModelResource();
+        ResourceLocation textureId = renderer.getGeoModel().getStaticTextureResource();
         if (geoModelId == null || textureId == null) {
             return gpuState == null ? null : new FrozenRenderState(null, frozenBonePoses, gpuState, liveBones);
         }
 
-        Sprite staticSprite = getBlockAtlasSprite(textureId);
+        TextureAtlasSprite staticSprite = getBlockAtlasSprite(textureId);
         if (staticSprite == null) {
             return gpuState == null ? null : new FrozenRenderState(null, frozenBonePoses, gpuState, liveBones);
         }
@@ -239,7 +239,7 @@ public final class GeoBlockFrozenRenderHelper<T extends BlockEntity & GeoBlockEn
         Set<String> allBones = bakedGeoModel.boneNames();
         Set<String> frozenBones = subtractBones(allBones, liveBones);
         Map<StaticGeoRenderMode, Set<String>> includedBones = Map.of(StaticGeoRenderMode.ALL_BONES, frozenBones);
-        BlockState state = animatable.getCachedState();
+        BlockState state = animatable.getBlockState();
         Matrix4f rootTransform = renderer.getGeoModel().getStaticRootTransform(state);
         StaticGeoBakedModel.LayeredQuadBuckets combined = StaticGeoBakedModel.bakeQuadsByMode(
                 bakedGeoModel,
@@ -255,17 +255,17 @@ public final class GeoBlockFrozenRenderHelper<T extends BlockEntity & GeoBlockEn
             return null;
         }
 
-        Identifier emissiveTextureId = null;
+        ResourceLocation emissiveTextureId = null;
         Set<String> emissiveBones = subtractBones(renderer.getGeoModel().getResolvedEmissiveBones(animatable, bakedGeoModel, null), liveBones);
         if (!emissiveBones.isEmpty() && renderer.getGeoModel().shouldRenderEmissive(animatable)) {
-            Identifier candidate = renderer.getGeoModel().getEmissiveTextureResource(animatable);
+            ResourceLocation candidate = renderer.getGeoModel().getEmissiveTextureResource(animatable);
             if (candidate != null && renderer.getGeoModel().hasClientResource(candidate)) {
                 emissiveTextureId = candidate;
             }
         }
 
         if (emissiveTextureId != null) {
-            Sprite emissiveSprite = getBlockAtlasSprite(emissiveTextureId);
+            TextureAtlasSprite emissiveSprite = getBlockAtlasSprite(emissiveTextureId);
             if (emissiveSprite != null) {
                 Map<StaticGeoRenderMode, Set<String>> emissiveBonesByMode = Map.of(StaticGeoRenderMode.ALL_BONES, emissiveBones);
                 int emissivePassCount = Math.max(0, renderer.getGeoModel().getStaticEmissivePassCount());
@@ -300,15 +300,15 @@ public final class GeoBlockFrozenRenderHelper<T extends BlockEntity & GeoBlockEn
                 renderer.getGeoModel().useStaticAmbientOcclusion(),
                 true,
                 true,
-                ModelTransformation.NONE,
+                ItemTransforms.NO_TRANSFORMS,
                 null,
-                ModelOverrideList.EMPTY
+                ItemOverrides.EMPTY
         );
         return new FrozenRenderState(runtimeModel, frozenBonePoses, gpuState, liveBones);
     }
 
     private Set<String> resolveFrozenLiveBones(GeoBlockRenderer<T> renderer, T animatable, BakedGeoModel bakedGeoModel) {
-        if (ChaosEmbeddiumBlockEntitySettings.shouldKeepFrozenLiveBonesOnBer(renderer.getGeoModel(), animatable)) {
+        if (ChaosSodiumBlockEntitySettings.shouldKeepFrozenLiveBonesOnBer(renderer.getGeoModel(), animatable)) {
             return renderer.resolveFrozenLiveRenderBones(animatable, bakedGeoModel);
         }
 
@@ -330,7 +330,7 @@ public final class GeoBlockFrozenRenderHelper<T extends BlockEntity & GeoBlockEn
             return null;
         }
 
-        Identifier textureId = renderer.getTextureLocation(animatable);
+        ResourceLocation textureId = renderer.getTextureLocation(animatable);
         if (textureId == null) {
             return null;
         }
@@ -347,7 +347,7 @@ public final class GeoBlockFrozenRenderHelper<T extends BlockEntity & GeoBlockEn
         }
 
         Set<String> emissiveBones = subtractBones(renderer.resolveFrozenEmissiveBones(animatable, bakedGeoModel, liveBones), liveBones);
-        Identifier emissiveTextureId = emissiveBones.isEmpty() ? null : renderer.resolveEmissiveTexture(animatable);
+        ResourceLocation emissiveTextureId = emissiveBones.isEmpty() ? null : renderer.resolveEmissiveTexture(animatable);
         float[] emissiveMaskData = ChaosGpuPoseDataCache.prepareEmissiveMaskData(mesh, emissiveBones);
 
         return new FrozenGpuState(
@@ -365,16 +365,16 @@ public final class GeoBlockFrozenRenderHelper<T extends BlockEntity & GeoBlockEn
 
     private boolean renderFrozenGpu(
             GeoBlockRenderer<T> renderer,
-            MatrixStack poseStack,
+            PoseStack poseStack,
             T animatable,
             int packedLight,
             FrozenGpuState frozenGpuState) {
-        poseStack.push();
+        poseStack.pushPose();
         poseStack.translate(0.5d, 0.0d, 0.5d);
         renderer.rotateBlock(renderer.getFacing(animatable), poseStack);
-        poseStack.multiplyPositionMatrix(renderer.getGeoModel().getBlockEntityRootTransform(animatable));
+        poseStack.mulPose(renderer.getGeoModel().getBlockEntityRootTransform(animatable));
         try {
-            RenderLayer renderLayer = OculusCompat.wrapBlockEntityRenderLayer(
+            RenderType renderLayer = IrisCompat.wrapBlockEntityRenderLayer(
                     renderer.getGeoModel().getRenderPolicy().getRenderType(animatable, frozenGpuState.texture())
             );
             int[] boneLightData = ChaosGpuWorldLightVolumeStorage.shouldUseVolume(packedLight)
@@ -383,7 +383,7 @@ public final class GeoBlockFrozenRenderHelper<T extends BlockEntity & GeoBlockEn
                             animatable,
                             frozenGpuState.mesh(),
                             frozenGpuState.bonePoseData(),
-                            poseStack.peek().getPositionMatrix(),
+                            poseStack.last().pose(),
                             packedLight
                     );
             if (ChaosGpuRenderRuntime.isShaderPackPipelineActive()) {
@@ -399,21 +399,21 @@ public final class GeoBlockFrozenRenderHelper<T extends BlockEntity & GeoBlockEn
                     return false;
                 }
 
-                Identifier emissiveTexture = frozenGpuState.emissiveTexture();
+                ResourceLocation emissiveTexture = frozenGpuState.emissiveTexture();
                 if (emissiveTexture == null || frozenGpuState.emissiveBones().isEmpty()) {
                     return true;
                 }
 
                 ChaosGpuGeoMesh emissiveMesh = ChaosGpuGeoMesh.getOrCreate(renderer.getGeoModel().getBakedModel(renderer.getGeoModel().getModelResource(animatable)), frozenGpuState.emissiveBones());
                 Object emissivePoseData = prepareStaticBonePoseData(emissiveMesh, frozenGpuState.bonePoses(), frozenGpuState.poseKey());
-                RenderLayer emissiveRenderLayer = OculusCompat.wrapBlockEntityRenderLayer(
+                RenderType emissiveRenderLayer = IrisCompat.wrapBlockEntityRenderLayer(
                         renderer.getGeoModel().getRenderPolicy().getEmissiveRenderType(animatable, emissiveTexture)
                 );
                 return ChaosGpuShaderPackRenderer.renderPreparedMeshPass(
                         poseStack,
                         emissiveMesh,
                         emissivePoseData,
-                        LightmapTextureManager.MAX_LIGHT_COORDINATE,
+                        LightTexture.FULL_BRIGHT,
                         null,
                         emissiveRenderLayer,
                         ChaosShaderRenderPhase.BLOCK_ENTITIES,
@@ -426,7 +426,7 @@ public final class GeoBlockFrozenRenderHelper<T extends BlockEntity & GeoBlockEn
                     frozenGpuState.mesh(),
                     frozenGpuState.texture(),
                     frozenGpuState.emissiveTexture(),
-                    poseStack.peek().getPositionMatrix(),
+                    poseStack.last().pose(),
                     packedLight,
                     boneLightData,
                     frozenGpuState.bonePoseData(),
@@ -434,7 +434,7 @@ public final class GeoBlockFrozenRenderHelper<T extends BlockEntity & GeoBlockEn
                     frozenGpuState.emissiveStrength()
             );
         } finally {
-            poseStack.pop();
+            poseStack.popPose();
         }
     }
 
@@ -443,15 +443,15 @@ public final class GeoBlockFrozenRenderHelper<T extends BlockEntity & GeoBlockEn
         return bonePoseData != null ? bonePoseData : ChaosGpuPoseDataCache.prepareStaticBonePoseData(mesh, bonePoses, poseKey);
     }
 
-    private static Sprite getBlockAtlasSprite(Identifier textureId) {
-        Identifier atlasId = toBlockAtlasId(textureId);
-        SpriteAtlasTexture atlas = MinecraftClient.getInstance()
-                .getBakedModelManager()
-                .getAtlas(PlayerScreenHandler.BLOCK_ATLAS_TEXTURE);
+    private static TextureAtlasSprite getBlockAtlasSprite(ResourceLocation textureId) {
+        ResourceLocation atlasId = toBlockAtlasId(textureId);
+        TextureAtlas atlas = Minecraft.getInstance()
+                .getModelManager()
+                .getAtlas(InventoryMenu.BLOCK_ATLAS);
         return atlas == null ? null : atlas.getSprite(atlasId);
     }
 
-    private static Identifier toBlockAtlasId(Identifier textureId) {
+    private static ResourceLocation toBlockAtlasId(ResourceLocation textureId) {
         String path = textureId.getPath();
         if (path.startsWith("textures/")) {
             path = path.substring("textures/".length());
@@ -459,7 +459,7 @@ public final class GeoBlockFrozenRenderHelper<T extends BlockEntity & GeoBlockEn
         if (path.endsWith(".png")) {
             path = path.substring(0, path.length() - ".png".length());
         }
-        return Identifier.of(textureId.getNamespace(), path);
+        return ResourceLocation.fromNamespaceAndPath(textureId.getNamespace(), path);
     }
 
     private static Set<String> subtractBones(Set<String> source, Set<String> excluded) {
@@ -481,8 +481,8 @@ public final class GeoBlockFrozenRenderHelper<T extends BlockEntity & GeoBlockEn
 
     private record FrozenGpuState(
             ChaosGpuGeoMesh mesh,
-            Identifier texture,
-            Identifier emissiveTexture,
+            ResourceLocation texture,
+            ResourceLocation emissiveTexture,
             float emissiveStrength,
             Object bonePoseData,
             float[] emissiveMaskData,

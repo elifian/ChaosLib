@@ -2,13 +2,13 @@ package dev.elifian.chaoslib.multipart.interaction;
 
 import dev.elifian.chaoslib.api.multipart.GeoMultipartEntity;
 import dev.elifian.chaoslib.api.multipart.GeoEntityPart;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.damage.DamageSource;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.projectile.ProjectileEntity;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.Optional;
 
@@ -45,32 +45,32 @@ public final class GeoMultipartDamageDispatcher {
 
     @SuppressWarnings("unchecked")
     private static <T extends LivingEntity & GeoMultipartEntity> Optional<GeoEntityPart<T>> resolveHitPart(T owner, DamageSource source) {
-        Entity directSource = source.getSource();
-        if (directSource instanceof ProjectileEntity projectile) {
-            Optional<GeoEntityPart<?>> hintedPart = GeoMultipartProjectileHitHintStore.take(projectile, owner, projectile.getWorld().getTime());
+        Entity directSource = source.getDirectEntity();
+        if (directSource instanceof Projectile projectile) {
+            Optional<GeoEntityPart<?>> hintedPart = GeoMultipartProjectileHitHintStore.take(projectile, owner, projectile.level().getGameTime());
             if (hintedPart.isPresent()) {
                 return hintedPart.map(part -> (GeoEntityPart<T>) part);
             }
 
-            Vec3d from = projectile.prevX == projectile.getX() && projectile.prevY == projectile.getY() && projectile.prevZ == projectile.getZ()
-                    ? projectile.getPos().subtract(projectile.getVelocity())
-                    : new Vec3d(projectile.prevX, projectile.prevY, projectile.prevZ);
-            return GeoMultipartServerHitHelper.findOwnerCollisionHit(owner, from, projectile.getPos())
+            Vec3 from = projectile.xo == projectile.getX() && projectile.yo == projectile.getY() && projectile.zo == projectile.getZ()
+                    ? projectile.position().subtract(projectile.getDeltaMovement())
+                    : new Vec3(projectile.xo, projectile.yo, projectile.zo);
+            return GeoMultipartServerHitHelper.findOwnerCollisionHit(owner, from, projectile.position())
                     .map(hit -> (GeoEntityPart<T>) hit.part());
         }
 
-        Entity attacker = source.getAttacker();
-        if (attacker instanceof ServerPlayerEntity serverPlayer) {
-            Optional<GeoEntityPart<?>> hintedPart = GeoMultipartMeleeHitHintStore.take(serverPlayer, owner, serverPlayer.getWorld().getTime());
+        Entity attacker = source.getEntity();
+        if (attacker instanceof ServerPlayer serverPlayer) {
+            Optional<GeoEntityPart<?>> hintedPart = GeoMultipartMeleeHitHintStore.take(serverPlayer, owner, serverPlayer.level().getGameTime());
             if (hintedPart.isPresent()) {
                 return hintedPart.map(part -> (GeoEntityPart<T>) part);
             }
         }
 
         if (attacker instanceof LivingEntity livingAttacker) {
-            double range = attacker instanceof PlayerEntity ? 6.0d : 4.0d;
-            Vec3d from = livingAttacker.getEyePos();
-            Vec3d to = from.add(livingAttacker.getRotationVec(1.0f).multiply(range));
+            double range = attacker instanceof Player ? 6.0d : 4.0d;
+            Vec3 from = livingAttacker.getEyePosition();
+            Vec3 to = from.add(livingAttacker.getViewVector(1.0f).scale(range));
             return GeoMultipartServerHitHelper.findOwnerCollisionHit(owner, from, to)
                     .map(hit -> (GeoEntityPart<T>) hit.part());
         }
@@ -79,10 +79,10 @@ public final class GeoMultipartDamageDispatcher {
     }
 
     private static boolean canApplyMultipartDamage(LivingEntity owner, DamageSource source) {
-        Entity attacker = source.getAttacker();
-        if (attacker instanceof PlayerEntity playerAttacker) {
+        Entity attacker = source.getEntity();
+        if (attacker instanceof Player playerAttacker) {
             // Mirror vanilla melee pacing so multipart hits only land on real cooled-down attacks.
-            if (playerAttacker.getAttackCooldownProgress(0.5f) < 0.9f) {
+            if (playerAttacker.getAttackStrengthScale(0.5f) < 0.9f) {
                 return false;
             }
         }

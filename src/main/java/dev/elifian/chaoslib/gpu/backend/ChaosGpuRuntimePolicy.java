@@ -2,8 +2,8 @@ package dev.elifian.chaoslib.gpu.backend;
 
 import dev.elifian.chaoslib.config.ChaosAmdRenderingSafetyMode;
 import dev.elifian.chaoslib.config.ChaosLibClientConfig;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GLCapabilities;

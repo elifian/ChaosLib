@@ -3,21 +3,21 @@ package dev.elifian.chaoslib.gpu.backend;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.elifian.chaoslib.gpu.debug.ChaosGlDebug;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.GlUniform;
-import net.minecraft.client.gl.ShaderProgram;
-import net.minecraft.client.render.LightmapTextureManager;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.util.math.ChunkSectionPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.LightType;
-import net.minecraft.world.chunk.ChunkNibbleArray;
-import net.minecraft.world.chunk.light.ChunkLightingView;
-import net.minecraft.world.chunk.light.LightingProvider;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraft.client.Minecraft;
+import com.mojang.blaze3d.shaders.Uniform;
+import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.core.SectionPos;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.chunk.DataLayer;
+import net.minecraft.world.level.lighting.LayerLightEventListener;
+import net.minecraft.world.level.lighting.LevelLightEngine;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import it.unimi.dsi.fastutil.longs.Long2IntMap;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import org.lwjgl.opengl.ARBTextureBufferObject;
@@ -46,7 +46,7 @@ public final class ChaosGpuWorldLightVolumeStorage {
     private static final byte INVALID_LIGHT = (byte) -1;
     private static final ThreadLocal<ByteUploadBuffer> BLOCK_UPLOAD_BUFFER = ThreadLocal.withInitial(ByteUploadBuffer::new);
     private static final ThreadLocal<ByteUploadBuffer> SKY_UPLOAD_BUFFER = ThreadLocal.withInitial(ByteUploadBuffer::new);
-    private static ClientWorld currentWorld;
+    private static ClientLevel currentWorld;
     private static int currentCameraSectionX = Integer.MIN_VALUE;
     private static int currentCameraSectionZ = Integer.MIN_VALUE;
     private static int blockLightBufferId = -1;
@@ -76,12 +76,12 @@ public final class ChaosGpuWorldLightVolumeStorage {
     }
 
     public static boolean shouldUseVolume(int fallbackPackedLight) {
-        if (!isSupported() || fallbackPackedLight == LightmapTextureManager.MAX_LIGHT_COORDINATE) {
+        if (!isSupported() || fallbackPackedLight == LightTexture.FULL_BRIGHT) {
             return false;
         }
 
-        MinecraftClient client = MinecraftClient.getInstance();
-        return client.world != null && client.gameRenderer.getCamera() != null;
+        Minecraft client = Minecraft.getInstance();
+        return client.level != null && client.gameRenderer.getMainCamera() != null;
     }
 
     public static void invalidateAll() {
@@ -120,6 +120,15 @@ public final class ChaosGpuWorldLightVolumeStorage {
         ChaosGpuWorldLightUpdateDispatcher.registerColumnListener(ChaosGpuWorldLightVolumeStorage::onColumnLightDirty);
     }
 
+    public static void unbindSamplers(int blockLightTextureUnit, int skyLightTextureUnit) {
+        int activeTexture = GlStateManager._getActiveTexture();
+        RenderSystem.activeTexture(GL13.GL_TEXTURE0 + blockLightTextureUnit);
+        GL11.glBindTexture(GL31.GL_TEXTURE_BUFFER, 0);
+        RenderSystem.activeTexture(GL13.GL_TEXTURE0 + skyLightTextureUnit);
+        GL11.glBindTexture(GL31.GL_TEXTURE_BUFFER, 0);
+        GlStateManager._activeTexture(activeTexture);
+    }
+
     public static void unbindSamplers() {
         int activeTexture = GlStateManager._getActiveTexture();
         unbindTexture(BLOCK_LIGHT_TEXTURE_UNIT);
@@ -127,11 +136,11 @@ public final class ChaosGpuWorldLightVolumeStorage {
         GlStateManager._activeTexture(activeTexture);
     }
 
-    public static boolean bindCurrentVolume(ShaderProgram shader) {
-        GlUniform useWorldLightVolumeUniform = shader.getUniform("UseWorldLightVolume");
-        GlUniform blockOriginUniform = shader.getUniform("LightVolumeBlockOrigin");
-        GlUniform sizeUniform = shader.getUniform("LightVolumeSize");
-        GlUniform cameraWorldPosUniform = shader.getUniform("CameraWorldPos");
+    public static boolean bindCurrentVolume(ShaderInstance shader) {
+        Uniform useWorldLightVolumeUniform = shader.getUniform("UseWorldLightVolume");
+        Uniform blockOriginUniform = shader.getUniform("LightVolumeBlockOrigin");
+        Uniform sizeUniform = shader.getUniform("LightVolumeSize");
+        Uniform cameraWorldPosUniform = shader.getUniform("CameraWorldPos");
         if (useWorldLightVolumeUniform == null
                 || blockOriginUniform == null
                 || sizeUniform == null
@@ -144,14 +153,14 @@ public final class ChaosGpuWorldLightVolumeStorage {
             return false;
         }
 
-        MinecraftClient client = MinecraftClient.getInstance();
-        ClientWorld world = client.world;
-        if (world == null || client.gameRenderer.getCamera() == null) {
+        Minecraft client = Minecraft.getInstance();
+        ClientLevel world = client.level;
+        if (world == null || client.gameRenderer.getMainCamera() == null) {
             useWorldLightVolumeUniform.set(0);
             return false;
         }
 
-        Vec3d cameraPos = client.gameRenderer.getCamera().getPos();
+        Vec3 cameraPos = client.gameRenderer.getMainCamera().getPosition();
         ensureCurrentVolume(world, cameraPos);
         if (sizeX < 1 || sizeY < 1 || sizeZ < 1) {
             useWorldLightVolumeUniform.set(0);
@@ -179,6 +188,30 @@ public final class ChaosGpuWorldLightVolumeStorage {
             int blockLightVolumeSamplerUniformLocation,
             int skyLightVolumeSamplerUniformLocation
     ) {
+        return bindCurrentVolumeRaw(
+                fallbackPackedLight,
+                useWorldLightVolumeUniformLocation,
+                lightVolumeBlockOriginUniformLocation,
+                lightVolumeSizeUniformLocation,
+                cameraWorldPosUniformLocation,
+                blockLightVolumeSamplerUniformLocation,
+                skyLightVolumeSamplerUniformLocation,
+                BLOCK_LIGHT_TEXTURE_UNIT,
+                SKY_LIGHT_TEXTURE_UNIT
+        );
+    }
+
+    public static boolean bindCurrentVolumeRaw(
+            int fallbackPackedLight,
+            int useWorldLightVolumeUniformLocation,
+            int lightVolumeBlockOriginUniformLocation,
+            int lightVolumeSizeUniformLocation,
+            int cameraWorldPosUniformLocation,
+            int blockLightVolumeSamplerUniformLocation,
+            int skyLightVolumeSamplerUniformLocation,
+            int blockLightTextureUnit,
+            int skyLightTextureUnit
+    ) {
         if (useWorldLightVolumeUniformLocation < 0
                 || lightVolumeBlockOriginUniformLocation < 0
                 || lightVolumeSizeUniformLocation < 0
@@ -196,14 +229,14 @@ public final class ChaosGpuWorldLightVolumeStorage {
             return false;
         }
 
-        MinecraftClient client = MinecraftClient.getInstance();
-        ClientWorld world = client.world;
-        if (world == null || client.gameRenderer.getCamera() == null) {
+        Minecraft client = Minecraft.getInstance();
+        ClientLevel world = client.level;
+        if (world == null || client.gameRenderer.getMainCamera() == null) {
             GL20.glUniform1i(useWorldLightVolumeUniformLocation, 0);
             return false;
         }
 
-        Vec3d cameraPos = client.gameRenderer.getCamera().getPos();
+        Vec3 cameraPos = client.gameRenderer.getMainCamera().getPosition();
         ensureCurrentVolume(world, cameraPos);
         if (sizeX < 1 || sizeY < 1 || sizeZ < 1) {
             GL20.glUniform1i(useWorldLightVolumeUniformLocation, 0);
@@ -213,20 +246,20 @@ public final class ChaosGpuWorldLightVolumeStorage {
         ensureInitialized();
         applyPendingSectionUpdates();
         uploadIfNeeded();
-        bindTextureToUnit(BLOCK_LIGHT_TEXTURE_UNIT, blockLightTextureId);
-        bindTextureToUnit(SKY_LIGHT_TEXTURE_UNIT, skyLightTextureId);
+        bindTextureToUnit(blockLightTextureUnit, blockLightTextureId);
+        bindTextureToUnit(skyLightTextureUnit, skyLightTextureId);
         GL20.glUniform1i(useWorldLightVolumeUniformLocation, 1);
         GL20.glUniform3i(lightVolumeBlockOriginUniformLocation, blockOriginX, blockOriginY, blockOriginZ);
         GL20.glUniform3i(lightVolumeSizeUniformLocation, sizeX, sizeY, sizeZ);
         GL20.glUniform3f(cameraWorldPosUniformLocation, (float) cameraPos.x, (float) cameraPos.y, (float) cameraPos.z);
-        GL20.glUniform1i(blockLightVolumeSamplerUniformLocation, BLOCK_LIGHT_TEXTURE_UNIT);
-        GL20.glUniform1i(skyLightVolumeSamplerUniformLocation, SKY_LIGHT_TEXTURE_UNIT);
+        GL20.glUniform1i(blockLightVolumeSamplerUniformLocation, blockLightTextureUnit);
+        GL20.glUniform1i(skyLightVolumeSamplerUniformLocation, skyLightTextureUnit);
         return true;
     }
 
-    private static void ensureCurrentVolume(ClientWorld world, Vec3d cameraPos) {
-        int cameraSectionX = ChunkSectionPos.getSectionCoord(cameraPos.x);
-        int cameraSectionZ = ChunkSectionPos.getSectionCoord(cameraPos.z);
+    private static void ensureCurrentVolume(ClientLevel world, Vec3 cameraPos) {
+        int cameraSectionX = SectionPos.blockToSectionCoord(cameraPos.x);
+        int cameraSectionZ = SectionPos.blockToSectionCoord(cameraPos.z);
         if (world == currentWorld
                 && Math.abs(cameraSectionX - currentCameraSectionX) < SECTION_REBUILD_THRESHOLD_XZ
                 && Math.abs(cameraSectionZ - currentCameraSectionZ) < SECTION_REBUILD_THRESHOLD_XZ) {
@@ -236,22 +269,22 @@ public final class ChaosGpuWorldLightVolumeStorage {
         rebuildVolume(world, cameraSectionX, cameraSectionZ);
     }
 
-    private static void rebuildVolume(ClientWorld world, int cameraSectionX, int cameraSectionZ) {
-        LightingProvider lightingProvider = world.getLightingProvider();
-        ChunkLightingView blockView = lightingProvider.get(LightType.BLOCK);
-        ChunkLightingView skyView = lightingProvider.get(LightType.SKY);
+    private static void rebuildVolume(ClientLevel world, int cameraSectionX, int cameraSectionZ) {
+        LevelLightEngine lightingProvider = world.getLightEngine();
+        LayerLightEventListener blockView = lightingProvider.getLayerListener(LightLayer.BLOCK);
+        LayerLightEventListener skyView = lightingProvider.getLayerListener(LightLayer.SKY);
         int originSectionX = cameraSectionX - SECTION_RADIUS_XZ;
         int originSectionZ = cameraSectionZ - SECTION_RADIUS_XZ;
-        int originSectionY = ChunkSectionPos.getSectionCoord(lightingProvider.getBottomY());
-        int maxSectionY = ChunkSectionPos.getSectionCoord(lightingProvider.getTopY() - 1);
+        int originSectionY = SectionPos.blockToSectionCoord(lightingProvider.getMinLightSection());
+        int maxSectionY = SectionPos.blockToSectionCoord(lightingProvider.getMaxLightSection() - 1);
         int sectionCountY = maxSectionY - originSectionY + 1;
         if (sectionCountY < 1) {
             sectionCountY = 1;
         }
 
-        blockOriginX = ChunkSectionPos.getBlockCoord(originSectionX);
-        blockOriginY = ChunkSectionPos.getBlockCoord(originSectionY);
-        blockOriginZ = ChunkSectionPos.getBlockCoord(originSectionZ);
+        blockOriginX = SectionPos.sectionToBlockCoord(originSectionX);
+        blockOriginY = SectionPos.sectionToBlockCoord(originSectionY);
+        blockOriginZ = SectionPos.sectionToBlockCoord(originSectionZ);
         sizeX = SECTION_DIAMETER_XZ * BLOCKS_PER_SECTION;
         sizeY = sectionCountY * BLOCKS_PER_SECTION;
         sizeZ = SECTION_DIAMETER_XZ * BLOCKS_PER_SECTION;
@@ -260,15 +293,15 @@ public final class ChaosGpuWorldLightVolumeStorage {
         Arrays.fill(blockLightVolume, 0, voxelCount, INVALID_LIGHT);
         Arrays.fill(skyLightVolume, 0, voxelCount, INVALID_LIGHT);
 
-        BlockPos.Mutable samplePos = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos samplePos = new BlockPos.MutableBlockPos();
         for (int sectionY = 0; sectionY < sectionCountY; sectionY++) {
             int worldSectionY = originSectionY + sectionY;
             for (int sectionZ = 0; sectionZ < SECTION_DIAMETER_XZ; sectionZ++) {
                 int worldSectionZ = originSectionZ + sectionZ;
                 for (int sectionX = 0; sectionX < SECTION_DIAMETER_XZ; sectionX++) {
                     int worldSectionX = originSectionX + sectionX;
-                    ChunkSectionPos sectionPos = ChunkSectionPos.from(worldSectionX, worldSectionY, worldSectionZ);
-                    if (!lightingProvider.isLightingEnabled(sectionPos)) {
+                    SectionPos sectionPos = SectionPos.of(worldSectionX, worldSectionY, worldSectionZ);
+                    if (!lightingProvider.lightOnInSection(sectionPos)) {
                         continue;
                     }
 
@@ -291,7 +324,7 @@ public final class ChaosGpuWorldLightVolumeStorage {
         dirty = true;
     }
 
-    public static void onSectionLightDirty(ClientWorld world, long sectionPos, int lightMask) {
+    public static void onSectionLightDirty(ClientLevel world, long sectionPos, int lightMask) {
         if (world == null || lightMask == 0 || world != currentWorld) {
             return;
         }
@@ -302,7 +335,7 @@ public final class ChaosGpuWorldLightVolumeStorage {
         dirty = true;
     }
 
-    public static void onColumnLightDirty(ClientWorld world, long chunkPos, int lightMask) {
+    public static void onColumnLightDirty(ClientLevel world, long chunkPos, int lightMask) {
         if (world == null || lightMask == 0 || world != currentWorld) {
             return;
         }
@@ -314,21 +347,21 @@ public final class ChaosGpuWorldLightVolumeStorage {
     }
 
     private static void copyLightSection(
-            ChunkLightingView lightView,
-            ChunkSectionPos sectionPos,
+            LayerLightEventListener lightView,
+            SectionPos sectionPos,
             int baseX,
             int baseY,
             int baseZ,
             byte[] target,
-            BlockPos.Mutable samplePos
+            BlockPos.MutableBlockPos samplePos
     ) {
         if (lightView == null) {
             fillSection(baseX, baseY, baseZ, target, (byte) 0);
             return;
         }
 
-        ChunkNibbleArray section = lightView.getLightSection(sectionPos);
-        if (section != null && !section.isUninitialized()) {
+        DataLayer section = lightView.getDataLayerData(sectionPos);
+        if (section != null && !section.isEmpty()) {
             for (int localZ = 0; localZ < BLOCKS_PER_SECTION; localZ++) {
                 int worldZ = baseZ + localZ;
                 for (int localY = 0; localY < BLOCKS_PER_SECTION; localY++) {
@@ -341,9 +374,9 @@ public final class ChaosGpuWorldLightVolumeStorage {
             return;
         }
 
-        int minX = sectionPos.getMinX();
-        int minY = sectionPos.getMinY();
-        int minZ = sectionPos.getMinZ();
+        int minX = sectionPos.minBlockX();
+        int minY = sectionPos.minBlockY();
+        int minZ = sectionPos.minBlockZ();
         for (int localZ = 0; localZ < BLOCKS_PER_SECTION; localZ++) {
             int worldZ = minZ + localZ;
             int volumeZ = baseZ + localZ;
@@ -352,7 +385,7 @@ public final class ChaosGpuWorldLightVolumeStorage {
                 int volumeY = baseY + localY;
                 for (int localX = 0; localX < BLOCKS_PER_SECTION; localX++) {
                     samplePos.set(minX + localX, worldY, worldZ);
-                    target[index(baseX + localX, volumeY, volumeZ)] = (byte) lightView.getLightLevel(samplePos);
+                    target[index(baseX + localX, volumeY, volumeZ)] = (byte) lightView.getLightValue(samplePos);
                 }
             }
         }
@@ -398,19 +431,19 @@ public final class ChaosGpuWorldLightVolumeStorage {
             pendingColumnUpdates.clear();
         }
 
-        LightingProvider lightingProvider = currentWorld.getLightingProvider();
-        ChunkLightingView blockView = lightingProvider.get(LightType.BLOCK);
-        ChunkLightingView skyView = lightingProvider.get(LightType.SKY);
-        BlockPos.Mutable samplePos = new BlockPos.Mutable();
+        LevelLightEngine lightingProvider = currentWorld.getLightEngine();
+        LayerLightEventListener blockView = lightingProvider.getLayerListener(LightLayer.BLOCK);
+        LayerLightEventListener skyView = lightingProvider.getLayerListener(LightLayer.SKY);
+        BlockPos.MutableBlockPos samplePos = new BlockPos.MutableBlockPos();
         boolean copiedAny = false;
 
         for (Long2IntMap.Entry entry : updates.long2IntEntrySet()) {
             long sectionPosLong = entry.getLongKey();
             int lightMask = entry.getIntValue();
-            ChunkSectionPos sectionPos = ChunkSectionPos.from(sectionPosLong);
-            int baseX = sectionPos.getMinX() - blockOriginX;
-            int baseY = sectionPos.getMinY() - blockOriginY;
-            int baseZ = sectionPos.getMinZ() - blockOriginZ;
+            SectionPos sectionPos = SectionPos.of(sectionPosLong);
+            int baseX = sectionPos.minBlockX() - blockOriginX;
+            int baseY = sectionPos.minBlockY() - blockOriginY;
+            int baseZ = sectionPos.minBlockZ() - blockOriginZ;
             if (baseX < 0 || baseY < 0 || baseZ < 0
                     || baseX + BLOCKS_PER_SECTION > sizeX
                     || baseY + BLOCKS_PER_SECTION > sizeY
@@ -434,24 +467,24 @@ public final class ChaosGpuWorldLightVolumeStorage {
     }
 
     private static void mergeColumnUpdatesIntoSections(Long2IntOpenHashMap columnUpdates, Long2IntOpenHashMap sectionUpdates) {
-        int minSectionY = ChunkSectionPos.getSectionCoord(blockOriginY);
+        int minSectionY = SectionPos.blockToSectionCoord(blockOriginY);
         int maxSectionY = minSectionY + (sizeY / BLOCKS_PER_SECTION) - 1;
-        int minSectionX = ChunkSectionPos.getSectionCoord(blockOriginX);
+        int minSectionX = SectionPos.blockToSectionCoord(blockOriginX);
         int maxSectionX = minSectionX + SECTION_DIAMETER_XZ - 1;
-        int minSectionZ = ChunkSectionPos.getSectionCoord(blockOriginZ);
+        int minSectionZ = SectionPos.blockToSectionCoord(blockOriginZ);
         int maxSectionZ = minSectionZ + SECTION_DIAMETER_XZ - 1;
 
         for (Long2IntMap.Entry entry : columnUpdates.long2IntEntrySet()) {
             long chunkPosLong = entry.getLongKey();
-            int sectionX = ChunkPos.getPackedX(chunkPosLong);
-            int sectionZ = ChunkPos.getPackedZ(chunkPosLong);
+            int sectionX = ChunkPos.getX(chunkPosLong);
+            int sectionZ = ChunkPos.getZ(chunkPosLong);
             if (sectionX < minSectionX || sectionX > maxSectionX || sectionZ < minSectionZ || sectionZ > maxSectionZ) {
                 continue;
             }
 
             int lightMask = entry.getIntValue();
             for (int sectionY = minSectionY; sectionY <= maxSectionY; sectionY++) {
-                long sectionPos = ChunkSectionPos.from(sectionX, sectionY, sectionZ).asLong();
+                long sectionPos = SectionPos.of(sectionX, sectionY, sectionZ).asLong();
                 sectionUpdates.put(sectionPos, sectionUpdates.get(sectionPos) | lightMask);
             }
         }

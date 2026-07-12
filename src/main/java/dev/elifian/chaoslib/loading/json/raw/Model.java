@@ -3,7 +3,7 @@ package dev.elifian.chaoslib.loading.json.raw;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import dev.elifian.chaoslib.loading.json.FormatVersion;
-import net.minecraft.util.JsonHelper;
+import net.minecraft.util.GsonHelper;
 
 public record Model(FormatVersion formatVersion, MinecraftGeometry[] minecraftGeometry) {
     public static Model fromJson(JsonObject root) {
@@ -14,7 +14,7 @@ public record Model(FormatVersion formatVersion, MinecraftGeometry[] minecraftGe
         }
 
         return new Model(
-                FormatVersion.fromString(JsonHelper.getString(root, "format_version")),
+                FormatVersion.fromString(GsonHelper.getAsString(root, "format_version")),
                 parsed
         );
     }

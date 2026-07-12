@@ -1,17 +1,17 @@
 package dev.elifian.chaoslib.util;
 
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 
 public final class IdentifierUtil {
     private IdentifierUtil() {
     }
 
-    public static Identifier id(String namespace, String path) {
-        return new Identifier(namespace, path);
+    public static ResourceLocation id(String namespace, String path) {
+        return ResourceLocation.fromNamespaceAndPath(namespace, path);
     }
 
-    public static @Nullable Identifier deriveEmissiveTexture(@Nullable Identifier baseTextureId) {
+    public static @Nullable ResourceLocation deriveEmissiveTexture(@Nullable ResourceLocation baseTextureId) {
         if (baseTextureId == null) {
             return null;
         }
@@ -21,6 +21,6 @@ public final class IdentifierUtil {
         String emissivePath = extensionIndex >= 0
                 ? path.substring(0, extensionIndex) + "_e" + path.substring(extensionIndex)
                 : path + "_e";
-        return new Identifier(baseTextureId.getNamespace(), emissivePath);
+        return ResourceLocation.fromNamespaceAndPath(baseTextureId.getNamespace(), emissivePath);
     }
 }

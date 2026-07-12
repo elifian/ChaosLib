@@ -1,10 +1,10 @@
 package dev.elifian.chaoslib.model.baked;
 
 import dev.elifian.chaoslib.api.model.GeoModel;
-import net.minecraft.client.util.ModelIdentifier;
-import net.minecraft.util.Identifier;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraft.client.resources.model.ModelResourceLocation;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import org.joml.Matrix4f;
 
 import java.util.LinkedHashMap;
@@ -12,14 +12,14 @@ import java.util.Map;
 
 @OnlyIn(Dist.CLIENT)
 public final class StaticGeoModelRegistry {
-    private static final Map<Identifier, Entry> ENTRIES = new LinkedHashMap<>();
+    private static final Map<ResourceLocation, Entry> ENTRIES = new LinkedHashMap<>();
 
     private StaticGeoModelRegistry() {
     }
 
     public static void register(
-            Identifier modelId,
-            Identifier geoModelId,
+            ResourceLocation modelId,
+            ResourceLocation geoModelId,
             Matrix4f rootTransform,
             GeoModel<?> geoModel,
             StaticGeoRenderMode renderMode
@@ -28,8 +28,8 @@ public final class StaticGeoModelRegistry {
     }
 
     public static void register(
-            Identifier modelId,
-            Identifier geoModelId,
+            ResourceLocation modelId,
+            ResourceLocation geoModelId,
             Matrix4f rootTransform,
             GeoModel<?> geoModel,
             StaticGeoRenderModeSelector renderModeSelector
@@ -37,26 +37,27 @@ public final class StaticGeoModelRegistry {
         ENTRIES.put(modelId, new Entry(geoModelId, new Matrix4f(rootTransform), geoModel, renderModeSelector));
     }
 
-    public static Entry lookup(Identifier modelId) {
+    public static Entry lookup(ResourceLocation modelId) {
         StaticGeoModelAutoDiscovery.ensureDiscovered();
-        Entry direct = ENTRIES.get(modelId);
+        return ENTRIES.get(modelId);
+    }
+
+    public static Entry lookup(ModelResourceLocation modelId) {
+        StaticGeoModelAutoDiscovery.ensureDiscovered();
+        Entry direct = ENTRIES.get(modelId.id());
         if (direct != null) {
             return direct;
         }
-        if (modelId instanceof ModelIdentifier modelIdentifier && "inventory".equals(modelIdentifier.getVariant())) {
-            Identifier plainModelId = Identifier.of(modelIdentifier.getNamespace(), modelIdentifier.getPath());
-            Entry plainEntry = ENTRIES.get(plainModelId);
-            if (plainEntry != null) {
-                return plainEntry;
-            }
-
-            return ENTRIES.get(Identifier.of(modelIdentifier.getNamespace(), "block/" + modelIdentifier.getPath()));
+        if (!"inventory".equals(modelId.getVariant())) {
+            return null;
         }
-        return null;
+
+        ResourceLocation id = modelId.id();
+        return ENTRIES.get(ResourceLocation.fromNamespaceAndPath(id.getNamespace(), "block/" + id.getPath()));
     }
 
     public record Entry(
-            Identifier geoModelId,
+            ResourceLocation geoModelId,
             Matrix4f rootTransform,
             GeoModel<?> geoModelDefinition,
             StaticGeoRenderModeSelector renderModeSelector

@@ -3,9 +3,9 @@ package dev.elifian.chaoslib.molang.query.render;
 import dev.elifian.chaoslib.molang.MolangQueryNames;
 import dev.elifian.chaoslib.molang.MolangQueryProvider;
 import dev.elifian.chaoslib.molang.MolangRuntime;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.entity.Entity;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayDeque;
@@ -42,42 +42,42 @@ public final class MolangRenderQueryProvider implements MolangQueryProvider {
         this.access = entity == null ? null : new Access() {
             @Override
             public double getClientMaxRenderDistance() {
-                return MinecraftClient.getInstance().options.getViewDistance().getValue() * 16.0d;
+                return Minecraft.getInstance().options.renderDistance().get() * 16.0d;
             }
 
             @Override
             public double getLastFrameTimeSeconds() {
-                return MinecraftClient.getInstance().getLastFrameDuration() / 20.0d;
+                return Minecraft.getInstance().getTimer().getGameTimeDeltaTicks() / 20.0d;
             }
 
             @Override
             public @Nullable Double getDistanceFromCamera() {
-                return distanceFromCamera(MinecraftClient.getInstance(), entity);
+                return distanceFromCamera(Minecraft.getInstance(), entity);
             }
 
             @Override
             public double getCameraPitch() {
-                return MinecraftClient.getInstance().gameRenderer.getCamera().getPitch();
+                return Minecraft.getInstance().gameRenderer.getMainCamera().getXRot();
             }
 
             @Override
             public double getCameraYaw() {
-                return MinecraftClient.getInstance().gameRenderer.getCamera().getYaw();
+                return Minecraft.getInstance().gameRenderer.getMainCamera().getYRot();
             }
 
             @Override
             public @Nullable MolangRuntime.MolangValue getRotationToCamera() {
-                return rotationToCamera(MinecraftClient.getInstance(), entity);
+                return rotationToCamera(Minecraft.getInstance(), entity);
             }
 
             @Override
             public double getActorCount() {
-                return actorCount(MinecraftClient.getInstance());
+                return actorCount(Minecraft.getInstance());
             }
 
             @Override
             public String getGraphicsMode() {
-                return MinecraftClient.getInstance().options.getGraphicsMode().getValue().toString().toLowerCase();
+                return Minecraft.getInstance().options.graphicsMode().get().toString().toLowerCase();
             }
         };
     }
@@ -147,13 +147,13 @@ public final class MolangRenderQueryProvider implements MolangQueryProvider {
         return number(Math.max(0.0d, Math.min(1.0d, (distance - min) / (max - min))));
     }
 
-    private static double distanceFromCamera(MinecraftClient client, Entity entity) {
-        return client.gameRenderer.getCamera().getPos().distanceTo(entity.getPos());
+    private static double distanceFromCamera(Minecraft client, Entity entity) {
+        return client.gameRenderer.getMainCamera().getPosition().distanceTo(entity.position());
     }
 
-    private static MolangRuntime.MolangValue rotationToCamera(MinecraftClient client, Entity entity) {
-        Vec3d cameraPos = client.gameRenderer.getCamera().getPos();
-        Vec3d delta = cameraPos.subtract(entity.getPos());
+    private static MolangRuntime.MolangValue rotationToCamera(Minecraft client, Entity entity) {
+        Vec3 cameraPos = client.gameRenderer.getMainCamera().getPosition();
+        Vec3 delta = cameraPos.subtract(entity.position());
         double horizontal = Math.sqrt(delta.x * delta.x + delta.z * delta.z);
         double pitch = Math.toDegrees(-Math.atan2(delta.y, horizontal));
         double yaw = Math.toDegrees(Math.atan2(delta.x, delta.z));
@@ -172,9 +172,9 @@ public final class MolangRenderQueryProvider implements MolangQueryProvider {
         return MolangRuntime.MolangValue.number(value);
     }
 
-    private static double actorCount(MinecraftClient client) {
+    private static double actorCount(Minecraft client) {
         int count = 0;
-        for (Entity ignored : client.world.getEntities()) {
+        for (Entity ignored : client.level.entitiesForRendering()) {
             count++;
         }
         return count;

@@ -1,9 +1,9 @@
 package dev.elifian.chaoslib.client.multipart;
 
 import dev.elifian.chaoslib.api.multipart.GeoTrackedBonePose;
-import net.minecraft.entity.Entity;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraft.world.entity.Entity;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 
 import java.util.Map;
 import java.util.Optional;
@@ -23,7 +23,7 @@ public final class GeoMultipartClientPoseStore {
         }
 
         EntityPoseFrame frame = POSES.computeIfAbsent(entity, ignored -> new EntityPoseFrame());
-        frame.update(entity.age, poses);
+        frame.update(entity.tickCount, poses);
     }
 
     public static PoseSnapshot snapshot(Entity entity) {

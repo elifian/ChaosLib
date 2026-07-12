@@ -3,11 +3,11 @@ package dev.elifian.chaoslib.molang.query.player;
 import dev.elifian.chaoslib.molang.MolangQueryNames;
 import dev.elifian.chaoslib.molang.MolangQueryProvider;
 import dev.elifian.chaoslib.molang.MolangRuntime;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.option.Perspective;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.registry.Registries;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.CameraType;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.core.registries.BuiltInRegistries;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -33,21 +33,21 @@ public final class MolangPlayerQueryProvider implements MolangQueryProvider {
         boolean isSelectedItem(List<String> itemIds);
     }
 
-    private final @Nullable PlayerEntity player;
+    private final @Nullable Player player;
     private final @Nullable Access access;
 
-    public MolangPlayerQueryProvider(@Nullable PlayerEntity player) {
+    public MolangPlayerQueryProvider(@Nullable Player player) {
         this.player = player;
         this.access = player == null ? null : new Access() {
             @Override
             public boolean isLocalPlayer() {
-                return MinecraftClient.getInstance().player == player;
+                return Minecraft.getInstance().player == player;
             }
 
             @Override
             public boolean isFirstPerson() {
-                MinecraftClient client = MinecraftClient.getInstance();
-                Perspective perspective = client.options.getPerspective();
+                Minecraft client = Minecraft.getInstance();
+                CameraType perspective = client.options.getCameraType();
                 return client.player == player && perspective.isFirstPerson();
             }
 
@@ -58,7 +58,7 @@ public final class MolangPlayerQueryProvider implements MolangQueryProvider {
 
             @Override
             public boolean hasCape() {
-                return player instanceof AbstractClientPlayerEntity clientPlayer && clientPlayer.canRenderCapeTexture();
+                return player instanceof AbstractClientPlayer clientPlayer && clientPlayer.getSkin().capeTexture() != null;
             }
 
             @Override
@@ -68,28 +68,28 @@ public final class MolangPlayerQueryProvider implements MolangQueryProvider {
 
             @Override
             public boolean isTouchOnlyAffectsHotbar() {
-                return MinecraftClient.getInstance().options.getTouchscreen().getValue();
+                return Minecraft.getInstance().options.touchscreen().get();
             }
 
             @Override
             public @Nullable String getSkinId() {
-                return player instanceof AbstractClientPlayerEntity clientPlayer ? clientPlayer.getSkinTexture().toString() : null;
+                return player instanceof AbstractClientPlayer clientPlayer ? clientPlayer.getSkin().texture().toString() : null;
             }
 
             @Override
             public String getLastInputMode() {
-                return MinecraftClient.getInstance().options.getTouchscreen().getValue() ? "touch" : "keyboard_mouse";
+                return Minecraft.getInstance().options.touchscreen().get() ? "touch" : "keyboard_mouse";
             }
 
             @Override
             public boolean isSelectedItem(List<String> itemIds) {
-                if (player.getMainHandStack().isEmpty()) {
+                if (player.getMainHandItem().isEmpty()) {
                     return false;
                 }
                 if (itemIds.isEmpty()) {
                     return true;
                 }
-                String actual = Registries.ITEM.getId(player.getMainHandStack().getItem()).toString();
+                String actual = BuiltInRegistries.ITEM.getKey(player.getMainHandItem().getItem()).toString();
                 return itemIds.stream().anyMatch(actual::equalsIgnoreCase);
             }
         };

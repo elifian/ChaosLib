@@ -1,6 +1,6 @@
 package dev.elifian.chaoslib.mixin.compat;
 
-import net.minecraftforge.fml.loading.LoadingModList;
+import net.neoforged.fml.loading.LoadingModList;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
@@ -18,12 +18,10 @@ import java.util.Set;
  * {@link #MODULE_MOD_IDS} for a module whose mod id differs or that should accept several ids.</p>
  */
 public final class ChaosLibCompatMixinPlugin implements IMixinConfigPlugin {
-    private static final String COMPAT_MARKER = ".mixin.compat.";
+    private static final String[] GATED_MARKERS = {".mixin.compat.", ".mixin.additional."};
 
     /** Overrides for modules whose accepted mod ids differ from the package segment. */
-    private static final Map<String, List<String>> MODULE_MOD_IDS = Map.of(
-            "embeddium", List.of("embeddium", "rubidium")
-    );
+    private static final Map<String, List<String>> MODULE_MOD_IDS = Map.of();
 
     @Override
     public void onLoad(String mixinPackage) {
@@ -56,13 +54,18 @@ public final class ChaosLibCompatMixinPlugin implements IMixinConfigPlugin {
     }
 
     private static String moduleOf(String mixinClassName) {
-        int start = mixinClassName.indexOf(COMPAT_MARKER);
-        if (start < 0) {
-            return null;
+        for (String marker : GATED_MARKERS) {
+            int start = mixinClassName.indexOf(marker);
+            if (start < 0) {
+                continue;
+            }
+            start += marker.length();
+            int end = mixinClassName.indexOf('.', start);
+            if (end >= 0) {
+                return mixinClassName.substring(start, end);
+            }
         }
-        start += COMPAT_MARKER.length();
-        int end = mixinClassName.indexOf('.', start);
-        return end < 0 ? null : mixinClassName.substring(start, end);
+        return null;
     }
 
     @Override

@@ -1,5 +1,4 @@
-uniform mat4 ModelViewMat;
-uniform mat3 IViewRotMat;
+uniform mat4 ModelWorldRelMat;
 uniform int UseWorldLightVolume;
 uniform vec3 CameraWorldPos;
 uniform ivec3 LightVolumeBlockOrigin;
@@ -103,9 +102,8 @@ int sampleWorldLight(vec3 worldPos, vec3 worldNormal, int fallbackPackedLight) {
 }
 
 int resolveOutputPackedLight(mat4 boneMat, vec4 modelPosition, vec3 modelNormal) {
-    vec4 viewPosition = ModelViewMat * modelPosition;
-    vec3 worldPos = CameraWorldPos + IViewRotMat * viewPosition.xyz;
-    vec3 viewNormal = normalize(mat3(ModelViewMat) * modelNormal);
-    vec3 worldNormal = normalize(IViewRotMat * viewNormal);
+    vec3 cameraRelativePos = (ModelWorldRelMat * modelPosition).xyz;
+    vec3 worldPos = CameraWorldPos + cameraRelativePos;
+    vec3 worldNormal = normalize(mat3(ModelWorldRelMat) * modelNormal);
     return sampleWorldLight(worldPos, worldNormal, resolvePackedLight(BoneIndex));
 }

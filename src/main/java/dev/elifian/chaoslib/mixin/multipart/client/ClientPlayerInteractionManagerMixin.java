@@ -1,18 +1,18 @@
 package dev.elifian.chaoslib.mixin.multipart.client;
 
 import dev.elifian.chaoslib.client.multipart.GeoMultipartRaycastHelper;
-import dev.elifian.chaoslib.init.ModNetworkRegistries;
+import net.neoforged.neoforge.network.PacketDistributor;
 import dev.elifian.chaoslib.api.multipart.GeoMultipartEntity;
 import dev.elifian.chaoslib.multipart.interaction.GeoMultipartHitResult;
 import dev.elifian.chaoslib.network.c2s.GeoMultipartMeleeHitHintC2SPacket;
 import dev.elifian.chaoslib.network.c2s.GeoMultipartUseHintC2SPacket;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerInteractionManager;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.ActionResult;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.MultiPlayerGameMode;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.InteractionResult;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -25,46 +25,46 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import java.util.Optional;
 
 @SuppressWarnings("AddedMixinMembersNamePattern")
-@Mixin(ClientPlayerInteractionManager.class)
+@Mixin(MultiPlayerGameMode.class)
 abstract class ClientPlayerInteractionManagerMixin {
     @Shadow
     @Final
-    private MinecraftClient client;
+    private Minecraft minecraft;
 
-    @Inject(method = "attackEntity", at = @At("HEAD"))
-    private void sendVirtualMultipartAttackHint(PlayerEntity player, Entity target, CallbackInfo ci) {
+    @Inject(method = "attack", at = @At("HEAD"))
+    private void sendVirtualMultipartAttackHint(Player player, Entity target, CallbackInfo ci) {
         this.findMultipartHit()
                 .ifPresent(hit -> {
                     Entity owner = hit.part().getOwner();
                     if (!(owner instanceof GeoMultipartEntity)) {
                         return;
                     }
-                    ModNetworkRegistries.CHANNEL.sendToServer(
+                    PacketDistributor.sendToServer(
                             new GeoMultipartMeleeHitHintC2SPacket(owner.getId(), hit.part().getTrackedBoneName())
                     );
-                    if (this.client.interactionManager != null && this.client.interactionManager.hasLimitedAttackSpeed()) {
-                        ((MinecraftClientAccessor) this.client).setAttackCooldown(10);
+                    if (this.minecraft.gameMode != null && this.minecraft.gameMode.hasMissTime()) {
+                        ((MinecraftClientAccessor) this.minecraft).setAttackCooldown(10);
                     }
                 });
     }
 
-    @Inject(method = "interactEntity", at = @At("HEAD"))
-    private void sendVirtualMultipartUseHint(PlayerEntity player, Entity entity, Hand hand, CallbackInfoReturnable<ActionResult> cir) {
+    @Inject(method = "interact", at = @At("HEAD"))
+    private void sendVirtualMultipartUseHint(Player player, Entity entity, InteractionHand hand, CallbackInfoReturnable<InteractionResult> cir) {
         this.sendMultipartUseHint();
     }
 
-    @Inject(method = "interactEntityAtLocation", at = @At("HEAD"))
-    private void sendVirtualMultipartUseAtLocationHint(PlayerEntity player, Entity entity, EntityHitResult hitResult, Hand hand, CallbackInfoReturnable<ActionResult> cir) {
+    @Inject(method = "interactAt", at = @At("HEAD"))
+    private void sendVirtualMultipartUseAtLocationHint(Player player, Entity entity, EntityHitResult hitResult, InteractionHand hand, CallbackInfoReturnable<InteractionResult> cir) {
         this.sendMultipartUseHint();
     }
 
     @Unique
     private Optional<GeoMultipartHitResult> findMultipartHit() {
-        if (this.client.getCameraEntity() == null) {
+        if (this.minecraft.getCameraEntity() == null) {
             return Optional.empty();
         }
 
-        return GeoMultipartRaycastHelper.findMultipartPartHit(this.client, this.client.getCameraEntity(), this.client.getTickDelta());
+        return GeoMultipartRaycastHelper.findMultipartPartHit(this.minecraft, this.minecraft.getCameraEntity(), this.minecraft.getTimer().getGameTimeDeltaPartialTick(false));
     }
 
     @Unique
@@ -74,7 +74,7 @@ abstract class ClientPlayerInteractionManagerMixin {
             if (!(owner instanceof GeoMultipartEntity)) {
                 return;
             }
-            ModNetworkRegistries.CHANNEL.sendToServer(
+            PacketDistributor.sendToServer(
                     new GeoMultipartUseHintC2SPacket(owner.getId(), hit.part().getTrackedBoneName())
             );
         });

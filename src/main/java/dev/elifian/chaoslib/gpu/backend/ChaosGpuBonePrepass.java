@@ -5,8 +5,8 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import dev.elifian.chaoslib.gpu.debug.ChaosGlDebug;
 import dev.elifian.chaoslib.gpu.mesh.ChaosGpuGeoMesh;
 import dev.elifian.chaoslib.gpu.shader.ChaosGpuShaderSources;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import org.lwjgl.opengl.*;
 import org.lwjgl.system.MemoryUtil;
 

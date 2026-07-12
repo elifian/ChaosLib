@@ -1,11 +1,11 @@
 package dev.elifian.chaoslib.gpu.shader;
 
 import dev.elifian.chaoslib.ChaosLib;
-import net.minecraft.client.gl.ShaderProgram;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraftforge.client.event.RegisterShadersEvent;
+import net.minecraft.client.renderer.ShaderInstance;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
+import net.neoforged.neoforge.client.event.RegisterShadersEvent;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,7 +17,7 @@ import org.slf4j.LoggerFactory;
 @OnlyIn(Dist.CLIENT)
 public final class ChaosGuiShaderManager {
     private static final Logger LOGGER = LoggerFactory.getLogger("ChaosLib/GuiShaders");
-    private static ShaderProgram guiBlurShader;
+    private static ShaderInstance guiBlurShader;
 
     private ChaosGuiShaderManager() {
     }
@@ -25,7 +25,7 @@ public final class ChaosGuiShaderManager {
     public static void registerShaders(RegisterShadersEvent event) {
         try {
             event.registerShader(
-                    new ShaderProgram(event.getResourceProvider(), ChaosLib.id("gui_blur"), VertexFormats.POSITION_TEXTURE),
+                    new ShaderInstance(event.getResourceProvider(), ChaosLib.id("gui_blur"), DefaultVertexFormat.POSITION_TEX),
                     shader -> guiBlurShader = shader
             );
         } catch (Exception exception) {
@@ -34,7 +34,7 @@ public final class ChaosGuiShaderManager {
         }
     }
 
-    public static @Nullable ShaderProgram getGuiBlurShader() {
+    public static @Nullable ShaderInstance getGuiBlurShader() {
         return guiBlurShader;
     }
 }

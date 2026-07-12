@@ -5,21 +5,20 @@ import dev.elifian.chaoslib.cache.object.*;
 import dev.elifian.chaoslib.loading.GeoModelLoader;
 import dev.elifian.chaoslib.mixin.render.client.JsonUnbakedModelAccessor;
 import dev.elifian.chaoslib.model.baked.*;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.model.BakedModel;
-import net.minecraft.client.render.model.Baker;
-import net.minecraft.client.render.model.ModelBakeSettings;
-import net.minecraft.client.render.model.UnbakedModel;
-import net.minecraft.client.render.model.json.*;
-import net.minecraft.client.texture.Sprite;
-import net.minecraft.client.util.SpriteIdentifier;
-import net.minecraft.screen.PlayerScreenHandler;
-import net.minecraft.util.Identifier;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraftforge.client.model.geometry.IGeometryBakingContext;
-import net.minecraftforge.client.model.geometry.IUnbakedGeometry;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.client.resources.model.ModelBaker;
+import net.minecraft.client.resources.model.ModelState;
+import net.minecraft.client.resources.model.UnbakedModel;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.resources.model.Material;
+import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
+import net.neoforged.neoforge.client.model.geometry.IGeometryBakingContext;
+import net.neoforged.neoforge.client.model.geometry.IUnbakedGeometry;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
@@ -32,6 +31,11 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
+import net.minecraft.client.renderer.block.model.BlockModel;
+import net.minecraft.client.renderer.block.model.ItemOverrides;
+import net.minecraft.client.renderer.block.model.ItemTransforms;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.client.renderer.block.model.ItemTransform;
 
 @OnlyIn(Dist.CLIENT)
 public final class StaticGeoGeometry implements IUnbakedGeometry<StaticGeoGeometry> {
@@ -46,40 +50,40 @@ public final class StaticGeoGeometry implements IUnbakedGeometry<StaticGeoGeomet
     @Override
     public BakedModel bake(
             IGeometryBakingContext context,
-            Baker baker,
-            Function<SpriteIdentifier, Sprite> spriteGetter,
-            ModelBakeSettings modelState,
-            ModelOverrideList overrides,
-            Identifier modelLocation
+            ModelBaker baker,
+            Function<Material, TextureAtlasSprite> spriteGetter,
+            ModelState modelState,
+            ItemOverrides overrides
     ) {
-        Identifier requestedModelId = resolveRequestedModelId(context, modelLocation);
+        ResourceLocation modelLocation = ResourceLocation.parse(context.getModelName());
+        ResourceLocation requestedModelId = resolveRequestedModelId(context, modelLocation);
         boolean blockModel = isBlockModel(modelLocation);
         boolean itemModel = !blockModel && requestedModelId.getPath().startsWith("item/");
         if (itemModel && !hasRequiredItemParentModel(baker, requestedModelId)) {
-            return MinecraftClient.getInstance().getBakedModelManager().getMissingModel();
+            return Minecraft.getInstance().getModelManager().getMissingModel();
         }
 
-        Identifier registryModelId = resolveRegistryModelId(baker, requestedModelId, modelLocation);
+        ResourceLocation registryModelId = resolveRegistryModelId(baker, requestedModelId, modelLocation);
         StaticGeoModelRegistry.Entry entry = StaticGeoModelRegistry.lookup(registryModelId);
         if (entry == null) {
             throw new IllegalStateException("No ChaosLib static geo entry registered for model " + requestedModelId);
         }
 
         BakedGeoModel geoModel = GeoModelLoader.load(entry.geoModelId());
-        Identifier fallbackStaticTextureId = resolveLegacyStaticTexture(entry);
-        Sprite sprite = spriteGetter.apply(context.getMaterial(STATIC_TEXTURE_MATERIAL));
+        ResourceLocation fallbackStaticTextureId = resolveLegacyStaticTexture(entry);
+        TextureAtlasSprite sprite = spriteGetter.apply(context.getMaterial(STATIC_TEXTURE_MATERIAL));
         if (sprite == null && fallbackStaticTextureId != null) {
-            sprite = spriteGetter.apply(new SpriteIdentifier(
-                    PlayerScreenHandler.BLOCK_ATLAS_TEXTURE,
+            sprite = spriteGetter.apply(new Material(
+                    InventoryMenu.BLOCK_ATLAS,
                     toBlockAtlasId(fallbackStaticTextureId)
             ));
         }
-        Sprite particleSprite = context.hasMaterial(PARTICLE_TEXTURE_MATERIAL)
+        TextureAtlasSprite particleSprite = context.hasMaterial(PARTICLE_TEXTURE_MATERIAL)
                 ? spriteGetter.apply(context.getMaterial(PARTICLE_TEXTURE_MATERIAL))
                 : sprite;
         if (particleSprite == null && fallbackStaticTextureId != null) {
-            particleSprite = spriteGetter.apply(new SpriteIdentifier(
-                    PlayerScreenHandler.BLOCK_ATLAS_TEXTURE,
+            particleSprite = spriteGetter.apply(new Material(
+                    InventoryMenu.BLOCK_ATLAS,
                     toBlockAtlasId(fallbackStaticTextureId)
             ));
         }
@@ -93,15 +97,15 @@ public final class StaticGeoGeometry implements IUnbakedGeometry<StaticGeoGeomet
         Matrix4f bakedRootTransform = itemModel ? new Matrix4f() : rootTransform;
         Matrix4f postTransform = itemModel ? centeredItemTransform : null;
 
-        final Sprite bakedSprite = sprite;
-        final Identifier staticTextureId = fallbackStaticTextureId;
-        final Identifier emissiveTextureId = entry.geoModelDefinition().useEmissiveLayer()
+        final TextureAtlasSprite bakedSprite = sprite;
+        final ResourceLocation staticTextureId = fallbackStaticTextureId;
+        final ResourceLocation emissiveTextureId = entry.geoModelDefinition().useEmissiveLayer()
                 ? entry.geoModelDefinition().getStaticEmissiveTextureResource()
                 : null;
         final boolean hasEmissive = emissiveTextureId != null && entry.geoModelDefinition().hasClientResource(emissiveTextureId);
         final int staticEmissivePassCount = Math.max(0, entry.geoModelDefinition().getStaticEmissivePassCount());
         final boolean customPassModel = entry.geoModelDefinition().usesCustomRenderPasses();
-        final ModelTransformation transforms = resolveTransforms(context, baker, requestedModelId);
+        final ItemTransforms transforms = resolveTransforms(context, baker, requestedModelId);
 
         Map<String, Map<StaticGeoRenderMode, StaticGeoBakedModel.LayeredQuadBuckets>> quadsByVariant = new LinkedHashMap<>();
         quadsByVariant.put("default", bakeVariant(
@@ -155,14 +159,14 @@ public final class StaticGeoGeometry implements IUnbakedGeometry<StaticGeoGeomet
             StaticGeoModelRegistry.Entry entry,
             BakedGeoModel geoModel,
             Matrix4f bakedRootTransform,
-            Sprite bakedSprite,
-            Identifier staticTextureId,
+            TextureAtlasSprite bakedSprite,
+            ResourceLocation staticTextureId,
             boolean hasEmissive,
-            @Nullable Identifier emissiveTextureId,
+            @Nullable ResourceLocation emissiveTextureId,
             int staticEmissivePassCount,
             boolean itemModel,
             boolean customPassModel,
-            Function<SpriteIdentifier, Sprite> spriteGetter
+            Function<Material, TextureAtlasSprite> spriteGetter
     ) {
         if (customPassModel) {
             return bakeRenderPassVariant(variantKey, entry, geoModel, bakedRootTransform, itemModel, spriteGetter);
@@ -207,7 +211,7 @@ public final class StaticGeoGeometry implements IUnbakedGeometry<StaticGeoGeomet
                         return combined;
                     }
 
-                    Sprite emissiveSprite = spriteGetter.apply(new SpriteIdentifier(PlayerScreenHandler.BLOCK_ATLAS_TEXTURE, toBlockAtlasId(emissiveTextureId)));
+                    TextureAtlasSprite emissiveSprite = spriteGetter.apply(new Material(InventoryMenu.BLOCK_ATLAS, toBlockAtlasId(emissiveTextureId)));
                     if (emissiveSprite == null) {
                         return combined;
                     }
@@ -243,7 +247,7 @@ public final class StaticGeoGeometry implements IUnbakedGeometry<StaticGeoGeomet
             BakedGeoModel geoModel,
             Matrix4f bakedRootTransform,
             boolean itemModel,
-            Function<SpriteIdentifier, Sprite> spriteGetter
+            Function<Material, TextureAtlasSprite> spriteGetter
     ) {
         Map<String, StaticGeoBonePose> boneRestPoses = entry.geoModelDefinition().getBoneRestPoses(variantKey);
         EnumMap<StaticGeoRenderMode, StaticGeoBakedModel.LayeredQuadBuckets> combined = new EnumMap<>(StaticGeoRenderMode.class);
@@ -256,12 +260,12 @@ public final class StaticGeoGeometry implements IUnbakedGeometry<StaticGeoGeomet
                 continue;
             }
 
-            Identifier textureId = pass.getStaticTexture();
+            ResourceLocation textureId = pass.getStaticTexture();
             if (textureId == null || !entry.geoModelDefinition().hasClientResource(textureId)) {
                 continue;
             }
 
-            Sprite sprite = spriteGetter.apply(new SpriteIdentifier(PlayerScreenHandler.BLOCK_ATLAS_TEXTURE, toBlockAtlasId(textureId)));
+            TextureAtlasSprite sprite = spriteGetter.apply(new Material(InventoryMenu.BLOCK_ATLAS, toBlockAtlasId(textureId)));
             if (sprite == null) {
                 continue;
             }
@@ -275,7 +279,7 @@ public final class StaticGeoGeometry implements IUnbakedGeometry<StaticGeoGeomet
                 continue;
             }
 
-            RenderLayer forcedLayer = pass.getStaticRenderLayer(textureId);
+            RenderType forcedLayer = pass.getStaticRenderLayer(textureId);
             int bakePassCount = pass.isStaticEmissive() ? pass.getStaticBakePassCount() : 1;
             for (int passIndex = 0; passIndex < bakePassCount; passIndex++) {
                 Map<StaticGeoRenderMode, StaticGeoBakedModel.LayeredQuadBuckets> baked = StaticGeoBakedModel.bakeQuadsByMode(
@@ -302,70 +306,70 @@ public final class StaticGeoGeometry implements IUnbakedGeometry<StaticGeoGeomet
         return Map.copyOf(combined);
     }
 
-    private static ModelTransformation resolveTransforms(IGeometryBakingContext context, Baker baker, Identifier modelLocation) {
-        ModelTransformation contextTransforms = context.getTransforms();
-        if (contextTransforms != ModelTransformation.NONE) {
+    private static ItemTransforms resolveTransforms(IGeometryBakingContext context, ModelBaker baker, ResourceLocation modelLocation) {
+        ItemTransforms contextTransforms = context.getTransforms();
+        if (contextTransforms != ItemTransforms.NO_TRANSFORMS) {
             return contextTransforms;
         }
 
         return resolveTransformsRecursive(baker, modelLocation, new HashSet<>());
     }
 
-    private static ModelTransformation resolveTransformsRecursive(Baker baker, Identifier modelLocation, Set<Identifier> visited) {
+    private static ItemTransforms resolveTransformsRecursive(ModelBaker baker, ResourceLocation modelLocation, Set<ResourceLocation> visited) {
         if (!visited.add(modelLocation)) {
-            return ModelTransformation.NONE;
+            return ItemTransforms.NO_TRANSFORMS;
         }
 
-        UnbakedModel unbakedModel = baker.getOrLoadModel(modelLocation);
-        if (!(unbakedModel instanceof JsonUnbakedModel jsonModel)) {
-            return ModelTransformation.NONE;
+        UnbakedModel unbakedModel = baker.getModel(modelLocation);
+        if (!(unbakedModel instanceof BlockModel jsonModel)) {
+            return ItemTransforms.NO_TRANSFORMS;
         }
 
-        ModelTransformation ownTransforms = jsonModel.getTransformations();
-        Identifier parentId = getParentModelId(jsonModel);
+        ItemTransforms ownTransforms = jsonModel.getTransforms();
+        ResourceLocation parentId = getParentModelId(jsonModel);
         if (parentId == null) {
             return ownTransforms;
         }
 
-        ModelTransformation parentTransforms = resolveTransformsRecursive(baker, parentId, visited);
+        ItemTransforms parentTransforms = resolveTransformsRecursive(baker, parentId, visited);
         return mergeTransforms(ownTransforms, parentTransforms);
     }
 
-    private static ModelTransformation mergeTransforms(ModelTransformation primary, ModelTransformation fallback) {
-        return new ModelTransformation(
-                selectTransform(primary, fallback, ModelTransformationMode.THIRD_PERSON_LEFT_HAND),
-                selectTransform(primary, fallback, ModelTransformationMode.THIRD_PERSON_RIGHT_HAND),
-                selectTransform(primary, fallback, ModelTransformationMode.FIRST_PERSON_LEFT_HAND),
-                selectTransform(primary, fallback, ModelTransformationMode.FIRST_PERSON_RIGHT_HAND),
-                selectTransform(primary, fallback, ModelTransformationMode.HEAD),
-                selectTransform(primary, fallback, ModelTransformationMode.GUI),
-                selectTransform(primary, fallback, ModelTransformationMode.GROUND),
-                selectTransform(primary, fallback, ModelTransformationMode.FIXED)
+    private static ItemTransforms mergeTransforms(ItemTransforms primary, ItemTransforms fallback) {
+        return new ItemTransforms(
+                selectTransform(primary, fallback, ItemDisplayContext.THIRD_PERSON_LEFT_HAND),
+                selectTransform(primary, fallback, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND),
+                selectTransform(primary, fallback, ItemDisplayContext.FIRST_PERSON_LEFT_HAND),
+                selectTransform(primary, fallback, ItemDisplayContext.FIRST_PERSON_RIGHT_HAND),
+                selectTransform(primary, fallback, ItemDisplayContext.HEAD),
+                selectTransform(primary, fallback, ItemDisplayContext.GUI),
+                selectTransform(primary, fallback, ItemDisplayContext.GROUND),
+                selectTransform(primary, fallback, ItemDisplayContext.FIXED)
         );
     }
 
-    private static Transformation selectTransform(ModelTransformation primary, ModelTransformation fallback, ModelTransformationMode mode) {
-        if (primary != null && primary.isTransformationDefined(mode)) {
-            return primary.getTransformation(mode);
+    private static ItemTransform selectTransform(ItemTransforms primary, ItemTransforms fallback, ItemDisplayContext mode) {
+        if (primary != null && primary.hasTransform(mode)) {
+            return primary.getTransform(mode);
         }
 
-        if (fallback != null && fallback.isTransformationDefined(mode)) {
-            return fallback.getTransformation(mode);
+        if (fallback != null && fallback.hasTransform(mode)) {
+            return fallback.getTransform(mode);
         }
 
-        return Transformation.IDENTITY;
+        return ItemTransform.NO_TRANSFORM;
     }
 
-    private static boolean hasRequiredItemParentModel(Baker baker, Identifier modelLocation) {
-        UnbakedModel unbakedModel = baker.getOrLoadModel(modelLocation);
-        if (!(unbakedModel instanceof JsonUnbakedModel jsonModel)) {
+    private static boolean hasRequiredItemParentModel(ModelBaker baker, ResourceLocation modelLocation) {
+        UnbakedModel unbakedModel = baker.getModel(modelLocation);
+        if (!(unbakedModel instanceof BlockModel jsonModel)) {
             return false;
         }
 
         return getParentModelId(jsonModel) != null;
     }
 
-    private static Identifier resolveRequestedModelId(IGeometryBakingContext context, Identifier fallback) {
+    private static ResourceLocation resolveRequestedModelId(IGeometryBakingContext context, ResourceLocation fallback) {
         String modelName = context.getModelName();
         if (modelName == null || modelName.isBlank()) {
             return fallback;
@@ -373,30 +377,30 @@ public final class StaticGeoGeometry implements IUnbakedGeometry<StaticGeoGeomet
 
         int variantSeparator = modelName.indexOf('#');
         String plainModelName = variantSeparator >= 0 ? modelName.substring(0, variantSeparator) : modelName;
-        Identifier parsed = Identifier.tryParse(plainModelName);
+        ResourceLocation parsed = ResourceLocation.tryParse(plainModelName);
         return parsed != null ? parsed : fallback;
     }
 
-    private static Identifier resolveRegistryModelId(Baker baker, Identifier requestedModelId, Identifier fallback) {
-        Identifier directItemId = resolveDirectItemRegistryId(requestedModelId);
+    private static ResourceLocation resolveRegistryModelId(ModelBaker baker, ResourceLocation requestedModelId, ResourceLocation fallback) {
+        ResourceLocation directItemId = resolveDirectItemRegistryId(requestedModelId);
         if (directItemId != null && StaticGeoModelRegistry.lookup(directItemId) != null) {
             return directItemId;
         }
 
-        Identifier currentModelId = requestedModelId;
-        Set<Identifier> visited = new HashSet<>();
+        ResourceLocation currentModelId = requestedModelId;
+        Set<ResourceLocation> visited = new HashSet<>();
 
         while (currentModelId != null && visited.add(currentModelId)) {
             if (StaticGeoModelRegistry.lookup(currentModelId) != null) {
                 return currentModelId;
             }
 
-            UnbakedModel unbakedModel = baker.getOrLoadModel(currentModelId);
-            if (!(unbakedModel instanceof JsonUnbakedModel jsonModel)) {
+            UnbakedModel unbakedModel = baker.getModel(currentModelId);
+            if (!(unbakedModel instanceof BlockModel jsonModel)) {
                 break;
             }
 
-            Identifier parentId = getParentModelId(jsonModel);
+            ResourceLocation parentId = getParentModelId(jsonModel);
             if (parentId == null) {
                 break;
             }
@@ -407,23 +411,23 @@ public final class StaticGeoGeometry implements IUnbakedGeometry<StaticGeoGeomet
         return fallback;
     }
 
-    private static Identifier resolveDirectItemRegistryId(Identifier modelId) {
+    private static ResourceLocation resolveDirectItemRegistryId(ResourceLocation modelId) {
         String path = modelId.getPath();
         if (!path.startsWith("item/")) {
             return null;
         }
 
-        return Identifier.of(modelId.getNamespace(), path.substring("item/".length()));
+        return ResourceLocation.fromNamespaceAndPath(modelId.getNamespace(), path.substring("item/".length()));
     }
 
-    private static Identifier getParentModelId(JsonUnbakedModel jsonModel) {
+    private static ResourceLocation getParentModelId(BlockModel jsonModel) {
         return ((JsonUnbakedModelAccessor) jsonModel).getParentId();
     }
 
     private static Matrix4f resolveRootTransform(
             StaticGeoModelRegistry.Entry entry,
             IGeometryBakingContext context,
-            ModelBakeSettings modelState,
+            ModelState modelState,
             boolean blockModel
     ) {
         if (blockModel) {
@@ -530,7 +534,7 @@ public final class StaticGeoGeometry implements IUnbakedGeometry<StaticGeoGeomet
         }
     }
 
-    private static Identifier toBlockAtlasId(Identifier textureId) {
+    private static ResourceLocation toBlockAtlasId(ResourceLocation textureId) {
         String path = textureId.getPath();
         if (path.startsWith("textures/")) {
             path = path.substring("textures/".length());
@@ -538,14 +542,14 @@ public final class StaticGeoGeometry implements IUnbakedGeometry<StaticGeoGeomet
         if (path.endsWith(".png")) {
             path = path.substring(0, path.length() - 4);
         }
-        return Identifier.of(textureId.getNamespace(), path);
+        return ResourceLocation.fromNamespaceAndPath(textureId.getNamespace(), path);
     }
 
-    private static boolean isBlockModel(Identifier modelLocation) {
+    private static boolean isBlockModel(ResourceLocation modelLocation) {
         return modelLocation.getPath().startsWith("block/");
     }
 
-    private static @Nullable Identifier resolveLegacyStaticTexture(StaticGeoModelRegistry.Entry entry) {
+    private static @Nullable ResourceLocation resolveLegacyStaticTexture(StaticGeoModelRegistry.Entry entry) {
         try {
             return entry.geoModelDefinition().getStaticTextureResource();
         } catch (RuntimeException ignored) {
@@ -554,10 +558,10 @@ public final class StaticGeoGeometry implements IUnbakedGeometry<StaticGeoGeomet
     }
 
     private record BakeCacheKey(
-            Identifier geoModelId,
+            ResourceLocation geoModelId,
             Matrix4f rootTransform,
-            Identifier textureId,
-            Identifier emissiveTextureId,
+            ResourceLocation textureId,
+            ResourceLocation emissiveTextureId,
             StaticGeoQuadCullingMode quadCullingMode,
             Map<String, StaticGeoBonePose> boneRestPoses,
             Map<StaticGeoRenderMode, Set<String>> includedBonesByMode,

@@ -1,0 +1,15 @@
+{
+  "required": false,
+  "package": "dev.elifian.chaoslib.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "minVersion": "0.8",
+  "plugin": "dev.elifian.chaoslib.mixin.compat.ChaosLibCompatMixinPlugin",
+  "client": [
+    "compat.sodium.ConsoleActiveMessageAccessor",
+    "compat.sodium.ConsoleRendererAccessor",
+    "compat.sodium.SodiumWorldRendererMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

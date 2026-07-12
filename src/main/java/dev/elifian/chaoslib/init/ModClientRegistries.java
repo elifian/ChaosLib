@@ -1,9 +1,9 @@
 package dev.elifian.chaoslib.init;
 
-import dev.elifian.chaoslib.compat.embeddium.ChaosEmbeddiumCompatBootstrap;
+import dev.elifian.chaoslib.compat.sodium.ChaosSodiumCompatBootstrap;
 import dev.elifian.chaoslib.config.ChaosLibClientConfig;
 import dev.elifian.chaoslib.model.baked.StaticGeoModelAutoDiscovery;
-import net.minecraftforge.eventbus.api.IEventBus;
+import net.neoforged.bus.api.IEventBus;
 
 /**
  * Thin client bootstrap: loads client config and discovers static models, then delegates the actual
@@ -21,6 +21,6 @@ public final class ModClientRegistries {
         ChaosClientResourceRegistrar.register(modEventBus);
         ChaosClientRenderRegistrar.register(modEventBus);
 
-        ChaosEmbeddiumCompatBootstrap.registerIfAvailable(modEventBus);
+        ChaosSodiumCompatBootstrap.registerIfAvailable(modEventBus);
     }
 }

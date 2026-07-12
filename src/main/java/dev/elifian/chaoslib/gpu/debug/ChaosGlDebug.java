@@ -1,8 +1,8 @@
 package dev.elifian.chaoslib.gpu.debug;
 
 import dev.elifian.chaoslib.ChaosLib;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
@@ -264,7 +264,7 @@ public final class ChaosGlDebug {
     }
 
     private static Class<?> loadGlDebugClass() {
-        for (String className : new String[]{"net.minecraft.client.gl.GlDebug", "com.mojang.blaze3d.platform.GlDebug"}) {
+        for (String className : new String[]{"com.mojang.blaze3d.platform.GlDebug", "com.mojang.blaze3d.platform.GlDebug"}) {
             try {
                 return Class.forName(className);
             } catch (ClassNotFoundException ignored) {

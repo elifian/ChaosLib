@@ -1,51 +1,38 @@
 package dev.elifian.chaoslib.init;
 
-import dev.elifian.chaoslib.ChaosLib;
 import dev.elifian.chaoslib.network.c2s.GeoMultipartBoneSyncC2SPacket;
 import dev.elifian.chaoslib.network.c2s.GeoMultipartMeleeHitHintC2SPacket;
 import dev.elifian.chaoslib.network.c2s.GeoMultipartUseHintC2SPacket;
-import net.minecraftforge.network.NetworkRegistry;
-import net.minecraftforge.network.simple.SimpleChannel;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 public final class ModNetworkRegistries {
     private static final String PROTOCOL_VERSION = "1";
-    public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
-            ChaosLib.id("main"),
-            () -> PROTOCOL_VERSION,
-            PROTOCOL_VERSION::equals,
-            PROTOCOL_VERSION::equals
-    );
-    private static boolean registered;
 
     private ModNetworkRegistries() {
     }
 
-    public static void register() {
-        if (registered) {
-            return;
-        }
-        registered = true;
+    public static void register(IEventBus modEventBus) {
+        modEventBus.addListener(ModNetworkRegistries::onRegisterPayloadHandlers);
+    }
 
-        int id = 0;
-        CHANNEL.registerMessage(
-                id++,
-                GeoMultipartBoneSyncC2SPacket.class,
-                GeoMultipartBoneSyncC2SPacket::encode,
-                GeoMultipartBoneSyncC2SPacket::decode,
+    private static void onRegisterPayloadHandlers(RegisterPayloadHandlersEvent event) {
+        PayloadRegistrar registrar = event.registrar(PROTOCOL_VERSION);
+
+        registrar.playToServer(
+                GeoMultipartBoneSyncC2SPacket.TYPE,
+                GeoMultipartBoneSyncC2SPacket.STREAM_CODEC,
                 GeoMultipartBoneSyncC2SPacket::handle
         );
-        CHANNEL.registerMessage(
-                id++,
-                GeoMultipartMeleeHitHintC2SPacket.class,
-                GeoMultipartMeleeHitHintC2SPacket::encode,
-                GeoMultipartMeleeHitHintC2SPacket::decode,
+        registrar.playToServer(
+                GeoMultipartMeleeHitHintC2SPacket.TYPE,
+                GeoMultipartMeleeHitHintC2SPacket.STREAM_CODEC,
                 GeoMultipartMeleeHitHintC2SPacket::handle
         );
-        CHANNEL.registerMessage(
-                id++,
-                GeoMultipartUseHintC2SPacket.class,
-                GeoMultipartUseHintC2SPacket::encode,
-                GeoMultipartUseHintC2SPacket::decode,
+        registrar.playToServer(
+                GeoMultipartUseHintC2SPacket.TYPE,
+                GeoMultipartUseHintC2SPacket.STREAM_CODEC,
                 GeoMultipartUseHintC2SPacket::handle
         );
     }

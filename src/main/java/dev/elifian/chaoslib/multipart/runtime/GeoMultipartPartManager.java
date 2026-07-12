@@ -10,9 +10,9 @@ import dev.elifian.chaoslib.api.multipart.GeoMultipartOffset;
 import dev.elifian.chaoslib.api.multipart.GeoMultipartPartRegistrar;
 import dev.elifian.chaoslib.api.multipart.GeoMultipartPositionWriter;
 import dev.elifian.chaoslib.api.multipart.GeoTrackedBonePose;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -28,7 +28,7 @@ public final class GeoMultipartPartManager<T extends LivingEntity & GeoMultipart
     private List<GeoEntityPart<T>> cachedParts = List.of();
     private Set<String> cachedTrackedBoneNames = Set.of();
     private List<PartSnapshot> cachedPartSnapshots = List.of();
-    private Box cachedMultipartEnclosingBox;
+    private AABB cachedMultipartEnclosingBox;
     private boolean multipartEnclosingBoxDirty = true;
     private boolean partSnapshotsDirty = true;
     private double lastOwnerX;
@@ -159,7 +159,7 @@ public final class GeoMultipartPartManager<T extends LivingEntity & GeoMultipart
         return this.partsByBone.values();
     }
 
-    public Optional<Box> getMultipartEnclosingBox() {
+    public Optional<AABB> getMultipartEnclosingBox() {
         if (this.multipartEnclosingBoxDirty || this.partSnapshotsDirty) {
             this.rebuildPartSnapshots();
         }
@@ -189,12 +189,12 @@ public final class GeoMultipartPartManager<T extends LivingEntity & GeoMultipart
         }
     }
 
-    public void applyTrackedBonePositions(Map<String, Vec3d> positions) {
+    public void applyTrackedBonePositions(Map<String, Vec3> positions) {
         if (positions.isEmpty()) {
             return;
         }
 
-        for (Map.Entry<String, Vec3d> entry : positions.entrySet()) {
+        for (Map.Entry<String, Vec3> entry : positions.entrySet()) {
             this.setPartPosition(entry.getKey(), entry.getValue());
         }
     }
@@ -218,7 +218,7 @@ public final class GeoMultipartPartManager<T extends LivingEntity & GeoMultipart
         }
     }
 
-    public void setPartPosition(String trackedBoneName, Vec3d position) {
+    public void setPartPosition(String trackedBoneName, Vec3 position) {
         if (position == null) {
             return;
         }
@@ -309,13 +309,13 @@ public final class GeoMultipartPartManager<T extends LivingEntity & GeoMultipart
         this.serverActivatedThisTick = false;
     }
 
-    public Vec3d resolveYawOffset(double x, double y, double z) {
-        double radians = Math.toRadians(-this.owner.bodyYaw);
+    public Vec3 resolveYawOffset(double x, double y, double z) {
+        double radians = Math.toRadians(-this.owner.yBodyRot);
         double cos = Math.cos(radians);
         double sin = Math.sin(radians);
         double rotatedX = x * cos - z * sin;
         double rotatedZ = x * sin + z * cos;
-        return new Vec3d(this.owner.getX() + rotatedX, this.owner.getY() + y, this.owner.getZ() + rotatedZ);
+        return new Vec3(this.owner.getX() + rotatedX, this.owner.getY() + y, this.owner.getZ() + rotatedZ);
     }
 
     private GeoMultipartBoneBounds resolveBoneBounds(String trackedBoneName) {
@@ -336,12 +336,12 @@ public final class GeoMultipartPartManager<T extends LivingEntity & GeoMultipart
         }
 
         ArrayList<PartSnapshot> snapshots = new ArrayList<>(this.partsByBone.size());
-        Box union = null;
+        AABB union = null;
         for (GeoEntityPart<T> part : this.partsByBone.values()) {
             GeoTrackedBonePose pose = part.getTrackedPose();
-            Box enclosingBox = part.computeEnclosingBox(pose);
+            AABB enclosingBox = part.computeEnclosingBox(pose);
             snapshots.add(new PartSnapshot(part, pose, enclosingBox));
-            union = union == null ? enclosingBox : union.union(enclosingBox);
+            union = union == null ? enclosingBox : union.minmax(enclosingBox);
         }
 
         this.cachedPartSnapshots = List.copyOf(snapshots);
@@ -350,6 +350,6 @@ public final class GeoMultipartPartManager<T extends LivingEntity & GeoMultipart
         this.partSnapshotsDirty = false;
     }
 
-    public record PartSnapshot(GeoEntityPart<?> part, GeoTrackedBonePose pose, Box enclosingBox) {
+    public record PartSnapshot(GeoEntityPart<?> part, GeoTrackedBonePose pose, AABB enclosingBox) {
     }
 }

@@ -3,18 +3,19 @@ package dev.elifian.chaoslib.client.render;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.elifian.chaoslib.gpu.shader.ChaosGuiShaderManager;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.Framebuffer;
-import net.minecraft.client.gl.GlUniform;
-import net.minecraft.client.gl.ShaderProgram;
-import net.minecraft.client.gl.SimpleFramebuffer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraft.client.Minecraft;
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.shaders.Uniform;
+import net.minecraft.client.renderer.ShaderInstance;
+import com.mojang.blaze3d.pipeline.TextureTarget;
+import net.minecraft.client.gui.GuiGraphics;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30C;
@@ -31,14 +32,14 @@ import org.lwjgl.opengl.GL30C;
  */
 @OnlyIn(Dist.CLIENT)
 public final class ChaosGuiBlurRenderer {
-    private static SimpleFramebuffer snapshot;
+    private static TextureTarget snapshot;
 
     private ChaosGuiBlurRenderer() {
     }
 
     public static void invalidate() {
         if (snapshot != null) {
-            snapshot.delete();
+            snapshot.destroyBuffers();
             snapshot = null;
         }
     }
@@ -47,16 +48,16 @@ public final class ChaosGuiBlurRenderer {
      * Blurs the scene behind the GUI rectangle {@code (x, y, width, height)}. Returns {@code false} (drawing
      * nothing) when blur is unavailable, so the caller can fall back to a plain darkened panel.
      */
-    public static boolean blur(DrawContext context, int x, int y, int width, int height) {
-        ShaderProgram shader = ChaosGuiShaderManager.getGuiBlurShader();
+    public static boolean blur(GuiGraphics context, int x, int y, int width, int height) {
+        ShaderInstance shader = ChaosGuiShaderManager.getGuiBlurShader();
         if (shader == null || width <= 0 || height <= 0) {
             return false;
         }
 
-        MinecraftClient client = MinecraftClient.getInstance();
-        Framebuffer main = client.getFramebuffer();
-        int fbWidth = main.textureWidth;
-        int fbHeight = main.textureHeight;
+        Minecraft client = Minecraft.getInstance();
+        RenderTarget main = client.getMainRenderTarget();
+        int fbWidth = main.width;
+        int fbHeight = main.height;
         if (fbWidth <= 0 || fbHeight <= 0) {
             return false;
         }
@@ -64,24 +65,24 @@ public final class ChaosGuiBlurRenderer {
         try {
             ensureSnapshot(fbWidth, fbHeight);
 
-            GlStateManager._glBindFramebuffer(GL30C.GL_READ_FRAMEBUFFER, main.fbo);
-            GlStateManager._glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, snapshot.fbo);
+            GlStateManager._glBindFramebuffer(GL30C.GL_READ_FRAMEBUFFER, main.frameBufferId);
+            GlStateManager._glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, snapshot.frameBufferId);
             GlStateManager._glBlitFrameBuffer(
                     0, 0, fbWidth, fbHeight,
                     0, 0, fbWidth, fbHeight,
                     GL11.GL_COLOR_BUFFER_BIT, GL11.GL_NEAREST
             );
-            main.beginWrite(false);
+            main.bindWrite(false);
 
-            float scale = (float) client.getWindow().getScaleFactor();
+            float scale = (float) client.getWindow().getGuiScale();
             float leftU = (x * scale) / fbWidth;
             float rightU = ((x + width) * scale) / fbWidth;
             float topV = 1.0f - (y * scale) / fbHeight;
             float bottomV = 1.0f - ((y + height) * scale) / fbHeight;
 
             RenderSystem.setShader(ChaosGuiShaderManager::getGuiBlurShader);
-            RenderSystem.setShaderTexture(0, snapshot.getColorAttachment());
-            GlUniform texelSize = shader.getUniform("BlurTexelSize");
+            RenderSystem.setShaderTexture(0, snapshot.getColorTextureId());
+            Uniform texelSize = shader.getUniform("BlurTexelSize");
             if (texelSize != null) {
                 texelSize.set(1.0f / fbWidth, 1.0f / fbHeight);
             }
@@ -89,15 +90,14 @@ public final class ChaosGuiBlurRenderer {
             RenderSystem.defaultBlendFunc();
             RenderSystem.disableCull();
 
-            Matrix4f matrix = context.getMatrices().peek().getPositionMatrix();
-            Tessellator tessellator = Tessellator.getInstance();
-            BufferBuilder buffer = tessellator.getBuffer();
-            buffer.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE);
-            buffer.vertex(matrix, x, y, 0.0f).texture(leftU, topV).next();
-            buffer.vertex(matrix, x, y + height, 0.0f).texture(leftU, bottomV).next();
-            buffer.vertex(matrix, x + width, y + height, 0.0f).texture(rightU, bottomV).next();
-            buffer.vertex(matrix, x + width, y, 0.0f).texture(rightU, topV).next();
-            tessellator.draw();
+            Matrix4f matrix = context.pose().last().pose();
+            Tesselator tessellator = Tesselator.getInstance();
+            BufferBuilder buffer = tessellator.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+            buffer.addVertex(matrix, x, y, 0.0f).setUv(leftU, topV);
+            buffer.addVertex(matrix, x, y + height, 0.0f).setUv(leftU, bottomV);
+            buffer.addVertex(matrix, x + width, y + height, 0.0f).setUv(rightU, bottomV);
+            buffer.addVertex(matrix, x + width, y, 0.0f).setUv(rightU, topV);
+            BufferUploader.drawWithShader(buffer.buildOrThrow());
 
             RenderSystem.enableCull();
             return true;
@@ -109,9 +109,9 @@ public final class ChaosGuiBlurRenderer {
 
     private static void ensureSnapshot(int width, int height) {
         if (snapshot == null) {
-            snapshot = new SimpleFramebuffer(width, height, false, MinecraftClient.IS_SYSTEM_MAC);
-        } else if (snapshot.textureWidth != width || snapshot.textureHeight != height) {
-            snapshot.resize(width, height, MinecraftClient.IS_SYSTEM_MAC);
+            snapshot = new TextureTarget(width, height, false, Minecraft.ON_OSX);
+        } else if (snapshot.width != width || snapshot.height != height) {
+            snapshot.resize(width, height, Minecraft.ON_OSX);
         }
     }
 }

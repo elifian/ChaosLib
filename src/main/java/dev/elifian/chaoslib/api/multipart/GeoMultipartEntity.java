@@ -4,19 +4,19 @@ import dev.elifian.chaoslib.api.animatable.GeoBoneTrackingAnimatable;
 import dev.elifian.chaoslib.multipart.runtime.GeoMultipartPartManager;
 import dev.elifian.chaoslib.multipart.runtime.GeoMultipartRuntimeCoordinator;
 import dev.elifian.chaoslib.util.TrackingPlayerUtil;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.damage.DamageSource;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
-import net.minecraftforge.common.extensions.IForgeEntity;
-import net.minecraftforge.entity.PartEntity;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.extensions.IEntityExtension;
+import net.neoforged.neoforge.entity.PartEntity;
 
 import java.util.List;
 import java.util.Map;
@@ -29,7 +29,7 @@ import java.util.Set;
  * on the server, and optionally customize how damage, interaction, collision, and debug rendering
  * are forwarded from a virtual part back to the owning entity.</p>
  */
-public interface GeoMultipartEntity extends GeoBoneTrackingAnimatable, IForgeEntity {
+public interface GeoMultipartEntity extends GeoBoneTrackingAnimatable, IEntityExtension {
     /**
      * Registers multipart hitboxes for this entity.
      */
@@ -52,7 +52,7 @@ public interface GeoMultipartEntity extends GeoBoneTrackingAnimatable, IForgeEnt
     /**
      * Returns the geo model resource used to resolve automatic multipart voxel bounds.
      */
-    Identifier getMultipartModelResource();
+    ResourceLocation getMultipartModelResource();
 
     /**
      * Returns whether this owner exposes Forge multipart children.
@@ -80,7 +80,7 @@ public interface GeoMultipartEntity extends GeoBoneTrackingAnimatable, IForgeEnt
     /**
      * Returns the broad-phase AABB used by targeted multipart systems such as projectile candidate selection.
      */
-    default Box getMultipartBroadPhaseBoundingBox() {
+    default AABB getMultipartBroadPhaseBoundingBox() {
         return GeoMultipartRuntimeCoordinator.getBroadPhaseBoundingBox(this);
     }
 
@@ -113,7 +113,7 @@ public interface GeoMultipartEntity extends GeoBoneTrackingAnimatable, IForgeEnt
      * Applies tracked bone positions received from a sync source.
      */
     @Override
-    default void receiveTrackedBonePositions(Map<String, Vec3d> positions) {
+    default void receiveTrackedBonePositions(Map<String, Vec3> positions) {
         GeoMultipartRuntimeCoordinator.receiveTrackedBonePositions(this, positions);
     }
 
@@ -172,7 +172,7 @@ public interface GeoMultipartEntity extends GeoBoneTrackingAnimatable, IForgeEnt
      */
     default boolean damageMultipartPart(GeoEntityPart<?> part, DamageSource source, float amount) {
         if ((Object) this instanceof LivingEntity livingEntity) {
-            return livingEntity.damage(source, amount);
+            return livingEntity.hurt(source, amount);
         }
 
         return false;
@@ -181,12 +181,12 @@ public interface GeoMultipartEntity extends GeoBoneTrackingAnimatable, IForgeEnt
     /**
      * Handles use interactions forwarded from a multipart hitbox to the owner entity.
      */
-    default ActionResult interactMultipartPart(GeoEntityPart<?> part, PlayerEntity player, Hand hand, Vec3d hitPos) {
+    default InteractionResult interactMultipartPart(GeoEntityPart<?> part, Player player, InteractionHand hand, Vec3 hitPos) {
         if ((Object) this instanceof Entity entity) {
             return entity.interactAt(player, hitPos, hand);
         }
 
-        return ActionResult.PASS;
+        return InteractionResult.PASS;
     }
 
     /**
@@ -269,7 +269,7 @@ public interface GeoMultipartEntity extends GeoBoneTrackingAnimatable, IForgeEnt
     /**
      * Returns whether multipart sync packets from the given player should be accepted.
      */
-    default boolean acceptsMultipartSync(ServerPlayerEntity sender) {
+    default boolean acceptsMultipartSync(ServerPlayer sender) {
         return true;
     }
 
@@ -311,7 +311,7 @@ public interface GeoMultipartEntity extends GeoBoneTrackingAnimatable, IForgeEnt
     /**
      * Returns players currently tracking the chunk that contains this multipart entity.
      */
-    default List<ServerPlayerEntity> getMultipartTrackingPlayers(ServerWorld serverWorld) {
+    default List<ServerPlayer> getMultipartTrackingPlayers(ServerLevel serverWorld) {
         if (!((Object) this instanceof Entity entity)) {
             return List.of();
         }
@@ -322,12 +322,12 @@ public interface GeoMultipartEntity extends GeoBoneTrackingAnimatable, IForgeEnt
     /**
      * Returns whether multipart parts should be updated on this server tick.
      */
-    default boolean shouldTickMultipartServerNow(ServerWorld serverWorld) {
+    default boolean shouldTickMultipartServerNow(ServerLevel serverWorld) {
         if (!((Object) this instanceof Entity entity)) {
             return false;
         }
 
-        List<ServerPlayerEntity> trackingPlayers = this.getMultipartTrackingPlayers(serverWorld);
+        List<ServerPlayer> trackingPlayers = this.getMultipartTrackingPlayers(serverWorld);
         if (trackingPlayers.isEmpty()) {
             return false;
         }
@@ -337,22 +337,22 @@ public interface GeoMultipartEntity extends GeoBoneTrackingAnimatable, IForgeEnt
         }
 
         double reducedDistanceSquared = this.getMultipartReducedUpdateDistanceSquared();
-        for (ServerPlayerEntity player : trackingPlayers) {
-            if (player.squaredDistanceTo(entity) <= reducedDistanceSquared) {
+        for (ServerPlayer player : trackingPlayers) {
+            if (player.distanceToSqr(entity) <= reducedDistanceSquared) {
                 return true;
             }
         }
 
         int interval = this.getMultipartReducedUpdateIntervalTicks();
-        return interval <= 1 || entity.age % interval == 0;
+        return interval <= 1 || entity.tickCount % interval == 0;
     }
 
     /**
      * Returns whether multipart updates should stay at full tick rate regardless of watcher distance.
      */
-    default boolean shouldForceMultipartFullUpdates(ServerWorld serverWorld, List<ServerPlayerEntity> trackingPlayers) {
+    default boolean shouldForceMultipartFullUpdates(ServerLevel serverWorld, List<ServerPlayer> trackingPlayers) {
         if ((Object) this instanceof LivingEntity livingEntity) {
-            return livingEntity.hurtTime > 0 || livingEntity.getAttacker() != null;
+            return livingEntity.hurtTime > 0 || livingEntity.getLastHurtByMob() != null;
         }
 
         return false;

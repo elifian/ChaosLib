@@ -1,7 +1,7 @@
 package dev.elifian.chaoslib.loading.json.raw;
 
 import com.google.gson.JsonObject;
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.Direction;
 
 import java.util.EnumMap;
 import java.util.Map;

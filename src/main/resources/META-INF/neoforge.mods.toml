@@ -1,0 +1,44 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+#issueTrackerURL = ""
+license = "All Rights Reserved"
+
+
+[[mods]]
+modId = "chaoslib"
+version = "${version}"
+displayName = "ChaosLib"
+authors = "Elifian"
+contact.email = "main@elifian.ru"
+contact.homepage = "https://elifian.ru"
+description = "ChaosLib is a library focused on GPU-oriented computation and optimization, with the highest priority placed on minimizing server-side logic work. That performance model is the core goal and primary task of this library."
+logoFile = "icon.png"
+
+[[mixins]]
+config = "mixins/chaoslib.mixins.json"
+
+# Compat configs are gated per-module by ChaosLibCompatMixinPlugin: their mixins only apply when
+# the corresponding mod (sodium / iris) is present.
+[[mixins]]
+config = "mixins/chaoslib.sodium.mixins.json"
+
+[[mixins]]
+config = "mixins/chaoslib.iris.mixins.json"
+
+# Optional quality-of-life tweaks to other mods' UI, individually switchable in the config.
+[[mixins]]
+config = "mixins/chaoslib.additional.mixins.json"
+
+[[dependencies.chaoslib]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1.0,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.chaoslib]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1,1.22)"
+ordering = "NONE"
+side = "BOTH"

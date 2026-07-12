@@ -1,8 +1,8 @@
 package dev.elifian.chaoslib.renderer.block;
 
-import net.minecraft.text.Text;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraft.network.chat.Component;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 
 @OnlyIn(Dist.CLIENT)
 public enum ChaosBlockEntityRenderBackend {
@@ -19,7 +19,7 @@ public enum ChaosBlockEntityRenderBackend {
         this.translationSuffix = translationSuffix;
     }
 
-    public Text displayText() {
-        return Text.translatable("chaoslib.embeddium.debug.render_backend." + this.translationSuffix);
+    public Component displayText() {
+        return Component.translatable("chaoslib.embeddium.debug.render_backend." + this.translationSuffix);
     }
 }

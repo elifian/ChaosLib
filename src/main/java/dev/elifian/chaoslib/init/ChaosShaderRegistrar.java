@@ -3,8 +3,8 @@ package dev.elifian.chaoslib.init;
 import dev.elifian.chaoslib.gpu.backend.ChaosGpuRuntimePolicy;
 import dev.elifian.chaoslib.gpu.shader.ChaosGpuShaderManager;
 import dev.elifian.chaoslib.gpu.shader.ChaosGuiShaderManager;
-import net.minecraftforge.client.event.RegisterShadersEvent;
-import net.minecraftforge.eventbus.api.IEventBus;
+import net.neoforged.neoforge.client.event.RegisterShadersEvent;
+import net.neoforged.bus.api.IEventBus;
 
 /**
  * Registers every ChaosLib core shader on {@link RegisterShadersEvent}: the geo/instancing GPU pipeline

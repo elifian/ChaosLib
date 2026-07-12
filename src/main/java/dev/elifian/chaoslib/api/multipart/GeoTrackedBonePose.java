@@ -1,7 +1,7 @@
 package dev.elifian.chaoslib.api.multipart;
 
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -15,7 +15,7 @@ public record GeoTrackedBonePose(double x, double y, double z, float qx, float q
     /**
      * Creates a pose from a world position and quaternion rotation.
      */
-    public GeoTrackedBonePose(Vec3d position, Quaternionf rotation) {
+    public GeoTrackedBonePose(Vec3 position, Quaternionf rotation) {
         this(position.x, position.y, position.z, rotation.x, rotation.y, rotation.z, rotation.w);
     }
 
@@ -31,15 +31,15 @@ public record GeoTrackedBonePose(double x, double y, double z, float qx, float q
     /**
      * Creates a position-only pose with identity rotation.
      */
-    public static GeoTrackedBonePose atPosition(Vec3d position) {
+    public static GeoTrackedBonePose atPosition(Vec3 position) {
         return new GeoTrackedBonePose(position.x, position.y, position.z, 0.0f, 0.0f, 0.0f, 1.0f);
     }
 
     /**
      * Returns this pose position as a vector.
      */
-    public Vec3d position() {
-        return new Vec3d(this.x, this.y, this.z);
+    public Vec3 position() {
+        return new Vec3(this.x, this.y, this.z);
     }
 
     /**
@@ -52,7 +52,7 @@ public record GeoTrackedBonePose(double x, double y, double z, float qx, float q
     /**
      * Returns a copy of this pose with a different position.
      */
-    public GeoTrackedBonePose withPosition(Vec3d position) {
+    public GeoTrackedBonePose withPosition(Vec3 position) {
         return new GeoTrackedBonePose(position.x, position.y, position.z, this.qx, this.qy, this.qz, this.qw);
     }
 
@@ -125,7 +125,7 @@ public record GeoTrackedBonePose(double x, double y, double z, float qx, float q
     /**
      * Computes the enclosing axis-aligned box for an oriented hitbox with this pose.
      */
-    public Box computeEnclosingBox(double width, double height, double depth) {
+    public AABB computeEnclosingBox(double width, double height, double depth) {
         double halfWidth = width * 0.5d;
         double halfHeight = height * 0.5d;
         double halfDepth = depth * 0.5d;
@@ -154,7 +154,7 @@ public record GeoTrackedBonePose(double x, double y, double z, float qx, float q
         double extentY = Math.abs(m10) * halfWidth + Math.abs(m11) * halfHeight + Math.abs(m12) * halfDepth;
         double extentZ = Math.abs(m20) * halfWidth + Math.abs(m21) * halfHeight + Math.abs(m22) * halfDepth;
 
-        return new Box(
+        return new AABB(
                 this.x - extentX,
                 this.y - extentY,
                 this.z - extentZ,

@@ -3,9 +3,11 @@ package dev.elifian.chaoslib.molang.query.scoreboard;
 import dev.elifian.chaoslib.molang.MolangQueryNames;
 import dev.elifian.chaoslib.molang.MolangQueryProvider;
 import dev.elifian.chaoslib.molang.MolangRuntime;
-import net.minecraft.entity.Entity;
-import net.minecraft.scoreboard.Scoreboard;
-import net.minecraft.scoreboard.ScoreboardObjective;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.scores.Scoreboard;
+import net.minecraft.world.scores.Objective;
+import net.minecraft.world.scores.ScoreHolder;
+import net.minecraft.world.scores.ReadOnlyScoreInfo;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -25,17 +27,20 @@ public final class MolangScoreboardQueryProvider implements MolangQueryProvider 
         this.access = entity == null ? null : new Access() {
             @Override
             public @Nullable Integer getScore(String objectiveName, String scoreHolder) {
-                Scoreboard scoreboard = entity.getWorld().getScoreboard();
-                ScoreboardObjective objective = scoreboard.getNullableObjective(objectiveName);
-                if (objective == null || scoreHolder.isEmpty() || !scoreboard.playerHasObjective(scoreHolder, objective)) {
+                Scoreboard scoreboard = entity.level().getScoreboard();
+                Objective objective = scoreboard.getObjective(objectiveName);
+                if (objective == null || scoreHolder.isEmpty()) {
                     return null;
                 }
-                return scoreboard.getPlayerScore(scoreHolder, objective).getScore();
+
+                ReadOnlyScoreInfo score = scoreboard.getPlayerScoreInfo(
+                        ScoreHolder.forNameOnly(scoreHolder), objective);
+                return score == null ? null : score.value();
             }
 
             @Override
             public @Nullable String getCurrentScoreHolder() {
-                return entity.getEntityName();
+                return entity.getScoreboardName();
             }
         };
     }

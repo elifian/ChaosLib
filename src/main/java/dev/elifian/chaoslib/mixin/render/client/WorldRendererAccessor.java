@@ -1,17 +1,17 @@
 package dev.elifian.chaoslib.mixin.render.client;
 
-import net.minecraft.client.render.Frustum;
-import net.minecraft.client.render.WorldRenderer;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.client.renderer.culling.Frustum;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.core.BlockPos;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 import org.spongepowered.asm.mixin.gen.Invoker;
 
-@Mixin(WorldRenderer.class)
+@Mixin(LevelRenderer.class)
 public interface WorldRendererAccessor {
-    @Accessor("frustum")
+    @Accessor("cullingFrustum")
     Frustum getFrustum();
 
-    @Invoker("scheduleSectionRender")
+    @Invoker("setBlockDirty")
     void invokeScheduleSectionRender(BlockPos pos, boolean important);
 }

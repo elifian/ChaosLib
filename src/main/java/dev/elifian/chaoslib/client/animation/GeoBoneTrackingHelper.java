@@ -4,11 +4,11 @@ import dev.elifian.chaoslib.api.animatable.GeoBoneTrackingAnimatable;
 import dev.elifian.chaoslib.cache.object.GeoBone;
 import dev.elifian.chaoslib.api.multipart.GeoTrackedBonePose;
 import dev.elifian.chaoslib.util.RenderUtils;
-import net.minecraft.entity.Entity;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.Vec3d;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraft.world.entity.Entity;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 
@@ -44,7 +44,7 @@ public final class GeoBoneTrackingHelper {
             float[] resolvedMatrices,
             Set<String> trackedBoneNames,
             Matrix4f rootTransform,
-            @Nullable Vec3d worldOffset
+            @Nullable Vec3 worldOffset
     ) {
         if (trackedBoneNames.isEmpty() || resolvedMatrices == null) {
             return Map.of();
@@ -104,13 +104,13 @@ public final class GeoBoneTrackingHelper {
         return poses.isEmpty() ? Map.of() : poses;
     }
 
-    public static Map<String, Vec3d> collectWorldPositions(Set<String> boneNames, Function<String, Optional<GeoBone>> boneResolver) {
+    public static Map<String, Vec3> collectWorldPositions(Set<String> boneNames, Function<String, Optional<GeoBone>> boneResolver) {
         Map<String, GeoTrackedBonePose> poses = collectWorldPoses(boneNames, boneResolver);
         if (poses.isEmpty()) {
             return Map.of();
         }
 
-        LinkedHashMap<String, Vec3d> positions = new LinkedHashMap<>();
+        LinkedHashMap<String, Vec3> positions = new LinkedHashMap<>();
         for (Map.Entry<String, GeoTrackedBonePose> entry : poses.entrySet()) {
             positions.put(entry.getKey(), entry.getValue().position());
         }
@@ -138,8 +138,8 @@ public final class GeoBoneTrackingHelper {
         float entityY = (float) entity.getY();
         float entityZ = (float) entity.getZ();
 
-        MatrixStack trackingStack = new MatrixStack();
-        trackingStack.peek().getPositionMatrix().set(rootTransform);
+        PoseStack trackingStack = new PoseStack();
+        trackingStack.last().pose().set(rootTransform);
         LinkedHashMap<String, GeoTrackedBonePose> poses = new LinkedHashMap<>(trackedBones.size());
         for (GeoBone bone : topLevelBones) {
             captureTrackedEntityBonePosesRecursively(
@@ -162,7 +162,7 @@ public final class GeoBoneTrackingHelper {
             Iterable<GeoBone> bones,
             float[] resolvedMatrices,
             Matrix4f rootTransform,
-            @Nullable Vec3d worldOffset
+            @Nullable Vec3 worldOffset
     ) {
         Map<String, GeoTrackedBonePose> poses = collectResolvedWorldPoses(
                 bones,
@@ -193,13 +193,13 @@ public final class GeoBoneTrackingHelper {
         animatable.receiveTrackedBonePoses(poses);
     }
 
-    public static void captureTrackedBoneMatrices(Iterable<GeoBone> topLevelBones, Set<String> trackedBoneNames, Matrix4f rootTransform, @Nullable Vec3d worldOffset) {
+    public static void captureTrackedBoneMatrices(Iterable<GeoBone> topLevelBones, Set<String> trackedBoneNames, Matrix4f rootTransform, @Nullable Vec3 worldOffset) {
         if (trackedBoneNames.isEmpty()) {
             return;
         }
 
-        MatrixStack trackingStack = new MatrixStack();
-        trackingStack.peek().getPositionMatrix().set(rootTransform);
+        PoseStack trackingStack = new PoseStack();
+        trackingStack.last().pose().set(rootTransform);
         for (GeoBone bone : topLevelBones) {
             captureTrackedBoneMatricesRecursively(trackingStack, bone, trackedBoneNames, worldOffset);
         }
@@ -217,8 +217,8 @@ public final class GeoBoneTrackingHelper {
             return;
         }
 
-        MatrixStack trackingStack = new MatrixStack();
-        trackingStack.peek().getPositionMatrix().set(rootTransform);
+        PoseStack trackingStack = new PoseStack();
+        trackingStack.last().pose().set(rootTransform);
         for (GeoBone bone : topLevelBones) {
             captureTrackedEntityBoneMatricesRecursively(
                     trackingStack,
@@ -231,7 +231,7 @@ public final class GeoBoneTrackingHelper {
         }
     }
 
-    public static void captureTrackedResolvedBoneMatrices(Iterable<GeoBone> bones, float[] resolvedMatrices, Set<String> trackedBoneNames, Matrix4f rootTransform, @Nullable Vec3d worldOffset) {
+    public static void captureTrackedResolvedBoneMatrices(Iterable<GeoBone> bones, float[] resolvedMatrices, Set<String> trackedBoneNames, Matrix4f rootTransform, @Nullable Vec3 worldOffset) {
         if (trackedBoneNames.isEmpty() || resolvedMatrices == null) {
             return;
         }
@@ -254,12 +254,12 @@ public final class GeoBoneTrackingHelper {
         }
     }
 
-    private static void captureTrackedBoneMatricesRecursively(MatrixStack poseStack, GeoBone bone, Set<String> trackedBoneNames, @Nullable Vec3d worldOffset) {
-        poseStack.push();
+    private static void captureTrackedBoneMatricesRecursively(PoseStack poseStack, GeoBone bone, Set<String> trackedBoneNames, @Nullable Vec3 worldOffset) {
+        poseStack.pushPose();
         RenderUtils.prepMatrixForBone(poseStack, bone);
 
         if (bone.isTrackingMatrices() || trackedBoneNames.contains(bone.getName())) {
-            Matrix4f worldState = new Matrix4f(poseStack.peek().getPositionMatrix());
+            Matrix4f worldState = new Matrix4f(poseStack.last().pose());
             if (worldOffset != null) {
                 worldState.translate((float) worldOffset.x, (float) worldOffset.y, (float) worldOffset.z);
             }
@@ -272,22 +272,22 @@ public final class GeoBoneTrackingHelper {
             }
         }
 
-        poseStack.pop();
+        poseStack.popPose();
     }
 
     private static void captureTrackedEntityBoneMatricesRecursively(
-            MatrixStack poseStack,
+            PoseStack poseStack,
             GeoBone bone,
             Set<String> trackedBoneNames,
             Matrix4f entityRenderTranslations,
             Matrix4f modelRenderTranslations,
             Entity entity
     ) {
-        poseStack.push();
+        poseStack.pushPose();
         RenderUtils.prepMatrixForBone(poseStack, bone);
 
         if (bone.isTrackingMatrices() || trackedBoneNames.contains(bone.getName())) {
-            Matrix4f poseState = new Matrix4f(poseStack.peek().getPositionMatrix());
+            Matrix4f poseState = new Matrix4f(poseStack.last().pose());
             Matrix4f localMatrix = RenderUtils.invertAndMultiplyMatrices(poseState, entityRenderTranslations);
             Matrix4f worldState = new Matrix4f()
                     .translation((float) entity.getX(), (float) entity.getY(), (float) entity.getZ())
@@ -311,11 +311,11 @@ public final class GeoBoneTrackingHelper {
             }
         }
 
-        poseStack.pop();
+        poseStack.popPose();
     }
 
     private static void captureTrackedEntityBonePosesRecursively(
-            MatrixStack poseStack,
+            PoseStack poseStack,
             GeoBone bone,
             Set<String> trackedBoneNames,
             Matrix4f entityRenderTranslations,
@@ -325,12 +325,12 @@ public final class GeoBoneTrackingHelper {
             float entityZ,
             Map<String, GeoTrackedBonePose> poses
     ) {
-        poseStack.push();
+        poseStack.pushPose();
         RenderUtils.prepMatrixForBone(poseStack, bone);
 
         boolean tracked = trackedBoneNames.contains(bone.getName());
         if (bone.isTrackingMatrices() || tracked) {
-            Matrix4f poseState = new Matrix4f(poseStack.peek().getPositionMatrix());
+            Matrix4f poseState = new Matrix4f(poseStack.last().pose());
             Matrix4f localMatrix = RenderUtils.invertAndMultiplyMatrices(poseState, entityRenderTranslations);
             Matrix4f worldState = new Matrix4f()
                     .translation(entityX, entityY, entityZ)
@@ -360,7 +360,7 @@ public final class GeoBoneTrackingHelper {
             }
         }
 
-        poseStack.pop();
+        poseStack.popPose();
     }
 
     private static Matrix4f readResolvedMatrix(float[] resolvedMatrices, int base) {

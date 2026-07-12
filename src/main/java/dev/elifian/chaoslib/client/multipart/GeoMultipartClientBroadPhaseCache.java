@@ -1,9 +1,9 @@
 package dev.elifian.chaoslib.client.multipart;
 
-import net.minecraft.entity.Entity;
-import net.minecraft.util.math.Box;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.AABB;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -15,7 +15,7 @@ public final class GeoMultipartClientBroadPhaseCache {
     private GeoMultipartClientBroadPhaseCache() {
     }
 
-    public static Box get(Entity entity, Object snapshotToken) {
+    public static AABB get(Entity entity, Object snapshotToken) {
         CacheEntry entry = CACHE.get(entity);
         if (entry == null || !entry.matches(snapshotToken)) {
             return null;
@@ -24,7 +24,7 @@ public final class GeoMultipartClientBroadPhaseCache {
         return entry.box();
     }
 
-    public static void put(Entity entity, Object snapshotToken, Box box) {
+    public static void put(Entity entity, Object snapshotToken, AABB box) {
         CACHE.put(entity, new CacheEntry(snapshotToken, box));
     }
 
@@ -32,7 +32,7 @@ public final class GeoMultipartClientBroadPhaseCache {
         CACHE.clear();
     }
 
-    private record CacheEntry(Object snapshotToken, Box box) {
+    private record CacheEntry(Object snapshotToken, AABB box) {
         private boolean matches(Object token) {
             return this.snapshotToken == token;
         }

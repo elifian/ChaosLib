@@ -1,5 +1,5 @@
 plugins {
-    id 'dev.architectury.loom' version '1.10-SNAPSHOT'
+    id 'net.neoforged.moddev' version '2.0.141'
     id 'maven-publish'
 }
 
@@ -7,16 +7,33 @@ group = project.maven_group
 version = project.mod_version
 
 base {
-    archivesName = "${project.archives_name}-forge-${project.minecraft_version}"
+    archivesName = "${project.archives_name}-neoforge-${project.minecraft_version}"
 }
 
-loom {
-    forge {
-        // Auto-register every mixin config under src/main/resources/mixins/.
-        fileTree(dir: "src/main/resources/mixins", include: "*.mixins.json").files.toSorted { it.name }.each { configFile ->
-            mixinConfig "mixins/${configFile.name}"
+neoForge {
+    version = project.neoforge_version
+
+    parchment {
+        minecraftVersion = project.parchment_minecraft_version
+        mappingsVersion = project.parchment_mappings_version
+    }
+
+    runs {
+        client {
+            client()
+        }
+        server {
+            server()
         }
     }
+
+    mods {
+        chaoslib {
+            sourceSet sourceSets.main
+        }
+    }
+
+    addModdingDependenciesTo sourceSets.test
 }
 
 repositories {
@@ -24,35 +41,65 @@ repositories {
         dir 'libs'
     }
     maven {
+        url = 'https://api.modrinth.com/maven'
+        content {
+            includeGroup 'maven.modrinth'
+        }
+    }
+    maven {
         url = 'https://cursemaven.com'
     }
     mavenCentral()
 }
 
+configurations {
+    compatMods
+}
+
+def sodiumModJar = layout.buildDirectory.file('compat/sodium-mod.jar')
+
+def extractSodiumMod = tasks.register('extractSodiumMod', Copy) {
+    from(zipTree(configurations.compatMods.fileCollection { it.name.startsWith('sodium') }.singleFile)) {
+        include 'META-INF/jarjar/net.caffeinemc.sodium-*-mod.jar'
+    }
+    into sodiumModJar.get().asFile.parentFile
+    includeEmptyDirs = false
+    eachFile { it.relativePath = new RelativePath(true, 'sodium-mod.jar') }
+}
+
 dependencies {
-    minecraft "net.minecraft:minecraft:$project.minecraft_version"
-    mappings "net.fabricmc:yarn:$project.yarn_mappings:v2"
-    forge "net.minecraftforge:forge:$project.forge_version"
+    compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:0.4.1"))
 
-    compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:0.3.6"))
-    implementation(include("io.github.llamalad7:mixinextras-forge:0.3.6"))
+    compatMods "curse.maven:sodium-394468:$sodium_file"
+    compileOnly files(sodiumModJar) { builtBy extractSodiumMod }
 
-    modCompileOnly "curse.maven:oculus-581495:6020952"
-    modCompileOnly "curse.maven:embeddium-908741:5681725"
-    modCompileOnly "curse.maven:chloride-931925:6615986"
+    compileOnly "maven.modrinth:iris:$iris_version"
+    compatMods "maven.modrinth:iris:$iris_version"
 
-    // Compat
-    modCompileOnly "curse.maven:guideme-1173950:8204776"
+    compileOnly "curse.maven:chloride-931925:$chloride_file"
+    compatMods "curse.maven:chloride-931925:$chloride_file"
 
     testImplementation platform("org.junit:junit-bom:5.10.2")
     testImplementation "org.junit.jupiter:junit-jupiter"
     testImplementation "org.junit.jupiter:junit-jupiter-params"
 }
 
+tasks.register('installCompatMods', Sync) {
+    from configurations.compatMods
+    from(fileTree('libs')) {
+        include '*.jar'
+    }
+    into layout.projectDirectory.dir('run/mods')
+}
+
+tasks.matching { it.name in ['runClient', 'runServer'] }.configureEach {
+    dependsOn 'installCompatMods'
+}
+
 processResources {
     inputs.property 'version', project.version
 
-    filesMatching('META-INF/mods.toml') {
+    filesMatching('META-INF/neoforge.mods.toml') {
         expand version: inputs.properties.version
     }
 }
@@ -61,13 +108,15 @@ java {
     withSourcesJar()
     withJavadocJar()
 
-    sourceCompatibility = JavaVersion.VERSION_17
-    targetCompatibility = JavaVersion.VERSION_17
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
 }
 
 tasks.withType(JavaCompile).configureEach {
-    it.options.release = 17
+    it.options.release = 21
     it.options.compilerArgs += ['-parameters']
+    it.options.encoding = 'UTF-8'
 }
 
 tasks.withType(Javadoc).configureEach {

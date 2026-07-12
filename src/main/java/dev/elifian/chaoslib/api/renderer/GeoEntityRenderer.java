@@ -8,10 +8,10 @@ import dev.elifian.chaoslib.cache.object.GeoBone;
 import dev.elifian.chaoslib.client.animation.GeoBoneTrackingHelper;
 import dev.elifian.chaoslib.client.multipart.GeoMultipartSyncHelper;
 import dev.elifian.chaoslib.client.texture.AnimatedTextureSupport;
-import dev.elifian.chaoslib.compat.oculus.OculusCompat;
+import dev.elifian.chaoslib.compat.iris.IrisCompat;
 import dev.elifian.chaoslib.api.animation.AnimationState;
 import dev.elifian.chaoslib.gpu.render.ChaosShaderRenderPhase;
-import dev.elifian.chaoslib.compat.embeddium.ChaosEmbeddiumDebugOverlay;
+import dev.elifian.chaoslib.compat.sodium.ChaosSodiumDebugOverlay;
 import dev.elifian.chaoslib.gpu.backend.ChaosGpuAnimationPoseStorage;
 import dev.elifian.chaoslib.gpu.backend.ChaosGpuBoneResolveDispatcher;
 import dev.elifian.chaoslib.gpu.mesh.ChaosGpuGeoMesh;
@@ -28,25 +28,25 @@ import dev.elifian.chaoslib.api.model.GeoModel;
 import dev.elifian.chaoslib.api.multipart.GeoMultipartEntity;
 import dev.elifian.chaoslib.api.multipart.GeoTrackedBonePose;
 import dev.elifian.chaoslib.renderer.entity.GeoEntityRenderPipeline;
-import net.minecraft.client.render.LightmapTextureManager;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.entity.EntityRenderer;
-import net.minecraft.client.render.entity.EntityRendererFactory;
-import net.minecraft.client.render.entity.LivingEntityRenderer;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.RotationAxis;
-import net.minecraft.util.math.Vec3d;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.RenderType;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.client.Minecraft;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
+import com.mojang.math.Axis;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 
@@ -79,7 +79,7 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
     protected Matrix4f modelRenderTranslations = new Matrix4f();
     private final GeoEntityRenderPipeline<T> renderPipeline = new GeoEntityRenderPipeline<>();
 
-    public GeoEntityRenderer(EntityRendererFactory.Context context, GeoModel<T> model) {
+    public GeoEntityRenderer(EntityRendererProvider.Context context, GeoModel<T> model) {
         super(context);
         this.model = model;
         this.shadowRadius = 0.5f;
@@ -95,21 +95,17 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
         this.dynamicSelectionAll = dynamicSelectionAll;
     }
 
-    protected Identifier getTextureLocation(T animatable) {
+    @Override
+    public ResourceLocation getTextureLocation(T animatable) {
         return this.model.getResourceSet().getTextureResource(animatable);
     }
 
-    protected RenderLayer getRenderType(T animatable, Identifier texture) {
-        return OculusCompat.wrapEntityRenderLayer(this.model.getRenderPolicy().getRenderType(animatable, texture));
+    protected RenderType getRenderType(T animatable, ResourceLocation texture) {
+        return IrisCompat.wrapEntityRenderLayer(this.model.getRenderPolicy().getRenderType(animatable, texture));
     }
 
     @Override
-    public Identifier getTexture(T entity) {
-        return this.getTextureLocation(entity);
-    }
-
-    @Override
-    public void render(T entity, float entityYaw, float partialTick, MatrixStack poseStack, VertexConsumerProvider bufferSource, int packedLight) {
+    public void render(T entity, float entityYaw, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight) {
         this.renderPipeline.render(this, entity, entityYaw, partialTick, poseStack, bufferSource, packedLight);
 
         this.dynamicRenderBones = null;
@@ -118,32 +114,32 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
         super.render(entity, entityYaw, partialTick, poseStack, bufferSource, packedLight);
     }
 
-    public void preRender(MatrixStack poseStack, T animatable, BakedGeoModel model, VertexConsumerProvider bufferSource, VertexConsumer buffer, boolean isReRender, float partialTick, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
-        this.entityRenderTranslations.set(poseStack.peek().getPositionMatrix());
+    public void preRender(PoseStack poseStack, T animatable, BakedGeoModel model, MultiBufferSource bufferSource, VertexConsumer buffer, boolean isReRender, float partialTick, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
+        this.entityRenderTranslations.set(poseStack.last().pose());
     }
 
-    public void postRender(MatrixStack poseStack, T animatable, BakedGeoModel model, VertexConsumerProvider bufferSource, VertexConsumer buffer, boolean isReRender, float partialTick, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
+    public void postRender(PoseStack poseStack, T animatable, BakedGeoModel model, MultiBufferSource bufferSource, VertexConsumer buffer, boolean isReRender, float partialTick, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
     }
 
     public int getPackedOverlay(T animatable, float whiteOverlayProgress) {
         if (animatable instanceof LivingEntity livingEntity) {
-            return LivingEntityRenderer.getOverlay(livingEntity, whiteOverlayProgress);
+            return LivingEntityRenderer.getOverlayCoords(livingEntity, whiteOverlayProgress);
         }
 
-        return OverlayTexture.DEFAULT_UV;
+        return OverlayTexture.NO_OVERLAY;
     }
 
     public float getRenderAlpha(T animatable, float partialTick) {
         return 1.0f;
     }
 
-    public void actuallyRender(MatrixStack poseStack, T animatable, BakedGeoModel model, RenderLayer renderType, VertexConsumerProvider bufferSource, VertexConsumer buffer, boolean isReRender, float partialTick, int packedLight, int packedOverlay, float red, float green, float blue, float alpha, Identifier texture, float entityYaw) {
+    public void actuallyRender(PoseStack poseStack, T animatable, BakedGeoModel model, RenderType renderType, MultiBufferSource bufferSource, VertexConsumer buffer, boolean isReRender, float partialTick, int packedLight, int packedOverlay, float red, float green, float blue, float alpha, ResourceLocation texture, float entityYaw) {
         Object poseCacheKey = animatable.getPoseKey();
         AnimationState<T> animationState = createAnimationState(animatable, partialTick);
         EntityAnimationPreparationDecision decision = new EntityAnimationPreparationDecision(EntityAnimationPreparationPath.CPU);
         if (!isReRender) {
             rotateEntity(animatable, entityYaw, partialTick, poseStack);
-            poseStack.multiplyPositionMatrix(this.model.getRenderPolicy().getEntityRootTransform(animatable));
+            poseStack.mulPose(this.model.getRenderPolicy().getEntityRootTransform(animatable));
             decision = determineEntityAnimationPreparation(animatable, model);
             if (decision.path() == EntityAnimationPreparationPath.GPU_LIVE) {
                 this.model.prepareLiveRenderAnimations(animatable, animatable.getId(), animationState);
@@ -154,19 +150,19 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
             }
         }
 
-        this.modelRenderTranslations.set(poseStack.peek().getPositionMatrix());
+        this.modelRenderTranslations.set(poseStack.last().pose());
         if (this.dynamicRenderBones == null) {
             this.dynamicRenderBones = resolveDynamicBones(animatable, model);
         }
-        MatrixStack lightPoseStack = createEntityLightPoseStack(animatable, entityYaw, partialTick);
-        Vec3d worldOrigin = resolveEntityWorldOrigin(animatable, partialTick);
+        PoseStack lightPoseStack = createEntityLightPoseStack(animatable, entityYaw, partialTick);
+        Vec3 worldOrigin = resolveEntityWorldOrigin(animatable, partialTick);
         ChaosGpuRenderCapture trackedBoneCapture = null;
         if (this.model.usesCustomRenderPasses()) {
             trackedBoneCapture = renderCustomPasses(poseStack, lightPoseStack, worldOrigin, animatable, model, animationState, poseCacheKey, decision.path() == EntityAnimationPreparationPath.GPU_LIVE, bufferSource, packedLight, packedOverlay, partialTick, red, green, blue, alpha);
             captureTrackedBonePositions(poseStack, animatable, model, animationState, poseCacheKey, trackedBoneCapture);
             return;
         }
-        Identifier emissiveTexture = resolveEmissiveTexture(animatable);
+        ResourceLocation emissiveTexture = resolveEmissiveTexture(animatable);
         Set<String> emissiveBones = this.emissiveRenderBones;
         if (emissiveBones == null && emissiveTexture != null) {
             emissiveBones = resolveEmissiveBones(model, animatable);
@@ -177,7 +173,7 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
             this.emissiveRenderBones = emissiveBones;
         }
         float emissiveStrength = 1.0f;
-        Identifier renderTexture = AnimatedTextureSupport.resolveRenderTexture(texture);
+        ResourceLocation renderTexture = AnimatedTextureSupport.resolveRenderTexture(texture);
         if (renderType == null) {
             renderType = getRenderType(animatable, renderTexture);
         }
@@ -202,7 +198,7 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
                     renderTexture,
                     null,
                     0.0f,
-                    animatable.getWorld(),
+                    animatable.level(),
                     worldOrigin,
                     packedLight,
                     packedOverlay,
@@ -217,8 +213,8 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
             AnimatedTextureSupport.popTextureMatrix(previousTextureMatrix);
         }
         if (emissiveTexture != null && emissiveBones != null && !emissiveBones.isEmpty()) {
-            Identifier renderEmissiveTexture = AnimatedTextureSupport.resolveRenderTexture(emissiveTexture);
-            RenderLayer emissiveRenderType = OculusCompat.wrapEntityRenderLayer(this.model.getEmissiveRenderType(animatable, renderEmissiveTexture));
+            ResourceLocation renderEmissiveTexture = AnimatedTextureSupport.resolveRenderTexture(emissiveTexture);
+            RenderType emissiveRenderType = IrisCompat.wrapEntityRenderLayer(this.model.getEmissiveRenderType(animatable, renderEmissiveTexture));
             previousTextureMatrix = AnimatedTextureSupport.pushTextureMatrix(renderEmissiveTexture);
             try {
                 RenderSystem.setShaderColor(shaderRed, shaderGreen, shaderBlue, shaderAlpha * alpha);
@@ -235,9 +231,9 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
                         renderEmissiveTexture,
                         null,
                         0.0f,
-                        animatable.getWorld(),
+                        animatable.level(),
                         worldOrigin,
-                        LightmapTextureManager.MAX_LIGHT_COORDINATE,
+                        LightTexture.FULL_BRIGHT,
                         packedOverlay,
                         emissiveBones,
                         emissiveStrength,
@@ -254,8 +250,8 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
         captureTrackedBonePositions(poseStack, animatable, model, animationState, poseCacheKey, trackedBoneCapture);
     }
 
-    protected void rotateEntity(T entity, float entityYaw, float partialTick, MatrixStack poseStack) {
-        poseStack.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(180.0f - entityYaw));
+    protected void rotateEntity(T entity, float entityYaw, float partialTick, PoseStack poseStack) {
+        poseStack.mulPose(Axis.YP.rotationDegrees(180.0f - entityYaw));
     }
 
     protected float getMotionAnimThreshold(T animatable) {
@@ -267,8 +263,8 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
             return new AnimationState<>(animatable, partialTick);
         }
 
-        float limbSwingAmount = Math.min(livingEntity.limbAnimator.getSpeed(partialTick), 1.0f);
-        float limbSwing = livingEntity.limbAnimator.getPos(partialTick);
+        float limbSwingAmount = Math.min(livingEntity.walkAnimation.speed(partialTick), 1.0f);
+        float limbSwing = livingEntity.walkAnimation.position(partialTick);
         if (livingEntity.isBaby()) {
             limbSwing *= 3.0f;
         }
@@ -277,10 +273,10 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
     }
 
     protected boolean isMovingAnimation(T animatable, float limbSwingAmount) {
-        Vec3d velocity = animatable.getVelocity();
+        Vec3 velocity = animatable.getDeltaMovement();
         float threshold = getMotionAnimThreshold(animatable);
-        double dx = animatable.getX() - animatable.prevX;
-        double dz = animatable.getZ() - animatable.prevZ;
+        double dx = animatable.getX() - animatable.xo;
+        double dz = animatable.getZ() - animatable.zo;
         double horizontalDisplacementSquared = dx * dx + dz * dz;
         double horizontalVelocitySquared = velocity.x * velocity.x + velocity.z * velocity.z;
         double thresholdSquared = threshold * threshold;
@@ -289,20 +285,20 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
                 || horizontalVelocitySquared >= thresholdSquared;
 
         if (movingNow) {
-            LAST_MOVING_TICKS.put(animatable, animatable.age);
+            LAST_MOVING_TICKS.put(animatable, animatable.tickCount);
             return true;
         }
 
         int lastMovingTick = LAST_MOVING_TICKS.getOrDefault(animatable, Integer.MIN_VALUE);
-        return animatable.age - lastMovingTick <= MOVING_STATE_HOLD_TICKS;
+        return animatable.tickCount - lastMovingTick <= MOVING_STATE_HOLD_TICKS;
     }
 
-    protected Identifier resolveEmissiveTexture(T animatable) {
+    protected ResourceLocation resolveEmissiveTexture(T animatable) {
         if (!this.model.shouldRenderEmissive(animatable)) {
             return null;
         }
 
-        Identifier emissiveTexture = this.model.getRenderPolicy().getEmissiveTextureResource(animatable);
+        ResourceLocation emissiveTexture = this.model.getRenderPolicy().getEmissiveTextureResource(animatable);
         return emissiveTexture != null && this.model.hasClientResource(emissiveTexture) ? emissiveTexture : null;
     }
 
@@ -321,15 +317,15 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
     }
 
     private ChaosGpuRenderCapture renderCustomPasses(
-            MatrixStack poseStack,
-            MatrixStack lightPoseStack,
-            Vec3d worldOrigin,
+            PoseStack poseStack,
+            PoseStack lightPoseStack,
+            Vec3 worldOrigin,
             T animatable,
             BakedGeoModel model,
             @Nullable AnimationState<T> animationState,
             @Nullable Object poseCacheKey,
             boolean useGpuLiveAnimation,
-            VertexConsumerProvider bufferSource,
+            MultiBufferSource bufferSource,
             int packedLight,
             int packedOverlay,
             float partialTick,
@@ -346,21 +342,21 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
                 continue;
             }
 
-            Identifier texture = pass.getLiveTexture(animatable);
+            ResourceLocation texture = pass.getLiveTexture(animatable);
             if (texture == null || !this.model.hasClientResource(texture)) {
                 continue;
             }
-            Identifier renderTexture = AnimatedTextureSupport.resolveRenderTexture(texture);
+            ResourceLocation renderTexture = AnimatedTextureSupport.resolveRenderTexture(texture);
 
             Set<String> includedBones = this.model.resolveLiveRenderPassBones(pass, model, animatable, this.dynamicSelectionAll ? null : this.dynamicRenderBones);
             if (includedBones != null && includedBones.isEmpty()) {
                 continue;
             }
 
-            RenderLayer renderLayer = OculusCompat.wrapEntityRenderLayer(pass.getLiveRenderLayer(animatable, renderTexture));
+            RenderType renderLayer = IrisCompat.wrapEntityRenderLayer(pass.getLiveRenderLayer(animatable, renderTexture));
             int passPackedLight = pass.resolvePackedLight(animatable, packedLight);
             int passColor = pass.getLiveColor(animatable, partialTick);
-            Identifier passEmissiveTexture = pass.getLiveEmissiveTexture(animatable, texture);
+            ResourceLocation passEmissiveTexture = pass.getLiveEmissiveTexture(animatable, texture);
             if (passEmissiveTexture != null && !this.model.hasClientResource(passEmissiveTexture)) {
                 passEmissiveTexture = null;
             }
@@ -409,7 +405,7 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
                         key.texture(),
                         key.emissiveTexture(),
                         key.emissiveStrength(),
-                        animatable.getWorld(),
+                        animatable.level(),
                         worldOrigin,
                         key.packedLight(),
                         packedOverlay,
@@ -440,7 +436,7 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
     }
 
     private void captureTrackedBonePositions(
-            MatrixStack poseStack,
+            PoseStack poseStack,
             T animatable,
             BakedGeoModel model,
             @Nullable AnimationState<T> animationState,
@@ -476,18 +472,18 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
                     trackingCapture.mesh().getIndexedBones(),
                     resolvedMatrices,
                     trackedAnimatable.getTrackedBones(),
-                    poseStack.peek().getPositionMatrix(),
+                    poseStack.last().pose(),
                     this.entityRenderTranslations,
                     animatable
             );
             if (readbackState != null && !poses.isEmpty()) {
-                readbackState.record(animatable.age, trackingCapture.bonePoseData(), poses);
+                readbackState.record(animatable.tickCount, trackingCapture.bonePoseData(), poses);
             }
             applyTrackedBonePoses(animatable, trackedAnimatable, poses);
             return;
         }
 
-        if (readbackState.canReuse(animatable.age, trackingCapture != null ? trackingCapture.bonePoseData() : null)) {
+        if (readbackState.canReuse(animatable.tickCount, trackingCapture != null ? trackingCapture.bonePoseData() : null)) {
             applyTrackedBonePoses(animatable, trackedAnimatable, readbackState.cachedPoses());
             return;
         }
@@ -498,7 +494,7 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
                     GeoBoneTrackingHelper.captureTrackedEntityBonePoses(
                             model.topLevelBones(),
                             trackedAnimatable.getTrackedBones(),
-                            poseStack.peek().getPositionMatrix(),
+                            poseStack.last().pose(),
                             this.entityRenderTranslations,
                             this.modelRenderTranslations,
                             animatable
@@ -510,7 +506,7 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
         GeoBoneTrackingHelper.captureTrackedEntityBoneMatrices(
                 model.topLevelBones(),
                 trackedAnimatable.getTrackedBones(),
-                poseStack.peek().getPositionMatrix(),
+                poseStack.last().pose(),
                 this.entityRenderTranslations,
                 this.modelRenderTranslations,
                 animatable
@@ -530,7 +526,7 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
     }
 
     private boolean captureTrackedBonePositionsOnCpu(
-            MatrixStack poseStack,
+            PoseStack poseStack,
             T animatable,
             BakedGeoModel model,
             @Nullable AnimationState<T> animationState,
@@ -544,7 +540,7 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
         Map<String, GeoTrackedBonePose> poses = GeoBoneTrackingHelper.captureTrackedEntityBonePoses(
                 model.topLevelBones(),
                 trackedAnimatable.getTrackedBones(),
-                poseStack.peek().getPositionMatrix(),
+                poseStack.last().pose(),
                 this.entityRenderTranslations,
                 this.modelRenderTranslations,
                 animatable
@@ -567,14 +563,14 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
     }
 
     private boolean shouldResolveTrackedBones(T animatable, GeoBoneTrackingAnimatable trackedAnimatable, Object bonePoseData, TrackedBoneReadbackState state) {
-        if (state.wasResolvedThisTick(animatable.age)) {
+        if (state.wasResolvedThisTick(animatable.tickCount)) {
             return false;
         }
-        if (animatable instanceof GeoMultipartEntity && MinecraftClient.getInstance().getEntityRenderDispatcher().shouldRenderHitboxes()) {
+        if (animatable instanceof GeoMultipartEntity && Minecraft.getInstance().getEntityRenderDispatcher().shouldRenderHitBoxes()) {
             return true;
         }
         int intervalTicks = Math.max(1, trackedAnimatable.getGpuBoneTrackingReadbackIntervalTicks());
-        return !state.canReuse(animatable.age, bonePoseData) || animatable.age - state.lastResolvedAge() >= intervalTicks;
+        return !state.canReuse(animatable.tickCount, bonePoseData) || animatable.tickCount - state.lastResolvedAge() >= intervalTicks;
     }
 
     private static final class TrackedBoneReadbackState {
@@ -610,18 +606,18 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
         }
     }
 
-    private MatrixStack createEntityLightPoseStack(T animatable, float entityYaw, float partialTick) {
-        MatrixStack lightPoseStack = new MatrixStack();
+    private PoseStack createEntityLightPoseStack(T animatable, float entityYaw, float partialTick) {
+        PoseStack lightPoseStack = new PoseStack();
         rotateEntity(animatable, entityYaw, partialTick, lightPoseStack);
-        lightPoseStack.multiplyPositionMatrix(this.model.getRenderPolicy().getEntityRootTransform(animatable));
+        lightPoseStack.mulPose(this.model.getRenderPolicy().getEntityRootTransform(animatable));
         return lightPoseStack;
     }
 
-    private Vec3d resolveEntityWorldOrigin(T animatable, float partialTick) {
-        return new Vec3d(
-                MathHelper.lerp(partialTick, animatable.prevX, animatable.getX()),
-                MathHelper.lerp(partialTick, animatable.prevY, animatable.getY()),
-                MathHelper.lerp(partialTick, animatable.prevZ, animatable.getZ())
+    private Vec3 resolveEntityWorldOrigin(T animatable, float partialTick) {
+        return new Vec3(
+                Mth.lerp(partialTick, animatable.xo, animatable.getX()),
+                Mth.lerp(partialTick, animatable.yo, animatable.getY()),
+                Mth.lerp(partialTick, animatable.zo, animatable.getZ())
         );
     }
 
@@ -649,7 +645,7 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
     }
 
     private EntityAnimationPreparationDecision recordEntityDecision(T animatable, EntityAnimationPreparationPath path, boolean gpuPathSupported, boolean gpuLiveCapable, String reasonKey) {
-        ChaosEmbeddiumDebugOverlay.recordEntityDecision(animatable, path.name(), gpuPathSupported, gpuLiveCapable, reasonKey);
+        ChaosSodiumDebugOverlay.recordEntityDecision(animatable, path.name(), gpuPathSupported, gpuLiveCapable, reasonKey);
         return new EntityAnimationPreparationDecision(path);
     }
 
@@ -664,19 +660,19 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
 
     private ChaosGpuRenderCapture renderWorldLitPass(
             BakedGeoModel model,
-            MatrixStack poseStack,
-            MatrixStack lightPoseStack,
+            PoseStack poseStack,
+            PoseStack lightPoseStack,
             T animatable,
             @Nullable AnimationState<T> animationState,
             @Nullable Object poseCacheKey,
             boolean useGpuLiveAnimation,
-            VertexConsumerProvider bufferSource,
-            RenderLayer renderLayer,
-            Identifier texture,
-            @Nullable Identifier emissiveTexture,
+            MultiBufferSource bufferSource,
+            RenderType renderLayer,
+            ResourceLocation texture,
+            @Nullable ResourceLocation emissiveTexture,
             float emissiveStrength,
-            net.minecraft.world.BlockRenderView world,
-            Vec3d worldOrigin,
+            net.minecraft.world.level.BlockAndTintGetter world,
+            Vec3 worldOrigin,
             int packedLight,
             int packedOverlay,
             Set<String> includedBones,
@@ -736,7 +732,7 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
             return ChaosGpuRenderCapture.empty(includedBones);
         }
 
-        int[] boneLightData = resolveBoneLightData(animatable, mesh, null, lightPoseStack.peek().getPositionMatrix(), packedLight);
+        int[] boneLightData = resolveBoneLightData(animatable, mesh, null, lightPoseStack.last().pose(), packedLight);
         Object animatedPoseCacheKey = animationState != null
                 ? this.model.createAnimatedPoseCacheKey(animatable, animationState)
                 : (poseCacheKey != null ? poseCacheKey : animatable.getPoseKey());
@@ -781,15 +777,15 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
     }
 
     protected int[] resolveBoneLightData(T animatable, ChaosGpuGeoMesh mesh, Object bonePoseData, Matrix4f rootTransform, int fallbackLight) {
-        if (fallbackLight == LightmapTextureManager.MAX_LIGHT_COORDINATE) {
+        if (fallbackLight == LightTexture.FULL_BRIGHT) {
             return ChaosGpuBoneLightSampler.fullBright(mesh.getIndexedBones().size());
         }
 
-        if (animatable.getWorld() == null) {
+        if (animatable.level() == null) {
             return null;
         }
 
-        BlockPos.Mutable samplePos = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos samplePos = new BlockPos.MutableBlockPos();
         return ChaosGpuBoneLightSampler.sampleEntityBoneLights(
                 mesh,
                 bonePoseData,
@@ -800,13 +796,13 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
                 animatable.getZ(),
                 fallbackLight,
                 (worldX, worldY, worldZ) -> {
-                    samplePos.set(MathHelper.floor(worldX), MathHelper.floor(worldY), MathHelper.floor(worldZ));
-                    return LightmapTextureManager.pack(getBlockLight(animatable, samplePos), getSkyLight(animatable, samplePos));
+                    samplePos.set(Mth.floor(worldX), Mth.floor(worldY), Mth.floor(worldZ));
+                    return LightTexture.pack(getBlockLightLevel(animatable, samplePos), getSkyLightLevel(animatable, samplePos));
                 }
         );
     }
 
-    private record LivePassBatchKey(RenderLayer renderLayer, Identifier texture, @Nullable Identifier emissiveTexture, int packedLight, int color, float emissiveStrength) {
+    private record LivePassBatchKey(RenderType renderLayer, ResourceLocation texture, @Nullable ResourceLocation emissiveTexture, int packedLight, int color, float emissiveStrength) {
     }
 
     private static final class LivePassBatch {

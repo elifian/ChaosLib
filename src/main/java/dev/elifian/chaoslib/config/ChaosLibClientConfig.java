@@ -4,16 +4,16 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import dev.elifian.chaoslib.ChaosLib;
 import dev.elifian.chaoslib.client.render.StaticOnlyBlockEntityRenderCache;
-import dev.elifian.chaoslib.compat.embeddium.ChaosEmbeddiumBlockEntitySettings;
-import dev.elifian.chaoslib.compat.embeddium.ChaosEmbeddiumGpuSkinningMode;
+import dev.elifian.chaoslib.compat.sodium.ChaosSodiumBlockEntitySettings;
+import dev.elifian.chaoslib.compat.sodium.ChaosSodiumGpuSkinningMode;
 import dev.elifian.chaoslib.gpu.backend.ChaosGpuBoneResolveDispatcher;
 import dev.elifian.chaoslib.gpu.render.ChaosGpuShaderPackRenderer;
 import dev.elifian.chaoslib.renderer.block.ChaosBlockEntityRenderDispatch;
 import dev.elifian.chaoslib.renderer.block.GeoBlockFrozenRenderHelper;
-import net.minecraft.client.MinecraftClient;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraftforge.fml.loading.FMLPaths;
+import net.minecraft.client.Minecraft;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
+import net.neoforged.fml.loading.FMLPaths;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -70,6 +70,10 @@ public final class ChaosLibClientConfig {
 
     public static ChaosLibRenderingOptions rendering() {
         return get().rendering;
+    }
+
+    public static ChaosLibAdditionalOptions additional() {
+        return get().additional;
     }
 
     public static long version() {
@@ -162,7 +166,7 @@ public final class ChaosLibClientConfig {
                 override.freezeRadius = Math.max(0, Math.min(256, override.freezeRadius));
                 override.modelDataRadius = Math.max(0, Math.min(256, override.modelDataRadius));
                 if (override.gpuSkinningMode == null) {
-                    override.gpuSkinningMode = ChaosEmbeddiumGpuSkinningMode.AUTO;
+                    override.gpuSkinningMode = ChaosSodiumGpuSkinningMode.AUTO;
                 }
             });
         }
@@ -170,16 +174,16 @@ public final class ChaosLibClientConfig {
 
     private static void invalidateRuntimeState() {
         ChaosBlockEntityRenderDispatch.setDiagnosticsEnabled(options.embeddium.showDebugOverlay);
-        ChaosEmbeddiumBlockEntitySettings.clearRuntimeCache();
+        ChaosSodiumBlockEntitySettings.clearRuntimeCache();
         StaticOnlyBlockEntityRenderCache.clear();
         GeoBlockFrozenRenderHelper.clearAllCaches();
         ChaosGpuShaderPackRenderer.invalidateAll();
         // Drop GPU buffers of both resolve backends so a live amdRenderingSafetyMode switch
         // (COMPUTE <-> TRANSFORM_FEEDBACK) does not leak the previous backend's allocations.
         ChaosGpuBoneResolveDispatcher.invalidateAll();
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client.worldRenderer != null) {
-            client.worldRenderer.reload();
+        Minecraft client = Minecraft.getInstance();
+        if (client.levelRenderer != null) {
+            client.levelRenderer.allChanged();
         }
     }
 }

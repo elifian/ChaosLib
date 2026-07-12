@@ -1,48 +1,48 @@
 package dev.elifian.chaoslib.api.model.render;
 
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.util.Identifier;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import org.jetbrains.annotations.Nullable;
 
 @OnlyIn(Dist.CLIENT)
 public enum GeoBoneMaterial {
     SOLID {
         @Override
-        public RenderLayer getLiveRenderLayer(Identifier texture) {
-            return RenderLayer.getEntitySolid(texture);
+        public RenderType getLiveRenderLayer(ResourceLocation texture) {
+            return RenderType.entitySolid(texture);
         }
 
         @Override
-        public @Nullable RenderLayer getStaticRenderLayer(Identifier texture) {
-            return RenderLayer.getSolid();
+        public @Nullable RenderType getStaticRenderLayer(ResourceLocation texture) {
+            return RenderType.solid();
         }
     },
     CUTOUT {
         @Override
-        public RenderLayer getLiveRenderLayer(Identifier texture) {
-            return RenderLayer.getEntityCutoutNoCull(texture);
+        public RenderType getLiveRenderLayer(ResourceLocation texture) {
+            return RenderType.entityCutoutNoCull(texture);
         }
 
         @Override
-        public @Nullable RenderLayer getStaticRenderLayer(Identifier texture) {
-            return RenderLayer.getCutout();
+        public @Nullable RenderType getStaticRenderLayer(ResourceLocation texture) {
+            return RenderType.cutout();
         }
     },
     TRANSLUCENT {
         @Override
-        public RenderLayer getLiveRenderLayer(Identifier texture) {
-            return RenderLayer.getEntityTranslucent(texture);
+        public RenderType getLiveRenderLayer(ResourceLocation texture) {
+            return RenderType.entityTranslucent(texture);
         }
 
         @Override
-        public @Nullable RenderLayer getStaticRenderLayer(Identifier texture) {
-            return RenderLayer.getTranslucent();
+        public @Nullable RenderType getStaticRenderLayer(ResourceLocation texture) {
+            return RenderType.translucent();
         }
     };
 
-    public abstract RenderLayer getLiveRenderLayer(Identifier texture);
+    public abstract RenderType getLiveRenderLayer(ResourceLocation texture);
 
-    public abstract @Nullable RenderLayer getStaticRenderLayer(Identifier texture);
+    public abstract @Nullable RenderType getStaticRenderLayer(ResourceLocation texture);
 }

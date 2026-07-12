@@ -2,9 +2,9 @@ package dev.elifian.chaoslib.animatable.sync;
 
 import dev.elifian.chaoslib.animatable.state.GeoTransientSyncState;
 import dev.elifian.chaoslib.util.TrackingPlayerUtil;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerLevel;
 
 import java.util.List;
 import java.util.function.Consumer;
@@ -23,11 +23,11 @@ public final class GeoBlockTransientSyncHelper {
     }
 
     public static boolean flushIfNeeded(BlockEntity blockEntity, GeoTransientSyncState state, long intervalTicks, Runnable sender) {
-        if (!(blockEntity.getWorld() instanceof ServerWorld serverWorld) || state == null || !state.isPending()) {
+        if (!(blockEntity.getLevel() instanceof ServerLevel serverWorld) || state == null || !state.isPending()) {
             return false;
         }
 
-        long gameTime = serverWorld.getTime();
+        long gameTime = serverWorld.getGameTime();
         if (!state.shouldFlush(gameTime, intervalTicks)) {
             return false;
         }
@@ -37,11 +37,11 @@ public final class GeoBlockTransientSyncHelper {
         return true;
     }
 
-    public static List<ServerPlayerEntity> getChunkTrackingPlayers(BlockEntity blockEntity, ServerWorld serverWorld) {
+    public static List<ServerPlayer> getChunkTrackingPlayers(BlockEntity blockEntity, ServerLevel serverWorld) {
         return TrackingPlayerUtil.getChunkTrackingPlayers(blockEntity, serverWorld);
     }
 
-    public static void forEachPlayerInRange(BlockEntity blockEntity, ServerWorld serverWorld, double radiusSquared, Consumer<ServerPlayerEntity> consumer) {
+    public static void forEachPlayerInRange(BlockEntity blockEntity, ServerLevel serverWorld, double radiusSquared, Consumer<ServerPlayer> consumer) {
         TrackingPlayerUtil.forEachPlayerInRange(blockEntity, serverWorld, radiusSquared, consumer);
     }
 }

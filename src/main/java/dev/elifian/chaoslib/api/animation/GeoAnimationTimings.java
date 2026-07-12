@@ -3,8 +3,8 @@ package dev.elifian.chaoslib.api.animation;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.JsonHelper;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.GsonHelper;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.InputStream;
@@ -18,12 +18,12 @@ import java.util.concurrent.ConcurrentHashMap;
  * Common-side animation timing resolver backed by classpath resource loading.
  */
 public final class GeoAnimationTimings {
-    private static final Map<Identifier, Map<String, Float>> CACHE = new ConcurrentHashMap<>();
+    private static final Map<ResourceLocation, Map<String, Float>> CACHE = new ConcurrentHashMap<>();
 
     private GeoAnimationTimings() {
     }
 
-    public static float clipLengthSeconds(Identifier animationResource, String clipName) {
+    public static float clipLengthSeconds(ResourceLocation animationResource, String clipName) {
         return requireClipLength(
                 CACHE.computeIfAbsent(animationResource, GeoAnimationTimings::loadClipLengths),
                 clipName,
@@ -35,7 +35,7 @@ public final class GeoAnimationTimings {
         return requireClipLength(clipLengths, clipName, null);
     }
 
-    public static int clipLengthTicks(Identifier animationResource, String clipName) {
+    public static int clipLengthTicks(ResourceLocation animationResource, String clipName) {
         return clipLengthTicks(CACHE.computeIfAbsent(animationResource, GeoAnimationTimings::loadClipLengths), clipName);
     }
 
@@ -43,7 +43,7 @@ public final class GeoAnimationTimings {
         return Math.max(1, Math.round(clipLengthSeconds(clipLengths, clipName) * 20.0f));
     }
 
-    public static float rawAnimationLengthSeconds(Identifier animationResource, @Nullable RawAnimation animation) {
+    public static float rawAnimationLengthSeconds(ResourceLocation animationResource, @Nullable RawAnimation animation) {
         return rawAnimationLengthSeconds(CACHE.computeIfAbsent(animationResource, GeoAnimationTimings::loadClipLengths), animation);
     }
 
@@ -63,7 +63,7 @@ public final class GeoAnimationTimings {
         return total;
     }
 
-    public static int rawAnimationLengthTicks(Identifier animationResource, @Nullable RawAnimation animation) {
+    public static int rawAnimationLengthTicks(ResourceLocation animationResource, @Nullable RawAnimation animation) {
         return rawAnimationLengthTicks(CACHE.computeIfAbsent(animationResource, GeoAnimationTimings::loadClipLengths), animation);
     }
 
@@ -80,12 +80,12 @@ public final class GeoAnimationTimings {
     }
 
     static Map<String, Float> parseClipLengths(JsonObject root) {
-        JsonObject animationsObject = JsonHelper.getObject(root, "animations");
+        JsonObject animationsObject = GsonHelper.getAsJsonObject(root, "animations");
         LinkedHashMap<String, Float> lengths = new LinkedHashMap<>();
         for (Map.Entry<String, JsonElement> entry : animationsObject.entrySet()) {
             JsonObject animationObject = entry.getValue().getAsJsonObject();
             float explicitLength = animationObject.has("animation_length")
-                    ? JsonHelper.getFloat(animationObject, "animation_length")
+                    ? GsonHelper.getAsFloat(animationObject, "animation_length")
                     : -1.0f;
             float inferredLength = inferAnimationLength(animationObject);
             lengths.put(entry.getKey(), explicitLength >= 0.0f ? explicitLength : inferredLength);
@@ -93,7 +93,7 @@ public final class GeoAnimationTimings {
         return Map.copyOf(lengths);
     }
 
-    private static Map<String, Float> loadClipLengths(Identifier animationResource) {
+    private static Map<String, Float> loadClipLengths(ResourceLocation animationResource) {
         try (InputStream stream = openAnimationResource(animationResource);
              InputStreamReader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
             return parseClipLengths(JsonParser.parseReader(reader).getAsJsonObject());
@@ -102,7 +102,7 @@ public final class GeoAnimationTimings {
         }
     }
 
-    private static InputStream openAnimationResource(Identifier animationResource) {
+    private static InputStream openAnimationResource(ResourceLocation animationResource) {
         String resourcePath = "assets/" + animationResource.getNamespace() + "/" + animationResource.getPath();
         ClassLoader contextClassLoader = Thread.currentThread().getContextClassLoader();
         InputStream stream = contextClassLoader == null ? null : contextClassLoader.getResourceAsStream(resourcePath);
@@ -115,7 +115,7 @@ public final class GeoAnimationTimings {
         return stream;
     }
 
-    private static float requireClipLength(Map<String, Float> clipLengths, String clipName, @Nullable Identifier animationResource) {
+    private static float requireClipLength(Map<String, Float> clipLengths, String clipName, @Nullable ResourceLocation animationResource) {
         Float length = clipLengths.get(clipName);
         if (length == null) {
             if (animationResource == null) {
@@ -134,7 +134,7 @@ public final class GeoAnimationTimings {
         }
 
         float maxTimestamp = 0.0f;
-        JsonObject bones = JsonHelper.getObject(animationObject, "bones");
+        JsonObject bones = GsonHelper.getAsJsonObject(animationObject, "bones");
         for (Map.Entry<String, JsonElement> boneEntry : bones.entrySet()) {
             JsonObject boneObject = boneEntry.getValue().getAsJsonObject();
             maxTimestamp = Math.max(maxTimestamp, maxTimestamp(boneObject.get("position")));

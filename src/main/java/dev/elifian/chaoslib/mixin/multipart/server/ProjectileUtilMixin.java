@@ -3,13 +3,13 @@ package dev.elifian.chaoslib.mixin.multipart.server;
 import dev.elifian.chaoslib.multipart.interaction.GeoMultipartHitResult;
 import dev.elifian.chaoslib.multipart.interaction.GeoMultipartProjectileHitHintStore;
 import dev.elifian.chaoslib.multipart.interaction.GeoMultipartServerHitHelper;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.projectile.ProjectileEntity;
-import net.minecraft.entity.projectile.ProjectileUtil;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -23,16 +23,16 @@ import java.util.function.Predicate;
 @Mixin(ProjectileUtil.class)
 abstract class ProjectileUtilMixin {
     @Inject(
-            method = "getEntityCollision(Lnet/minecraft/world/World;Lnet/minecraft/entity/Entity;Lnet/minecraft/util/math/Vec3d;Lnet/minecraft/util/math/Vec3d;Lnet/minecraft/util/math/Box;Ljava/util/function/Predicate;)Lnet/minecraft/util/hit/EntityHitResult;",
+            method = "getEntityHitResult(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;)Lnet/minecraft/world/phys/EntityHitResult;",
             at = @At("RETURN"),
             cancellable = true
     )
     private static void appendMultipartEntityCollision(
-            World world,
+            Level world,
             Entity entity,
-            Vec3d from,
-            Vec3d to,
-            Box searchBox,
+            Vec3 from,
+            Vec3 to,
+            AABB searchBox,
             Predicate<Entity> predicate,
             CallbackInfoReturnable<EntityHitResult> cir
     ) {
@@ -40,16 +40,16 @@ abstract class ProjectileUtilMixin {
     }
 
     @Inject(
-            method = "getEntityCollision(Lnet/minecraft/world/World;Lnet/minecraft/entity/Entity;Lnet/minecraft/util/math/Vec3d;Lnet/minecraft/util/math/Vec3d;Lnet/minecraft/util/math/Box;Ljava/util/function/Predicate;F)Lnet/minecraft/util/hit/EntityHitResult;",
+            method = "getEntityHitResult(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;F)Lnet/minecraft/world/phys/EntityHitResult;",
             at = @At("RETURN"),
             cancellable = true
     )
     private static void appendMultipartEntityCollisionWithMargin(
-            World world,
+            Level world,
             Entity entity,
-            Vec3d from,
-            Vec3d to,
-            Box searchBox,
+            Vec3 from,
+            Vec3 to,
+            AABB searchBox,
             Predicate<Entity> predicate,
             float margin,
             CallbackInfoReturnable<EntityHitResult> cir
@@ -59,11 +59,11 @@ abstract class ProjectileUtilMixin {
 
     @Unique
     private static void mergeMultipartCollision(
-            World world,
+            Level world,
             Entity entity,
-            Vec3d from,
-            Vec3d to,
-            Box searchBox,
+            Vec3 from,
+            Vec3 to,
+            AABB searchBox,
             Predicate<Entity> predicate,
             float margin,
             CallbackInfoReturnable<EntityHitResult> cir
@@ -71,14 +71,14 @@ abstract class ProjectileUtilMixin {
         double vanillaDistanceSquared = Double.POSITIVE_INFINITY;
         EntityHitResult vanillaHit = cir.getReturnValue();
         if (vanillaHit != null) {
-            vanillaDistanceSquared = from.squaredDistanceTo(vanillaHit.getPos());
+            vanillaDistanceSquared = from.distanceToSqr(vanillaHit.getLocation());
         }
 
-        Vec3d multipartCollisionHalfExtents = multipartCollisionHalfExtents(entity);
+        Vec3 multipartCollisionHalfExtents = multipartCollisionHalfExtents(entity);
         double multipartCollisionMargin = margin;
 
         Predicate<Entity> multipartPredicate = predicate;
-        if (entity instanceof ProjectileEntity projectile) {
+        if (entity instanceof Projectile projectile) {
             multipartPredicate = candidate -> canMultipartProjectileHit(projectile, candidate);
         }
 
@@ -97,15 +97,15 @@ abstract class ProjectileUtilMixin {
             return;
         }
 
-        if (entity instanceof ProjectileEntity projectile) {
-            GeoMultipartProjectileHitHintStore.put(projectile, multipartHit.get().part().getOwner(), multipartHit.get().part().getTrackedBoneName(), world.getTime());
+        if (entity instanceof Projectile projectile) {
+            GeoMultipartProjectileHitHintStore.put(projectile, multipartHit.get().part().getOwner(), multipartHit.get().part().getTrackedBoneName(), world.getGameTime());
         }
 
         cir.setReturnValue(new EntityHitResult(multipartHit.get().part().getOwner(), multipartHit.get().hitPos()));
     }
 
     @Unique
-    private static boolean canMultipartProjectileHit(ProjectileEntity projectile, Entity entity) {
+    private static boolean canMultipartProjectileHit(Projectile projectile, Entity entity) {
         if (!entity.isAlive()) {
             return false;
         }
@@ -116,13 +116,13 @@ abstract class ProjectileUtilMixin {
 
         Entity owner = projectile.getOwner();
         boolean leftOwner = ((ProjectileEntityAccessor) projectile).isLeftOwner();
-        return owner == null || leftOwner || !owner.isConnectedThroughVehicle(entity);
+        return owner == null || leftOwner || !owner.isPassengerOfSameVehicle(entity);
     }
 
     @Unique
-    private static Vec3d multipartCollisionHalfExtents(Entity entity) {
-        Box box = entity.getBoundingBox();
-        return new Vec3d(
+    private static Vec3 multipartCollisionHalfExtents(Entity entity) {
+        AABB box = entity.getBoundingBox();
+        return new Vec3(
                 (box.maxX - box.minX) * 0.5d,
                 (box.maxY - box.minY) * 0.5d,
                 (box.maxZ - box.minZ) * 0.5d

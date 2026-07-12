@@ -1,9 +1,9 @@
 package dev.elifian.chaoslib.animatable.state;
 
 import dev.elifian.chaoslib.model.baked.GeoStaticModelData;
-import net.minecraft.block.BlockState;
-import net.minecraft.util.math.BlockPos;
-import net.minecraftforge.client.model.data.ModelData;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.core.BlockPos;
+import net.neoforged.neoforge.client.model.data.ModelData;
 
 public interface GeoRenderStateAccess {
     long getGeoRenderStateLastWorldTime();

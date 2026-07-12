@@ -2,11 +2,11 @@ package dev.elifian.chaoslib.multipart.interaction;
 
 import dev.elifian.chaoslib.api.multipart.GeoMultipartEntity;
 import dev.elifian.chaoslib.api.multipart.GeoEntityPart;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.Optional;
 
@@ -20,20 +20,20 @@ public final class GeoMultipartUseDispatcher {
         return REENTRANT.get();
     }
 
-    public static <T extends LivingEntity & GeoMultipartEntity> Optional<ActionResult> dispatch(
+    public static <T extends LivingEntity & GeoMultipartEntity> Optional<InteractionResult> dispatch(
             T owner,
-            PlayerEntity player,
-            Hand hand,
-            Vec3d localHitPos
+            Player player,
+            InteractionHand hand,
+            Vec3 localHitPos
     ) {
         if (isReentrant()) {
             return Optional.empty();
         }
 
-        Optional<GeoEntityPart<?>> hintedPart = player instanceof net.minecraft.server.network.ServerPlayerEntity serverPlayer
-                ? GeoMultipartUseHintStore.take(serverPlayer, owner, player.getWorld().getTime())
+        Optional<GeoEntityPart<?>> hintedPart = player instanceof net.minecraft.server.level.ServerPlayer serverPlayer
+                ? GeoMultipartUseHintStore.take(serverPlayer, owner, player.level().getGameTime())
                 : Optional.empty();
-        Vec3d worldHitPos = localHitPos.add(owner.getX(), owner.getY(), owner.getZ());
+        Vec3 worldHitPos = localHitPos.add(owner.getX(), owner.getY(), owner.getZ());
         Optional<GeoEntityPart<?>> part = hintedPart.isPresent()
                 ? hintedPart
                 : GeoMultipartServerHitHelper.findOwnerCollisionPartAtPoint(owner, worldHitPos);
@@ -49,16 +49,16 @@ public final class GeoMultipartUseDispatcher {
         }
     }
 
-    public static <T extends LivingEntity & GeoMultipartEntity> Optional<ActionResult> dispatch(T owner, PlayerEntity player, Hand hand) {
+    public static <T extends LivingEntity & GeoMultipartEntity> Optional<InteractionResult> dispatch(T owner, Player player, InteractionHand hand) {
         if (isReentrant()) {
             return Optional.empty();
         }
 
-        if (player instanceof net.minecraft.server.network.ServerPlayerEntity serverPlayer) {
-            Optional<GeoEntityPart<?>> hintedPart = GeoMultipartUseHintStore.take(serverPlayer, owner, player.getWorld().getTime());
+        if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+            Optional<GeoEntityPart<?>> hintedPart = GeoMultipartUseHintStore.take(serverPlayer, owner, player.level().getGameTime());
             if (hintedPart.isPresent()) {
-                Vec3d worldHitPos = hintedPart.get().getTrackedPose().position();
-                Vec3d localHitPos = worldHitPos.subtract(owner.getX(), owner.getY(), owner.getZ());
+                Vec3 worldHitPos = hintedPart.get().getTrackedPose().position();
+                Vec3 localHitPos = worldHitPos.subtract(owner.getX(), owner.getY(), owner.getZ());
                 REENTRANT.set(true);
                 try {
                     return Optional.of(hintedPart.get().interact(player, hand, localHitPos, worldHitPos));
@@ -68,15 +68,15 @@ public final class GeoMultipartUseDispatcher {
             }
         }
 
-        Vec3d from = player.getEyePos();
-        Vec3d to = from.add(player.getRotationVec(1.0f).multiply(6.0d));
+        Vec3 from = player.getEyePosition();
+        Vec3 to = from.add(player.getViewVector(1.0f).scale(6.0d));
         Optional<GeoMultipartHitResult> hit = GeoMultipartServerHitHelper.findOwnerCollisionHit(owner, from, to);
         if (hit.isEmpty()) {
             return Optional.empty();
         }
 
-        Vec3d worldHitPos = hit.get().hitPos();
-        Vec3d localHitPos = worldHitPos.subtract(owner.getX(), owner.getY(), owner.getZ());
+        Vec3 worldHitPos = hit.get().hitPos();
+        Vec3 localHitPos = worldHitPos.subtract(owner.getX(), owner.getY(), owner.getZ());
         REENTRANT.set(true);
         try {
             return Optional.of(hit.get().part().interact(player, hand, localHitPos, worldHitPos));

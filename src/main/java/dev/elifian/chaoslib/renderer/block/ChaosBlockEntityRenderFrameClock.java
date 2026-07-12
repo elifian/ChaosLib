@@ -1,7 +1,8 @@
 package dev.elifian.chaoslib.renderer.block;
 
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import dev.elifian.chaoslib.api.model.GeoModel;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 
 @OnlyIn(Dist.CLIENT)
 public final class ChaosBlockEntityRenderFrameClock {
@@ -15,6 +16,7 @@ public final class ChaosBlockEntityRenderFrameClock {
         if (frameId == 0) {
             frameId = 1;
         }
+        GeoModel.clearProceduralFramePoseDedup();
     }
 
     public static int frameId() {

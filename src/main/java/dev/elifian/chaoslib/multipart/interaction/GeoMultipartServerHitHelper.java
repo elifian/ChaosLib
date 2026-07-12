@@ -5,16 +5,16 @@ import dev.elifian.chaoslib.api.multipart.GeoMultipartEntity;
 import dev.elifian.chaoslib.api.multipart.GeoTrackedBonePose;
 import dev.elifian.chaoslib.multipart.runtime.GeoMultipartManagerStore;
 import dev.elifian.chaoslib.multipart.runtime.GeoMultipartPartManager;
-import net.minecraft.entity.Entity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.function.BooleanBiFunction;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.shape.VoxelShape;
-import net.minecraft.util.shape.VoxelShapes;
-import net.minecraft.world.CollisionView;
-import net.minecraft.world.border.WorldBorder;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.shapes.BooleanOp;
+import net.minecraft.core.Direction;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.level.CollisionGetter;
+import net.minecraft.world.level.border.WorldBorder;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -29,18 +29,18 @@ public final class GeoMultipartServerHitHelper {
     private static final double VERTICAL_SUPPORT_TOLERANCE = 0.25d;
     private static final double MIN_SUPPORT_AXIS_OVERLAP = 1.0E-4d;
     private static final double SNEAK_CLIP_STEP = 0.05d;
-    private static final WeakHashMap<CollisionView, WorldMultipartSnapshot> WORLD_MULTIPART_SNAPSHOTS = new WeakHashMap<>();
+    private static final WeakHashMap<CollisionGetter, WorldMultipartSnapshot> WORLD_MULTIPART_SNAPSHOTS = new WeakHashMap<>();
 
     private GeoMultipartServerHitHelper() {
     }
 
-    public static Optional<GeoMultipartHitResult> findOwnerCollisionHit(GeoMultipartEntity multipart, Vec3d from, Vec3d to) {
+    public static Optional<GeoMultipartHitResult> findOwnerCollisionHit(GeoMultipartEntity multipart, Vec3 from, Vec3 to) {
         return findOwnerCollisionHit(multipart, from, to, 0.0d);
     }
 
-    public static Optional<GeoMultipartHitResult> findOwnerCollisionHit(GeoMultipartEntity multipart, Vec3d from, Vec3d to, double margin) {
+    public static Optional<GeoMultipartHitResult> findOwnerCollisionHit(GeoMultipartEntity multipart, Vec3 from, Vec3 to, double margin) {
         GeoMultipartHitResult best = null;
-        Box pathBox = createPathBox(from, to, margin, margin, margin);
+        AABB pathBox = createPathBox(from, to, margin, margin, margin);
         for (GeoMultipartPartManager.PartSnapshot snapshot : multipart.getMultipartPartManager().getPartSnapshots()) {
             GeoEntityPart<?> part = snapshot.part();
             if (!part.hasCollision()) {
@@ -48,19 +48,19 @@ public final class GeoMultipartServerHitHelper {
             }
 
             GeoTrackedBonePose pose = snapshot.pose();
-            Box partBox = snapshot.enclosingBox();
+            AABB partBox = snapshot.enclosingBox();
             if (!partBox.intersects(pathBox)) {
                 continue;
             }
 
-            Optional<Vec3d> hitPos = margin > 0.0d
-                    ? partBox.expand(margin).raycast(from, to)
+            Optional<Vec3> hitPos = margin > 0.0d
+                    ? partBox.inflate(margin).clip(from, to)
                     : part.raycast(pose, from, to);
             if (hitPos.isEmpty()) {
                 continue;
             }
 
-            double distanceSquared = from.squaredDistanceTo(hitPos.get());
+            double distanceSquared = from.distanceToSqr(hitPos.get());
             if (best == null || distanceSquared < best.distanceSquared()) {
                 best = new GeoMultipartHitResult(part, hitPos.get(), distanceSquared);
             }
@@ -70,14 +70,14 @@ public final class GeoMultipartServerHitHelper {
 
     public static Optional<GeoMultipartHitResult> findOwnerCollisionHit(
             GeoMultipartEntity multipart,
-            Vec3d from,
-            Vec3d to,
+            Vec3 from,
+            Vec3 to,
             double halfExtentX,
             double halfExtentY,
             double halfExtentZ
     ) {
         GeoMultipartHitResult best = null;
-        Box pathBox = createPathBox(from, to, halfExtentX, halfExtentY, halfExtentZ);
+        AABB pathBox = createPathBox(from, to, halfExtentX, halfExtentY, halfExtentZ);
         for (GeoMultipartPartManager.PartSnapshot snapshot : multipart.getMultipartPartManager().getPartSnapshots()) {
             GeoEntityPart<?> part = snapshot.part();
             if (!part.hasCollision()) {
@@ -85,17 +85,17 @@ public final class GeoMultipartServerHitHelper {
             }
 
             GeoTrackedBonePose pose = snapshot.pose();
-            Box partBox = snapshot.enclosingBox();
-            if (!partBox.expand(halfExtentX, halfExtentY, halfExtentZ).intersects(pathBox)) {
+            AABB partBox = snapshot.enclosingBox();
+            if (!partBox.inflate(halfExtentX, halfExtentY, halfExtentZ).intersects(pathBox)) {
                 continue;
             }
 
-            Optional<Vec3d> hitPos = part.sweepAabbAgainst(pose, from, to, halfExtentX, halfExtentY, halfExtentZ);
+            Optional<Vec3> hitPos = part.sweepAabbAgainst(pose, from, to, halfExtentX, halfExtentY, halfExtentZ);
             if (hitPos.isEmpty()) {
                 continue;
             }
 
-            double distanceSquared = from.squaredDistanceTo(hitPos.get());
+            double distanceSquared = from.distanceToSqr(hitPos.get());
             if (best == null || distanceSquared < best.distanceSquared()) {
                 best = new GeoMultipartHitResult(part, hitPos.get(), distanceSquared);
             }
@@ -103,7 +103,7 @@ public final class GeoMultipartServerHitHelper {
         return Optional.ofNullable(best);
     }
 
-    public static Optional<GeoEntityPart<?>> findOwnerCollisionPartAtPoint(GeoMultipartEntity multipart, Vec3d point) {
+    public static Optional<GeoEntityPart<?>> findOwnerCollisionPartAtPoint(GeoMultipartEntity multipart, Vec3 point) {
         GeoEntityPart<?> best = null;
         double bestDistanceSquared = Double.POSITIVE_INFINITY;
         for (GeoMultipartPartManager.PartSnapshot snapshot : multipart.getMultipartPartManager().getPartSnapshots()) {
@@ -120,7 +120,7 @@ public final class GeoMultipartServerHitHelper {
                 continue;
             }
 
-            double distanceSquared = point.squaredDistanceTo(pose.x(), pose.y(), pose.z());
+            double distanceSquared = point.distanceToSqr(pose.x(), pose.y(), pose.z());
             if (distanceSquared < bestDistanceSquared) {
                 bestDistanceSquared = distanceSquared;
                 best = part;
@@ -130,18 +130,18 @@ public final class GeoMultipartServerHitHelper {
     }
 
     public static Optional<GeoMultipartHitResult> findWorldHit(
-            CollisionView world,
+            CollisionGetter world,
             Entity source,
-            Vec3d from,
-            Vec3d to,
-            Box searchBox,
+            Vec3 from,
+            Vec3 to,
+            AABB searchBox,
             Predicate<Entity> predicate,
             double maxDistanceSquared,
             double collisionMargin,
-            Vec3d collisionHalfExtents
+            Vec3 collisionHalfExtents
     ) {
         GeoMultipartHitResult best = null;
-        Box expandedSearchBox = searchBox.expand(GLOBAL_MULTIPART_PROJECTILE_SEARCH_MARGIN);
+        AABB expandedSearchBox = searchBox.inflate(GLOBAL_MULTIPART_PROJECTILE_SEARCH_MARGIN);
         for (GeoMultipartEntity multipart : collectMultipartCandidates(world, source, expandedSearchBox, predicate)) {
             Optional<GeoMultipartHitResult> ownerHit = collisionHalfExtents != null
                     ? findOwnerCollisionHit(multipart, from, to, collisionHalfExtents.x, collisionHalfExtents.y, collisionHalfExtents.z)
@@ -162,8 +162,8 @@ public final class GeoMultipartServerHitHelper {
         return Optional.ofNullable(best);
     }
 
-    public static Vec3d adjustMovementForMultipartCollisions(CollisionView world, Entity entity, Box box, Vec3d movement) {
-        if (movement.lengthSquared() < 1.0E-12d) {
+    public static Vec3 adjustMovementForMultipartCollisions(CollisionGetter world, Entity entity, AABB box, Vec3 movement) {
+        if (movement.lengthSqr() < 1.0E-12d) {
             return movement;
         }
 
@@ -174,7 +174,7 @@ public final class GeoMultipartServerHitHelper {
         if (y != 0.0d) {
             y = calculateMaxOffset(world, entity, box, Direction.Axis.Y, y);
             if (y != 0.0d) {
-                box = box.offset(0.0d, y, 0.0d);
+                box = box.move(0.0d, y, 0.0d);
             }
         }
 
@@ -182,14 +182,14 @@ public final class GeoMultipartServerHitHelper {
         if (zFirst && z != 0.0d) {
             z = calculateMaxOffset(world, entity, box, Direction.Axis.Z, z);
             if (z != 0.0d) {
-                box = box.offset(0.0d, 0.0d, z);
+                box = box.move(0.0d, 0.0d, z);
             }
         }
 
         if (x != 0.0d) {
             x = calculateMaxOffset(world, entity, box, Direction.Axis.X, x);
             if (!zFirst && x != 0.0d) {
-                box = box.offset(x, 0.0d, 0.0d);
+                box = box.move(x, 0.0d, 0.0d);
             }
         }
 
@@ -197,11 +197,11 @@ public final class GeoMultipartServerHitHelper {
             z = calculateMaxOffset(world, entity, box, Direction.Axis.Z, z);
         }
 
-        return new Vec3d(x, y, z);
+        return new Vec3(x, y, z);
     }
 
-    public static boolean hasMultipartCollision(CollisionView world, Entity source, Box box) {
-        Box expandedSearchBox = box.expand(GLOBAL_MULTIPART_COLLISION_SEARCH_MARGIN);
+    public static boolean hasMultipartCollision(CollisionGetter world, Entity source, AABB box) {
+        AABB expandedSearchBox = box.inflate(GLOBAL_MULTIPART_COLLISION_SEARCH_MARGIN);
         for (GeoMultipartEntity multipart : collectMultipartCandidates(world, source, expandedSearchBox, null)) {
             for (GeoMultipartPartManager.PartSnapshot snapshot : multipart.getMultipartPartManager().getPartSnapshots()) {
                 GeoEntityPart<?> part = snapshot.part();
@@ -218,7 +218,7 @@ public final class GeoMultipartServerHitHelper {
         return false;
     }
 
-    public static boolean isVanillaSpaceEmpty(CollisionView world, Entity entity, Box box) {
+    public static boolean isVanillaSpaceEmpty(CollisionGetter world, Entity entity, AABB box) {
         for (VoxelShape shape : world.getBlockCollisions(entity, box)) {
             if (!shape.isEmpty()) {
                 return false;
@@ -234,26 +234,26 @@ public final class GeoMultipartServerHitHelper {
         }
 
         WorldBorder worldBorder = world.getWorldBorder();
-        if (!worldBorder.canCollide(entity, box)) {
+        if (!worldBorder.isInsideCloseToBorder(entity, box)) {
             return true;
         }
 
-        return !VoxelShapes.matchesAnywhere(worldBorder.asVoxelShape(), VoxelShapes.cuboid(box), BooleanBiFunction.AND);
+        return !Shapes.joinIsNotEmpty(worldBorder.getCollisionShape(), Shapes.create(box), BooleanOp.AND);
     }
 
-    public static boolean isSpaceEmptyIncludingMultipart(CollisionView world, Entity entity, Box box) {
+    public static boolean isSpaceEmptyIncludingMultipart(CollisionGetter world, Entity entity, AABB box) {
         return isVanillaSpaceEmpty(world, entity, box) && !hasMultipartCollision(world, entity, box);
     }
 
-    public static Vec3d clipMovementForMultipartSneaking(CollisionView world, Entity entity, Box box, Vec3d movement) {
-        if (!entity.isSneaking()
-                || !entity.isOnGround()
-                || movement.lengthSquared() < 1.0E-12d
-                || entity.getStepHeight() <= 0.0f) {
+    public static Vec3 clipMovementForMultipartSneaking(CollisionGetter world, Entity entity, AABB box, Vec3 movement) {
+        if (!entity.isShiftKeyDown()
+                || !entity.onGround()
+                || movement.lengthSqr() < 1.0E-12d
+                || entity.maxUpStep() <= 0.0f) {
             return movement;
         }
 
-        double maxDrop = entity.getStepHeight();
+        double maxDrop = entity.maxUpStep();
         double x = movement.x;
         double z = movement.z;
 
@@ -270,13 +270,13 @@ public final class GeoMultipartServerHitHelper {
             z = trimSneakMovement(z);
         }
 
-        return new Vec3d(x, movement.y, z);
+        return new Vec3(x, movement.y, z);
     }
 
     private static List<GeoMultipartEntity> collectMultipartCandidates(
-            CollisionView world,
+            CollisionGetter world,
             Entity source,
-            Box searchBox,
+            AABB searchBox,
             Predicate<Entity> predicate
     ) {
         List<GeoMultipartEntity> candidates = new ArrayList<>();
@@ -289,21 +289,21 @@ public final class GeoMultipartServerHitHelper {
         return candidates;
     }
 
-    private static List<GeoMultipartEntity> snapshotWorldMultipartEntities(CollisionView world) {
+    private static List<GeoMultipartEntity> snapshotWorldMultipartEntities(CollisionGetter world) {
         List<GeoMultipartEntity> globalSnapshot = GeoMultipartManagerStore.snapshotEntities();
-        if (!(world instanceof ServerWorld serverWorld)) {
+        if (!(world instanceof ServerLevel serverWorld)) {
             return globalSnapshot;
         }
 
         WorldMultipartSnapshot cached = WORLD_MULTIPART_SNAPSHOTS.get(world);
-        long gameTime = serverWorld.getTime();
+        long gameTime = serverWorld.getGameTime();
         if (cached != null && cached.matches(gameTime, globalSnapshot)) {
             return cached.entities();
         }
 
         ArrayList<GeoMultipartEntity> filtered = new ArrayList<>(globalSnapshot.size());
         for (GeoMultipartEntity multipart : globalSnapshot) {
-            if ((Object) multipart instanceof Entity entity && entity.getWorld() == world && !entity.isRemoved()) {
+            if ((Object) multipart instanceof Entity entity && entity.level() == world && !entity.isRemoved()) {
                 filtered.add(multipart);
             }
         }
@@ -314,10 +314,10 @@ public final class GeoMultipartServerHitHelper {
     }
 
     private static boolean isCandidateMultipart(
-            CollisionView world,
+            CollisionGetter world,
             Entity source,
             GeoMultipartEntity multipart,
-            Box searchBox,
+            AABB searchBox,
             Predicate<Entity> predicate
     ) {
         if (!((Object) multipart instanceof Entity entity)) {
@@ -326,7 +326,7 @@ public final class GeoMultipartServerHitHelper {
         if (entity.isRemoved()) {
             return false;
         }
-        if (entity.getWorld() != world) {
+        if (entity.level() != world) {
             return false;
         }
         if (source != null && entity == source) {
@@ -338,12 +338,12 @@ public final class GeoMultipartServerHitHelper {
         return multipart.getMultipartBroadPhaseBoundingBox().intersects(searchBox);
     }
 
-    private static double calculateMaxOffset(CollisionView world, Entity entity, Box box, Direction.Axis axis, double desiredOffset) {
+    private static double calculateMaxOffset(CollisionGetter world, Entity entity, AABB box, Direction.Axis axis, double desiredOffset) {
         if (Math.abs(desiredOffset) < 1.0E-12d) {
             return desiredOffset;
         }
 
-        Box searchBox = stretchAlongAxis(box, axis, desiredOffset).expand(GLOBAL_MULTIPART_COLLISION_SEARCH_MARGIN);
+        AABB searchBox = stretchAlongAxis(box, axis, desiredOffset).inflate(GLOBAL_MULTIPART_COLLISION_SEARCH_MARGIN);
         for (GeoMultipartEntity multipart : collectMultipartCandidates(world, entity, searchBox, null)) {
             for (GeoMultipartPartManager.PartSnapshot snapshot : multipart.getMultipartPartManager().getPartSnapshots()) {
                 GeoEntityPart<?> part = snapshot.part();
@@ -352,8 +352,8 @@ public final class GeoMultipartServerHitHelper {
                 }
 
                 GeoTrackedBonePose collisionPose = snapshot.pose();
-                Box partBox = snapshot.enclosingBox();
-                if (!partBox.expand(
+                AABB partBox = snapshot.enclosingBox();
+                if (!partBox.inflate(
                         axis == Direction.Axis.X ? Math.abs(desiredOffset) : 0.0d,
                         axis == Direction.Axis.Y ? Math.abs(desiredOffset) : 0.0d,
                         axis == Direction.Axis.Z ? Math.abs(desiredOffset) : 0.0d
@@ -374,12 +374,12 @@ public final class GeoMultipartServerHitHelper {
     private static double calculatePartMaxOffset(
             GeoEntityPart<?> part,
             GeoTrackedBonePose collisionPose,
-            Box box,
+            AABB box,
             Direction.Axis axis,
             double desiredOffset
     ) {
-        Vec3d from = box.getCenter();
-        Vec3d halfExtents = new Vec3d(
+        Vec3 from = box.getCenter();
+        Vec3 halfExtents = new Vec3(
                 (box.maxX - box.minX) * 0.5d,
                 (box.maxY - box.minY) * 0.5d,
                 (box.maxZ - box.minZ) * 0.5d
@@ -392,7 +392,7 @@ public final class GeoMultipartServerHitHelper {
             }
         }
 
-        Vec3d to = offsetAlongAxis(from, axis, desiredOffset);
+        Vec3 to = offsetAlongAxis(from, axis, desiredOffset);
         boolean intersectsAtStart = part.intersectsAabb(collisionPose, from, halfExtents.x, halfExtents.y, halfExtents.z);
 
         if (intersectsAtStart) {
@@ -402,7 +402,7 @@ public final class GeoMultipartServerHitHelper {
             return doesNotWorsenCollision(part, collisionPose, box, axis, desiredOffset) ? desiredOffset : 0.0d;
         }
 
-        Optional<Vec3d> hitPos = part.sweepAabbAgainst(collisionPose, from, to, halfExtents.x, halfExtents.y, halfExtents.z);
+        Optional<Vec3> hitPos = part.sweepAabbAgainst(collisionPose, from, to, halfExtents.x, halfExtents.y, halfExtents.z);
         if (hitPos.isEmpty()) {
             return desiredOffset;
         }
@@ -422,14 +422,14 @@ public final class GeoMultipartServerHitHelper {
     private static Double calculateVerticalFaceOffset(
             GeoEntityPart<?> part,
             GeoTrackedBonePose collisionPose,
-            Box box,
+            AABB box,
             double desiredOffset
     ) {
-        List<Box> collisionBoxes = new ArrayList<>();
+        List<AABB> collisionBoxes = new ArrayList<>();
         part.appendCollisionBoxes(collisionPose, stretchAlongAxis(box, Direction.Axis.Y, desiredOffset), collisionBoxes);
 
         Double resolvedOffset = null;
-        for (Box collisionBox : collisionBoxes) {
+        for (AABB collisionBox : collisionBoxes) {
             if (!hasSupportFootprint(box, collisionBox)) {
                 continue;
             }
@@ -465,12 +465,12 @@ public final class GeoMultipartServerHitHelper {
     private static boolean hasVerticalBlockingContact(
             GeoEntityPart<?> part,
             GeoTrackedBonePose collisionPose,
-            Box box,
+            AABB box,
             double desiredOffset
     ) {
-        List<Box> collisionBoxes = new ArrayList<>();
+        List<AABB> collisionBoxes = new ArrayList<>();
         part.appendCollisionBoxes(collisionPose, stretchAlongAxis(box, Direction.Axis.Y, desiredOffset), collisionBoxes);
-        for (Box collisionBox : collisionBoxes) {
+        for (AABB collisionBox : collisionBoxes) {
             if (!hasSupportFootprint(box, collisionBox)) {
                 continue;
             }
@@ -488,12 +488,12 @@ public final class GeoMultipartServerHitHelper {
     private static boolean hasVerticalBlockingContactAtStart(
             GeoEntityPart<?> part,
             GeoTrackedBonePose collisionPose,
-            Box box,
+            AABB box,
             double desiredOffset
     ) {
-        List<Box> collisionBoxes = new ArrayList<>();
+        List<AABB> collisionBoxes = new ArrayList<>();
         part.appendCollisionBoxes(collisionPose, box, collisionBoxes);
-        for (Box collisionBox : collisionBoxes) {
+        for (AABB collisionBox : collisionBoxes) {
             if (!hasSupportFootprint(box, collisionBox)) {
                 continue;
             }
@@ -511,38 +511,38 @@ public final class GeoMultipartServerHitHelper {
         return lowerFace <= upperFace + tolerance;
     }
 
-    private static boolean isStandingOnTopFace(Box box, double topFaceY) {
+    private static boolean isStandingOnTopFace(AABB box, double topFaceY) {
         return box.minY >= topFaceY - VERTICAL_SUPPORT_TOLERANCE;
     }
 
-    private static double horizontalOverlap(Box first, Box second) {
+    private static double horizontalOverlap(AABB first, AABB second) {
         return axisOverlap(first, second, Direction.Axis.X) * axisOverlap(first, second, Direction.Axis.Z);
     }
 
-    private static boolean hasSupportFootprint(Box first, Box second) {
+    private static boolean hasSupportFootprint(AABB first, AABB second) {
         double xOverlap = axisOverlap(first, second, Direction.Axis.X);
         double zOverlap = axisOverlap(first, second, Direction.Axis.Z);
         return xOverlap >= MIN_SUPPORT_AXIS_OVERLAP && zOverlap >= MIN_SUPPORT_AXIS_OVERLAP;
     }
 
     private static boolean wouldSneakOffMultipartLedge(
-            CollisionView world,
+            CollisionGetter world,
             Entity entity,
-            Box box,
+            AABB box,
             double offsetX,
             double offsetZ,
             double maxDrop
     ) {
-        Box movedBox = box.offset(offsetX, 0.0d, offsetZ);
-        if (!isVanillaSpaceEmpty(world, entity, movedBox.offset(0.0d, -maxDrop, 0.0d))) {
+        AABB movedBox = box.move(offsetX, 0.0d, offsetZ);
+        if (!isVanillaSpaceEmpty(world, entity, movedBox.move(0.0d, -maxDrop, 0.0d))) {
             return false;
         }
 
         return !hasMultipartSupportBelow(world, entity, movedBox, maxDrop);
     }
 
-    private static boolean hasMultipartSupportBelow(CollisionView world, Entity entity, Box box, double maxDrop) {
-        Box searchBox = box.offset(0.0d, -maxDrop, 0.0d).expand(GLOBAL_MULTIPART_COLLISION_SEARCH_MARGIN);
+    private static boolean hasMultipartSupportBelow(CollisionGetter world, Entity entity, AABB box, double maxDrop) {
+        AABB searchBox = box.move(0.0d, -maxDrop, 0.0d).inflate(GLOBAL_MULTIPART_COLLISION_SEARCH_MARGIN);
         for (GeoMultipartEntity multipart : collectMultipartCandidates(world, entity, searchBox, null)) {
             for (GeoMultipartPartManager.PartSnapshot snapshot : multipart.getMultipartPartManager().getPartSnapshots()) {
                 GeoEntityPart<?> part = snapshot.part();
@@ -551,9 +551,9 @@ public final class GeoMultipartServerHitHelper {
                 }
 
                 GeoTrackedBonePose collisionPose = snapshot.pose();
-                ArrayList<Box> collisionBoxes = new ArrayList<>();
+                ArrayList<AABB> collisionBoxes = new ArrayList<>();
                 part.appendCollisionBoxes(collisionPose, searchBox, collisionBoxes);
-                for (Box collisionBox : collisionBoxes) {
+                for (AABB collisionBox : collisionBoxes) {
                     double top = collisionBox.maxY;
                     if (top > box.minY + MOVEMENT_COLLISION_BACKOFF * 8.0d) {
                         continue;
@@ -574,12 +574,12 @@ public final class GeoMultipartServerHitHelper {
     private static boolean doesNotWorsenCollision(
             GeoEntityPart<?> part,
             GeoTrackedBonePose collisionPose,
-            Box box,
+            AABB box,
             Direction.Axis axis,
             double desiredOffset
     ) {
-        Vec3d startCenter = box.getCenter();
-        Vec3d movedCenter = switch (axis) {
+        Vec3 startCenter = box.getCenter();
+        Vec3 movedCenter = switch (axis) {
             case X -> startCenter.add(desiredOffset, 0.0d, 0.0d);
             case Y -> startCenter.add(0.0d, desiredOffset, 0.0d);
             case Z -> startCenter.add(0.0d, 0.0d, desiredOffset);
@@ -612,13 +612,13 @@ public final class GeoMultipartServerHitHelper {
         return endOverlap <= startOverlap + 1.0E-7d;
     }
 
-    private static double axisOverlap(Box first, Box second, Direction.Axis axis) {
+    private static double axisOverlap(AABB first, AABB second, Direction.Axis axis) {
         double min = Math.max(axisMin(first, axis), axisMin(second, axis));
         double max = Math.min(axisMax(first, axis), axisMax(second, axis));
         return Math.max(0.0d, max - min);
     }
 
-    private static double axisMin(Box box, Direction.Axis axis) {
+    private static double axisMin(AABB box, Direction.Axis axis) {
         return switch (axis) {
             case X -> box.minX;
             case Y -> box.minY;
@@ -626,7 +626,7 @@ public final class GeoMultipartServerHitHelper {
         };
     }
 
-    private static double axisMax(Box box, Direction.Axis axis) {
+    private static double axisMax(AABB box, Direction.Axis axis) {
         return switch (axis) {
             case X -> box.maxX;
             case Y -> box.maxY;
@@ -634,8 +634,8 @@ public final class GeoMultipartServerHitHelper {
         };
     }
 
-    private static boolean intersectsPartWithBox(GeoEntityPart<?> part, GeoTrackedBonePose collisionPose, Box box) {
-        Vec3d center = box.getCenter();
+    private static boolean intersectsPartWithBox(GeoEntityPart<?> part, GeoTrackedBonePose collisionPose, AABB box) {
+        Vec3 center = box.getCenter();
         return part.intersectsAabb(
                 collisionPose,
                 center,
@@ -645,15 +645,15 @@ public final class GeoMultipartServerHitHelper {
         );
     }
 
-    private static Box stretchAlongAxis(Box box, Direction.Axis axis, double offset) {
+    private static AABB stretchAlongAxis(AABB box, Direction.Axis axis, double offset) {
         return switch (axis) {
-            case X -> box.stretch(offset, 0.0d, 0.0d);
-            case Y -> box.stretch(0.0d, offset, 0.0d);
-            case Z -> box.stretch(0.0d, 0.0d, offset);
+            case X -> box.expandTowards(offset, 0.0d, 0.0d);
+            case Y -> box.expandTowards(0.0d, offset, 0.0d);
+            case Z -> box.expandTowards(0.0d, 0.0d, offset);
         };
     }
 
-    private static Vec3d offsetAlongAxis(Vec3d value, Direction.Axis axis, double offset) {
+    private static Vec3 offsetAlongAxis(Vec3 value, Direction.Axis axis, double offset) {
         return switch (axis) {
             case X -> value.add(offset, 0.0d, 0.0d);
             case Y -> value.add(0.0d, offset, 0.0d);
@@ -661,7 +661,7 @@ public final class GeoMultipartServerHitHelper {
         };
     }
 
-    private static double axisValue(Vec3d value, Direction.Axis axis) {
+    private static double axisValue(Vec3 value, Direction.Axis axis) {
         return switch (axis) {
             case X -> value.x;
             case Y -> value.y;
@@ -669,15 +669,15 @@ public final class GeoMultipartServerHitHelper {
         };
     }
 
-    private static Box createPathBox(Vec3d from, Vec3d to, double expandX, double expandY, double expandZ) {
-        return new Box(
+    private static AABB createPathBox(Vec3 from, Vec3 to, double expandX, double expandY, double expandZ) {
+        return new AABB(
                 Math.min(from.x, to.x),
                 Math.min(from.y, to.y),
                 Math.min(from.z, to.z),
                 Math.max(from.x, to.x),
                 Math.max(from.y, to.y),
                 Math.max(from.z, to.z)
-        ).expand(expandX, expandY, expandZ);
+        ).inflate(expandX, expandY, expandZ);
     }
 
     private static double trimSneakMovement(double value) {

@@ -2,7 +2,7 @@ package dev.elifian.chaoslib.loading.json.raw;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import net.minecraft.util.JsonHelper;
+import net.minecraft.util.GsonHelper;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -25,8 +25,8 @@ public record Bone(String name, String parent, double[] pivot, double[] rotation
         }
 
         return new Bone(
-                JsonHelper.getString(json, "name"),
-                json.has("parent") ? JsonHelper.getString(json, "parent") : null,
+                GsonHelper.getAsString(json, "name"),
+                json.has("parent") ? GsonHelper.getAsString(json, "parent") : null,
                 JsonParsing.readVector(json, "pivot", new double[]{0.0d, 0.0d, 0.0d}),
                 JsonParsing.readVector(json, "rotation", new double[]{0.0d, 0.0d, 0.0d}),
                 cubes.toArray(Cube[]::new),

@@ -8,13 +8,13 @@ import dev.elifian.chaoslib.gpu.backend.ChaosGpuWorldLightVolumeStorage;
 import dev.elifian.chaoslib.gpu.debug.ChaosGlDebug;
 import dev.elifian.chaoslib.gpu.mesh.ChaosGpuGeoMesh;
 import dev.elifian.chaoslib.gpu.shader.ChaosGpuShaderManager;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.GlUniform;
-import net.minecraft.client.gl.ShaderProgram;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.util.Identifier;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraft.client.Minecraft;
+import com.mojang.blaze3d.shaders.Uniform;
+import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import org.joml.Matrix4f;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.ARBDrawInstanced;
@@ -58,7 +58,7 @@ public final class ChaosGpuInstancedBatchRenderer {
     private static final int[] EMPTY_INT_ARRAY = new int[]{0};
     private static final float[] EMPTY_FLOAT_ARRAY = new float[]{0.0f};
     private static final LightBatchBuffers EMPTY_LIGHT_BATCH = new LightBatchBuffers(EMPTY_INT_ARRAY, 1);
-    private static final Map<ShaderProgram, InstancedShaderBindings> SHADER_BINDINGS = new IdentityHashMap<>();
+    private static final Map<ShaderInstance, InstancedShaderBindings> SHADER_BINDINGS = new IdentityHashMap<>();
     private static Boolean openGl31Supported;
 
     private ChaosGpuInstancedBatchRenderer() {
@@ -96,10 +96,10 @@ public final class ChaosGpuInstancedBatchRenderer {
     }
 
     public static boolean draw(
-            RenderLayer renderLayer,
+            RenderType renderLayer,
             ChaosGpuGeoMesh mesh,
-            Identifier texture,
-            Identifier emissiveTexture,
+            ResourceLocation texture,
+            ResourceLocation emissiveTexture,
             float[][] modelViewMatrixChunks,
             int[][] packedLightChunks,
             int[][][] boneLightChunks,
@@ -109,26 +109,26 @@ public final class ChaosGpuInstancedBatchRenderer {
             float[][][] emissiveMaskDataChunks,
             int instanceCount,
             Matrix4f projectionMatrix) {
-        ShaderProgram shader = ChaosGpuShaderManager.getGeoInstancedShader();
+        ShaderInstance shader = ChaosGpuShaderManager.getGeoInstancedShader();
 
         if (shader == null) {
             logFailure("shader-null", mesh, 0, "instanced shader is null");
             return false;
         }
         if (!mesh.hasInstancedGeometry()) {
-            logFailure("mesh-no-instanced-geometry", mesh, shader.getGlRef(), "mesh has no instanced geometry");
+            logFailure("mesh-no-instanced-geometry", mesh, shader.getId(), "mesh has no instanced geometry");
             return false;
         }
         if (instanceCount < 1) {
-            logFailure("empty-batch", mesh, shader.getGlRef(), "batch has no instances");
+            logFailure("empty-batch", mesh, shader.getId(), "batch has no instances");
             return false;
         }
         if (!ChaosGpuRenderRuntime.isInstancedWorldDrawSupported()) {
-            logFailure("instancing-unsupported", mesh, shader.getGlRef(), "instanced world draw is not supported");
+            logFailure("instancing-unsupported", mesh, shader.getId(), "instanced world draw is not supported");
             return false;
         }
         if (!ChaosGpuRenderRuntime.isGpuPathSupported()) {
-            logFailure("gpu-path-unsupported", mesh, shader.getGlRef(), "gpu path is not supported");
+            logFailure("gpu-path-unsupported", mesh, shader.getId(), "gpu path is not supported");
             return false;
         }
         InstancedShaderBindings bindings = shaderBindings(shader);
@@ -136,7 +136,7 @@ public final class ChaosGpuInstancedBatchRenderer {
             logFailure(
                     "missing-core-uniforms",
                     mesh,
-                    shader.getGlRef(),
+                    shader.getId(),
                     "missing core uniforms boneCount=%s boneDataResolved=%s useBoneLightSampler=%s useWorldLightVolume=%s useEmissiveLayer=%s".formatted(
                             bindings.boneCount() != null,
                             bindings.boneDataResolved() != null,
@@ -155,8 +155,8 @@ public final class ChaosGpuInstancedBatchRenderer {
         int previousVertexArray = ChaosGlDebug.captureVertexArrayBinding("ChaosGpuInstancedBatchRenderer.draw.captureVertexArray");
 
         try {
-            renderLayer.startDrawing();
-            shader.bind();
+            renderLayer.setupRenderState();
+            shader.apply();
             bindings.boneCount().set(mesh.getIndexedBones().size());
             bindings.boneDataResolved().set(0);
             ChaosGpuGeoRenderer.bindTextures(texture, emissiveTexture);
@@ -167,7 +167,7 @@ public final class ChaosGpuInstancedBatchRenderer {
             boolean useBoneLightSampler = !useWorldLightVolume && hasCompleteBoneLightData(boneLightChunks, instanceCount);
             bindings.useWorldLightVolume().set(useWorldLightVolume ? 1 : 0);
             bindings.useBoneLightSampler().set(useBoneLightSampler ? 1 : 0);
-            shader.bind();
+            shader.apply();
             mesh.bindInstancedGeometry();
             if (ChaosGlDebug.failIfErrored("ChaosGpuInstancedBatchRenderer.draw.setup")) {
                 return false;
@@ -187,46 +187,44 @@ public final class ChaosGpuInstancedBatchRenderer {
                     useEmissiveLayer
             );
         } finally {
-            renderLayer.endDrawing();
-            shader.unbind();
+            renderLayer.clearRenderState();
+            shader.clear();
             ChaosGlDebug.check("ChaosGpuInstancedBatchRenderer.draw.shader.unbind");
             ChaosGlDebug.restoreVertexArrayBinding(previousVertexArray, "ChaosGpuInstancedBatchRenderer.draw.restore");
             ChaosGpuGeoRenderer.finishRenderState();
         }
     }
 
-    private static void setupCommonShaderUniforms(ShaderProgram shader, Matrix4f projectionMatrix) {
+    private static void setupCommonShaderUniforms(ShaderInstance shader, Matrix4f projectionMatrix) {
         for (int i = 0; i < SHADER_SAMPLER_NAMES.length; i++) {
-            shader.addSampler(SHADER_SAMPLER_NAMES[i], RenderSystem.getShaderTexture(i));
+            shader.setSampler(SHADER_SAMPLER_NAMES[i], RenderSystem.getShaderTexture(i));
         }
 
-        if (shader.projectionMat != null) {
-            shader.projectionMat.set(projectionMatrix);
+        if (shader.PROJECTION_MATRIX != null) {
+            shader.PROJECTION_MATRIX.set(projectionMatrix);
         }
-        if (shader.viewRotationMat != null) {
-            shader.viewRotationMat.set(RenderSystem.getInverseViewRotationMatrix());
+        ChaosViewRotation.apply(shader);
+        if (shader.TEXTURE_MATRIX != null) {
+            shader.TEXTURE_MATRIX.set(RenderSystem.getTextureMatrix());
         }
-        if (shader.textureMat != null) {
-            shader.textureMat.set(RenderSystem.getTextureMatrix());
+        if (shader.COLOR_MODULATOR != null) {
+            shader.COLOR_MODULATOR.set(1.0f, 1.0f, 1.0f, 1.0f);
         }
-        if (shader.colorModulator != null) {
-            shader.colorModulator.set(1.0f, 1.0f, 1.0f, 1.0f);
+        if (shader.FOG_START != null) {
+            shader.FOG_START.set(RenderSystem.getShaderFogStart());
         }
-        if (shader.fogStart != null) {
-            shader.fogStart.set(RenderSystem.getShaderFogStart());
+        if (shader.FOG_END != null) {
+            shader.FOG_END.set(RenderSystem.getShaderFogEnd());
         }
-        if (shader.fogEnd != null) {
-            shader.fogEnd.set(RenderSystem.getShaderFogEnd());
+        if (shader.FOG_COLOR != null) {
+            shader.FOG_COLOR.set(RenderSystem.getShaderFogColor());
         }
-        if (shader.fogColor != null) {
-            shader.fogColor.set(RenderSystem.getShaderFogColor());
+        if (shader.FOG_SHAPE != null) {
+            shader.FOG_SHAPE.set(RenderSystem.getShaderFogShape().getIndex());
         }
-        if (shader.fogShape != null) {
-            shader.fogShape.set(RenderSystem.getShaderFogShape().getId());
-        }
-        if (shader.screenSize != null) {
-            MinecraftClient client = MinecraftClient.getInstance();
-            shader.screenSize.set(client.getWindow().getFramebufferWidth(), client.getWindow().getFramebufferHeight());
+        if (shader.SCREEN_SIZE != null) {
+            Minecraft client = Minecraft.getInstance();
+            shader.SCREEN_SIZE.set(client.getWindow().getWidth(), client.getWindow().getHeight());
         }
     }
 
@@ -506,7 +504,7 @@ public final class ChaosGpuInstancedBatchRenderer {
         return supported;
     }
 
-    private static InstancedShaderBindings shaderBindings(ShaderProgram shader) {
+    private static InstancedShaderBindings shaderBindings(ShaderInstance shader) {
         InstancedShaderBindings bindings = SHADER_BINDINGS.get(shader);
         if (bindings != null) {
             return bindings;
@@ -524,10 +522,10 @@ public final class ChaosGpuInstancedBatchRenderer {
     }
 
     public record Batch(
-            RenderLayer renderLayer,
+            RenderType renderLayer,
             ChaosGpuGeoMesh mesh,
-            Identifier texture,
-            Identifier emissiveTexture,
+            ResourceLocation texture,
+            ResourceLocation emissiveTexture,
             float[][] modelViewMatrixChunks,
             int[][] packedLightChunks,
             int[][][] boneLightChunks,
@@ -551,11 +549,11 @@ public final class ChaosGpuInstancedBatchRenderer {
     }
 
     private record InstancedShaderBindings(
-            GlUniform boneCount,
-            GlUniform boneDataResolved,
-            GlUniform useBoneLightSampler,
-            GlUniform useWorldLightVolume,
-            GlUniform useEmissiveLayer
+            Uniform boneCount,
+            Uniform boneDataResolved,
+            Uniform useBoneLightSampler,
+            Uniform useWorldLightVolume,
+            Uniform useEmissiveLayer
     ) {
         private boolean complete() {
             return this.boneCount != null

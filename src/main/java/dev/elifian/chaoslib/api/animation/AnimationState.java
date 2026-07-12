@@ -1,7 +1,7 @@
 package dev.elifian.chaoslib.api.animation;
 
 import dev.elifian.chaoslib.api.animatable.GeoAnimatable;
-import net.minecraft.entity.LivingEntity;
+import net.minecraft.world.entity.LivingEntity;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -135,7 +135,7 @@ public final class AnimationState<T extends GeoAnimatable> {
         }
 
         if (this.animatable instanceof LivingEntity livingEntity) {
-            return livingEntity.handSwinging || livingEntity.limbAnimator.getSpeed() > 1.0e-3f;
+            return livingEntity.swinging || livingEntity.walkAnimation.speed() > 1.0e-3f;
         }
 
         return Math.abs(this.limbSwingAmount) > 1.0e-3f;

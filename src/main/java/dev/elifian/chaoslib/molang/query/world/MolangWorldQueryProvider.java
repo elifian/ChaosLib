@@ -3,8 +3,8 @@ package dev.elifian.chaoslib.molang.query.world;
 import dev.elifian.chaoslib.molang.MolangQueryNames;
 import dev.elifian.chaoslib.molang.MolangQueryProvider;
 import dev.elifian.chaoslib.molang.MolangRuntime;
-import net.minecraft.util.math.Box;
-import net.minecraft.world.World;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
 public final class MolangWorldQueryProvider implements MolangQueryProvider {
@@ -20,15 +20,15 @@ public final class MolangWorldQueryProvider implements MolangQueryProvider {
         int getEntityCount();
     }
 
-    private final @Nullable World world;
+    private final @Nullable Level world;
     private final @Nullable Access access;
 
-    public MolangWorldQueryProvider(@Nullable World world) {
+    public MolangWorldQueryProvider(@Nullable Level world) {
         this.world = world;
         this.access = world == null ? null : new Access() {
             @Override
             public long getTimeOfDay() {
-                return world.getTimeOfDay();
+                return world.getDayTime();
             }
 
             @Override
@@ -38,17 +38,17 @@ public final class MolangWorldQueryProvider implements MolangQueryProvider {
 
             @Override
             public int getBottomY() {
-                return world.getBottomY();
+                return world.getMinBuildHeight();
             }
 
             @Override
             public int getTopY() {
-                return world.getTopY();
+                return world.getMaxBuildHeight();
             }
 
             @Override
             public int getEntityCount() {
-                return world.getOtherEntities(null, new Box(-30_000_000, world.getBottomY(), -30_000_000, 30_000_000, world.getTopY(), 30_000_000)).size();
+                return world.getEntities(null, new AABB(-30_000_000, world.getMinBuildHeight(), -30_000_000, 30_000_000, world.getMaxBuildHeight(), 30_000_000)).size();
             }
         };
     }

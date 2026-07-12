@@ -1,9 +1,9 @@
 package dev.elifian.chaoslib.config;
 
 import com.google.gson.annotations.SerializedName;
-import net.minecraft.text.Text;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraft.network.chat.Component;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 
 @OnlyIn(Dist.CLIENT)
 public enum ChaosAmdRenderingSafetyMode {
@@ -20,7 +20,7 @@ public enum ChaosAmdRenderingSafetyMode {
         this.translationSuffix = translationSuffix;
     }
 
-    public Text displayText() {
-        return Text.translatable("chaoslib.config.option.amd_rendering_safety_mode.value." + this.translationSuffix);
+    public Component displayText() {
+        return Component.translatable("chaoslib.config.option.amd_rendering_safety_mode.value." + this.translationSuffix);
     }
 }

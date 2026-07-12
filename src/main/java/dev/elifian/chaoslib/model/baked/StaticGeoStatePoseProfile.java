@@ -1,9 +1,9 @@
 package dev.elifian.chaoslib.model.baked;
 
-import net.minecraft.block.BlockState;
-import net.minecraft.state.property.Property;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Property;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
@@ -59,7 +59,7 @@ public final class StaticGeoStatePoseProfile {
         StringBuilder key = new StringBuilder();
         for (int i = 0; i < this.entries.size(); i++) {
             Entry<?> entry = this.entries.get(i);
-            if (!state.contains(entry.property)) {
+            if (!state.hasProperty(entry.property)) {
                 return "default";
             }
 
@@ -113,11 +113,11 @@ public final class StaticGeoStatePoseProfile {
     }
 
     private static <T extends Comparable<T>> void appendStateKeyPart(StringBuilder key, BlockState state, Property<T> property) {
-        key.append(property.getName()).append('=').append(property.name(state.get(property)));
+        key.append(property.getName()).append('=').append(property.getName(state.getValue(property)));
     }
 
     private static <T extends Comparable<T>> void appendVariantKeyPart(StringBuilder key, Property<T> property, T value) {
-        key.append(property.getName()).append('=').append(property.name(value));
+        key.append(property.getName()).append('=').append(property.getName(value));
     }
 
     private String normalizeVariantKey(String variantKey) {
@@ -237,7 +237,7 @@ public final class StaticGeoStatePoseProfile {
                 Property<T> property,
                 Function<T, Map<String, StaticGeoBonePose>> poseResolver
         ) {
-            this.entries.add(new Entry<>(property, List.copyOf(property.getValues()), poseResolver));
+            this.entries.add(new Entry<>(property, List.copyOf(property.getPossibleValues()), poseResolver));
             return this;
         }
 

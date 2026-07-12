@@ -1,0 +1,7 @@
+{
+  "loader": "chaoslib:geo_model",
+  "textures": {
+    "static": "chaoslib:block/example_procedural_block",
+    "particle": "chaoslib:block/example_procedural_block"
+  }
+}

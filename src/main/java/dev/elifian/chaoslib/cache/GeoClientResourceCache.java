@@ -1,17 +1,17 @@
 package dev.elifian.chaoslib.cache;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class GeoClientResourceCache {
-    private final Map<Identifier, Boolean> existence = new ConcurrentHashMap<>();
+    private final Map<ResourceLocation, Boolean> existence = new ConcurrentHashMap<>();
 
-    public boolean hasClientResource(Identifier resourceId) {
+    public boolean hasClientResource(ResourceLocation resourceId) {
         return this.existence.computeIfAbsent(resourceId, id ->
-                MinecraftClient.getInstance().getResourceManager().getResource(id).isPresent()
+                Minecraft.getInstance().getResourceManager().getResource(id).isPresent()
         );
     }
 

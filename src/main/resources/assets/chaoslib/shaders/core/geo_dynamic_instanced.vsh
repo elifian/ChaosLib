@@ -273,7 +273,7 @@ void main() {
 
     gl_Position = ProjMat * viewPosition;
     texCoord0 = (TextureMat * vec4(UV0, 0.0, 1.0)).xy;
-    vertexDistance = fog_distance(modelViewMat, IViewRotMat * modelPosition.xyz, FogShape);
+    vertexDistance = fog_distance(modelPosition.xyz, FogShape);
     lightMapColor = vec4(1.0);
     vertexColor = vec4(Color.rgb * lightmapColor.rgb, Color.a);
     tintColorValue = readInstanceColor(gl_InstanceID);

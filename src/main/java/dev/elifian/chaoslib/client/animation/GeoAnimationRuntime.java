@@ -22,10 +22,10 @@ import dev.elifian.chaoslib.molang.query.player.MolangPlayerQueryProvider;
 import dev.elifian.chaoslib.molang.query.render.MolangRenderQueryProvider;
 import dev.elifian.chaoslib.molang.query.scoreboard.MolangScoreboardQueryProvider;
 import dev.elifian.chaoslib.molang.query.world.MolangWorldQueryProvider;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
@@ -824,10 +824,10 @@ public final class GeoAnimationRuntime {
             }
             Object animatable = animationState.getAnimatable();
             if (animatable instanceof Entity entity) {
-                return new MolangWorldQueryProvider(entity.getWorld());
+                return new MolangWorldQueryProvider(entity.level());
             }
             if (animatable instanceof BlockEntity blockEntity) {
-                return new MolangWorldQueryProvider(blockEntity.getWorld());
+                return new MolangWorldQueryProvider(blockEntity.getLevel());
             }
             return null;
         }
@@ -837,7 +837,7 @@ public final class GeoAnimationRuntime {
                 return null;
             }
             Object animatable = animationState.getAnimatable();
-            return animatable instanceof PlayerEntity player ? new MolangPlayerQueryProvider(player) : null;
+            return animatable instanceof Player player ? new MolangPlayerQueryProvider(player) : null;
         }
 
         private static @Nullable MolangQueryProvider createItemProvider(@Nullable AnimationState<?> animationState) {

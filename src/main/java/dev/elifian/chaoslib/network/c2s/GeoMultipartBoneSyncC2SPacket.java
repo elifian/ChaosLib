@@ -1,18 +1,26 @@
 package dev.elifian.chaoslib.network.c2s;
 
+import dev.elifian.chaoslib.ChaosLib;
 import dev.elifian.chaoslib.api.multipart.GeoMultipartEntity;
 import dev.elifian.chaoslib.api.multipart.GeoTrackedBonePose;
-import net.minecraft.entity.Entity;
-import net.minecraft.network.PacketByteBuf;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraftforge.network.NetworkEvent;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Supplier;
 
-public final class GeoMultipartBoneSyncC2SPacket {
+public final class GeoMultipartBoneSyncC2SPacket implements CustomPacketPayload {
+    public static final CustomPacketPayload.Type<GeoMultipartBoneSyncC2SPacket> TYPE =
+            new CustomPacketPayload.Type<>(ChaosLib.id("multipart_bone_sync"));
+
+    public static final StreamCodec<FriendlyByteBuf, GeoMultipartBoneSyncC2SPacket> STREAM_CODEC =
+            CustomPacketPayload.codec(GeoMultipartBoneSyncC2SPacket::encode, GeoMultipartBoneSyncC2SPacket::decode);
+
     private static final int MAX_TRACKED_BONES = 32;
     private static final int MAX_BONE_NAME_LENGTH = 64;
     private final int entityId;
@@ -23,12 +31,12 @@ public final class GeoMultipartBoneSyncC2SPacket {
         this.poses = new HashMap<>(positions);
     }
 
-    public static GeoMultipartBoneSyncC2SPacket decode(PacketByteBuf buf) {
+    public static GeoMultipartBoneSyncC2SPacket decode(FriendlyByteBuf buf) {
         int entityId = buf.readVarInt();
         int count = Math.min(MAX_TRACKED_BONES, buf.readVarInt());
         HashMap<String, GeoTrackedBonePose> positions = new HashMap<>();
         for (int i = 0; i < count; i++) {
-            String name = buf.readString(MAX_BONE_NAME_LENGTH);
+            String name = buf.readUtf(MAX_BONE_NAME_LENGTH);
             positions.put(name, new GeoTrackedBonePose(
                     buf.readDouble(),
                     buf.readDouble(),
@@ -42,7 +50,7 @@ public final class GeoMultipartBoneSyncC2SPacket {
         return new GeoMultipartBoneSyncC2SPacket(entityId, positions);
     }
 
-    public void encode(PacketByteBuf buf) {
+    public void encode(FriendlyByteBuf buf) {
         buf.writeVarInt(this.entityId);
         buf.writeVarInt(Math.min(MAX_TRACKED_BONES, this.poses.size()));
         int written = 0;
@@ -50,7 +58,7 @@ public final class GeoMultipartBoneSyncC2SPacket {
             if (written++ >= MAX_TRACKED_BONES) {
                 break;
             }
-            buf.writeString(entry.getKey(), MAX_BONE_NAME_LENGTH);
+            buf.writeUtf(entry.getKey(), MAX_BONE_NAME_LENGTH);
             GeoTrackedBonePose pose = entry.getValue();
             buf.writeDouble(pose.x());
             buf.writeDouble(pose.y());
@@ -62,24 +70,27 @@ public final class GeoMultipartBoneSyncC2SPacket {
         }
     }
 
-    public void handle(Supplier<NetworkEvent.Context> supplier) {
-        NetworkEvent.Context context = supplier.get();
+    @Override
+    public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
+        return TYPE;
+    }
+
+    public static void handle(GeoMultipartBoneSyncC2SPacket packet, IPayloadContext context) {
         context.enqueueWork(() -> {
-            ServerPlayerEntity sender = context.getSender();
-            if (sender == null) {
+            if (!(context.player() instanceof ServerPlayer sender)) {
                 return;
             }
 
-            Entity entity = sender.getWorld().getEntityById(this.entityId);
+            Entity entity = sender.level().getEntity(packet.entityId);
             if (!(entity instanceof GeoMultipartEntity multipart) || !multipart.acceptsMultipartSync(sender)) {
                 return;
             }
 
-            if (sender.squaredDistanceTo(entity) > 256.0d * 256.0d) {
+            if (sender.distanceToSqr(entity) > 256.0d * 256.0d) {
                 return;
             }
 
-            Map<String, GeoTrackedBonePose> poses = this.poses;
+            Map<String, GeoTrackedBonePose> poses = packet.poses;
             if (poses.isEmpty()) {
                 return;
             }
@@ -107,6 +118,5 @@ public final class GeoMultipartBoneSyncC2SPacket {
 
             multipart.receiveTrackedBonePoses(filtered);
         });
-        context.setPacketHandled(true);
     }
 }

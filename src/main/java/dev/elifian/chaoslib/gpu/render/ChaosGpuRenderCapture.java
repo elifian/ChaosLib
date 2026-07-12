@@ -1,8 +1,8 @@
 package dev.elifian.chaoslib.gpu.render;
 
 import dev.elifian.chaoslib.gpu.mesh.ChaosGpuGeoMesh;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Set;

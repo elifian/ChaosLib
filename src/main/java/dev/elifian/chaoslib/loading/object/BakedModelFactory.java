@@ -2,7 +2,7 @@ package dev.elifian.chaoslib.loading.object;
 
 import dev.elifian.chaoslib.cache.object.*;
 import dev.elifian.chaoslib.loading.json.raw.*;
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.Direction;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3d;
 

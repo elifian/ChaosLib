@@ -1,15 +1,18 @@
 package dev.elifian.chaoslib.config;
 
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 
 @OnlyIn(Dist.CLIENT)
 public final class ChaosLibRenderingOptions {
     public ChaosAmdRenderingSafetyMode amdRenderingSafetyMode = ChaosAmdRenderingSafetyMode.AUTO;
 
+    public boolean shaderPackInlineSkinning = true;
+
     public ChaosLibRenderingOptions copy() {
         ChaosLibRenderingOptions copy = new ChaosLibRenderingOptions();
         copy.amdRenderingSafetyMode = this.amdRenderingSafetyMode;
+        copy.shaderPackInlineSkinning = this.shaderPackInlineSkinning;
         return copy;
     }
 }

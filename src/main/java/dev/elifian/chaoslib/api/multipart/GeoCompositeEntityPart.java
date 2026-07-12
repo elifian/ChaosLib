@@ -1,8 +1,8 @@
 package dev.elifian.chaoslib.api.multipart;
 
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -38,25 +38,25 @@ public class GeoCompositeEntityPart<T extends LivingEntity & GeoMultipartEntity>
     }
 
     @Override
-    public Box computeEnclosingBox(GeoTrackedBonePose pose) {
-        Box union = null;
+    public AABB computeEnclosingBox(GeoTrackedBonePose pose) {
+        AABB union = null;
         for (GeoMultipartLocalBox localBox : this.localBoxes) {
-            Box box = localBox.computeEnclosingBox(pose);
-            union = union == null ? box : union.union(box);
+            AABB box = localBox.computeEnclosingBox(pose);
+            union = union == null ? box : union.minmax(box);
         }
         return union != null ? union : super.computeEnclosingBox(pose);
     }
 
     @Override
-    public Optional<Vec3d> raycast(GeoTrackedBonePose pose, Vec3d from, Vec3d to) {
-        Optional<Vec3d> bestHit = Optional.empty();
+    public Optional<Vec3> raycast(GeoTrackedBonePose pose, Vec3 from, Vec3 to) {
+        Optional<Vec3> bestHit = Optional.empty();
         double bestDistanceSquared = Double.POSITIVE_INFINITY;
         for (GeoMultipartLocalBox localBox : this.localBoxes) {
-            Optional<Vec3d> hit = localBox.raycast(pose, from, to);
+            Optional<Vec3> hit = localBox.raycast(pose, from, to);
             if (hit.isEmpty()) {
                 continue;
             }
-            double distanceSquared = from.squaredDistanceTo(hit.get());
+            double distanceSquared = from.distanceToSqr(hit.get());
             if (distanceSquared < bestDistanceSquared) {
                 bestDistanceSquared = distanceSquared;
                 bestHit = hit;
@@ -66,7 +66,7 @@ public class GeoCompositeEntityPart<T extends LivingEntity & GeoMultipartEntity>
     }
 
     @Override
-    public boolean containsPoint(GeoTrackedBonePose pose, Vec3d point) {
+    public boolean containsPoint(GeoTrackedBonePose pose, Vec3 point) {
         for (GeoMultipartLocalBox localBox : this.localBoxes) {
             if (localBox.containsPoint(pose, point)) {
                 return true;
@@ -76,15 +76,15 @@ public class GeoCompositeEntityPart<T extends LivingEntity & GeoMultipartEntity>
     }
 
     @Override
-    public Optional<Vec3d> sweepAabbAgainst(GeoTrackedBonePose pose, Vec3d from, Vec3d to, double halfExtentX, double halfExtentY, double halfExtentZ) {
-        Optional<Vec3d> bestHit = Optional.empty();
+    public Optional<Vec3> sweepAabbAgainst(GeoTrackedBonePose pose, Vec3 from, Vec3 to, double halfExtentX, double halfExtentY, double halfExtentZ) {
+        Optional<Vec3> bestHit = Optional.empty();
         double bestDistanceSquared = Double.POSITIVE_INFINITY;
         for (GeoMultipartLocalBox localBox : this.localBoxes) {
-            Optional<Vec3d> hit = localBox.sweepAabbAgainst(pose, from, to, halfExtentX, halfExtentY, halfExtentZ);
+            Optional<Vec3> hit = localBox.sweepAabbAgainst(pose, from, to, halfExtentX, halfExtentY, halfExtentZ);
             if (hit.isEmpty()) {
                 continue;
             }
-            double distanceSquared = from.squaredDistanceTo(hit.get());
+            double distanceSquared = from.distanceToSqr(hit.get());
             if (distanceSquared < bestDistanceSquared) {
                 bestDistanceSquared = distanceSquared;
                 bestHit = hit;
@@ -94,7 +94,7 @@ public class GeoCompositeEntityPart<T extends LivingEntity & GeoMultipartEntity>
     }
 
     @Override
-    public boolean intersectsAabb(GeoTrackedBonePose pose, Vec3d center, double halfExtentX, double halfExtentY, double halfExtentZ) {
+    public boolean intersectsAabb(GeoTrackedBonePose pose, Vec3 center, double halfExtentX, double halfExtentY, double halfExtentZ) {
         for (GeoMultipartLocalBox localBox : this.localBoxes) {
             if (localBox.intersectsAabb(pose, center, halfExtentX, halfExtentY, halfExtentZ)) {
                 return true;
@@ -104,9 +104,9 @@ public class GeoCompositeEntityPart<T extends LivingEntity & GeoMultipartEntity>
     }
 
     @Override
-    public void appendCollisionBoxes(GeoTrackedBonePose pose, Box filter, List<Box> target) {
+    public void appendCollisionBoxes(GeoTrackedBonePose pose, AABB filter, List<AABB> target) {
         for (GeoMultipartLocalBox localBox : this.localBoxes) {
-            Box box = localBox.computeEnclosingBox(pose);
+            AABB box = localBox.computeEnclosingBox(pose);
             if (filter == null || box.intersects(filter)) {
                 target.add(box);
             }
@@ -114,7 +114,7 @@ public class GeoCompositeEntityPart<T extends LivingEntity & GeoMultipartEntity>
     }
 
     @Override
-    public void appendDebugBoxes(GeoTrackedBonePose pose, List<Vec3d[]> target) {
+    public void appendDebugBoxes(GeoTrackedBonePose pose, List<Vec3[]> target) {
         for (GeoMultipartLocalBox localBox : this.localBoxes) {
             GeoTrackedBonePose resolvedPose = localBox.resolve(pose);
             target.add(GeoEntityPart.computeDebugCorners(resolvedPose, localBox.width(), localBox.height(), localBox.depth()));

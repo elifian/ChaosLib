@@ -3,8 +3,8 @@ package dev.elifian.chaoslib.gpu.backend;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.elifian.chaoslib.gpu.debug.ChaosGlDebug;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import org.lwjgl.opengl.ARBTextureBufferObject;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL11;
@@ -46,19 +46,27 @@ public final class ChaosGpuLightDataStorage {
     }
 
     public static boolean bindBoneLights(int[] boneLightData) {
+        return bindBoneLights(boneLightData, BONE_LIGHT_TEXTURE_UNIT);
+    }
+
+    public static boolean bindBoneLights(int[] boneLightData, int textureUnit) {
         if (!isSupported() || boneLightData == null) {
             return false;
         }
 
         ensureInitialized();
         uploadBoneLightsIfNeeded(boneLightData);
-        bindTextureToUnit(BONE_LIGHT_TEXTURE_UNIT, boneLightTextureId);
+        bindTextureToUnit(textureUnit, boneLightTextureId);
         return true;
     }
 
     public static void unbindSampler() {
+        unbindSampler(BONE_LIGHT_TEXTURE_UNIT);
+    }
+
+    public static void unbindSampler(int textureUnit) {
         int activeTexture = GlStateManager._getActiveTexture();
-        RenderSystem.activeTexture(GL13.GL_TEXTURE0 + BONE_LIGHT_TEXTURE_UNIT);
+        RenderSystem.activeTexture(GL13.GL_TEXTURE0 + textureUnit);
         GL11.glBindTexture(GL31.GL_TEXTURE_BUFFER, 0);
         ChaosGlDebug.check("ChaosGpuLightDataStorage.unbindSampler.glBindTexture.0");
         GlStateManager._activeTexture(activeTexture);

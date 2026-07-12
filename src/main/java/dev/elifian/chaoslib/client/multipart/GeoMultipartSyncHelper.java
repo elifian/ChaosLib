@@ -2,13 +2,13 @@ package dev.elifian.chaoslib.client.multipart;
 
 import dev.elifian.chaoslib.cache.object.GeoBone;
 import dev.elifian.chaoslib.client.animation.GeoBoneTrackingHelper;
-import dev.elifian.chaoslib.init.ModNetworkRegistries;
+import net.neoforged.neoforge.network.PacketDistributor;
 import dev.elifian.chaoslib.api.multipart.GeoMultipartEntity;
 import dev.elifian.chaoslib.api.multipart.GeoTrackedBonePose;
 import dev.elifian.chaoslib.network.c2s.GeoMultipartBoneSyncC2SPacket;
-import net.minecraft.entity.Entity;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraft.world.entity.Entity;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 
 import java.util.*;
 import java.util.function.Function;
@@ -34,7 +34,7 @@ public final class GeoMultipartSyncHelper {
         entity.receiveTrackedBonePoses(poses);
 
         SyncState state = SYNC_STATE.computeIfAbsent(entity, ignored -> new SyncState());
-        int age = entity.age;
+        int age = entity.tickCount;
         if (!state.shouldSend(
                 poses,
                 age,
@@ -46,7 +46,7 @@ public final class GeoMultipartSyncHelper {
             return;
         }
 
-        ModNetworkRegistries.CHANNEL.sendToServer(new GeoMultipartBoneSyncC2SPacket(entity.getId(), poses));
+        PacketDistributor.sendToServer(new GeoMultipartBoneSyncC2SPacket(entity.getId(), poses));
         state.record(poses, age);
     }
 
@@ -58,7 +58,7 @@ public final class GeoMultipartSyncHelper {
         entity.receiveTrackedBonePoses(poses);
 
         SyncState state = SYNC_STATE.computeIfAbsent(entity, ignored -> new SyncState());
-        int age = entity.age;
+        int age = entity.tickCount;
         if (!state.shouldSend(
                 poses,
                 age,
@@ -70,7 +70,7 @@ public final class GeoMultipartSyncHelper {
             return;
         }
 
-        ModNetworkRegistries.CHANNEL.sendToServer(new GeoMultipartBoneSyncC2SPacket(entity.getId(), poses));
+        PacketDistributor.sendToServer(new GeoMultipartBoneSyncC2SPacket(entity.getId(), poses));
         state.record(poses, age);
     }
 

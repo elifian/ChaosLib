@@ -3,9 +3,9 @@ package dev.elifian.chaoslib.model;
 import dev.elifian.chaoslib.cache.object.BakedGeoModel;
 import dev.elifian.chaoslib.api.animatable.GeoAnimatable;
 import dev.elifian.chaoslib.model.baked.*;
-import net.minecraft.block.BlockState;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.util.Identifier;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 
@@ -16,22 +16,22 @@ import java.util.Set;
  * Defines baked/static rendering policy for a geo model.
  */
 public interface GeoStaticModelPolicy<T extends GeoAnimatable> {
-    default @Nullable Identifier getStaticModelId() {
-        Identifier baseId = deriveDefaultStaticModelBaseId(this.getStaticGeoModelResource());
-        return baseId == null ? null : Identifier.of(baseId.getNamespace(), "block/" + baseId.getPath());
+    default @Nullable ResourceLocation getStaticModelId() {
+        ResourceLocation baseId = deriveDefaultStaticModelBaseId(this.getStaticGeoModelResource());
+        return baseId == null ? null : ResourceLocation.fromNamespaceAndPath(baseId.getNamespace(), "block/" + baseId.getPath());
     }
 
-    @Nullable Identifier getStaticGeoModelResource();
+    @Nullable ResourceLocation getStaticGeoModelResource();
 
-    default @Nullable Identifier getStaticItemModelId() {
+    default @Nullable ResourceLocation getStaticItemModelId() {
         return deriveDefaultStaticModelBaseId(this.getStaticGeoModelResource());
     }
 
-    default @Nullable Identifier getStaticItemGeoModelResource() {
+    default @Nullable ResourceLocation getStaticItemGeoModelResource() {
         return this.getStaticGeoModelResource();
     }
 
-    @Nullable Identifier getStaticTextureResource();
+    @Nullable ResourceLocation getStaticTextureResource();
 
     Matrix4f getStaticItemRootTransform();
 
@@ -45,7 +45,7 @@ public interface GeoStaticModelPolicy<T extends GeoAnimatable> {
 
     int getStaticEmissivePassCount();
 
-    RenderLayer getStaticRenderLayer(@Nullable BlockState state);
+    RenderType getStaticRenderLayer(@Nullable BlockState state);
 
     StaticGeoQuadCullingMode getStaticQuadCullingMode(@Nullable BlockState state);
 
@@ -67,7 +67,7 @@ public interface GeoStaticModelPolicy<T extends GeoAnimatable> {
 
     Set<String> getStaticEmissiveBoneNames(BakedGeoModel model, String variantKey, StaticGeoRenderMode renderMode);
 
-    private static @Nullable Identifier deriveDefaultStaticModelBaseId(@Nullable Identifier staticGeoModelId) {
+    private static @Nullable ResourceLocation deriveDefaultStaticModelBaseId(@Nullable ResourceLocation staticGeoModelId) {
         if (staticGeoModelId == null) {
             return null;
         }
@@ -82,6 +82,6 @@ public interface GeoStaticModelPolicy<T extends GeoAnimatable> {
             return null;
         }
 
-        return Identifier.of(staticGeoModelId.getNamespace(), basePath);
+        return ResourceLocation.fromNamespaceAndPath(staticGeoModelId.getNamespace(), basePath);
     }
 }

@@ -3,11 +3,11 @@ package dev.elifian.chaoslib.api.model.render;
 import dev.elifian.chaoslib.api.animatable.GeoAnimatable;
 import dev.elifian.chaoslib.client.render.LiveRenderColorInterpolator;
 import dev.elifian.chaoslib.model.AnimatedBoneSelection;
-import net.minecraft.client.render.LightmapTextureManager;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.util.Identifier;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Objects;
@@ -24,12 +24,12 @@ public final class GeoRenderPass<T extends GeoAnimatable> {
     private final Predicate<T> livePredicate;
     private final Function<T, AnimatedBoneSelection> liveBoneSelectionResolver;
     private final LiveBoneScope liveBoneScope;
-    private final Function<T, @Nullable Identifier> liveTextureResolver;
-    private final BiFunction<T, Identifier, RenderLayer> liveRenderLayerResolver;
+    private final Function<T, @Nullable ResourceLocation> liveTextureResolver;
+    private final BiFunction<T, ResourceLocation, RenderType> liveRenderLayerResolver;
     private final ToIntFunction<T> liveColorResolver;
     private final ToDoubleFunction<T> liveOpacityResolver;
     private final float liveColorTransitionRate;
-    private final Function<T, @Nullable Identifier> liveEmissiveTextureResolver;
+    private final Function<T, @Nullable ResourceLocation> liveEmissiveTextureResolver;
     private final boolean liveEmissiveUsesLiveTexture;
     private final ToDoubleFunction<T> liveEmissiveStrengthResolver;
     private final LightMode lightMode;
@@ -37,8 +37,8 @@ public final class GeoRenderPass<T extends GeoAnimatable> {
     private final boolean bakeIntoItemModel;
     private final Function<String, AnimatedBoneSelection> staticBlockBoneSelectionResolver;
     private final Function<String, AnimatedBoneSelection> staticItemBoneSelectionResolver;
-    private final Supplier<@Nullable Identifier> staticTextureResolver;
-    private final Function<Identifier, @Nullable RenderLayer> staticRenderLayerResolver;
+    private final Supplier<@Nullable ResourceLocation> staticTextureResolver;
+    private final Function<ResourceLocation, @Nullable RenderType> staticRenderLayerResolver;
     private final boolean staticEmissive;
     private final int staticBakePassCount;
 
@@ -86,11 +86,11 @@ public final class GeoRenderPass<T extends GeoAnimatable> {
         return this.liveBoneScope;
     }
 
-    public @Nullable Identifier getLiveTexture(T animatable) {
+    public @Nullable ResourceLocation getLiveTexture(T animatable) {
         return this.liveTextureResolver.apply(animatable);
     }
 
-    public RenderLayer getLiveRenderLayer(T animatable, Identifier texture) {
+    public RenderType getLiveRenderLayer(T animatable, ResourceLocation texture) {
         return this.liveRenderLayerResolver.apply(animatable, texture);
     }
 
@@ -104,7 +104,7 @@ public final class GeoRenderPass<T extends GeoAnimatable> {
         return LiveRenderColorInterpolator.resolve(animatable, this.name, color, partialTick, this.liveColorTransitionRate);
     }
 
-    public @Nullable Identifier getLiveEmissiveTexture(T animatable, Identifier liveTexture) {
+    public @Nullable ResourceLocation getLiveEmissiveTexture(T animatable, ResourceLocation liveTexture) {
         if (this.liveEmissiveUsesLiveTexture) {
             return liveTexture;
         }
@@ -118,7 +118,7 @@ public final class GeoRenderPass<T extends GeoAnimatable> {
     }
 
     public int resolvePackedLight(T animatable, int packedLight) {
-        return this.lightMode == LightMode.FULL_BRIGHT ? LightmapTextureManager.MAX_LIGHT_COORDINATE : packedLight;
+        return this.lightMode == LightMode.FULL_BRIGHT ? LightTexture.FULL_BRIGHT : packedLight;
     }
 
     public boolean shouldBakeIntoBlockModel() {
@@ -137,11 +137,11 @@ public final class GeoRenderPass<T extends GeoAnimatable> {
         return this.staticItemBoneSelectionResolver.apply(variantKey);
     }
 
-    public @Nullable Identifier getStaticTexture() {
+    public @Nullable ResourceLocation getStaticTexture() {
         return this.staticTextureResolver.get();
     }
 
-    public @Nullable RenderLayer getStaticRenderLayer(Identifier texture) {
+    public @Nullable RenderType getStaticRenderLayer(ResourceLocation texture) {
         return this.staticRenderLayerResolver.apply(texture);
     }
 
@@ -168,12 +168,12 @@ public final class GeoRenderPass<T extends GeoAnimatable> {
         private Predicate<T> livePredicate = animatable -> true;
         private Function<T, AnimatedBoneSelection> liveBoneSelectionResolver = animatable -> AnimatedBoneSelection.all();
         private LiveBoneScope liveBoneScope = LiveBoneScope.SELECTED_BONES;
-        private Function<T, @Nullable Identifier> liveTextureResolver = animatable -> null;
-        private BiFunction<T, Identifier, RenderLayer> liveRenderLayerResolver = (animatable, texture) -> RenderLayer.getEntityCutoutNoCull(texture);
+        private Function<T, @Nullable ResourceLocation> liveTextureResolver = animatable -> null;
+        private BiFunction<T, ResourceLocation, RenderType> liveRenderLayerResolver = (animatable, texture) -> RenderType.entityCutoutNoCull(texture);
         private ToIntFunction<T> liveColorResolver = animatable -> 0xFFFFFFFF;
         private ToDoubleFunction<T> liveOpacityResolver = animatable -> 1.0d;
         private float liveColorTransitionRate;
-        private Function<T, @Nullable Identifier> liveEmissiveTextureResolver = animatable -> null;
+        private Function<T, @Nullable ResourceLocation> liveEmissiveTextureResolver = animatable -> null;
         private boolean liveEmissiveUsesLiveTexture;
         private ToDoubleFunction<T> liveEmissiveStrengthResolver = animatable -> 0.0d;
         private LightMode lightMode = LightMode.WORLD;
@@ -181,8 +181,8 @@ public final class GeoRenderPass<T extends GeoAnimatable> {
         private boolean bakeIntoItemModel = true;
         private Function<String, AnimatedBoneSelection> staticBlockBoneSelectionResolver = variantKey -> AnimatedBoneSelection.all();
         private Function<String, AnimatedBoneSelection> staticItemBoneSelectionResolver = variantKey -> AnimatedBoneSelection.all();
-        private Supplier<@Nullable Identifier> staticTextureResolver = () -> null;
-        private Function<Identifier, @Nullable RenderLayer> staticRenderLayerResolver = texture -> null;
+        private Supplier<@Nullable ResourceLocation> staticTextureResolver = () -> null;
+        private Function<ResourceLocation, @Nullable RenderType> staticRenderLayerResolver = texture -> null;
         private boolean staticEmissive;
         private int staticBakePassCount = 1;
 
@@ -216,23 +216,23 @@ public final class GeoRenderPass<T extends GeoAnimatable> {
             return this;
         }
 
-        public Builder<T> liveTexture(Identifier texture) {
+        public Builder<T> liveTexture(ResourceLocation texture) {
             this.liveTextureResolver = animatable -> texture;
             return this;
         }
 
-        public Builder<T> liveTexture(Function<T, @Nullable Identifier> resolver) {
+        public Builder<T> liveTexture(Function<T, @Nullable ResourceLocation> resolver) {
             this.liveTextureResolver = Objects.requireNonNull(resolver, "resolver");
             return this;
         }
 
-        public Builder<T> liveRenderLayer(Function<Identifier, RenderLayer> resolver) {
+        public Builder<T> liveRenderLayer(Function<ResourceLocation, RenderType> resolver) {
             Objects.requireNonNull(resolver, "resolver");
             this.liveRenderLayerResolver = (animatable, texture) -> resolver.apply(texture);
             return this;
         }
 
-        public Builder<T> liveRenderLayer(BiFunction<T, Identifier, RenderLayer> resolver) {
+        public Builder<T> liveRenderLayer(BiFunction<T, ResourceLocation, RenderType> resolver) {
             this.liveRenderLayerResolver = Objects.requireNonNull(resolver, "resolver");
             return this;
         }
@@ -256,7 +256,7 @@ public final class GeoRenderPass<T extends GeoAnimatable> {
         }
 
         public Builder<T> liveTranslucent() {
-            this.liveRenderLayerResolver = (animatable, texture) -> RenderLayer.getEntityTranslucent(texture);
+            this.liveRenderLayerResolver = (animatable, texture) -> RenderType.entityTranslucent(texture);
             return this;
         }
 
@@ -287,14 +287,14 @@ public final class GeoRenderPass<T extends GeoAnimatable> {
             return this;
         }
 
-        public Builder<T> liveEmissiveTexture(Identifier texture) {
+        public Builder<T> liveEmissiveTexture(ResourceLocation texture) {
             this.liveEmissiveUsesLiveTexture = false;
-            Identifier resolvedTexture = Objects.requireNonNull(texture, "texture");
+            ResourceLocation resolvedTexture = Objects.requireNonNull(texture, "texture");
             this.liveEmissiveTextureResolver = animatable -> resolvedTexture;
             return this;
         }
 
-        public Builder<T> liveEmissiveTexture(Function<T, @Nullable Identifier> resolver) {
+        public Builder<T> liveEmissiveTexture(Function<T, @Nullable ResourceLocation> resolver) {
             this.liveEmissiveUsesLiveTexture = false;
             this.liveEmissiveTextureResolver = Objects.requireNonNull(resolver, "resolver");
             return this;
@@ -365,22 +365,22 @@ public final class GeoRenderPass<T extends GeoAnimatable> {
             return this;
         }
 
-        public Builder<T> staticTexture(Identifier texture) {
+        public Builder<T> staticTexture(ResourceLocation texture) {
             this.staticTextureResolver = () -> texture;
             return this;
         }
 
-        public Builder<T> staticTexture(Supplier<@Nullable Identifier> supplier) {
+        public Builder<T> staticTexture(Supplier<@Nullable ResourceLocation> supplier) {
             this.staticTextureResolver = Objects.requireNonNull(supplier, "supplier");
             return this;
         }
 
-        public Builder<T> staticRenderLayer(RenderLayer layer) {
+        public Builder<T> staticRenderLayer(RenderType layer) {
             this.staticRenderLayerResolver = texture -> layer;
             return this;
         }
 
-        public Builder<T> staticRenderLayer(Function<Identifier, @Nullable RenderLayer> resolver) {
+        public Builder<T> staticRenderLayer(Function<ResourceLocation, @Nullable RenderType> resolver) {
             this.staticRenderLayerResolver = Objects.requireNonNull(resolver, "resolver");
             return this;
         }

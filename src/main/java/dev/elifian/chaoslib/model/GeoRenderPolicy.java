@@ -2,9 +2,9 @@ package dev.elifian.chaoslib.model;
 
 import dev.elifian.chaoslib.cache.object.BakedGeoModel;
 import dev.elifian.chaoslib.api.animatable.GeoAnimatable;
-import net.minecraft.block.BlockState;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.util.Identifier;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 
@@ -22,7 +22,7 @@ public interface GeoRenderPolicy<T extends GeoAnimatable> {
 
     Matrix4f getEntityRootTransform(T animatable);
 
-    RenderLayer getRenderType(T animatable, Identifier texture);
+    RenderType getRenderType(T animatable, ResourceLocation texture);
 
     boolean useEmissiveLayer();
 
@@ -38,11 +38,11 @@ public interface GeoRenderPolicy<T extends GeoAnimatable> {
 
     Set<String> getResolvedEmissiveBones(T animatable, BakedGeoModel model, @Nullable Set<String> dynamicRenderBones);
 
-    Identifier getEmissiveTextureResource(T animatable);
+    ResourceLocation getEmissiveTextureResource(T animatable);
 
-    Identifier getStaticEmissiveTextureResource();
+    ResourceLocation getStaticEmissiveTextureResource();
 
-    RenderLayer getEmissiveRenderType(T animatable, Identifier texture);
+    RenderType getEmissiveRenderType(T animatable, ResourceLocation texture);
 
     float getBlockEntityEmissiveStrength(T animatable);
 

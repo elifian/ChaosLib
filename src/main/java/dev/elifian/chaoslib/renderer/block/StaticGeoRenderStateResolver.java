@@ -5,9 +5,9 @@ import dev.elifian.chaoslib.animatable.state.GeoRenderStateAccess;
 import dev.elifian.chaoslib.animatable.state.GeoRenderStateTracker;
 import dev.elifian.chaoslib.model.baked.GeoStaticModelData;
 import dev.elifian.chaoslib.model.baked.StaticGeoRenderMode;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraftforge.client.model.data.ModelData;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.neoforged.neoforge.client.model.data.ModelData;
 
 /**
  * Resolves static baked render state for a block entity.
@@ -19,13 +19,13 @@ public final class StaticGeoRenderStateResolver {
         }
 
         GeoRenderStateAccess renderState = (GeoRenderStateAccess) vanillaBlockEntity;
-        BlockState state = vanillaBlockEntity.getCachedState();
-        long worldTime = vanillaBlockEntity.getWorld() != null ? vanillaBlockEntity.getWorld().getTime() : Long.MIN_VALUE;
+        BlockState state = vanillaBlockEntity.getBlockState();
+        long worldTime = vanillaBlockEntity.getLevel() != null ? vanillaBlockEntity.getLevel().getGameTime() : Long.MIN_VALUE;
         if (renderState.getGeoModelDataLastWorldTime() == worldTime) {
             return renderState.getGeoCachedModelData();
         }
 
-        if (vanillaBlockEntity.getWorld() != null && vanillaBlockEntity.getWorld().isClient()) {
+        if (vanillaBlockEntity.getLevel() != null && vanillaBlockEntity.getLevel().isClientSide()) {
             GeoRenderStateTracker.isActive(blockEntity);
         }
         GeoStaticModelData.State staticState = new GeoStaticModelData.State(

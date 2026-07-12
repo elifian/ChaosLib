@@ -3,37 +3,37 @@ package dev.elifian.chaoslib.animatable.state;
 import dev.elifian.chaoslib.api.animatable.GeoBlockEntity;
 import dev.elifian.chaoslib.mixin.render.client.WorldRendererAccessor;
 import dev.elifian.chaoslib.renderer.block.ChaosBlockEntityRenderFrameClock;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.WorldRenderer;
-import net.minecraft.world.World;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.world.level.Level;
 
 import java.util.Objects;
 
 public final class GeoRenderStateTracker {
     private static int cachedGameTimeFrameId = Integer.MIN_VALUE;
-    private static World cachedGameTimeWorld;
+    private static Level cachedGameTimeWorld;
     private static long cachedGameTime;
 
     private GeoRenderStateTracker() {
     }
 
-    private static long currentGameTime(World world) {
+    private static long currentGameTime(Level world) {
         int frameId = ChaosBlockEntityRenderFrameClock.frameId();
         if (frameId != cachedGameTimeFrameId || world != cachedGameTimeWorld) {
             cachedGameTimeFrameId = frameId;
             cachedGameTimeWorld = world;
-            cachedGameTime = world.getTime();
+            cachedGameTime = world.getGameTime();
         }
         return cachedGameTime;
     }
 
     public static boolean isActive(GeoBlockEntity entity) {
-        if (!(entity instanceof BlockEntity blockEntity) || blockEntity.getWorld() == null) {
+        if (!(entity instanceof BlockEntity blockEntity) || blockEntity.getLevel() == null) {
             return entity.hasLivePose();
         }
 
-        long worldTime = currentGameTime(blockEntity.getWorld());
+        long worldTime = currentGameTime(blockEntity.getLevel());
         GeoRenderStateAccess state = (GeoRenderStateAccess) blockEntity;
         if (state.getGeoRenderStateLastWorldTime() != worldTime) {
             state.setGeoRenderStateLastWorldTime(worldTime);
@@ -55,7 +55,7 @@ public final class GeoRenderStateTracker {
                 }
                 state.setGeoRenderDeactivateGraceRemainingTicks(0);
             } else if (previousActive
-                    && blockEntity.getWorld().isClient()
+                    && blockEntity.getLevel().isClientSide()
                     && !state.hasGeoRenderDeactivateGraceBeenUsed()) {
                 int handoffGraceTicks = Math.max(0, entity.getGeoRenderStaticHandoffGraceTicks());
                 state.setGeoRenderDeactivateGraceBeenUsed(true);
@@ -68,7 +68,7 @@ public final class GeoRenderStateTracker {
                 state.setGeoRenderStateActive(false);
             }
 
-            if (previousActive != state.isGeoRenderStateActive() && blockEntity.getWorld().isClient()) {
+            if (previousActive != state.isGeoRenderStateActive() && blockEntity.getLevel().isClientSide()) {
                 state.setGeoShouldRenderLastFrameId(0);
                 state.invalidateGeoModelDataCache();
                 GeoClientRenderInvalidationCache.requestModelDataUpdate(blockEntity);
@@ -80,7 +80,7 @@ public final class GeoRenderStateTracker {
     }
 
     public static void refreshClientStaticState(BlockEntity blockEntity) {
-        if (blockEntity.getWorld() == null || !blockEntity.getWorld().isClient()) {
+        if (blockEntity.getLevel() == null || !blockEntity.getLevel().isClientSide()) {
             return;
         }
 
@@ -98,8 +98,8 @@ public final class GeoRenderStateTracker {
 
     public static void refreshClientRenderStateAfterTransientSync(GeoBlockEntity entity) {
         if (!(entity instanceof BlockEntity blockEntity)
-                || blockEntity.getWorld() == null
-                || !blockEntity.getWorld().isClient()) {
+                || blockEntity.getLevel() == null
+                || !blockEntity.getLevel().isClientSide()) {
             return;
         }
 
@@ -121,7 +121,7 @@ public final class GeoRenderStateTracker {
     }
 
     private static void markClientSectionDirty(BlockEntity blockEntity) {
-        WorldRenderer worldRenderer = MinecraftClient.getInstance().worldRenderer;
+        LevelRenderer worldRenderer = Minecraft.getInstance().levelRenderer;
         if (!(worldRenderer instanceof WorldRendererAccessor accessor)) {
             return;
         }
@@ -130,7 +130,7 @@ public final class GeoRenderStateTracker {
             return;
         }
 
-        accessor.invokeScheduleSectionRender(blockEntity.getPos(), false);
+        accessor.invokeScheduleSectionRender(blockEntity.getBlockPos(), false);
     }
 
     private static boolean updatePoseKey(GeoRenderStateAccess state, Object poseKey, boolean hasDynamicState) {

@@ -1,8 +1,8 @@
 package dev.elifian.chaoslib.config;
 
-import dev.elifian.chaoslib.compat.embeddium.ChaosEmbeddiumGpuSkinningMode;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import dev.elifian.chaoslib.compat.sodium.ChaosSodiumGpuSkinningMode;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 
 @OnlyIn(Dist.CLIENT)
 public final class ChaosLibObjectOverride {
@@ -10,7 +10,7 @@ public final class ChaosLibObjectOverride {
     public int freezeRadius;
     public int modelDataRadius;
     public boolean keepAnimatedBones;
-    public ChaosEmbeddiumGpuSkinningMode gpuSkinningMode = ChaosEmbeddiumGpuSkinningMode.AUTO;
+    public ChaosSodiumGpuSkinningMode gpuSkinningMode = ChaosSodiumGpuSkinningMode.AUTO;
 
     public ChaosLibObjectOverride(int freezeRadius, int modelDataRadius) {
         this.freezeRadius = freezeRadius;

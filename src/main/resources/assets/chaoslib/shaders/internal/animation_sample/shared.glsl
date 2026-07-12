@@ -159,8 +159,8 @@ float bounceIn(float value, float arg, bool hasArg) {
 
 float catmullRom(float value) {
     return 0.5 * (2.0 * (value + 1.0) + ((value + 2.0) - value)
-        + (2.0 * value - 5.0 * (value + 1.0) + 4.0 * (value + 2.0) - (value + 3.0))
-        + (3.0 * (value + 1.0) - value - 3.0 * (value + 2.0) + (value + 3.0)));
+    + (2.0 * value - 5.0 * (value + 1.0) + 4.0 * (value + 2.0) - (value + 3.0))
+    + (3.0 * (value + 1.0) - value - 3.0 * (value + 2.0) + (value + 3.0)));
 }
 
 float applyBaseEasing(int easingType, float value, float arg, bool hasArg) {
@@ -185,9 +185,11 @@ float applyBaseEasing(int easingType, float value, float arg, bool hasArg) {
             return backIn(value, arg, hasArg);
         case EASING_IN_ELASTIC:
             return elasticIn(value, arg, hasArg);
-        default:
+        default :
             return value;
     }
+
+    return value;
 }
 
 float easeInOut(float value, int baseType, float arg, bool hasArg) {
@@ -304,7 +306,7 @@ float applyEasing(int easingType, float alpha, float arg, bool hasArg) {
                 result = 0.5 + bounceOut(value * 2.0 - 1.0, arg, hasArg) / 2.0;
             }
             break;
-        default:
+        default :
             result = value;
             break;
     }
@@ -315,9 +317,9 @@ mat3 rotationXMatrix(float angle) {
     float c = cos(angle);
     float s = sin(angle);
     return mat3(
-        1.0, 0.0, 0.0,
-        0.0, c, s,
-        0.0, -s, c
+            1.0, 0.0, 0.0,
+            0.0, c, s,
+            0.0, -s, c
     );
 }
 
@@ -325,9 +327,9 @@ mat3 rotationYMatrix(float angle) {
     float c = cos(angle);
     float s = sin(angle);
     return mat3(
-        c, 0.0, -s,
-        0.0, 1.0, 0.0,
-        s, 0.0, c
+            c, 0.0, -s,
+            0.0, 1.0, 0.0,
+            s, 0.0, c
     );
 }
 
@@ -335,9 +337,9 @@ mat3 rotationZMatrix(float angle) {
     float c = cos(angle);
     float s = sin(angle);
     return mat3(
-        c, s, 0.0,
-        -s, c, 0.0,
-        0.0, 0.0, 1.0
+            c, s, 0.0,
+            -s, c, 0.0,
+            0.0, 0.0, 1.0
     );
 }
 
@@ -348,9 +350,9 @@ mat3 eulerToMatrix(vec3 rotation) {
 vec3 matrixToEulerZYX(mat3 matrix) {
     float m02 = matrix[2][0];
     return vec3(
-        atan(matrix[2][1], matrix[2][2]),
-        atan(-m02, sqrt(max(0.0, 1.0 - m02 * m02))),
-        atan(matrix[1][0], matrix[0][0])
+            atan(matrix[2][1], matrix[2][2]),
+            atan(-m02, sqrt(max(0.0, 1.0 - m02 * m02))),
+            atan(matrix[1][0], matrix[0][0])
     );
 }
 

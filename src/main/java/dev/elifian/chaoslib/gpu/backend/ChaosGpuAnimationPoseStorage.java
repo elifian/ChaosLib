@@ -14,8 +14,9 @@ import dev.elifian.chaoslib.gpu.debug.ChaosGlDebug;
 import dev.elifian.chaoslib.gpu.mesh.ChaosGpuGeoMesh;
 import dev.elifian.chaoslib.gpu.shader.ChaosGpuShaderSources;
 import dev.elifian.chaoslib.model.baked.StaticGeoBonePose;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import dev.elifian.chaoslib.renderer.block.ChaosBlockEntityRenderFrameClock;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 import org.lwjgl.opengl.*;
@@ -1330,71 +1331,105 @@ public final class ChaosGpuAnimationPoseStorage {
         }
 
         private CachedPose acquirePose(Object cacheKey, int boneCount) {
+            int frameId = ChaosBlockEntityRenderFrameClock.frameId();
             CachedPose existing = this.cache.get(cacheKey);
             if (existing != null) {
+                existing.markUsed(frameId);
+                this.cacheOrder.remove(cacheKey);
+                this.cacheOrder.addLast(cacheKey);
                 return existing;
             }
 
             CachedPose pose = this.availablePoses.pollFirst();
             if (pose == null) {
-                Object oldestKey = this.cacheOrder.removeFirst();
-                CachedPose oldest = this.cache.remove(oldestKey);
-                if (oldest != null) {
-                    ChaosGpuBoneResolveDispatcher.invalidateLocalPose(oldest.handle(), oldest.textureId());
-                    oldest.refreshHandle();
-                    pose = oldest;
-                } else {
-                    pose = this.createPose(boneCount);
-                }
+                pose = this.evictIdleCachedPose(frameId);
+            }
+            if (pose == null) {
+                pose = this.createPose(boneCount);
             }
 
+            pose.markUsed(frameId);
             this.cache.put(cacheKey, pose);
             this.cacheOrder.addLast(cacheKey);
             return pose;
         }
 
+        private @Nullable CachedPose evictIdleCachedPose(int frameId) {
+            for (Iterator<Object> iterator = this.cacheOrder.iterator(); iterator.hasNext(); ) {
+                Object cacheKey = iterator.next();
+                CachedPose candidate = this.cache.get(cacheKey);
+                if (candidate == null) {
+                    iterator.remove();
+                    continue;
+                }
+                if (candidate.lastUsedFrame() == frameId) {
+                    continue;
+                }
+
+                iterator.remove();
+                this.cache.remove(cacheKey);
+                ChaosGpuBoneResolveDispatcher.invalidateLocalPose(candidate.handle(), candidate.textureId());
+                candidate.refreshHandle();
+                return candidate;
+            }
+            return null;
+        }
+
         private OwnedPose acquireOwnedUploadedPose(Object ownerKey, int boneCount) {
+            int frameId = ChaosBlockEntityRenderFrameClock.frameId();
             OwnedPose existing = this.ownedUploadedCache.get(ownerKey);
             if (existing != null) {
+                existing.markUsed(frameId);
+                this.ownedUploadedOrder.remove(ownerKey);
+                this.ownedUploadedOrder.addLast(ownerKey);
                 return existing;
             }
 
             CachedPose pose = this.availablePoses.pollFirst();
             if (pose == null) {
-                Object oldestOwner = this.ownedUploadedOrder.pollFirst();
-                if (oldestOwner != null) {
-                    OwnedPose oldest = this.ownedUploadedCache.remove(oldestOwner);
-                    if (oldest != null) {
-                        ChaosGpuBoneResolveDispatcher.invalidateLocalPose(oldest.pose().handle(), oldest.pose().textureId());
-                        oldest.pose().refreshHandle();
-                        oldest.clearPoseKey();
-                        pose = oldest.pose();
-                    }
-                }
-            }
-            if (pose == null) {
-                Object oldestKey = this.cacheOrder.pollFirst();
-                if (oldestKey != null) {
-                    CachedPose oldest = this.cache.remove(oldestKey);
-                    if (oldest != null) {
-                        ChaosGpuBoneResolveDispatcher.invalidateLocalPose(oldest.handle(), oldest.textureId());
-                        oldest.refreshHandle();
-                        pose = oldest;
-                    }
-                }
+                pose = this.evictIdleOwnedPose(frameId);
             }
             if (pose == null) {
                 pose = this.createPose(boneCount);
             }
 
             OwnedPose ownedPose = new OwnedPose(pose);
+            ownedPose.markUsed(frameId);
             this.ownedUploadedCache.put(ownerKey, ownedPose);
             this.ownedUploadedOrder.addLast(ownerKey);
             return ownedPose;
         }
 
+        private @Nullable CachedPose evictIdleOwnedPose(int frameId) {
+            for (Iterator<Object> iterator = this.ownedUploadedOrder.iterator(); iterator.hasNext(); ) {
+                Object ownerKey = iterator.next();
+                OwnedPose candidate = this.ownedUploadedCache.get(ownerKey);
+                if (candidate == null) {
+                    iterator.remove();
+                    continue;
+                }
+                if (candidate.lastUsedFrame() == frameId) {
+                    continue;
+                }
+
+                iterator.remove();
+                this.ownedUploadedCache.remove(ownerKey);
+                ChaosGpuBoneResolveDispatcher.invalidateLocalPose(candidate.pose().handle(), candidate.pose().textureId());
+                candidate.pose().refreshHandle();
+                candidate.clearPoseKey();
+                return candidate.pose();
+            }
+            return null;
+        }
+
         private @Nullable CachedPose cachedPose(Object cacheKey) {
-            return this.cache.get(cacheKey);
+            CachedPose pose = this.cache.get(cacheKey);
+            if (pose != null) {
+                pose.markUsed(ChaosBlockEntityRenderFrameClock.frameId());
+                this.cacheOrder.remove(cacheKey);
+                this.cacheOrder.addLast(cacheKey);
+            }
+            return pose;
         }
 
         private CachedPose createPose(int boneCount) {
@@ -1437,9 +1472,18 @@ public final class ChaosGpuAnimationPoseStorage {
     private static final class OwnedPose {
         private final CachedPose pose;
         private Object poseKey;
+        private int lastUsedFrame;
 
         private OwnedPose(CachedPose pose) {
             this.pose = pose;
+        }
+
+        private void markUsed(int frameId) {
+            this.lastUsedFrame = frameId;
+        }
+
+        private int lastUsedFrame() {
+            return this.lastUsedFrame;
         }
 
         private CachedPose pose() {
@@ -1470,6 +1514,7 @@ public final class ChaosGpuAnimationPoseStorage {
         private final int bufferId;
         private final int textureId;
         private LocalPoseHandle handle;
+        private int lastUsedFrame;
 
         private CachedPose(int bufferId, int textureId) {
             this.bufferId = bufferId;
@@ -1491,6 +1536,14 @@ public final class ChaosGpuAnimationPoseStorage {
 
         private void refreshHandle() {
             this.handle = new LocalPoseHandle(this.bufferId, this.textureId);
+        }
+
+        private void markUsed(int frameId) {
+            this.lastUsedFrame = frameId;
+        }
+
+        private int lastUsedFrame() {
+            return this.lastUsedFrame;
         }
 
         @Override

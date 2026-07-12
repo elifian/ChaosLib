@@ -1,15 +1,15 @@
 package dev.elifian.chaoslib.mixin.render.client;
 
 import dev.elifian.chaoslib.api.animatable.GeoLivingEntity;
-import dev.elifian.chaoslib.compat.oculus.OculusCompat;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.Frustum;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.entity.EntityRenderDispatcher;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.math.Vec3d;
+import dev.elifian.chaoslib.compat.iris.IrisCompat;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.culling.Frustum;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -22,7 +22,7 @@ abstract class EntityRenderDispatcherCullingMixin {
     public abstract boolean shouldRender(Entity entity, Frustum frustum, double x, double y, double z);
 
     @Inject(
-            method = "render(Lnet/minecraft/entity/Entity;DDDFFLnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumerProvider;I)V",
+            method = "render(Lnet/minecraft/world/entity/Entity;DDDFFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
             at = @At("HEAD"),
             cancellable = true
     )
@@ -33,8 +33,8 @@ abstract class EntityRenderDispatcherCullingMixin {
             double z,
             float yaw,
             float tickDelta,
-            MatrixStack matrices,
-            VertexConsumerProvider vertexConsumers,
+            PoseStack matrices,
+            MultiBufferSource vertexConsumers,
             int light,
             CallbackInfo info
     ) {
@@ -42,17 +42,17 @@ abstract class EntityRenderDispatcherCullingMixin {
             return;
         }
 
-        if (OculusCompat.isShadowPassActive()) {
+        if (IrisCompat.isShadowPassActive()) {
             return;
         }
 
-        WorldRendererAccessor worldRenderer = (WorldRendererAccessor) MinecraftClient.getInstance().worldRenderer;
+        WorldRendererAccessor worldRenderer = (WorldRendererAccessor) Minecraft.getInstance().levelRenderer;
         Frustum frustum = worldRenderer.getFrustum();
         if (frustum == null) {
             return;
         }
 
-        Vec3d cameraPos = MinecraftClient.getInstance().gameRenderer.getCamera().getPos();
+        Vec3 cameraPos = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         if (!shouldRender(entity, frustum, cameraPos.x, cameraPos.y, cameraPos.z)) {
             info.cancel();
         }

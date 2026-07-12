@@ -4,8 +4,8 @@ import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.elifian.chaoslib.cache.object.*;
 import dev.elifian.chaoslib.gpu.debug.ChaosGlDebug;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
@@ -15,6 +15,7 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
+import org.lwjgl.opengl.GL31;
 import org.lwjgl.system.MemoryUtil;
 
 import java.nio.ByteBuffer;
@@ -50,6 +51,8 @@ public final class ChaosGpuGeoMesh implements AutoCloseable {
     private final List<IndexedLocator> indexedLocators;
     private final Map<GeoBone, Integer> boneIndices;
     private Map<String, Integer> boneIndexByName;
+    private int boneIndexBufferId = -1;
+    private int boneIndexTextureId = -1;
     private final int[] parentIndices;
     private final int[] boneDepths;
     private final float minU;
@@ -160,6 +163,74 @@ public final class ChaosGpuGeoMesh implements AutoCloseable {
         return this.vertexBufferId;
     }
 
+    public int getVertexStride() {
+        return VERTEX_STRIDE;
+    }
+
+    public int getPositionOffset() {
+        return POSITION_OFFSET;
+    }
+
+    public int getColorOffset() {
+        return COLOR_OFFSET;
+    }
+
+    public int getUv0Offset() {
+        return UV0_OFFSET;
+    }
+
+    public int getNormalOffset() {
+        return NORMAL_OFFSET;
+    }
+
+    public int getMidTexCoordOffset() {
+        return MID_TEX_COORD_OFFSET;
+    }
+
+    public int getTangentOffset() {
+        return TANGENT_OFFSET;
+    }
+
+    public int getBoneIndexTextureId() {
+        if (this.boneIndexTextureId != -1) {
+            return this.boneIndexTextureId;
+        }
+        if (this.vertexCount <= 0 || this.vertexBufferId == -1) {
+            return -1;
+        }
+
+        ByteBuffer vertexData = MemoryUtil.memAlloc(this.vertexCount * VERTEX_STRIDE).order(ByteOrder.nativeOrder());
+        ByteBuffer boneIndexData = MemoryUtil.memAlloc(this.vertexCount * Integer.BYTES).order(ByteOrder.nativeOrder());
+        try {
+            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, this.vertexBufferId);
+            ChaosGlDebug.check("ChaosGpuGeoMesh.getBoneIndexTextureId.glBindBuffer");
+            GL15.glGetBufferSubData(GL15.GL_ARRAY_BUFFER, 0L, vertexData);
+            ChaosGlDebug.check("ChaosGpuGeoMesh.getBoneIndexTextureId.glGetBufferSubData");
+            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
+
+            for (int vertex = 0; vertex < this.vertexCount; vertex++) {
+                boneIndexData.putInt(vertex * Integer.BYTES, vertexData.getInt(vertex * VERTEX_STRIDE + BONE_INDEX_OFFSET));
+            }
+
+            this.boneIndexBufferId = GL15.glGenBuffers();
+            GL15.glBindBuffer(GL31.GL_TEXTURE_BUFFER, this.boneIndexBufferId);
+            GL15.glBufferData(GL31.GL_TEXTURE_BUFFER, boneIndexData, GL15.GL_STATIC_DRAW);
+            ChaosGlDebug.check("ChaosGpuGeoMesh.getBoneIndexTextureId.glBufferData");
+
+            this.boneIndexTextureId = GL11.glGenTextures();
+            GL11.glBindTexture(GL31.GL_TEXTURE_BUFFER, this.boneIndexTextureId);
+            GL31.glTexBuffer(GL31.GL_TEXTURE_BUFFER, GL30.GL_R32I, this.boneIndexBufferId);
+            ChaosGlDebug.check("ChaosGpuGeoMesh.getBoneIndexTextureId.glTexBuffer");
+            GL11.glBindTexture(GL31.GL_TEXTURE_BUFFER, 0);
+            GL15.glBindBuffer(GL31.GL_TEXTURE_BUFFER, 0);
+        } finally {
+            MemoryUtil.memFree(boneIndexData);
+            MemoryUtil.memFree(vertexData);
+        }
+
+        return this.boneIndexTextureId;
+    }
+
     public void bindInstancedGeometry() {
         GlStateManager._glBindVertexArray(this.vertexArrayId);
         ChaosGlDebug.check("ChaosGpuGeoMesh.bindInstancedGeometry._glBindVertexArray");
@@ -226,6 +297,16 @@ public final class ChaosGpuGeoMesh implements AutoCloseable {
 
     @Override
     public void close() {
+        if (this.boneIndexTextureId != -1) {
+            GL11.glDeleteTextures(this.boneIndexTextureId);
+            ChaosGlDebug.check("ChaosGpuGeoMesh.close.glDeleteTextures.boneIndex");
+            this.boneIndexTextureId = -1;
+        }
+        if (this.boneIndexBufferId != -1) {
+            RenderSystem.glDeleteBuffers(this.boneIndexBufferId);
+            ChaosGlDebug.check("ChaosGpuGeoMesh.close.glDeleteBuffers.boneIndex");
+            this.boneIndexBufferId = -1;
+        }
         if (this.vertexBufferId != -1) {
             RenderSystem.glDeleteBuffers(this.vertexBufferId);
             ChaosGlDebug.check("ChaosGpuGeoMesh.close.glDeleteBuffers");

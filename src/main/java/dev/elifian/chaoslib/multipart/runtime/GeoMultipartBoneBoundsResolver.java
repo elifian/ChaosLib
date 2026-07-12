@@ -7,8 +7,8 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.elifian.chaoslib.api.multipart.GeoMultipartBoneBounds;
 import dev.elifian.chaoslib.api.multipart.GeoMultipartEntity;
-import net.minecraft.entity.Entity;
-import net.minecraft.util.Identifier;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.resources.ResourceLocation;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -25,7 +25,7 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 final class GeoMultipartBoneBoundsResolver {
-    private static final Map<Identifier, Map<String, GeoMultipartBoneBounds>> CACHE = new ConcurrentHashMap<>();
+    private static final Map<ResourceLocation, Map<String, GeoMultipartBoneBounds>> CACHE = new ConcurrentHashMap<>();
 
     private GeoMultipartBoneBoundsResolver() {
     }
@@ -35,7 +35,7 @@ final class GeoMultipartBoneBoundsResolver {
             return Optional.empty();
         }
 
-        Identifier modelResource = multipart.getMultipartModelResource();
+        ResourceLocation modelResource = multipart.getMultipartModelResource();
         if (modelResource == null) {
             return Optional.empty();
         }
@@ -43,7 +43,7 @@ final class GeoMultipartBoneBoundsResolver {
         return Optional.ofNullable(CACHE.computeIfAbsent(modelResource, GeoMultipartBoneBoundsResolver::loadBounds).get(trackedBoneName));
     }
 
-    private static Map<String, GeoMultipartBoneBounds> loadBounds(Identifier modelResource) {
+    private static Map<String, GeoMultipartBoneBounds> loadBounds(ResourceLocation modelResource) {
         try (InputStream stream = openModelResource(modelResource);
              InputStreamReader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
             JsonObject json = JsonParser.parseReader(reader).getAsJsonObject();
@@ -61,7 +61,7 @@ final class GeoMultipartBoneBoundsResolver {
         }
     }
 
-    private static InputStream openModelResource(Identifier modelResource) {
+    private static InputStream openModelResource(ResourceLocation modelResource) {
         String resourcePath = "assets/" + modelResource.getNamespace() + "/" + modelResource.getPath();
         ClassLoader contextClassLoader = Thread.currentThread().getContextClassLoader();
         InputStream stream = contextClassLoader == null ? null : contextClassLoader.getResourceAsStream(resourcePath);

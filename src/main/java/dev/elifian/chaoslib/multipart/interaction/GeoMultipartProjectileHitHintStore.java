@@ -2,8 +2,8 @@ package dev.elifian.chaoslib.multipart.interaction;
 
 import dev.elifian.chaoslib.api.multipart.GeoMultipartEntity;
 import dev.elifian.chaoslib.api.multipart.GeoEntityPart;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.projectile.ProjectileEntity;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.projectile.Projectile;
 
 import java.util.Collections;
 import java.util.Map;
@@ -12,16 +12,16 @@ import java.util.WeakHashMap;
 
 public final class GeoMultipartProjectileHitHintStore {
     private static final long HINT_LIFETIME_TICKS = 2L;
-    private static final Map<ProjectileEntity, Hint> HINTS = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<Projectile, Hint> HINTS = Collections.synchronizedMap(new WeakHashMap<>());
 
     private GeoMultipartProjectileHitHintStore() {
     }
 
-    public static void put(ProjectileEntity projectile, Entity owner, String trackedBoneName, long worldTime) {
+    public static void put(Projectile projectile, Entity owner, String trackedBoneName, long worldTime) {
         HINTS.put(projectile, new Hint(owner.getId(), trackedBoneName, worldTime + HINT_LIFETIME_TICKS));
     }
 
-    public static Optional<GeoEntityPart<?>> take(ProjectileEntity projectile, GeoMultipartEntity owner, long worldTime) {
+    public static Optional<GeoEntityPart<?>> take(Projectile projectile, GeoMultipartEntity owner, long worldTime) {
         Hint hint = HINTS.remove(projectile);
         if (hint == null || worldTime > hint.expiresAtTick) {
             return Optional.empty();

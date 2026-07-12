@@ -2,25 +2,25 @@ package dev.elifian.chaoslib.model.baked;
 
 import dev.elifian.chaoslib.cache.object.*;
 import dev.elifian.chaoslib.api.model.GeoModel;
-import net.minecraft.block.BlockState;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.model.BakedModel;
-import net.minecraft.client.render.model.BakedQuad;
-import net.minecraft.client.render.model.json.ModelOverrideList;
-import net.minecraft.client.render.model.json.ModelTransformation;
-import net.minecraft.client.render.model.json.ModelTransformationMode;
-import net.minecraft.client.texture.Sprite;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.random.Random;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraftforge.client.ChunkRenderTypeSet;
-import net.minecraftforge.client.extensions.IForgeBakedModel;
-import net.minecraftforge.client.model.IQuadTransformer;
-import net.minecraftforge.client.model.QuadTransformers;
-import net.minecraftforge.client.model.data.ModelData;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.renderer.block.model.ItemOverrides;
+import net.minecraft.client.renderer.block.model.ItemTransforms;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.Direction;
+import net.minecraft.util.RandomSource;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
+import net.neoforged.neoforge.client.ChunkRenderTypeSet;
+import net.neoforged.neoforge.client.extensions.IBakedModelExtension;
+import net.neoforged.neoforge.client.model.IQuadTransformer;
+import net.neoforged.neoforge.client.model.QuadTransformers;
+import net.neoforged.neoforge.client.model.data.ModelData;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3f;
@@ -34,35 +34,35 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 
 @OnlyIn(Dist.CLIENT)
-public final class StaticGeoBakedModel implements BakedModel, IForgeBakedModel {
+public final class StaticGeoBakedModel implements BakedModel, IBakedModelExtension {
     private final Map<String, Map<StaticGeoRenderMode, LayeredQuadBuckets>> quadsByVariant;
     private final Function<String, Map<StaticGeoRenderMode, LayeredQuadBuckets>> variantBaker;
     private final StaticGeoRenderModeSelector renderModeSelector;
     private final Function<BlockState, String> variantSelector;
-    private final Function<BlockState, RenderLayer> renderLayerSelector;
+    private final Function<BlockState, RenderType> renderLayerSelector;
     private final Predicate<BlockState> staticEmissiveSelector;
-    private final Sprite particleSprite;
+    private final TextureAtlasSprite particleSprite;
     private final boolean ambientOcclusion;
     private final boolean depth;
     private final boolean sideLit;
-    private final ModelTransformation transformation;
+    private final ItemTransforms transformation;
     private final Matrix4f postTransformation;
-    private final ModelOverrideList overrides;
+    private final ItemOverrides overrides;
 
     private StaticGeoBakedModel(
             Map<String, Map<StaticGeoRenderMode, LayeredQuadBuckets>> quadsByVariant,
             @Nullable Function<String, Map<StaticGeoRenderMode, LayeredQuadBuckets>> variantBaker,
             StaticGeoRenderModeSelector renderModeSelector,
             Function<BlockState, String> variantSelector,
-            Function<BlockState, RenderLayer> renderLayerSelector,
+            Function<BlockState, RenderType> renderLayerSelector,
             Predicate<BlockState> staticEmissiveSelector,
-            Sprite particleSprite,
+            TextureAtlasSprite particleSprite,
             boolean ambientOcclusion,
             boolean depth,
             boolean sideLit,
-            ModelTransformation transformation,
+            ItemTransforms transformation,
             @Nullable Matrix4f postTransformation,
-            ModelOverrideList overrides
+            ItemOverrides overrides
     ) {
         ConcurrentHashMap<String, Map<StaticGeoRenderMode, LayeredQuadBuckets>> variantMap = new ConcurrentHashMap<>();
         quadsByVariant.forEach((variantKey, byMode) -> {
@@ -88,11 +88,11 @@ public final class StaticGeoBakedModel implements BakedModel, IForgeBakedModel {
     public static Map<StaticGeoRenderMode, LayeredQuadBuckets> bakeQuadsByMode(
             BakedGeoModel model,
             Matrix4f rootTransform,
-            Sprite sprite,
+            TextureAtlasSprite sprite,
             Map<StaticGeoRenderMode, Set<String>> includedBonesByMode,
             Map<String, StaticGeoBonePose> staticBonePoses,
             StaticGeoQuadCullingMode quadCullingMode,
-            Identifier textureId,
+            ResourceLocation textureId,
             boolean emissiveBake
     ) {
         return bakeQuadsByMode(model, rootTransform, sprite, includedBonesByMode, staticBonePoses, quadCullingMode, textureId, null, emissiveBake, 0);
@@ -101,12 +101,12 @@ public final class StaticGeoBakedModel implements BakedModel, IForgeBakedModel {
     public static Map<StaticGeoRenderMode, LayeredQuadBuckets> bakeQuadsByMode(
             BakedGeoModel model,
             Matrix4f rootTransform,
-            Sprite sprite,
+            TextureAtlasSprite sprite,
             Map<StaticGeoRenderMode, Set<String>> includedBonesByMode,
             Map<String, StaticGeoBonePose> staticBonePoses,
             StaticGeoQuadCullingMode quadCullingMode,
-            Identifier textureId,
-            @Nullable RenderLayer forcedRenderLayer,
+            ResourceLocation textureId,
+            @Nullable RenderType forcedRenderLayer,
             boolean emissiveBake
     ) {
         return bakeQuadsByMode(model, rootTransform, sprite, includedBonesByMode, staticBonePoses, quadCullingMode, textureId, forcedRenderLayer, emissiveBake, 0);
@@ -115,11 +115,11 @@ public final class StaticGeoBakedModel implements BakedModel, IForgeBakedModel {
     public static Map<StaticGeoRenderMode, LayeredQuadBuckets> bakeQuadsByMode(
             BakedGeoModel model,
             Matrix4f rootTransform,
-            Sprite sprite,
+            TextureAtlasSprite sprite,
             Map<StaticGeoRenderMode, Set<String>> includedBonesByMode,
             Map<String, StaticGeoBonePose> staticBonePoses,
             StaticGeoQuadCullingMode quadCullingMode,
-            Identifier textureId,
+            ResourceLocation textureId,
             boolean emissiveBake,
             int emissivePassIndex
     ) {
@@ -129,12 +129,12 @@ public final class StaticGeoBakedModel implements BakedModel, IForgeBakedModel {
     public static Map<StaticGeoRenderMode, LayeredQuadBuckets> bakeQuadsByMode(
             BakedGeoModel model,
             Matrix4f rootTransform,
-            Sprite sprite,
+            TextureAtlasSprite sprite,
             Map<StaticGeoRenderMode, Set<String>> includedBonesByMode,
             Map<String, StaticGeoBonePose> staticBonePoses,
             StaticGeoQuadCullingMode quadCullingMode,
-            Identifier textureId,
-            @Nullable RenderLayer forcedRenderLayer,
+            ResourceLocation textureId,
+            @Nullable RenderType forcedRenderLayer,
             boolean emissiveBake,
             int emissivePassIndex
     ) {
@@ -158,17 +158,17 @@ public final class StaticGeoBakedModel implements BakedModel, IForgeBakedModel {
     public static StaticGeoBakedModel create(
             BakedGeoModel model,
             Map<String, Map<StaticGeoRenderMode, LayeredQuadBuckets>> quadsByVariant,
-            Sprite particleSprite,
+            TextureAtlasSprite particleSprite,
             StaticGeoRenderModeSelector renderModeSelector,
             Function<BlockState, String> variantSelector,
-            Function<BlockState, RenderLayer> renderLayerSelector,
+            Function<BlockState, RenderType> renderLayerSelector,
             Predicate<BlockState> staticEmissiveSelector,
             boolean ambientOcclusion,
             boolean depth,
             boolean sideLit,
-            ModelTransformation transformation,
+            ItemTransforms transformation,
             @Nullable Matrix4f postTransformation,
-            ModelOverrideList overrides
+            ItemOverrides overrides
     ) {
         if (particleSprite == null) {
             throw new IllegalStateException("Missing particle sprite for ChaosLib static baked model");
@@ -180,17 +180,17 @@ public final class StaticGeoBakedModel implements BakedModel, IForgeBakedModel {
             BakedGeoModel model,
             Map<String, Map<StaticGeoRenderMode, LayeredQuadBuckets>> eagerlyPreparedVariants,
             Function<String, Map<StaticGeoRenderMode, LayeredQuadBuckets>> variantBaker,
-            Sprite particleSprite,
+            TextureAtlasSprite particleSprite,
             StaticGeoRenderModeSelector renderModeSelector,
             Function<BlockState, String> variantSelector,
-            Function<BlockState, RenderLayer> renderLayerSelector,
+            Function<BlockState, RenderType> renderLayerSelector,
             Predicate<BlockState> staticEmissiveSelector,
             boolean ambientOcclusion,
             boolean depth,
             boolean sideLit,
-            ModelTransformation transformation,
+            ItemTransforms transformation,
             @Nullable Matrix4f postTransformation,
-            ModelOverrideList overrides
+            ItemOverrides overrides
     ) {
         if (particleSprite == null) {
             throw new IllegalStateException("Missing particle sprite for ChaosLib static baked model");
@@ -199,12 +199,12 @@ public final class StaticGeoBakedModel implements BakedModel, IForgeBakedModel {
     }
 
     @Override
-    public List<BakedQuad> getQuads(BlockState state, Direction face, Random random) {
+    public List<BakedQuad> getQuads(BlockState state, Direction face, RandomSource random) {
         return this.getQuads(state, face, random, ModelData.EMPTY, null);
     }
 
     @Override
-    public @NotNull List<BakedQuad> getQuads(@Nullable BlockState state, @Nullable Direction face, @NotNull Random random, @NotNull ModelData data, @Nullable RenderLayer renderType) {
+    public @NotNull List<BakedQuad> getQuads(@Nullable BlockState state, @Nullable Direction face, @NotNull RandomSource random, @NotNull ModelData data, @Nullable RenderType renderType) {
         LayeredQuadBuckets buckets = resolveBuckets(state, data);
         if (buckets == null) {
             return List.of();
@@ -218,53 +218,53 @@ public final class StaticGeoBakedModel implements BakedModel, IForgeBakedModel {
     }
 
     @Override
-    public boolean hasDepth() {
+    public boolean isGui3d() {
         return this.depth;
     }
 
     @Override
-    public boolean isSideLit() {
+    public boolean usesBlockLight() {
         return this.sideLit;
     }
 
     @Override
-    public boolean isBuiltin() {
+    public boolean isCustomRenderer() {
         return false;
     }
 
     @Override
-    public Sprite getParticleSprite() {
+    public TextureAtlasSprite getParticleIcon() {
         return this.particleSprite;
     }
 
     @Override
-    public ModelTransformation getTransformation() {
+    public ItemTransforms getTransforms() {
         return this.transformation;
     }
 
     @Override
-    public ModelOverrideList getOverrides() {
+    public ItemOverrides getOverrides() {
         return this.overrides;
     }
 
     @Override
-    public BakedModel applyTransform(ModelTransformationMode transformType, MatrixStack poseStack, boolean applyLeftHandTransform) {
-        this.transformation.getTransformation(transformType).apply(applyLeftHandTransform, poseStack);
+    public BakedModel applyTransform(ItemDisplayContext transformType, PoseStack poseStack, boolean applyLeftHandTransform) {
+        this.transformation.getTransform(transformType).apply(applyLeftHandTransform, poseStack);
         if (this.postTransformation != null) {
-            poseStack.multiplyPositionMatrix(this.postTransformation);
+            poseStack.mulPose(this.postTransformation);
         }
         return this;
     }
 
     @Override
-    public @NotNull ChunkRenderTypeSet getRenderTypes(@NotNull BlockState state, @NotNull Random random, @NotNull ModelData data) {
+    public @NotNull ChunkRenderTypeSet getRenderTypes(@NotNull BlockState state, @NotNull RandomSource random, @NotNull ModelData data) {
         LayeredQuadBuckets buckets = resolveBuckets(state, data);
-        RenderLayer fallbackLayer = sanitizeChunkRenderLayer(this.renderLayerSelector.apply(state));
+        RenderType fallbackLayer = sanitizeChunkRenderLayer(this.renderLayerSelector.apply(state));
         if (buckets == null) {
             return ChunkRenderTypeSet.of(fallbackLayer);
         }
 
-        Collection<RenderLayer> layers = buckets.renderLayers(this.staticEmissiveSelector.test(state));
+        Collection<RenderType> layers = buckets.renderLayers(this.staticEmissiveSelector.test(state));
         return layers.isEmpty() ? ChunkRenderTypeSet.of(fallbackLayer) : ChunkRenderTypeSet.of(layers);
     }
 
@@ -273,12 +273,12 @@ public final class StaticGeoBakedModel implements BakedModel, IForgeBakedModel {
             LayeredQuadBuckets quads,
             Matrix4f[] matrixStack,
             int depth,
-            Sprite sprite,
+            TextureAtlasSprite sprite,
             Set<String> includedBones,
             Map<String, StaticGeoBonePose> staticBonePoses,
             StaticGeoQuadCullingMode quadCullingMode,
             GeoModel.TextureTransparencyProfile transparency,
-            @Nullable RenderLayer forcedRenderLayer,
+            @Nullable RenderType forcedRenderLayer,
             boolean emissiveBake,
             int emissivePassIndex
     ) {
@@ -315,7 +315,7 @@ public final class StaticGeoBakedModel implements BakedModel, IForgeBakedModel {
         }
     }
 
-    private static void emitCube(LayeredQuadBuckets quads, Matrix4f boneMatrix, GeoCube cube, Sprite sprite, StaticGeoQuadCullingMode quadCullingMode, GeoModel.TextureTransparencyProfile transparency, @Nullable RenderLayer forcedRenderLayer, boolean emissiveBake, int emissivePassIndex) {
+    private static void emitCube(LayeredQuadBuckets quads, Matrix4f boneMatrix, GeoCube cube, TextureAtlasSprite sprite, StaticGeoQuadCullingMode quadCullingMode, GeoModel.TextureTransparencyProfile transparency, @Nullable RenderType forcedRenderLayer, boolean emissiveBake, int emissivePassIndex) {
         Matrix4f cubeMatrix = new Matrix4f(boneMatrix)
                 .translate((float) cube.pivot().x() / 16.0f, (float) cube.pivot().y() / 16.0f, (float) cube.pivot().z() / 16.0f)
                 .rotateZ((float) cube.rotation().z())
@@ -337,7 +337,7 @@ public final class StaticGeoBakedModel implements BakedModel, IForgeBakedModel {
         }
     }
 
-    private static BuiltQuad buildQuad(Matrix4f matrix, Matrix3f normalMatrix, GeoQuad quad, Sprite sprite, StaticGeoQuadCullingMode quadCullingMode, GeoModel.TextureTransparencyProfile transparency, @Nullable RenderLayer forcedRenderLayer, boolean emissiveBake, int emissivePassIndex, boolean backFace) {
+    private static BuiltQuad buildQuad(Matrix4f matrix, Matrix3f normalMatrix, GeoQuad quad, TextureAtlasSprite sprite, StaticGeoQuadCullingMode quadCullingMode, GeoModel.TextureTransparencyProfile transparency, @Nullable RenderType forcedRenderLayer, boolean emissiveBake, int emissivePassIndex, boolean backFace) {
         int[] data = new int[4 * IQuadTransformer.STRIDE];
         Vector3f normal = new Vector3f(quad.normalX(), quad.normalY(), quad.normalZ());
         normalMatrix.transform(normal).normalize();
@@ -360,8 +360,8 @@ public final class StaticGeoBakedModel implements BakedModel, IForgeBakedModel {
             data[offset + IQuadTransformer.POSITION + 1] = Float.floatToRawIntBits(transformed.y());
             data[offset + IQuadTransformer.POSITION + 2] = Float.floatToRawIntBits(transformed.z());
             data[offset + IQuadTransformer.COLOR] = -1;
-            data[offset + IQuadTransformer.UV0] = Float.floatToRawIntBits(sprite.getFrameU(vertex.texU() * 16.0f));
-            data[offset + IQuadTransformer.UV0 + 1] = Float.floatToRawIntBits(sprite.getFrameV(vertex.texV() * 16.0f));
+            data[offset + IQuadTransformer.UV0] = Float.floatToRawIntBits(sprite.getU(vertex.texU()));
+            data[offset + IQuadTransformer.UV0 + 1] = Float.floatToRawIntBits(sprite.getV(vertex.texV()));
 
             if (IQuadTransformer.UV1 >= 0) {
                 data[offset + IQuadTransformer.UV1] = 0;
@@ -375,7 +375,7 @@ public final class StaticGeoBakedModel implements BakedModel, IForgeBakedModel {
         }
 
         Direction cullFace = backFace ? null : resolveCullFace(transformedVertices(quad, matrix), normal, quadCullingMode);
-        RenderLayer renderLayer = selectStaticRenderLayer(quad, transparency, forcedRenderLayer);
+        RenderType renderLayer = selectStaticRenderLayer(quad, transparency, forcedRenderLayer);
         BakedQuad bakedQuad = new BakedQuad(data, -1, facingFromNormal(normal), sprite, false, false);
         if (emissiveBake) {
             QuadTransformers.settingMaxEmissivity().processInPlace(bakedQuad);
@@ -531,25 +531,25 @@ public final class StaticGeoBakedModel implements BakedModel, IForgeBakedModel {
         return null;
     }
 
-    private static RenderLayer selectStaticRenderLayer(GeoQuad quad, GeoModel.TextureTransparencyProfile transparency, @Nullable RenderLayer forcedRenderLayer) {
+    private static RenderType selectStaticRenderLayer(GeoQuad quad, GeoModel.TextureTransparencyProfile transparency, @Nullable RenderType forcedRenderLayer) {
         if (forcedRenderLayer != null) {
             return forcedRenderLayer;
         }
 
         if (transparency.isOpaque(quad)) {
-            return RenderLayer.getSolid();
+            return RenderType.solid();
         }
 
-        return transparency.isTranslucent(quad) ? RenderLayer.getTranslucent() : RenderLayer.getCutout();
+        return transparency.isTranslucent(quad) ? RenderType.translucent() : RenderType.cutout();
     }
 
-    private static RenderLayer sanitizeChunkRenderLayer(@Nullable RenderLayer layer) {
-        RenderLayer resolved = layer == null ? RenderLayer.getCutout() : layer;
+    private static RenderType sanitizeChunkRenderLayer(@Nullable RenderType layer) {
+        RenderType resolved = layer == null ? RenderType.cutout() : layer;
         try {
             ChunkRenderTypeSet.of(resolved);
             return resolved;
         } catch (IllegalArgumentException ignored) {
-            return RenderLayer.getCutout();
+            return RenderType.cutout();
         }
     }
 
@@ -627,19 +627,19 @@ public final class StaticGeoBakedModel implements BakedModel, IForgeBakedModel {
     }
 
     public static final class LayeredQuadBuckets {
-        private final Map<RenderLayer, QuadBuckets> baseBucketsByLayer = new LinkedHashMap<>();
-        private final Map<RenderLayer, QuadBuckets> emissiveBucketsByLayer = new LinkedHashMap<>();
+        private final Map<RenderType, QuadBuckets> baseBucketsByLayer = new LinkedHashMap<>();
+        private final Map<RenderType, QuadBuckets> emissiveBucketsByLayer = new LinkedHashMap<>();
         private Map<QueryKey, List<BakedQuad>> queryCache = Map.of();
-        private Collection<RenderLayer> baseRenderLayers = List.of();
-        private Collection<RenderLayer> allRenderLayers = List.of();
+        private Collection<RenderType> baseRenderLayers = List.of();
+        private Collection<RenderType> allRenderLayers = List.of();
 
-        public void add(RenderLayer layer, BakedQuad quad, Direction cullFace, boolean emissive) {
-            Map<RenderLayer, QuadBuckets> target = emissive ? this.emissiveBucketsByLayer : this.baseBucketsByLayer;
+        public void add(RenderType layer, BakedQuad quad, Direction cullFace, boolean emissive) {
+            Map<RenderType, QuadBuckets> target = emissive ? this.emissiveBucketsByLayer : this.baseBucketsByLayer;
             target.computeIfAbsent(layer, ignored -> new QuadBuckets()).add(quad, cullFace);
             invalidateCaches();
         }
 
-        public List<BakedQuad> get(@Nullable RenderLayer layer, @Nullable Direction face, boolean includeEmissive) {
+        public List<BakedQuad> get(@Nullable RenderType layer, @Nullable Direction face, boolean includeEmissive) {
             QueryKey key = new QueryKey(layer, face, includeEmissive);
             List<BakedQuad> cached = this.queryCache.get(key);
             if (cached != null) {
@@ -654,7 +654,7 @@ public final class StaticGeoBakedModel implements BakedModel, IForgeBakedModel {
             return resolved;
         }
 
-        public Collection<RenderLayer> renderLayers(boolean includeEmissive) {
+        public Collection<RenderType> renderLayers(boolean includeEmissive) {
             return includeEmissive ? this.allRenderLayers : this.baseRenderLayers;
         }
 
@@ -676,7 +676,7 @@ public final class StaticGeoBakedModel implements BakedModel, IForgeBakedModel {
             return frozen;
         }
 
-        private List<BakedQuad> buildQueryResult(@Nullable RenderLayer layer, @Nullable Direction face, boolean includeEmissive) {
+        private List<BakedQuad> buildQueryResult(@Nullable RenderType layer, @Nullable Direction face, boolean includeEmissive) {
             ArrayList<BakedQuad> result = new ArrayList<>();
             if (layer == null) {
                 this.baseBucketsByLayer.values().forEach(buckets -> result.addAll(buckets.get(face)));
@@ -701,7 +701,7 @@ public final class StaticGeoBakedModel implements BakedModel, IForgeBakedModel {
 
         private void rebuildRenderLayerCaches() {
             this.baseRenderLayers = List.copyOf(this.baseBucketsByLayer.keySet());
-            LinkedHashSet<RenderLayer> layers = new LinkedHashSet<>(this.baseBucketsByLayer.keySet());
+            LinkedHashSet<RenderType> layers = new LinkedHashSet<>(this.baseBucketsByLayer.keySet());
             layers.addAll(this.emissiveBucketsByLayer.keySet());
             this.allRenderLayers = List.copyOf(layers);
             this.queryCache = new HashMap<>();
@@ -714,10 +714,10 @@ public final class StaticGeoBakedModel implements BakedModel, IForgeBakedModel {
         }
     }
 
-    private record QueryKey(@Nullable RenderLayer layer, @Nullable Direction face, boolean includeEmissive) {
+    private record QueryKey(@Nullable RenderType layer, @Nullable Direction face, boolean includeEmissive) {
     }
 
-    private record BuiltQuad(BakedQuad quad, Direction cullFace, RenderLayer renderLayer) {
+    private record BuiltQuad(BakedQuad quad, Direction cullFace, RenderType renderLayer) {
     }
 
 }

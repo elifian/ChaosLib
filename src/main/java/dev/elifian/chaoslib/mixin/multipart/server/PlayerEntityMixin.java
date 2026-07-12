@@ -1,21 +1,21 @@
 package dev.elifian.chaoslib.mixin.multipart.server;
 
 import dev.elifian.chaoslib.multipart.interaction.GeoMultipartServerHitHelper;
-import net.minecraft.entity.MovementType;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(PlayerEntity.class)
+@Mixin(Player.class)
 abstract class PlayerEntityMixin {
-    @Inject(method = "adjustMovementForSneaking", at = @At("RETURN"), cancellable = true)
-    private void clipMultipartSneakEdges(Vec3d movement, MovementType type, CallbackInfoReturnable<Vec3d> cir) {
-        PlayerEntity self = (PlayerEntity) (Object) this;
+    @Inject(method = "maybeBackOffFromEdge", at = @At("RETURN"), cancellable = true)
+    private void clipMultipartSneakEdges(Vec3 movement, MoverType type, CallbackInfoReturnable<Vec3> cir) {
+        Player self = (Player) (Object) this;
         cir.setReturnValue(GeoMultipartServerHitHelper.clipMovementForMultipartSneaking(
-                self.getWorld(),
+                self.level(),
                 self,
                 self.getBoundingBox(),
                 cir.getReturnValue()

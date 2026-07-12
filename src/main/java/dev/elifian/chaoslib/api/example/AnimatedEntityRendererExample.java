@@ -1,11 +1,13 @@
 package dev.elifian.chaoslib.api.example;
 
 import dev.elifian.chaoslib.api.renderer.GeoEntityRenderer;
-import net.minecraft.client.render.entity.EntityRendererFactory;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
 
-/** Register this renderer for the example entity type during client setup. */
+/**
+ * Entity renderer for {@link AnimatedEntityExample}.
+ */
 public final class AnimatedEntityRendererExample extends GeoEntityRenderer<AnimatedEntityExample> {
-    public AnimatedEntityRendererExample(EntityRendererFactory.Context context) {
+    public AnimatedEntityRendererExample(EntityRendererProvider.Context context) {
         super(context, AnimatedEntityModelExample.INSTANCE);
         this.shadowRadius = 0.0f;
     }

@@ -3,10 +3,10 @@ package dev.elifian.chaoslib.loading;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.elifian.chaoslib.loading.json.raw.Model;
-import net.minecraft.resource.ResourceManager;
-import net.minecraft.util.Identifier;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 
 import java.io.InputStreamReader;
 import java.io.Reader;
@@ -17,9 +17,9 @@ public final class FileLoader {
     private FileLoader() {
     }
 
-    public static Model loadModelFile(Identifier id, ResourceManager resourceManager) {
+    public static Model loadModelFile(ResourceLocation id, ResourceManager resourceManager) {
         try (InputStreamReader reader = new InputStreamReader(
-                resourceManager.getResource(id).orElseThrow().getInputStream(),
+                resourceManager.getResource(id).orElseThrow().open(),
                 StandardCharsets.UTF_8)) {
             return loadModelFile(reader);
         } catch (Exception exception) {

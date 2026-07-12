@@ -1,7 +1,7 @@
 package dev.elifian.chaoslib.molang.query.entity;
 
 import dev.elifian.chaoslib.molang.MolangQueryNames;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -14,8 +14,8 @@ final class MolangEntityQueryProviderTest {
     void verticalSpeedPerSecond() {
         MolangEntityQueryProvider<?> provider = new MolangEntityQueryProvider<>(new MolangEntityQueryProvider.Access() {
             @Override
-            public Vec3d getVelocity() {
-                return new Vec3d(0.25d, 0.5d, 0.0d);
+            public Vec3 getVelocity() {
+                return new Vec3(0.25d, 0.5d, 0.0d);
             }
         }, null);
 
@@ -26,8 +26,8 @@ final class MolangEntityQueryProviderTest {
     void groundSpeedPerSecond() {
         MolangEntityQueryProvider<?> provider = new MolangEntityQueryProvider<>(new MolangEntityQueryProvider.Access() {
             @Override
-            public Vec3d getVelocity() {
-                return new Vec3d(0.3d, 0.9d, 0.4d);
+            public Vec3 getVelocity() {
+                return new Vec3(0.3d, 0.9d, 0.4d);
             }
         }, null);
 

@@ -1,14 +1,14 @@
 package dev.elifian.chaoslib.gpu.render;
 
 import dev.elifian.chaoslib.cache.object.BakedGeoModel;
-import dev.elifian.chaoslib.compat.oculus.OculusCompat;
+import dev.elifian.chaoslib.compat.iris.IrisCompat;
 import dev.elifian.chaoslib.gpu.backend.ChaosGpuBoneDataStorage;
 import dev.elifian.chaoslib.gpu.backend.ChaosGpuBoneResolveDispatcher;
 import dev.elifian.chaoslib.gpu.backend.ChaosGpuRuntimePolicy;
 import dev.elifian.chaoslib.api.model.GeoModel;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
 @OnlyIn(Dist.CLIENT)
 public final class ChaosGpuRenderRuntime {
@@ -22,7 +22,7 @@ public final class ChaosGpuRenderRuntime {
     public static boolean isGpuPathSupported() {
         return ChaosGpuBoneDataStorage.isSupported()
                 && ChaosGpuRuntimePolicy.isCoreGpuShaderSupported()
-                && (!OculusCompat.isOculusShaderPackActive() || ChaosGpuRuntimePolicy.isShaderPackTransformFeedbackSupported());
+                && (!IrisCompat.isOculusShaderPackActive() || ChaosGpuRuntimePolicy.isShaderPackTransformFeedbackSupported());
     }
 
     public static boolean isResolvedBoneBackendActive() {
@@ -34,7 +34,7 @@ public final class ChaosGpuRenderRuntime {
     }
 
     public static boolean isShaderPackPipelineActive() {
-        return OculusCompat.isOculusShaderPackActive() && ChaosGpuRuntimePolicy.isShaderPackTransformFeedbackSupported();
+        return IrisCompat.isOculusShaderPackActive() && ChaosGpuRuntimePolicy.isShaderPackTransformFeedbackSupported();
     }
 
     public static boolean shouldFlushWorldStage(RenderLevelStageEvent.Stage stage) {

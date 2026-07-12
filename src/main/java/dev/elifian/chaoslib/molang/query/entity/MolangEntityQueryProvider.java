@@ -4,27 +4,28 @@ import dev.elifian.chaoslib.api.animation.AnimationState;
 import dev.elifian.chaoslib.molang.MolangQueryNames;
 import dev.elifian.chaoslib.molang.MolangQueryProvider;
 import dev.elifian.chaoslib.molang.MolangRuntime;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.Ownable;
-import net.minecraft.entity.Saddleable;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.entity.mob.MobEntity;
-import net.minecraft.entity.mob.Angerable;
-import net.minecraft.entity.mob.CreeperEntity;
-import net.minecraft.entity.mob.ZombieVillagerEntity;
-import net.minecraft.entity.passive.AnimalEntity;
-import net.minecraft.entity.passive.AxolotlEntity;
-import net.minecraft.entity.passive.SheepEntity;
-import net.minecraft.entity.passive.TameableEntity;
-import net.minecraft.entity.passive.VillagerEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.projectile.PersistentProjectileEntity;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.TraceableEntity;
+import net.minecraft.world.entity.Saddleable;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.NeutralMob;
+import net.minecraft.world.entity.monster.Creeper;
+import net.minecraft.world.entity.monster.ZombieVillager;
+import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.animal.axolotl.Axolotl;
+import net.minecraft.world.entity.animal.Sheep;
+import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 import java.lang.reflect.Method;
@@ -50,7 +51,7 @@ public final class MolangEntityQueryProvider<T extends Entity> implements Molang
         default boolean isSilent() { return false; }
         default boolean isGliding() { return false; }
         default boolean isClimbing() { return false; }
-        default Vec3d getVelocity() { return Vec3d.ZERO; }
+        default Vec3 getVelocity() { return Vec3.ZERO; }
         default double getX() { return 0.0d; }
         default double getY() { return 0.0d; }
         default double getZ() { return 0.0d; }
@@ -114,8 +115,8 @@ public final class MolangEntityQueryProvider<T extends Entity> implements Molang
                 case MolangQueryNames.CAN_CLIMB, MolangQueryNames.IS_WALL_CLIMBING -> bool(this.access.isClimbing());
                 case MolangQueryNames.GROUND_SPEED, MolangQueryNames.MODIFIED_MOVE_SPEED -> number(horizontalSpeedPerSecond(this.access.getVelocity()));
                 case MolangQueryNames.VERTICAL_SPEED -> number(this.access.getVelocity().y * 20.0d);
-                case MolangQueryNames.POSITION -> vec(this.access.getX(), this.access.getY(), this.access.getZ());
-                case MolangQueryNames.POSITION_DELTA -> vec(this.access.getX() - this.access.getPrevX(), this.access.getY() - this.access.getPrevY(), this.access.getZ() - this.access.getPrevZ());
+                case MolangQueryNames.POSITION -> vec(this.access.getPitch(), this.access.getYaw(), this.access.getZ());
+                case MolangQueryNames.POSITION_DELTA -> vec(this.access.getPitch() - this.access.getPrevX(), this.access.getYaw() - this.access.getPrevY(), this.access.getZ() - this.access.getPrevZ());
                 case MolangQueryNames.BODY_Y_ROTATION -> number(this.access.getBodyYaw());
                 case MolangQueryNames.BODY_X_ROTATION -> number(this.access.getPitch());
                 case MolangQueryNames.HEAD_Y_ROTATION -> number(this.access.getHeadYaw());
@@ -142,8 +143,8 @@ public final class MolangEntityQueryProvider<T extends Entity> implements Molang
         }
 
         LivingEntity living = this.entity instanceof LivingEntity livingEntity ? livingEntity : null;
-        PlayerEntity player = this.entity instanceof PlayerEntity playerEntity ? playerEntity : null;
-        MobEntity mob = this.entity instanceof MobEntity mobEntity ? mobEntity : null;
+        Player player = this.entity instanceof Player playerEntity ? playerEntity : null;
+        Mob mob = this.entity instanceof Mob mobEntity ? mobEntity : null;
 
         // Bedrock-only or component-specific queries intentionally unresolved here:
         // anger/component/timer variants, breed/pregnancy/scenting/roaring state, bone queries,
@@ -153,80 +154,80 @@ public final class MolangEntityQueryProvider<T extends Entity> implements Molang
             case MolangQueryNames.MAX_HEALTH -> living == null ? null : number(living.getMaxHealth());
             case MolangQueryNames.HURT_TIME -> living == null ? null : number(living.hurtTime);
             case MolangQueryNames.DEATH_TICKS -> living == null ? null : number(living.deathTime);
-            case MolangQueryNames.INVULNERABLE_TICKS -> living == null ? null : number(living.timeUntilRegen);
-            case MolangQueryNames.ANGER_LEVEL -> this.entity instanceof Angerable angerable ? number(angerable.getAngerTime()) : null;
+            case MolangQueryNames.INVULNERABLE_TICKS -> living == null ? null : number(living.invulnerableTime);
+            case MolangQueryNames.ANGER_LEVEL -> this.entity instanceof NeutralMob angerable ? number(angerable.getRemainingPersistentAngerTime()) : null;
             case MolangQueryNames.IS_ALIVE -> bool(this.entity.isAlive());
-            case MolangQueryNames.IS_ANGRY -> bool(this.entity instanceof Angerable angerable && angerable.getAngerTime() > 0);
+            case MolangQueryNames.IS_ANGRY -> bool(this.entity instanceof NeutralMob angerable && angerable.getRemainingPersistentAngerTime() > 0);
             case MolangQueryNames.IS_BABY -> living == null ? null : bool(living.isBaby());
-            case MolangQueryNames.IS_IN_WATER -> bool(this.entity.isTouchingWater());
-            case MolangQueryNames.IS_IN_WATER_OR_RAIN -> bool(this.entity.isTouchingWaterOrRain());
-            case MolangQueryNames.IS_IN_CONTACT_WITH_WATER -> bool(this.entity.isWet());
+            case MolangQueryNames.IS_IN_WATER -> bool(this.entity.isInWater());
+            case MolangQueryNames.IS_IN_WATER_OR_RAIN -> bool(this.entity.isInWaterOrRain());
+            case MolangQueryNames.IS_IN_CONTACT_WITH_WATER -> bool(this.entity.isInWaterRainOrBubble());
             case MolangQueryNames.IS_IN_LAVA -> bool(this.entity.isInLava());
             case MolangQueryNames.IS_INVISIBLE -> bool(this.entity.isInvisible());
             case MolangQueryNames.IS_ON_FIRE, MolangQueryNames.IS_ONFIRE -> bool(this.entity.isOnFire());
-            case MolangQueryNames.ON_FIRE_TIME -> number(Math.max(0, this.entity.getFireTicks()) / 20.0d);
-            case MolangQueryNames.IS_ON_GROUND -> bool(this.entity.isOnGround());
-            case MolangQueryNames.IS_SNEAKING -> bool(this.entity.isSneaking());
+            case MolangQueryNames.ON_FIRE_TIME -> number(Math.max(0, this.entity.getRemainingFireTicks()) / 20.0d);
+            case MolangQueryNames.IS_ON_GROUND -> bool(this.entity.onGround());
+            case MolangQueryNames.IS_SNEAKING -> bool(this.entity.isShiftKeyDown());
             case MolangQueryNames.IS_SPRINTING -> bool(this.entity.isSprinting());
             case MolangQueryNames.IS_SWIMMING -> bool(this.entity.isSwimming());
             case MolangQueryNames.IS_SILENT -> bool(this.entity.isSilent());
-            case MolangQueryNames.IS_BREATHING -> living == null ? null : bool(!living.isSubmergedInWater());
-            case MolangQueryNames.IS_FIRE_IMMUNE -> bool(this.entity.isFireImmune());
-            case MolangQueryNames.HAS_GRAVITY -> bool(!this.entity.hasNoGravity());
-            case MolangQueryNames.HAS_COLLISION -> bool(this.entity.isCollidable());
-            case MolangQueryNames.IS_RIDING -> bool(this.entity.hasVehicle());
-            case MolangQueryNames.HAS_RIDER -> bool(this.entity.hasPassengers());
-            case MolangQueryNames.HAS_PLAYER_RIDER -> bool(this.entity.getPassengerList().stream().anyMatch(PlayerEntity.class::isInstance));
+            case MolangQueryNames.IS_BREATHING -> living == null ? null : bool(!living.isUnderWater());
+            case MolangQueryNames.IS_FIRE_IMMUNE -> bool(this.entity.fireImmune());
+            case MolangQueryNames.HAS_GRAVITY -> bool(!this.entity.isNoGravity());
+            case MolangQueryNames.HAS_COLLISION -> bool(this.entity.canBeCollidedWith());
+            case MolangQueryNames.IS_RIDING -> bool(this.entity.isPassenger());
+            case MolangQueryNames.HAS_RIDER -> bool(this.entity.isVehicle());
+            case MolangQueryNames.HAS_PLAYER_RIDER -> bool(this.entity.getPassengers().stream().anyMatch(Player.class::isInstance));
             case MolangQueryNames.HAS_TARGET -> mob == null ? null : bool(mob.getTarget() != null);
             case MolangQueryNames.IS_USING_ITEM, MolangQueryNames.BLOCKING -> living == null ? null : bool(living.isUsingItem() || living.isBlocking());
-            case MolangQueryNames.IS_EATING -> living == null ? null : bool(living.isUsingItem() && living.getActiveItem().isFood());
+            case MolangQueryNames.IS_EATING -> living == null ? null : bool(living.isUsingItem() && living.getUseItem().has(DataComponents.FOOD));
             case MolangQueryNames.IS_SLEEPING -> living == null ? null : bool(living.isSleeping());
             case MolangQueryNames.IS_LAYING_DOWN -> living == null ? null : bool(living.isSleeping());
             case MolangQueryNames.IS_GLIDING -> living == null ? null : bool(living.isFallFlying());
-            case MolangQueryNames.IS_CRAWLING -> player == null ? null : bool(player.isSwimming() && player.isOnGround());
-            case MolangQueryNames.CAN_CLIMB -> living == null ? null : bool(living.isClimbing());
-            case MolangQueryNames.IS_WALL_CLIMBING -> living == null ? null : bool(living.isClimbing());
-            case MolangQueryNames.IS_JUMPING -> living == null ? null : bool(!living.isOnGround() && living.getVelocity().y > 0.01d);
-            case MolangQueryNames.IS_LEVITATING -> living == null ? null : bool(living.hasStatusEffect(StatusEffects.LEVITATION));
-            case MolangQueryNames.IS_LOCAL_PLAYER -> player == null ? null : bool(player instanceof ClientPlayerEntity);
+            case MolangQueryNames.IS_CRAWLING -> player == null ? null : bool(player.isSwimming() && player.onGround());
+            case MolangQueryNames.CAN_CLIMB -> living == null ? null : bool(living.onClimbable());
+            case MolangQueryNames.IS_WALL_CLIMBING -> living == null ? null : bool(living.onClimbable());
+            case MolangQueryNames.IS_JUMPING -> living == null ? null : bool(!living.onGround() && living.getDeltaMovement().y > 0.01d);
+            case MolangQueryNames.IS_LEVITATING -> living == null ? null : bool(living.hasEffect(MobEffects.LEVITATION));
+            case MolangQueryNames.IS_LOCAL_PLAYER -> player == null ? null : bool(player instanceof LocalPlayer);
             case MolangQueryNames.IS_SPECTATOR -> player == null ? null : bool(player.isSpectator());
             case MolangQueryNames.IS_MOVING -> bool(isMoving());
             case MolangQueryNames.IS_POWERED,
-                 MolangQueryNames.IS_CHARGED -> bool(this.entity instanceof CreeperEntity creeper && creeper.shouldRenderOverlay());
-            case MolangQueryNames.IS_IGNITED -> bool(this.entity instanceof CreeperEntity creeper && creeper.isIgnited());
-            case MolangQueryNames.IS_CRITICAL -> bool(this.entity instanceof PersistentProjectileEntity projectile && projectile.isCritical());
-            case MolangQueryNames.IS_IN_LOVE -> bool(this.entity instanceof AnimalEntity animal && animal.isInLove());
+                 MolangQueryNames.IS_CHARGED -> bool(this.entity instanceof Creeper creeper && creeper.isPowered());
+            case MolangQueryNames.IS_IGNITED -> bool(this.entity instanceof Creeper creeper && creeper.isIgnited());
+            case MolangQueryNames.IS_CRITICAL -> bool(this.entity instanceof AbstractArrow projectile && projectile.isCritArrow());
+            case MolangQueryNames.IS_IN_LOVE -> bool(this.entity instanceof Animal animal && animal.isInLove());
             case MolangQueryNames.IS_SADDLED -> bool(this.entity instanceof Saddleable saddleable && saddleable.isSaddled());
-            case MolangQueryNames.IS_TAMED -> bool(this.entity instanceof TameableEntity tameable && tameable.isTamed());
-            case MolangQueryNames.IS_SITTING -> bool(this.entity instanceof TameableEntity tameable && tameable.isInSittingPose());
-            case MolangQueryNames.IS_SHEARED -> bool(this.entity instanceof SheepEntity sheep && sheep.isSheared());
-            case MolangQueryNames.IS_PLAYING_DEAD -> bool(this.entity instanceof AxolotlEntity axolotl && axolotl.isPlayingDead());
-            case MolangQueryNames.IS_ENCHANTED -> living == null ? null : bool(living.getMainHandStack().hasEnchantments() || living.getOffHandStack().hasEnchantments());
-            case MolangQueryNames.LAST_HIT_BY_PLAYER -> living == null ? null : bool(living.getAttacker() instanceof PlayerEntity);
-            case MolangQueryNames.GROUND_SPEED -> number(horizontalSpeedPerSecond(this.entity.getVelocity()));
-            case MolangQueryNames.VERTICAL_SPEED -> number(this.entity.getVelocity().y * 20.0d);
-            case MolangQueryNames.MODIFIED_MOVE_SPEED -> number(horizontalSpeedPerSecond(this.entity.getVelocity()));
-            case MolangQueryNames.MODIFIED_DISTANCE_MOVED -> living == null ? null : number(living.distanceTraveled);
-            case MolangQueryNames.WALK_DISTANCE -> living == null ? null : number(living.distanceTraveled);
-            case MolangQueryNames.MOVEMENT_DIRECTION -> movementDirection(this.entity.getVelocity());
+            case MolangQueryNames.IS_TAMED -> bool(this.entity instanceof TamableAnimal tameable && tameable.isTame());
+            case MolangQueryNames.IS_SITTING -> bool(this.entity instanceof TamableAnimal tameable && tameable.isInSittingPose());
+            case MolangQueryNames.IS_SHEARED -> bool(this.entity instanceof Sheep sheep && sheep.isSheared());
+            case MolangQueryNames.IS_PLAYING_DEAD -> bool(this.entity instanceof Axolotl axolotl && axolotl.isPlayingDead());
+            case MolangQueryNames.IS_ENCHANTED -> living == null ? null : bool(living.getMainHandItem().isEnchanted() || living.getOffhandItem().isEnchanted());
+            case MolangQueryNames.LAST_HIT_BY_PLAYER -> living == null ? null : bool(living.getLastHurtByMob() instanceof Player);
+            case MolangQueryNames.GROUND_SPEED -> number(horizontalSpeedPerSecond(this.entity.getDeltaMovement()));
+            case MolangQueryNames.VERTICAL_SPEED -> number(this.entity.getDeltaMovement().y * 20.0d);
+            case MolangQueryNames.MODIFIED_MOVE_SPEED -> number(horizontalSpeedPerSecond(this.entity.getDeltaMovement()));
+            case MolangQueryNames.MODIFIED_DISTANCE_MOVED -> living == null ? null : number(living.moveDist);
+            case MolangQueryNames.WALK_DISTANCE -> living == null ? null : number(living.moveDist);
+            case MolangQueryNames.MOVEMENT_DIRECTION -> movementDirection(this.entity.getDeltaMovement());
             case MolangQueryNames.POSITION -> vec(this.entity.getX(), this.entity.getY(), this.entity.getZ());
             case MolangQueryNames.POSITION_DELTA -> vec(
-                    this.entity.getX() - this.entity.prevX,
-                    this.entity.getY() - this.entity.prevY,
-                    this.entity.getZ() - this.entity.prevZ
+                    this.entity.getX() - this.entity.xo,
+                    this.entity.getY() - this.entity.yo,
+                    this.entity.getZ() - this.entity.zo
             );
             case MolangQueryNames.CARDINAL_FACING,
                  MolangQueryNames.CARDINAL_FACING_2D,
-                 MolangQueryNames.CARDINAL_PLAYER_FACING -> number(cardinalFacing(this.entity.getYaw()));
-            case MolangQueryNames.BODY_Y_ROTATION -> number(living == null ? this.entity.getYaw() : living.bodyYaw);
-            case MolangQueryNames.BODY_X_ROTATION -> number(this.entity.getPitch());
-            case MolangQueryNames.HEAD_Y_ROTATION -> living == null ? null : number(living.headYaw);
-            case MolangQueryNames.HEAD_X_ROTATION -> living == null ? null : number(living.getPitch());
+                 MolangQueryNames.CARDINAL_PLAYER_FACING -> number(cardinalFacing(this.entity.getYRot()));
+            case MolangQueryNames.BODY_Y_ROTATION -> number(living == null ? this.entity.getYRot() : living.yBodyRot);
+            case MolangQueryNames.BODY_X_ROTATION -> number(this.entity.getXRot());
+            case MolangQueryNames.HEAD_Y_ROTATION -> living == null ? null : number(living.yHeadRot);
+            case MolangQueryNames.HEAD_X_ROTATION -> living == null ? null : number(living.getXRot());
             case MolangQueryNames.TARGET_X_ROTATION -> mob == null || mob.getTarget() == null ? null : number(angleToTargetPitch(this.entity, mob.getTarget()));
             case MolangQueryNames.TARGET_Y_ROTATION -> mob == null || mob.getTarget() == null ? null : number(angleToTargetYaw(this.entity, mob.getTarget()));
             case MolangQueryNames.FACING_TARGET_TO_RANGE_ATTACK -> mob == null || mob.getTarget() == null ? null : bool(isFacingTarget(this.entity, mob.getTarget()));
-            case MolangQueryNames.EYE_TARGET_X_ROTATION -> living == null ? null : number(this.entity.getPitch());
-            case MolangQueryNames.EYE_TARGET_Y_ROTATION -> living == null ? null : number(this.entity.getYaw());
+            case MolangQueryNames.EYE_TARGET_X_ROTATION -> living == null ? null : number(this.entity.getXRot());
+            case MolangQueryNames.EYE_TARGET_Y_ROTATION -> living == null ? null : number(this.entity.getYRot());
             case MolangQueryNames.RIDE_BODY_X_ROTATION -> rideBodyXRotation();
             case MolangQueryNames.RIDE_BODY_Y_ROTATION -> rideBodyYRotation();
             case MolangQueryNames.RIDE_HEAD_X_ROTATION -> rideHeadXRotation();
@@ -235,19 +236,19 @@ public final class MolangEntityQueryProvider<T extends Entity> implements Molang
             case MolangQueryNames.RIDER_BODY_Y_ROTATION -> riderBodyYRotation();
             case MolangQueryNames.RIDER_HEAD_X_ROTATION -> riderHeadXRotation();
             case MolangQueryNames.RIDER_HEAD_Y_ROTATION -> riderHeadYRotation();
-            case MolangQueryNames.YAW_SPEED -> number((this.entity.getYaw() - this.entity.prevYaw) * 20.0d);
-            case MolangQueryNames.LIFE_SPAN -> number(this.entity.age / 20.0d);
+            case MolangQueryNames.YAW_SPEED -> number((this.entity.getYRot() - this.entity.yRotO) * 20.0d);
+            case MolangQueryNames.LIFE_SPAN -> number(this.entity.tickCount / 20.0d);
             case MolangQueryNames.PLAYER_LEVEL -> player == null ? null : number(player.experienceLevel);
             case MolangQueryNames.MODEL_SCALE -> number(1.0d);
-            case MolangQueryNames.HAS_OWNER -> bool(this.entity instanceof Ownable ownable && ownable.getOwner() != null);
-            case MolangQueryNames.IS_LEASHED -> bool(this.entity instanceof MobEntity mobEntity && mobEntity.isLeashed());
+            case MolangQueryNames.HAS_OWNER -> bool(this.entity instanceof TraceableEntity ownable && ownable.getOwner() != null);
+            case MolangQueryNames.IS_LEASHED -> bool(this.entity instanceof Mob mobEntity && mobEntity.isLeashed());
             case MolangQueryNames.LEASHED_ENTITY_COUNT -> number(0.0d); // Java client lacks a direct reverse leash-holder count here.
             case MolangQueryNames.TRADE_TIER -> tradeTier();
             case MolangQueryNames.MAX_TRADE_TIER -> maxTradeTier();
             case MolangQueryNames.VARIANT -> variant();
             case MolangQueryNames.MARK_VARIANT -> markVariant();
-            case MolangQueryNames.CAN_SWIM -> living == null ? null : bool(living.canBreatheInWater());
-            case MolangQueryNames.HAS_HEAD_GEAR -> living == null ? null : bool(!living.getEquippedStack(EquipmentSlot.HEAD).isEmpty());
+            case MolangQueryNames.CAN_SWIM -> living == null ? null : bool(living.canBreatheUnderwater());
+            case MolangQueryNames.HAS_HEAD_GEAR -> living == null ? null : bool(!living.getItemBySlot(EquipmentSlot.HEAD).isEmpty());
             default -> null;
         };
     }
@@ -273,11 +274,11 @@ public final class MolangEntityQueryProvider<T extends Entity> implements Molang
             return this.animationState.isMoving();
         }
 
-        Vec3d velocity = this.entity.getVelocity();
+        Vec3 velocity = this.entity.getDeltaMovement();
         return velocity.x * velocity.x + velocity.z * velocity.z > 1.0e-6d;
     }
 
-    private static double horizontalSpeedPerSecond(Vec3d velocity) {
+    private static double horizontalSpeedPerSecond(Vec3 velocity) {
         return Math.sqrt(velocity.x * velocity.x + velocity.z * velocity.z) * 20.0d;
     }
 
@@ -297,7 +298,7 @@ public final class MolangEntityQueryProvider<T extends Entity> implements Molang
         ));
     }
 
-    private static MolangRuntime.MolangValue movementDirection(Vec3d velocity) {
+    private static MolangRuntime.MolangValue movementDirection(Vec3 velocity) {
         double horizontal = Math.sqrt(velocity.x * velocity.x + velocity.z * velocity.z);
         if (horizontal <= 1.0e-8d) {
             return vec(0.0d, 0.0d, 0.0d);
@@ -316,19 +317,19 @@ public final class MolangEntityQueryProvider<T extends Entity> implements Molang
     }
 
     private static double angleToTargetYaw(Entity from, Entity to) {
-        Vec3d delta = to.getPos().subtract(from.getPos());
+        Vec3 delta = to.position().subtract(from.position());
         return Math.toDegrees(Math.atan2(delta.x, delta.z));
     }
 
     private static double angleToTargetPitch(Entity from, Entity to) {
-        Vec3d delta = to.getPos().subtract(from.getPos());
+        Vec3 delta = to.position().subtract(from.position());
         double horizontal = Math.sqrt(delta.x * delta.x + delta.z * delta.z);
         return Math.toDegrees(-Math.atan2(delta.y, horizontal));
     }
 
     private static boolean isFacingTarget(Entity from, Entity to) {
         double targetYaw = angleToTargetYaw(from, to);
-        double diff = Math.abs(wrapDegrees(from.getYaw() - targetYaw));
+        double diff = Math.abs(wrapDegrees(from.getYRot() - targetYaw));
         return diff <= 15.0d;
     }
 
@@ -345,7 +346,7 @@ public final class MolangEntityQueryProvider<T extends Entity> implements Molang
 
     private MolangRuntime.MolangValue rideBodyXRotation() {
         Entity vehicle = this.entity.getVehicle();
-        return vehicle == null ? null : number(vehicle.getPitch());
+        return vehicle == null ? null : number(vehicle.getXRot());
     }
 
     private MolangRuntime.MolangValue rideBodyYRotation() {
@@ -353,12 +354,12 @@ public final class MolangEntityQueryProvider<T extends Entity> implements Molang
         if (vehicle == null) {
             return null;
         }
-        return number(vehicle instanceof LivingEntity living ? living.bodyYaw : vehicle.getYaw());
+        return number(vehicle instanceof LivingEntity living ? living.yBodyRot : vehicle.getYRot());
     }
 
     private MolangRuntime.MolangValue rideHeadXRotation() {
         Entity vehicle = this.entity.getVehicle();
-        return vehicle == null ? null : number(vehicle.getPitch());
+        return vehicle == null ? null : number(vehicle.getXRot());
     }
 
     private MolangRuntime.MolangValue rideHeadYRotation() {
@@ -366,12 +367,12 @@ public final class MolangEntityQueryProvider<T extends Entity> implements Molang
         if (vehicle == null) {
             return null;
         }
-        return number(vehicle instanceof LivingEntity living ? living.headYaw : vehicle.getYaw());
+        return number(vehicle instanceof LivingEntity living ? living.yHeadRot : vehicle.getYRot());
     }
 
     private MolangRuntime.MolangValue riderBodyXRotation() {
         Entity rider = this.entity.getFirstPassenger();
-        return rider == null ? null : number(rider.getPitch());
+        return rider == null ? null : number(rider.getXRot());
     }
 
     private MolangRuntime.MolangValue riderBodyYRotation() {
@@ -379,12 +380,12 @@ public final class MolangEntityQueryProvider<T extends Entity> implements Molang
         if (rider == null) {
             return null;
         }
-        return number(rider instanceof LivingEntity living ? living.bodyYaw : rider.getYaw());
+        return number(rider instanceof LivingEntity living ? living.yBodyRot : rider.getYRot());
     }
 
     private MolangRuntime.MolangValue riderHeadXRotation() {
         Entity rider = this.entity.getFirstPassenger();
-        return rider == null ? null : number(rider.getPitch());
+        return rider == null ? null : number(rider.getXRot());
     }
 
     private MolangRuntime.MolangValue riderHeadYRotation() {
@@ -392,14 +393,14 @@ public final class MolangEntityQueryProvider<T extends Entity> implements Molang
         if (rider == null) {
             return null;
         }
-        return number(rider instanceof LivingEntity living ? living.headYaw : rider.getYaw());
+        return number(rider instanceof LivingEntity living ? living.yHeadRot : rider.getYRot());
     }
 
     private boolean ownerIdentifierMatchesAny(List<MolangRuntime.MolangValue> args) {
-        if (!(this.entity instanceof Ownable ownable) || ownable.getOwner() == null) {
+        if (!(this.entity instanceof TraceableEntity ownable) || ownable.getOwner() == null) {
             return false;
         }
-        Identifier identifier = Registries.ENTITY_TYPE.getId(ownable.getOwner().getType());
+        ResourceLocation identifier = BuiltInRegistries.ENTITY_TYPE.getKey(ownable.getOwner().getType());
         return matchesAny(identifier == null ? "" : identifier.toString(), args);
     }
 
@@ -408,7 +409,7 @@ public final class MolangEntityQueryProvider<T extends Entity> implements Molang
         if (vehicle == null) {
             return false;
         }
-        Identifier identifier = Registries.ENTITY_TYPE.getId(vehicle.getType());
+        ResourceLocation identifier = BuiltInRegistries.ENTITY_TYPE.getKey(vehicle.getType());
         return matchesAny(identifier == null ? "" : identifier.toString(), args);
     }
 
@@ -417,12 +418,12 @@ public final class MolangEntityQueryProvider<T extends Entity> implements Molang
             return MolangRuntime.MolangValue.ZERO;
         }
 
-        Identifier identifier = Identifier.tryParse(args.get(0).asString());
-        if (identifier == null || !Registries.ENTITY_TYPE.containsId(identifier)) {
+        ResourceLocation identifier = ResourceLocation.tryParse(args.get(0).asString());
+        if (identifier == null || !BuiltInRegistries.ENTITY_TYPE.containsKey(identifier)) {
             return MolangRuntime.MolangValue.ZERO;
         }
 
-        int rawId = Registries.ENTITY_TYPE.getRawId(Registries.ENTITY_TYPE.get(identifier));
+        int rawId = BuiltInRegistries.ENTITY_TYPE.getId(BuiltInRegistries.ENTITY_TYPE.get(identifier));
         return rawId >= 0 ? number(rawId) : MolangRuntime.MolangValue.ZERO;
     }
 
@@ -436,17 +437,17 @@ public final class MolangEntityQueryProvider<T extends Entity> implements Molang
     }
 
     private MolangRuntime.MolangValue tradeTier() {
-        if (this.entity instanceof VillagerEntity villager) {
+        if (this.entity instanceof Villager villager) {
             return number(villager.getVillagerData().getLevel());
         }
-        if (this.entity instanceof ZombieVillagerEntity zombieVillager) {
+        if (this.entity instanceof ZombieVillager zombieVillager) {
             return number(zombieVillager.getVillagerData().getLevel());
         }
         return null;
     }
 
     private MolangRuntime.MolangValue maxTradeTier() {
-        if (this.entity instanceof VillagerEntity || this.entity instanceof ZombieVillagerEntity) {
+        if (this.entity instanceof Villager || this.entity instanceof ZombieVillager) {
             return number(5.0d);
         }
         return null;
@@ -461,12 +462,12 @@ public final class MolangEntityQueryProvider<T extends Entity> implements Molang
     }
 
     private MolangRuntime.MolangValue variant() {
-        if (this.entity instanceof VillagerEntity villager) {
-            int rawId = Registries.VILLAGER_TYPE.getRawId(villager.getVillagerData().getType());
+        if (this.entity instanceof Villager villager) {
+            int rawId = BuiltInRegistries.VILLAGER_TYPE.getId(villager.getVillagerData().getType());
             return rawId >= 0 ? number(rawId) : null;
         }
-        if (this.entity instanceof ZombieVillagerEntity zombieVillager) {
-            int rawId = Registries.VILLAGER_TYPE.getRawId(zombieVillager.getVillagerData().getType());
+        if (this.entity instanceof ZombieVillager zombieVillager) {
+            int rawId = BuiltInRegistries.VILLAGER_TYPE.getId(zombieVillager.getVillagerData().getType());
             return rawId >= 0 ? number(rawId) : null;
         }
         return toPartialVariantValue(invokeZeroArg(this.entity, "getVariant"));

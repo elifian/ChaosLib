@@ -2,13 +2,13 @@ package dev.elifian.chaoslib.client.resource;
 
 import dev.elifian.chaoslib.api.model.GeoModel;
 import dev.elifian.chaoslib.client.model.baked.StaticGeoGeometry;
-import dev.elifian.chaoslib.compat.oculus.OculusCompat;
+import dev.elifian.chaoslib.compat.iris.IrisCompat;
 import dev.elifian.chaoslib.gpu.shader.ChaosGpuShaderManager;
 import dev.elifian.chaoslib.client.render.StaticOnlyBlockEntityRenderCache;
 import dev.elifian.chaoslib.renderer.block.GeoBlockFrozenRenderHelper;
-import net.minecraft.resource.ResourceManager;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 
 @OnlyIn(Dist.CLIENT)
 public final class ChaosLibClientReloadManager {
@@ -28,6 +28,6 @@ public final class ChaosLibClientReloadManager {
         StaticOnlyBlockEntityRenderCache.clear();
         GeoBlockFrozenRenderHelper.clearAllCaches();
         ChaosGpuShaderManager.invalidateRuntimeCaches();
-        OculusCompat.invalidateCaches();
+        IrisCompat.invalidateCaches();
     }
 }

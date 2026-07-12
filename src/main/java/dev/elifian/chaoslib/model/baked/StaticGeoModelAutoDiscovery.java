@@ -1,10 +1,10 @@
 package dev.elifian.chaoslib.model.baked;
 
 import dev.elifian.chaoslib.api.model.GeoModel;
-import net.minecraft.util.Identifier;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraftforge.fml.ModList;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
+import net.neoforged.fml.ModList;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
@@ -88,7 +88,7 @@ public final class StaticGeoModelAutoDiscovery {
         );
     }
 
-    private static Identifier safeResolve(Supplier<Identifier> supplier) {
+    private static ResourceLocation safeResolve(Supplier<ResourceLocation> supplier) {
         try {
             return supplier.get();
         } catch (RuntimeException ignored) {
@@ -108,6 +108,6 @@ public final class StaticGeoModelAutoDiscovery {
         }
     }
 
-    private record IdentifierPair(Identifier modelId, Identifier geoModelId) {
+    private record IdentifierPair(ResourceLocation modelId, ResourceLocation geoModelId) {
     }
 }

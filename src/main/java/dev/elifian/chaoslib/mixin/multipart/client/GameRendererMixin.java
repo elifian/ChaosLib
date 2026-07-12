@@ -1,8 +1,8 @@
 package dev.elifian.chaoslib.mixin.multipart.client;
 
 import dev.elifian.chaoslib.client.multipart.GeoMultipartRaycastHelper;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.GameRenderer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.GameRenderer;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -14,17 +14,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class GameRendererMixin {
     @Shadow
     @Final
-    MinecraftClient client;
+    Minecraft minecraft;
 
-    @Inject(method = "updateTargetedEntity", at = @At("TAIL"))
+    @Inject(method = "pick", at = @At("TAIL"))
     private void updateMultipartTarget(float tickDelta, CallbackInfo ci) {
-        if (this.client.getCameraEntity() == null) {
+        if (this.minecraft.getCameraEntity() == null) {
             return;
         }
 
-        GeoMultipartRaycastHelper.findMultipartHit(this.client, this.client.getCameraEntity(), tickDelta).ifPresentOrElse(hitResult -> {
-            this.client.crosshairTarget = hitResult;
-            this.client.targetedEntity = hitResult.getEntity();
+        GeoMultipartRaycastHelper.findMultipartHit(this.minecraft, this.minecraft.getCameraEntity(), tickDelta).ifPresentOrElse(hitResult -> {
+            this.minecraft.hitResult = hitResult;
+            this.minecraft.crosshairPickEntity = hitResult.getEntity();
         }, () -> {
         });
     }

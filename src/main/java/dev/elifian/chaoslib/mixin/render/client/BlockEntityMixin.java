@@ -2,10 +2,10 @@ package dev.elifian.chaoslib.mixin.render.client;
 
 import dev.elifian.chaoslib.animatable.state.GeoRenderStateAccess;
 import dev.elifian.chaoslib.model.baked.GeoStaticModelData;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.util.math.BlockPos;
-import net.minecraftforge.client.model.data.ModelData;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.core.BlockPos;
+import net.neoforged.neoforge.client.model.data.ModelData;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -75,7 +75,7 @@ abstract class BlockEntityMixin implements GeoRenderStateAccess {
     @Unique
     private ModelData geoCachedModelData = ModelData.EMPTY;
 
-    @Inject(method = "setCachedState", at = @At("HEAD"))
+    @Inject(method = "setBlockState", at = @At("HEAD"))
     private void invalidateGeoRenderCaches(BlockState state, CallbackInfo info) {
         this.geoEnclosedCullPos = null;
         this.geoEnclosedCullState = null;

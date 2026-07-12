@@ -3,8 +3,8 @@ package dev.elifian.chaoslib.init;
 import dev.elifian.chaoslib.client.multipart.GeoMultipartDebugRenderer;
 import dev.elifian.chaoslib.gpu.backend.ChaosGpuWorldLightVolumeStorage;
 import dev.elifian.chaoslib.gpu.render.ChaosGpuWorldRenderDispatcher;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.eventbus.api.IEventBus;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.bus.api.IEventBus;
 
 /**
  * Wires ChaosLib's runtime render hooks on the Forge game event bus: the GPU world render dispatcher (the
@@ -15,7 +15,7 @@ public final class ChaosClientRenderRegistrar {
     }
 
     public static void register(IEventBus modEventBus) {
-        MinecraftForge.EVENT_BUS.addListener(GeoMultipartDebugRenderer::onRenderLevelStage);
+        NeoForge.EVENT_BUS.addListener(GeoMultipartDebugRenderer::onRenderLevelStage);
         ChaosGpuWorldLightVolumeStorage.registerLightUpdateListener();
         ChaosGpuWorldRenderDispatcher.register();
     }

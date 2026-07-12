@@ -3,9 +3,9 @@ package dev.elifian.chaoslib.gpu.render;
 import dev.elifian.chaoslib.cache.object.GeoBone;
 import dev.elifian.chaoslib.gpu.backend.ChaosGpuBoneResolveDispatcher;
 import dev.elifian.chaoslib.gpu.mesh.ChaosGpuGeoMesh;
-import net.minecraft.util.math.Vec3d;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
@@ -32,7 +32,7 @@ public final class ChaosGpuBoneLightSampler {
 
         return FULL_BRIGHT_CACHE.computeIfAbsent(boneCount, ignored -> {
             int[] fullBright = new int[boneCount];
-            java.util.Arrays.fill(fullBright, net.minecraft.client.render.LightmapTextureManager.MAX_LIGHT_COORDINATE);
+            java.util.Arrays.fill(fullBright, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT);
             return fullBright;
         });
     }
@@ -41,7 +41,7 @@ public final class ChaosGpuBoneLightSampler {
             ChaosGpuGeoMesh mesh,
             Object bonePoseData,
             Matrix4f rootTransform,
-            Vec3d worldOffset,
+            Vec3 worldOffset,
             int minimumPackedLight,
             PackedLightResolver resolver
     ) {

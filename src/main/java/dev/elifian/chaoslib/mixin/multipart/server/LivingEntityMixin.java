@@ -2,9 +2,9 @@ package dev.elifian.chaoslib.mixin.multipart.server;
 
 import dev.elifian.chaoslib.api.multipart.GeoMultipartEntity;
 import dev.elifian.chaoslib.multipart.interaction.GeoMultipartDamageDispatcher;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.damage.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.damagesource.DamageSource;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -24,16 +24,16 @@ abstract class LivingEntityMixin {
     private void multipartTickEnd(CallbackInfo ci) {
         if ((Object) this instanceof GeoMultipartEntity multipart) {
             multipart.onMultipartTickEnd();
-            if (((Entity) (Object) this).age <= 1) {
+            if (((Entity) (Object) this).tickCount <= 1) {
                 multipart.resetMultipartPreviousPartPositions();
             }
         }
     }
 
-    @Inject(method = "damage", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "hurt", at = @At("HEAD"), cancellable = true)
     private void dispatchVirtualMultipartDamage(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
         LivingEntity self = (LivingEntity) (Object) this;
-        if (self.getWorld().isClient || GeoMultipartDamageDispatcher.isReentrant() || !(self instanceof GeoMultipartEntity)) {
+        if (self.level().isClientSide || GeoMultipartDamageDispatcher.isReentrant() || !(self instanceof GeoMultipartEntity)) {
             return;
         }
 

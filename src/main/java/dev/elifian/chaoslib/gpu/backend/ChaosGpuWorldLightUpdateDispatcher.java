@@ -1,8 +1,8 @@
 package dev.elifian.chaoslib.gpu.backend;
 
-import net.minecraft.client.world.ClientWorld;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -11,12 +11,12 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public final class ChaosGpuWorldLightUpdateDispatcher {
     @FunctionalInterface
     public interface SectionListener {
-        void onSectionLightDirty(ClientWorld world, long sectionPos, int lightMask);
+        void onSectionLightDirty(ClientLevel world, long sectionPos, int lightMask);
     }
 
     @FunctionalInterface
     public interface ColumnListener {
-        void onColumnLightDirty(ClientWorld world, long chunkPos, int lightMask);
+        void onColumnLightDirty(ClientLevel world, long chunkPos, int lightMask);
     }
 
     private static final List<SectionListener> SECTION_LISTENERS = new CopyOnWriteArrayList<>();
@@ -33,7 +33,7 @@ public final class ChaosGpuWorldLightUpdateDispatcher {
         COLUMN_LISTENERS.add(listener);
     }
 
-    public static void postSectionDirty(ClientWorld world, long sectionPos, int lightMask) {
+    public static void postSectionDirty(ClientLevel world, long sectionPos, int lightMask) {
         if (world == null || lightMask == 0) {
             return;
         }
@@ -43,7 +43,7 @@ public final class ChaosGpuWorldLightUpdateDispatcher {
         }
     }
 
-    public static void postColumnDirty(ClientWorld world, long chunkPos, int lightMask) {
+    public static void postColumnDirty(ClientLevel world, long chunkPos, int lightMask) {
         if (world == null || lightMask == 0) {
             return;
         }

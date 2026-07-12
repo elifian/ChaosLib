@@ -4,19 +4,19 @@ import dev.elifian.chaoslib.animatable.state.GeoRenderStateAccess;
 import dev.elifian.chaoslib.animatable.state.GeoRenderStateTracker;
 import dev.elifian.chaoslib.animatable.state.GeoTransientSyncState;
 import dev.elifian.chaoslib.animatable.sync.GeoBlockTransientSyncHelper;
-import dev.elifian.chaoslib.compat.embeddium.ChaosEmbeddiumBlockEntitySettings;
+import dev.elifian.chaoslib.compat.sodium.ChaosSodiumBlockEntitySettings;
 import dev.elifian.chaoslib.model.baked.StaticGeoRenderMode;
 import dev.elifian.chaoslib.api.renderer.GeoBlockRenderer;
 import dev.elifian.chaoslib.renderer.block.ChaosBlockEntityRenderFrameClock;
 import dev.elifian.chaoslib.renderer.block.StaticGeoRenderStateResolver;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.Vec3d;
-import net.minecraftforge.client.model.data.ModelData;
-import net.minecraftforge.common.extensions.IForgeBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.client.Minecraft;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.client.model.data.ModelData;
+import net.neoforged.neoforge.common.extensions.IBlockEntityExtension;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -32,7 +32,7 @@ import java.util.function.Consumer;
  * when live geo rendering is active, when static baked rendering may be used, and how temporary
  * visual state is synchronized to tracking clients.</p>
  */
-public interface GeoBlockEntity extends GeoAnimatable, IForgeBlockEntity {
+public interface GeoBlockEntity extends GeoAnimatable, IBlockEntityExtension {
     StaticGeoRenderStateResolver STATIC_RENDER_STATE_RESOLVER = new StaticGeoRenderStateResolver();
 
     /**
@@ -51,8 +51,8 @@ public interface GeoBlockEntity extends GeoAnimatable, IForgeBlockEntity {
      */
     @Override
     default double getTick() {
-        if (this instanceof BlockEntity blockEntity && blockEntity.getWorld() != null) {
-            return blockEntity.getWorld().getTime();
+        if (this instanceof BlockEntity blockEntity && blockEntity.getLevel() != null) {
+            return blockEntity.getLevel().getGameTime();
         }
 
         return 0.0d;
@@ -85,13 +85,13 @@ public interface GeoBlockEntity extends GeoAnimatable, IForgeBlockEntity {
      */
     default boolean isGeoRenderActive() {
         if (this instanceof BlockEntity blockEntity
-                && blockEntity.getWorld() != null
-                && blockEntity.getWorld().isClient()
+                && blockEntity.getLevel() != null
+                && blockEntity.getLevel().isClientSide()
                 && ((GeoRenderStateAccess) blockEntity).isGeoModelDataOnly()) {
             return false;
         }
 
-        if (this instanceof BlockEntity blockEntity && (blockEntity.getWorld() == null || !blockEntity.getWorld().isClient())) {
+        if (this instanceof BlockEntity blockEntity && (blockEntity.getLevel() == null || !blockEntity.getLevel().isClientSide())) {
             return this.hasLivePose();
         }
 
@@ -113,8 +113,8 @@ public interface GeoBlockEntity extends GeoAnimatable, IForgeBlockEntity {
      */
     default boolean isGeoRenderDeactivateGraceActive() {
         if (!(this instanceof BlockEntity blockEntity)
-                || blockEntity.getWorld() == null
-                || !blockEntity.getWorld().isClient()) {
+                || blockEntity.getLevel() == null
+                || !blockEntity.getLevel().isClientSide()) {
             return false;
         }
 
@@ -125,11 +125,11 @@ public interface GeoBlockEntity extends GeoAnimatable, IForgeBlockEntity {
      * Returns whether the block entity renderer should execute for this tick.
      */
     default boolean shouldRunBlockEntityRenderer() {
-        if (!(this instanceof BlockEntity blockEntity) || blockEntity.getWorld() == null) {
+        if (!(this instanceof BlockEntity blockEntity) || blockEntity.getLevel() == null) {
             return this.isGeoRenderActive() || this.hasRenderAdditions();
         }
 
-        if (!blockEntity.getWorld().isClient()) {
+        if (!blockEntity.getLevel().isClientSide()) {
             return this.hasLivePose() || this.hasRenderAdditions();
         }
 
@@ -160,8 +160,8 @@ public interface GeoBlockEntity extends GeoAnimatable, IForgeBlockEntity {
     @Nullable
     default StaticGeoRenderMode getGeoStaticRenderMode(BlockState state) {
         if (this instanceof BlockEntity blockEntity
-                && blockEntity.getWorld() != null
-                && blockEntity.getWorld().isClient()
+                && blockEntity.getLevel() != null
+                && blockEntity.getLevel().isClientSide()
                 && ((GeoRenderStateAccess) blockEntity).isGeoModelDataOnly()) {
             return StaticGeoRenderMode.ALL_BONES;
         }
@@ -189,20 +189,20 @@ public interface GeoBlockEntity extends GeoAnimatable, IForgeBlockEntity {
     }
 
     private boolean shouldExitGeoModelDataOnly(BlockEntity blockEntity) {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client == null || client.gameRenderer == null || client.gameRenderer.getCamera() == null) {
+        Minecraft client = Minecraft.getInstance();
+        if (client == null || client.gameRenderer == null || client.gameRenderer.getMainCamera() == null) {
             return false;
         }
 
-        double transitionDistance = ChaosEmbeddiumBlockEntitySettings.resolveModelDataTransitionDistance(blockEntity, this.getStaticHandoffDistance());
+        double transitionDistance = ChaosSodiumBlockEntitySettings.resolveModelDataTransitionDistance(blockEntity, this.getStaticHandoffDistance());
         if (transitionDistance <= 0.0d) {
             return true;
         }
 
-        Vec3d cameraPos = client.gameRenderer.getCamera().getPos();
-        double centerX = blockEntity.getPos().getX() + 0.5d;
-        double centerY = blockEntity.getPos().getY() + 0.5d;
-        double centerZ = blockEntity.getPos().getZ() + 0.5d;
+        Vec3 cameraPos = client.gameRenderer.getMainCamera().getPosition();
+        double centerX = blockEntity.getBlockPos().getX() + 0.5d;
+        double centerY = blockEntity.getBlockPos().getY() + 0.5d;
+        double centerZ = blockEntity.getBlockPos().getZ() + 0.5d;
         double dx = centerX - cameraPos.x;
         double dy = centerY - cameraPos.y;
         double dz = centerZ - cameraPos.z;
@@ -258,20 +258,20 @@ public interface GeoBlockEntity extends GeoAnimatable, IForgeBlockEntity {
                 blockEntity,
                 this.getTransientState(),
                 this.getTransientSyncIntervalTicks(),
-                () -> this.sendTransientSync((ServerWorld) blockEntity.getWorld())
+                () -> this.sendTransientSync((ServerLevel) blockEntity.getLevel())
         );
     }
 
     /**
      * Sends transient visual state to clients tracking this block entity.
      */
-    default void sendTransientSync(ServerWorld serverWorld) {
+    default void sendTransientSync(ServerLevel serverWorld) {
     }
 
     /**
      * Returns players currently tracking the chunk that contains this block entity.
      */
-    default List<ServerPlayerEntity> getChunkTrackingPlayers(ServerWorld serverWorld) {
+    default List<ServerPlayer> getChunkTrackingPlayers(ServerLevel serverWorld) {
         if (!(this instanceof BlockEntity blockEntity)) {
             return List.of();
         }
@@ -282,7 +282,7 @@ public interface GeoBlockEntity extends GeoAnimatable, IForgeBlockEntity {
     /**
      * Invokes a callback for each tracked player inside the given radius.
      */
-    default void forEachTransientSyncPlayer(ServerWorld serverWorld, double radiusSquared, Consumer<ServerPlayerEntity> consumer) {
+    default void forEachTransientSyncPlayer(ServerLevel serverWorld, double radiusSquared, Consumer<ServerPlayer> consumer) {
         if (!(this instanceof BlockEntity blockEntity)) {
             return;
         }

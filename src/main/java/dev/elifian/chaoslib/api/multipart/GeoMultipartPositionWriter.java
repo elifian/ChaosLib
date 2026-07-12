@@ -1,8 +1,8 @@
 package dev.elifian.chaoslib.api.multipart;
 
 import dev.elifian.chaoslib.multipart.runtime.GeoMultipartPartManager;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 
 /**
@@ -18,7 +18,7 @@ public final class GeoMultipartPositionWriter<T extends LivingEntity & GeoMultip
     /**
      * Sets a tracked part position without rotation.
      */
-    public void set(String trackedBoneName, Vec3d position) {
+    public void set(String trackedBoneName, Vec3 position) {
         this.manager.setPartPose(trackedBoneName, GeoTrackedBonePose.atPosition(position));
     }
 
@@ -26,15 +26,15 @@ public final class GeoMultipartPositionWriter<T extends LivingEntity & GeoMultip
      * Sets a tracked part position without rotation.
      */
     public void set(String trackedBoneName, double x, double y, double z) {
-        this.set(trackedBoneName, new Vec3d(x, y, z));
+        this.set(trackedBoneName, new Vec3(x, y, z));
     }
 
     /**
      * Sets a tracked part pose from a yaw-relative offset around the owner body yaw.
      */
     public void setYawOffset(String trackedBoneName, double x, double y, double z) {
-        Vec3d position = this.manager.resolveYawOffset(x, y, z);
-        Quaternionf rotation = new Quaternionf().rotateY((float) Math.toRadians(-this.getOwner().bodyYaw));
+        Vec3 position = this.manager.resolveYawOffset(x, y, z);
+        Quaternionf rotation = new Quaternionf().rotateY((float) Math.toRadians(-this.getOwner().yBodyRot));
         this.setPose(trackedBoneName, new GeoTrackedBonePose(position, rotation));
     }
 
@@ -48,7 +48,7 @@ public final class GeoMultipartPositionWriter<T extends LivingEntity & GeoMultip
     /**
      * Sets a tracked part pose with full position and rotation data.
      */
-    public void setPose(String trackedBoneName, Vec3d position, Quaternionf rotation) {
+    public void setPose(String trackedBoneName, Vec3 position, Quaternionf rotation) {
         this.setPose(trackedBoneName, new GeoTrackedBonePose(position, rotation));
     }
 

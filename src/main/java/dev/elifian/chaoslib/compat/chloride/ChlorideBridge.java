@@ -2,7 +2,7 @@ package dev.elifian.chaoslib.compat.chloride;
 
 import me.srrapero720.chloride.ChlorideConfig;
 import me.srrapero720.chloride.impl.Overlay;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 final class ChlorideBridge {
     private static final int TOP_MARGIN_PIXELS = 12;
@@ -11,7 +11,7 @@ final class ChlorideBridge {
     private ChlorideBridge() {
     }
 
-    static int resolveTopLeftFpsHudOffset(MinecraftClient client) {
+    static int resolveTopLeftFpsHudOffset(Minecraft client) {
         if (client == null
                 || ChlorideConfig.fpsDisplayAlign != Overlay.FPSAlign.LEFT
                 || ChlorideConfig.fpsDisplayVAlign != Overlay.FPSVAlign.TOP) {
@@ -24,7 +24,7 @@ final class ChlorideBridge {
             return 0;
         }
 
-        double guiScale = client.getWindow().getScaleFactor();
+        double guiScale = client.getWindow().getGuiScale();
         int topMargin = guiScale > 0.0d
                 ? (int) Math.ceil(TOP_MARGIN_PIXELS / guiScale)
                 : TOP_MARGIN_PIXELS;

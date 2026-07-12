@@ -1,7 +1,7 @@
 package dev.elifian.chaoslib.api.animatable;
 
 import dev.elifian.chaoslib.api.multipart.GeoTrackedBonePose;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -33,14 +33,14 @@ public interface GeoBoneTrackingAnimatable {
     /**
      * Applies tracked bone positions without rotation data.
      */
-    default void receiveTrackedBonePositions(Map<String, Vec3d> positions) {
+    default void receiveTrackedBonePositions(Map<String, Vec3> positions) {
         if (positions == null || positions.isEmpty()) {
             this.receiveTrackedBonePoses(Map.of());
             return;
         }
 
         LinkedHashMap<String, GeoTrackedBonePose> poses = new LinkedHashMap<>();
-        for (Map.Entry<String, Vec3d> entry : positions.entrySet()) {
+        for (Map.Entry<String, Vec3> entry : positions.entrySet()) {
             poses.put(entry.getKey(), GeoTrackedBonePose.atPosition(entry.getValue()));
         }
         this.receiveTrackedBonePoses(Map.copyOf(poses));
@@ -54,7 +54,7 @@ public interface GeoBoneTrackingAnimatable {
             return;
         }
 
-        LinkedHashMap<String, Vec3d> positions = new LinkedHashMap<>();
+        LinkedHashMap<String, Vec3> positions = new LinkedHashMap<>();
         for (Map.Entry<String, GeoTrackedBonePose> entry : poses.entrySet()) {
             positions.put(entry.getKey(), entry.getValue().position());
         }

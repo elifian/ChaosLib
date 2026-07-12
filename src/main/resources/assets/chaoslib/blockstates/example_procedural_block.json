@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "facing=up":    { "model": "chaoslib:block/example_procedural_block" },
+    "facing=down":  { "model": "chaoslib:block/example_procedural_block", "x": 180 },
+    "facing=north": { "model": "chaoslib:block/example_procedural_block", "x": 90 },
+    "facing=east":  { "model": "chaoslib:block/example_procedural_block", "x": 90, "y": 90 },
+    "facing=south": { "model": "chaoslib:block/example_procedural_block", "x": 90, "y": 180 },
+    "facing=west":  { "model": "chaoslib:block/example_procedural_block", "x": 90, "y": 270 }
+  }
+}

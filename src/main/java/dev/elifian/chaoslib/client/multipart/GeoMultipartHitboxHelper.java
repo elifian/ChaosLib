@@ -2,8 +2,8 @@ package dev.elifian.chaoslib.client.multipart;
 
 import dev.elifian.chaoslib.api.multipart.GeoTrackedBonePose;
 import dev.elifian.chaoslib.api.multipart.GeoEntityPart;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.Optional;
 
@@ -15,15 +15,15 @@ public final class GeoMultipartHitboxHelper {
         return part.resolveTrackedPose(pose);
     }
 
-    public static Box enclosingBox(GeoTrackedBonePose pose, GeoEntityPart<?> part) {
+    public static AABB enclosingBox(GeoTrackedBonePose pose, GeoEntityPart<?> part) {
         return part.computeEnclosingBox(pose);
     }
 
-    public static Optional<Vec3d> raycast(GeoTrackedBonePose pose, GeoEntityPart<?> part, Vec3d from, Vec3d to) {
+    public static Optional<Vec3> raycast(GeoTrackedBonePose pose, GeoEntityPart<?> part, Vec3 from, Vec3 to) {
         return part.raycast(pose, from, to);
     }
 
-    public static boolean containsPoint(GeoTrackedBonePose pose, GeoEntityPart<?> part, Vec3d point) {
+    public static boolean containsPoint(GeoTrackedBonePose pose, GeoEntityPart<?> part, Vec3 point) {
         return part.containsPoint(pose, point);
     }
 }

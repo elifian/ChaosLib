@@ -2,8 +2,8 @@ package dev.elifian.chaoslib.gpu.backend;
 
 import dev.elifian.chaoslib.gpu.debug.ChaosGlDebug;
 import dev.elifian.chaoslib.gpu.mesh.ChaosGpuGeoMesh;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import org.lwjgl.opengl.*;
 import org.lwjgl.system.MemoryUtil;
 
@@ -133,6 +133,10 @@ public final class ChaosGpuInstancedPoseBatchStorage {
             ensureWritesVisible();
         }
         return true;
+    }
+
+    public static int getPoseTextureId() {
+        return poseTextureId;
     }
 
     public static boolean bindPoseTexture(float[] emissiveMaskData) {

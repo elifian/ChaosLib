@@ -2,10 +2,10 @@ package dev.elifian.chaoslib.api.model.render;
 
 import dev.elifian.chaoslib.api.animatable.GeoAnimatable;
 import dev.elifian.chaoslib.model.AnimatedBoneSelection;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.util.Identifier;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Objects;
@@ -19,8 +19,8 @@ public final class GeoBoneMaterialLayer {
     private final AnimatedBoneSelection staticBlockBones;
     private final AnimatedBoneSelection staticItemBones;
     private final GeoBoneMaterial material;
-    private final @Nullable Identifier liveTexture;
-    private final @Nullable Identifier staticTexture;
+    private final @Nullable ResourceLocation liveTexture;
+    private final @Nullable ResourceLocation staticTexture;
     private final ToIntFunction<GeoAnimatable> liveColorResolver;
     private final ToDoubleFunction<GeoAnimatable> liveOpacityResolver;
     private final float liveColorTransitionRate;
@@ -125,17 +125,17 @@ public final class GeoBoneMaterialLayer {
         return this.material;
     }
 
-    public @Nullable Identifier getLiveTexture() {
+    public @Nullable ResourceLocation getLiveTexture() {
         return this.liveTexture;
     }
 
-    public @Nullable Identifier getStaticTexture() {
+    public @Nullable ResourceLocation getStaticTexture() {
         return this.staticTexture;
     }
 
-    public RenderLayer getLiveRenderLayer(Identifier texture) {
+    public RenderType getLiveRenderLayer(ResourceLocation texture) {
         return this.liveRequiresTranslucentLayer
-                ? RenderLayer.getEntityTranslucent(texture)
+                ? RenderType.entityTranslucent(texture)
                 : this.material.getLiveRenderLayer(texture);
     }
 
@@ -171,8 +171,8 @@ public final class GeoBoneMaterialLayer {
         private final GeoBoneMaterial material;
         private AnimatedBoneSelection staticBlockBones;
         private AnimatedBoneSelection staticItemBones;
-        private @Nullable Identifier liveTexture;
-        private @Nullable Identifier staticTexture;
+        private @Nullable ResourceLocation liveTexture;
+        private @Nullable ResourceLocation staticTexture;
         private ToIntFunction<GeoAnimatable> liveColorResolver = animatable -> 0xFFFFFFFF;
         private ToDoubleFunction<GeoAnimatable> liveOpacityResolver = animatable -> 1.0d;
         private float liveColorTransitionRate;
@@ -198,12 +198,12 @@ public final class GeoBoneMaterialLayer {
             return this;
         }
 
-        public Builder liveTexture(Identifier texture) {
+        public Builder liveTexture(ResourceLocation texture) {
             this.liveTexture = Objects.requireNonNull(texture, "texture");
             return this;
         }
 
-        public Builder staticTexture(Identifier texture) {
+        public Builder staticTexture(ResourceLocation texture) {
             this.staticTexture = Objects.requireNonNull(texture, "texture");
             return this;
         }

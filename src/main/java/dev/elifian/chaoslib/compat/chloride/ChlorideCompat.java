@@ -1,7 +1,7 @@
 package dev.elifian.chaoslib.compat.chloride;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraftforge.fml.ModList;
+import net.minecraft.client.Minecraft;
+import net.neoforged.fml.ModList;
 
 public final class ChlorideCompat {
     private static Boolean chlorideLoaded;
@@ -20,7 +20,7 @@ public final class ChlorideCompat {
         return loaded;
     }
 
-    public static int resolveTopLeftFpsHudOffset(MinecraftClient client) {
+    public static int resolveTopLeftFpsHudOffset(Minecraft client) {
         if (!isChlorideLoaded()) {
             return 0;
         }

@@ -2,10 +2,10 @@ package dev.elifian.chaoslib.model.baked;
 
 import dev.elifian.chaoslib.cache.object.BakedGeoModel;
 import dev.elifian.chaoslib.cache.object.GeoBone;
-import net.minecraft.block.BlockState;
-import net.minecraft.state.property.IntProperty;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
@@ -54,9 +54,9 @@ public final class AutoStaticPoseConfig {
             return StaticGeoStatePoseProfile.empty();
         }
 
-        Map<IntProperty, List<Rule>> rulesByProperty = new LinkedHashMap<>();
+        Map<IntegerProperty, List<Rule>> rulesByProperty = new LinkedHashMap<>();
         for (Rule rule : this.rules) {
-            IntProperty property = resolveProperty(templateState, rule);
+            IntegerProperty property = resolveProperty(templateState, rule);
             if (property == null) {
                 continue;
             }
@@ -69,7 +69,7 @@ public final class AutoStaticPoseConfig {
         }
 
         StaticGeoStatePoseProfile.Builder builder = StaticGeoStatePoseProfile.builder();
-        for (Map.Entry<IntProperty, List<Rule>> entry : rulesByProperty.entrySet()) {
+        for (Map.Entry<IntegerProperty, List<Rule>> entry : rulesByProperty.entrySet()) {
             builder.addPropertyPoses(entry.getKey(), value -> buildPropertyPoses(entry.getValue(), value));
         }
         return builder.build();
@@ -123,18 +123,18 @@ public final class AutoStaticPoseConfig {
         return Map.copyOf(poses);
     }
 
-    private IntProperty resolveProperty(BlockState templateState, Rule rule) {
+    private IntegerProperty resolveProperty(BlockState templateState, Rule rule) {
         return templateState.getProperties().stream()
-                .filter(IntProperty.class::isInstance)
-                .map(IntProperty.class::cast)
+                .filter(IntegerProperty.class::isInstance)
+                .map(IntegerProperty.class::cast)
                 .filter(property -> matchesSteps(property, rule.steps()))
                 .max(Comparator.comparingInt(property -> scorePropertyMatch(rule.groupKey(), property.getName())))
                 .filter(property -> scorePropertyMatch(rule.groupKey(), property.getName()) > 0)
                 .orElse(null);
     }
 
-    private boolean matchesSteps(IntProperty property, int steps) {
-        Collection<Integer> values = property.getValues();
+    private boolean matchesSteps(IntegerProperty property, int steps) {
+        Collection<Integer> values = property.getPossibleValues();
         return !values.isEmpty() && values.size() == steps;
     }
 

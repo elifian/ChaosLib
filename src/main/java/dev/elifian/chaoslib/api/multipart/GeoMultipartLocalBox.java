@@ -1,8 +1,8 @@
 package dev.elifian.chaoslib.api.multipart;
 
 import dev.elifian.chaoslib.multipart.interaction.GeoMultipartHitboxMath;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.Optional;
 
@@ -29,21 +29,21 @@ public record GeoMultipartLocalBox(
         return resolved.withLocalRotation(this.qx, this.qy, this.qz, this.qw);
     }
 
-    public Box computeEnclosingBox(GeoTrackedBonePose pose) {
+    public AABB computeEnclosingBox(GeoTrackedBonePose pose) {
         return this.resolve(pose).computeEnclosingBox(this.width, this.height, this.depth);
     }
 
-    public Optional<Vec3d> raycast(GeoTrackedBonePose pose, Vec3d from, Vec3d to) {
+    public Optional<Vec3> raycast(GeoTrackedBonePose pose, Vec3 from, Vec3 to) {
         GeoTrackedBonePose resolved = this.resolve(pose);
         return GeoMultipartHitboxMath.raycast(resolved, this.width, this.height, this.depth, from, to);
     }
 
-    public boolean containsPoint(GeoTrackedBonePose pose, Vec3d point) {
+    public boolean containsPoint(GeoTrackedBonePose pose, Vec3 point) {
         GeoTrackedBonePose resolved = this.resolve(pose);
         return GeoMultipartHitboxMath.containsPoint(resolved, this.width, this.height, this.depth, point);
     }
 
-    public Optional<Vec3d> sweepAabbAgainst(GeoTrackedBonePose pose, Vec3d from, Vec3d to, double halfExtentX, double halfExtentY, double halfExtentZ) {
+    public Optional<Vec3> sweepAabbAgainst(GeoTrackedBonePose pose, Vec3 from, Vec3 to, double halfExtentX, double halfExtentY, double halfExtentZ) {
         GeoTrackedBonePose resolved = this.resolve(pose);
         return GeoMultipartHitboxMath.sweepAabbAgainstOrientedBox(
                 resolved,
@@ -58,7 +58,7 @@ public record GeoMultipartLocalBox(
         );
     }
 
-    public boolean intersectsAabb(GeoTrackedBonePose pose, Vec3d center, double halfExtentX, double halfExtentY, double halfExtentZ) {
+    public boolean intersectsAabb(GeoTrackedBonePose pose, Vec3 center, double halfExtentX, double halfExtentY, double halfExtentZ) {
         GeoTrackedBonePose resolved = this.resolve(pose);
         return GeoMultipartHitboxMath.intersectsAabbAndOrientedBox(
                 resolved,

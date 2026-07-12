@@ -13,18 +13,18 @@ import dev.elifian.chaoslib.gpu.mesh.ChaosGpuGeoMesh;
 import dev.elifian.chaoslib.gpu.render.ChaosGpuPoseDataCache;
 import dev.elifian.chaoslib.gpu.render.ChaosGpuShaderPackRenderer;
 import dev.elifian.chaoslib.gpu.render.ChaosGpuWorldRenderDispatcher;
-import net.minecraft.client.gl.ShaderProgram;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraftforge.client.event.RegisterShadersEvent;
+import net.minecraft.client.renderer.ShaderInstance;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
+import net.neoforged.neoforge.client.event.RegisterShadersEvent;
 
 import java.io.IOException;
 
 @OnlyIn(Dist.CLIENT)
 public final class ChaosGpuShaderManager {
-    private static ShaderProgram geoShader;
-    private static ShaderProgram geoInstancedShader;
+    private static ShaderInstance geoShader;
+    private static ShaderInstance geoInstancedShader;
 
     private ChaosGpuShaderManager() {
     }
@@ -49,11 +49,11 @@ public final class ChaosGpuShaderManager {
 
         try {
             event.registerShader(
-                    new ShaderProgram(event.getResourceProvider(), ChaosLib.id("geo_dynamic"), VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL),
+                    new ShaderInstance(event.getResourceProvider(), ChaosLib.id("geo_dynamic"), DefaultVertexFormat.NEW_ENTITY),
                     shader -> geoShader = shader
             );
             event.registerShader(
-                    new ShaderProgram(event.getResourceProvider(), ChaosLib.id("geo_dynamic_instanced"), VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL),
+                    new ShaderInstance(event.getResourceProvider(), ChaosLib.id("geo_dynamic_instanced"), DefaultVertexFormat.NEW_ENTITY),
                     shader -> geoInstancedShader = shader
             );
         } catch (IOException exception) {
@@ -61,11 +61,11 @@ public final class ChaosGpuShaderManager {
         }
     }
 
-    public static ShaderProgram getGeoShader() {
+    public static ShaderInstance getGeoShader() {
         return geoShader;
     }
 
-    public static ShaderProgram getGeoInstancedShader() {
+    public static ShaderInstance getGeoInstancedShader() {
         return geoInstancedShader;
     }
 }

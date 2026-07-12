@@ -1,8 +1,8 @@
 package dev.elifian.chaoslib.multipart.interaction;
 
 import dev.elifian.chaoslib.api.multipart.GeoTrackedBonePose;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
@@ -14,19 +14,19 @@ public final class GeoMultipartHitboxMath {
     private GeoMultipartHitboxMath() {
     }
 
-    public static Optional<Vec3d> raycast(GeoTrackedBonePose pose, double width, double height, double depth, Vec3d from, Vec3d to) {
+    public static Optional<Vec3> raycast(GeoTrackedBonePose pose, double width, double height, double depth, Vec3 from, Vec3 to) {
         Quaternionf inverseRotation = new Quaternionf(pose.rotation()).conjugate();
-        Vec3d center = pose.position();
-        Vec3d localFrom = toLocalSpace(from.subtract(center), inverseRotation);
-        Vec3d localTo = toLocalSpace(to.subtract(center), inverseRotation);
-        Optional<Vec3d> localHit = new Box(
+        Vec3 center = pose.position();
+        Vec3 localFrom = toLocalSpace(from.subtract(center), inverseRotation);
+        Vec3 localTo = toLocalSpace(to.subtract(center), inverseRotation);
+        Optional<Vec3> localHit = new AABB(
                 -width * 0.5d,
                 -height * 0.5d,
                 -depth * 0.5d,
                 width * 0.5d,
                 height * 0.5d,
                 depth * 0.5d
-        ).raycast(localFrom, localTo);
+        ).clip(localFrom, localTo);
         if (localHit.isEmpty()) {
             return Optional.empty();
         }
@@ -36,9 +36,9 @@ public final class GeoMultipartHitboxMath {
         return Optional.of(center.add(localHitVector.x, localHitVector.y, localHitVector.z));
     }
 
-    public static boolean containsPoint(GeoTrackedBonePose pose, double width, double height, double depth, Vec3d point) {
+    public static boolean containsPoint(GeoTrackedBonePose pose, double width, double height, double depth, Vec3 point) {
         Quaternionf inverseRotation = new Quaternionf(pose.rotation()).conjugate();
-        Vec3d localPoint = toLocalSpace(point.subtract(pose.position()), inverseRotation);
+        Vec3 localPoint = toLocalSpace(point.subtract(pose.position()), inverseRotation);
         double halfWidth = width * 0.5d;
         double halfHeight = height * 0.5d;
         double halfDepth = depth * 0.5d;
@@ -47,13 +47,13 @@ public final class GeoMultipartHitboxMath {
                 && localPoint.z >= -halfDepth && localPoint.z <= halfDepth;
     }
 
-    public static Optional<Vec3d> sweepAabbAgainstOrientedBox(
+    public static Optional<Vec3> sweepAabbAgainstOrientedBox(
             GeoTrackedBonePose pose,
             double width,
             double height,
             double depth,
-            Vec3d from,
-            Vec3d to,
+            Vec3 from,
+            Vec3 to,
             double halfExtentX,
             double halfExtentY,
             double halfExtentZ
@@ -66,11 +66,11 @@ public final class GeoMultipartHitboxMath {
         double minHalfExtent = Math.min(halfExtentX, Math.min(halfExtentY, halfExtentZ));
         double stepSize = Math.max(0.03125d, Math.min(0.25d, minHalfExtent));
         int steps = Math.max(1, Math.min(48, (int) Math.ceil(distance / stepSize)));
-        Vec3d previousSample = from;
+        Vec3 previousSample = from;
 
         for (int step = 1; step <= steps; step++) {
             double progress = (double) step / steps;
-            Vec3d sample = from.lerp(to, progress);
+            Vec3 sample = from.lerp(to, progress);
             if (intersectsAabbAndOrientedBoxInternal(pose, width, height, depth, sample, halfExtentX, halfExtentY, halfExtentZ)) {
                 return Optional.of(refineSweepHit(
                         pose,
@@ -95,7 +95,7 @@ public final class GeoMultipartHitboxMath {
             double width,
             double height,
             double depth,
-            Vec3d aabbCenter,
+            Vec3 aabbCenter,
             double halfExtentX,
             double halfExtentY,
             double halfExtentZ
@@ -108,17 +108,17 @@ public final class GeoMultipartHitboxMath {
             double width,
             double height,
             double depth,
-            Vec3d aabbCenter,
+            Vec3 aabbCenter,
             double halfExtentX,
             double halfExtentY,
             double halfExtentZ
     ) {
         Quaternionf rotation = pose.rotation();
         Quaternionf inverseRotation = new Quaternionf(rotation).conjugate();
-        Vec3d localCenter = toLocalSpace(aabbCenter.subtract(pose.position()), inverseRotation);
-        Vec3d axisX = transformAxis(rotation, 1.0f, 0.0f, 0.0f);
-        Vec3d axisY = transformAxis(rotation, 0.0f, 1.0f, 0.0f);
-        Vec3d axisZ = transformAxis(rotation, 0.0f, 0.0f, 1.0f);
+        Vec3 localCenter = toLocalSpace(aabbCenter.subtract(pose.position()), inverseRotation);
+        Vec3 axisX = transformAxis(rotation, 1.0f, 0.0f, 0.0f);
+        Vec3 axisY = transformAxis(rotation, 0.0f, 1.0f, 0.0f);
+        Vec3 axisZ = transformAxis(rotation, 0.0f, 0.0f, 1.0f);
 
         double localHalfX = Math.abs(axisX.x) * halfExtentX + Math.abs(axisX.y) * halfExtentY + Math.abs(axisX.z) * halfExtentZ;
         double localHalfY = Math.abs(axisY.x) * halfExtentX + Math.abs(axisY.y) * halfExtentY + Math.abs(axisY.z) * halfExtentZ;
@@ -134,21 +134,21 @@ public final class GeoMultipartHitboxMath {
         return Math.min(overlapX, Math.min(overlapY, overlapZ));
     }
 
-    private static Vec3d refineSweepHit(
+    private static Vec3 refineSweepHit(
             GeoTrackedBonePose pose,
             double width,
             double height,
             double depth,
-            Vec3d safeFrom,
-            Vec3d collidingTo,
+            Vec3 safeFrom,
+            Vec3 collidingTo,
             double halfExtentX,
             double halfExtentY,
             double halfExtentZ
     ) {
-        Vec3d low = safeFrom;
-        Vec3d high = collidingTo;
+        Vec3 low = safeFrom;
+        Vec3 high = collidingTo;
         for (int iteration = 0; iteration < 8; iteration++) {
-            Vec3d mid = low.lerp(high, 0.5d);
+            Vec3 mid = low.lerp(high, 0.5d);
             if (intersectsAabbAndOrientedBoxInternal(pose, width, height, depth, mid, halfExtentX, halfExtentY, halfExtentZ)) {
                 high = mid;
             } else {
@@ -158,9 +158,9 @@ public final class GeoMultipartHitboxMath {
         return high;
     }
 
-    private static Vec3d toLocalSpace(Vec3d worldOffset, Quaternionf inverseRotation) {
+    private static Vec3 toLocalSpace(Vec3 worldOffset, Quaternionf inverseRotation) {
         Vector3f rotated = inverseRotation.transform(new Vector3f((float) worldOffset.x, (float) worldOffset.y, (float) worldOffset.z));
-        return new Vec3d(rotated.x, rotated.y, rotated.z);
+        return new Vec3(rotated.x, rotated.y, rotated.z);
     }
 
     private static boolean intersectsAabbAndOrientedBoxInternal(
@@ -168,14 +168,14 @@ public final class GeoMultipartHitboxMath {
             double width,
             double height,
             double depth,
-            Vec3d aabbCenter,
+            Vec3 aabbCenter,
             double halfExtentX,
             double halfExtentY,
             double halfExtentZ
     ) {
-        Vec3d obbCenter = pose.position();
+        Vec3 obbCenter = pose.position();
         Quaternionf rotation = pose.rotation();
-        Vec3d[] axes = {
+        Vec3[] axes = {
                 transformAxis(rotation, 1.0f, 0.0f, 0.0f),
                 transformAxis(rotation, 0.0f, 1.0f, 0.0f),
                 transformAxis(rotation, 0.0f, 0.0f, 1.0f)
@@ -233,8 +233,8 @@ public final class GeoMultipartHitboxMath {
         return true;
     }
 
-    private static Vec3d transformAxis(Quaternionf rotation, float x, float y, float z) {
+    private static Vec3 transformAxis(Quaternionf rotation, float x, float y, float z) {
         Vector3f vector = rotation.transform(new Vector3f(x, y, z));
-        return new Vec3d(vector.x, vector.y, vector.z);
+        return new Vec3(vector.x, vector.y, vector.z);
     }
 }
