@@ -57,6 +57,7 @@ public final class ChaosGpuAnimationPoseStorage {
     private static int computeControllerStateSamplerLocation = -1;
     private static int computeBoneCountLocation = -1;
     private static int computeControllerStateCountLocation = -1;
+    private static int computePoseBaseLocation = -1;
     private static int transformFeedbackProgram = -1;
     private static int tfClipSamplerLocation = -1;
     private static int tfChannelSamplerLocation = -1;
@@ -82,6 +83,10 @@ public final class ChaosGpuAnimationPoseStorage {
 
     public static int bufferIdFor(@Nullable Object localPoseHandle) {
         return localPoseHandle instanceof LocalPoseHandle handle ? handle.bufferId() : -1;
+    }
+
+    public static int poseBaseFor(@Nullable Object localPoseHandle) {
+        return localPoseHandle instanceof LocalPoseHandle handle ? handle.poseBase() : 0;
     }
 
     public static @Nullable LocalPoseHandle prepareUploadedPoseToken(ChaosGpuGeoMesh mesh, float[] localPoseData, Object poseCacheKey) {
@@ -138,6 +143,7 @@ public final class ChaosGpuAnimationPoseStorage {
     }
 
     public static void invalidateAll() {
+        ChaosGpuPoseSlotStore.invalidateAll();
         for (PayloadState state : PAYLOAD_CACHE.values()) {
             state.close();
         }
@@ -170,6 +176,7 @@ public final class ChaosGpuAnimationPoseStorage {
         computeControllerStateSamplerLocation = -1;
         computeBoneCountLocation = -1;
         computeControllerStateCountLocation = -1;
+        computePoseBaseLocation = -1;
         tfClipSamplerLocation = -1;
         tfChannelSamplerLocation = -1;
         tfKeyframeSamplerLocation = -1;
@@ -185,18 +192,33 @@ public final class ChaosGpuAnimationPoseStorage {
     public static final class LocalPoseHandle {
         private final int bufferId;
         private final int textureId;
+        private final int poseBase;
+        private final boolean arenaBacked;
 
         private LocalPoseHandle(int bufferId, int textureId) {
             this.bufferId = bufferId;
             this.textureId = textureId;
+            this.poseBase = 0;
+            this.arenaBacked = false;
+        }
+
+        private LocalPoseHandle(int poseBase) {
+            this.bufferId = -1;
+            this.textureId = -1;
+            this.poseBase = poseBase;
+            this.arenaBacked = true;
         }
 
         public int bufferId() {
-            return this.bufferId;
+            return this.arenaBacked ? ChaosGpuPoseArena.getBufferId() : this.bufferId;
         }
 
         public int textureId() {
-            return this.textureId;
+            return this.arenaBacked ? ChaosGpuPoseArena.getTextureId() : this.textureId;
+        }
+
+        public int poseBase() {
+            return this.poseBase;
         }
     }
 
@@ -233,9 +255,20 @@ public final class ChaosGpuAnimationPoseStorage {
             return null;
         }
 
+        Object owner = animationState != null ? animationState.getAnimatable() : null;
+        boolean retained = owner != null && ChaosGpuPoseSlotStore.isSupported();
         MeshState meshState = getOrCreateMeshState(mesh);
         Object fastAnimationKey = poseCacheKey == null ? null : new AnimationPoseKey(backendMode, payload, poseCacheKey);
-        if (fastAnimationKey != null) {
+
+        ChaosGpuPoseSlotStore.Slot slot = null;
+        if (retained) {
+            slot = ChaosGpuPoseSlotStore.acquire(mesh, owner, mesh.getIndexedBones().size());
+            if (slot != null && fastAnimationKey != null && slot.holds(fastAnimationKey)) {
+                return (LocalPoseHandle) slot.poseHandle();
+            }
+        }
+
+        if (!retained && fastAnimationKey != null) {
             CachedPose existingPose = meshState.cachedPose(fastAnimationKey);
             if (existingPose != null) {
                 return existingPose.handle();
@@ -248,6 +281,29 @@ public final class ChaosGpuAnimationPoseStorage {
         }
 
         Object animationKey = fastAnimationKey != null ? fastAnimationKey : new AnimationPoseKey(backendMode, payload, activeStateKey(activeStateCollection));
+
+        if (retained && slot != null) {
+            if (slot.holds(animationKey)) {
+                return (LocalPoseHandle) slot.poseHandle();
+            }
+
+            if (!ensureComputeProgram()) {
+                return null;
+            }
+
+            PayloadState retainedPayloadState = getOrCreatePayloadState(payload);
+            if (!dispatchComputeToArena(retainedPayloadState, meshState, activeStateCollection, mesh.getIndexedBones().size(), slot.poseBase())) {
+                return null;
+            }
+
+            LocalPoseHandle handle = slot.poseHandle() instanceof LocalPoseHandle existing
+                    ? existing
+                    : new LocalPoseHandle(slot.poseBase());
+            slot.update(animationKey, handle);
+            ChaosGpuBoneResolveDispatcher.invalidateLocalPose(handle, ChaosGpuPoseArena.getTextureId());
+            return handle;
+        }
+
         CachedPose existingPose = meshState.cachedPose(animationKey);
         if (existingPose != null) {
             return existingPose.handle();
@@ -273,6 +329,20 @@ public final class ChaosGpuAnimationPoseStorage {
         return cachedPose.handle();
     }
 
+    private static boolean dispatchComputeToArena(
+            PayloadState payloadState,
+            MeshState meshState,
+            ActiveStateCollection activeStateCollection,
+            int boneCount,
+            int poseBase) {
+        int arenaBufferId = ChaosGpuPoseArena.getBufferId();
+        if (arenaBufferId < 0) {
+            return false;
+        }
+
+        return dispatchCompute(payloadState, meshState, arenaBufferId, poseBase, activeStateCollection, boneCount);
+    }
+
     private static BackendMode backendMode() {
         return switch (ChaosGpuRuntimePolicy.getAnimationBackendMode()) {
             case COMPUTE -> BackendMode.COMPUTE;
@@ -290,6 +360,10 @@ public final class ChaosGpuAnimationPoseStorage {
     }
 
     private static boolean dispatchCompute(PayloadState payloadState, MeshState meshState, CachedPose cachedPose, ActiveStateCollection activeStateCollection, int boneCount) {
+        return dispatchCompute(payloadState, meshState, cachedPose.bufferId(), 0, activeStateCollection, boneCount);
+    }
+
+    private static boolean dispatchCompute(PayloadState payloadState, MeshState meshState, int outputBufferId, int poseBase, ActiveStateCollection activeStateCollection, int boneCount) {
         ActiveStateTextureSet scratch = getOrCreateScratchActiveStateTextures();
         uploadActiveStateResources(activeStateCollection, scratch);
 
@@ -324,10 +398,13 @@ public final class ChaosGpuAnimationPoseStorage {
             ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.dispatchCompute.glUniform1i.BoneCount");
             GL20.glUniform1i(computeControllerStateCountLocation, activeStateCollection.controllerStates().size());
             ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.dispatchCompute.glUniform1i.ControllerStateCount");
+            if (computePoseBaseLocation != -1) {
+                GL20.glUniform1i(computePoseBaseLocation, poseBase);
+            }
             if (ChaosGlDebug.failIfErrored("ChaosGpuAnimationPoseStorage.dispatchCompute.uniforms")) {
                 return false;
             }
-            GL30.glBindBufferBase(GL43.GL_SHADER_STORAGE_BUFFER, 0, cachedPose.bufferId());
+            GL30.glBindBufferBase(GL43.GL_SHADER_STORAGE_BUFFER, 0, outputBufferId);
             ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.dispatchCompute.glBindBufferBase.output");
             GL43.glDispatchCompute(Math.max(1, (boneCount + WORKGROUP_SIZE - 1) / WORKGROUP_SIZE), 1, 1);
             ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.dispatchCompute.glDispatchCompute");
@@ -1005,6 +1082,7 @@ public final class ChaosGpuAnimationPoseStorage {
         computeBoneCountLocation = GL20.glGetUniformLocation(glProgram, "BoneCount");
         ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.ensureComputeProgram.glGetUniformLocation.BoneCount");
         computeControllerStateCountLocation = GL20.glGetUniformLocation(glProgram, "ControllerStateCount");
+        computePoseBaseLocation = GL20.glGetUniformLocation(glProgram, "PoseBase");
         ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.ensureComputeProgram.glGetUniformLocation.ControllerStateCount");
         return true;
     }

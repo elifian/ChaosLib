@@ -25,6 +25,7 @@ final class ChaosGpuBoneComputeBackend implements ChaosGpuBoneResolveBackend {
     private static int program = -1;
     private static int localPoseSamplerLocation = -1;
     private static int boneCountLocation = -1;
+    private static int localPoseBaseLocation = -1;
     private static int localPoseBufferId = -1;
     private static int localPoseTextureId = -1;
 
@@ -48,6 +49,7 @@ final class ChaosGpuBoneComputeBackend implements ChaosGpuBoneResolveBackend {
             program = -1;
             localPoseSamplerLocation = -1;
             boneCountLocation = -1;
+        localPoseBaseLocation = -1;
         }
         if (localPoseTextureId != -1) {
             GL11.glDeleteTextures(localPoseTextureId);
@@ -114,6 +116,9 @@ final class ChaosGpuBoneComputeBackend implements ChaosGpuBoneResolveBackend {
             ChaosGlDebug.check("ChaosGpuBoneComputeBackend.resolveAndBind.glUniform1i.LocalBonePoseSampler");
             GL20.glUniform1i(boneCountLocation, state.boneCount);
             ChaosGlDebug.check("ChaosGpuBoneComputeBackend.resolveAndBind.glUniform1i.BoneCount");
+            if (localPoseBaseLocation != -1) {
+                GL20.glUniform1i(localPoseBaseLocation, ChaosGpuAnimationPoseStorage.poseBaseFor(localPoseData));
+            }
             if (ChaosGlDebug.failIfErrored("ChaosGpuBoneComputeBackend.resolveAndBind.uniforms")) {
                 return -1;
             }
@@ -262,15 +267,20 @@ final class ChaosGpuBoneComputeBackend implements ChaosGpuBoneResolveBackend {
         private final int boneCount;
         private final IdentityHashMap<Object, CachedResolvedPose> cacheByPoseRef = new IdentityHashMap<>();
         private final ArrayDeque<Object> cacheOrder = new ArrayDeque<>();
-        private final LinkedHashMap<Integer, CachedResolvedPose> cacheByTextureId = new LinkedHashMap<>(16, 0.75f, true);
+        private final LinkedHashMap<Long, CachedResolvedPose> cacheByPoseKey = new LinkedHashMap<>(16, 0.75f, true);
+        private final ArrayDeque<CachedResolvedPose> availablePoses = new ArrayDeque<>();
 
         private MeshState(ChaosGpuGeoMesh mesh) {
             this.boneCount = mesh.getIndexedBones().size();
         }
 
+        private static long poseKey(Object poseDataRef, int localPoseTextureId) {
+            return ((long) localPoseTextureId << 32) | (ChaosGpuAnimationPoseStorage.poseBaseFor(poseDataRef) & 0xFFFFFFFFL);
+        }
+
         private CachedResolvedPose getCachedPose(Object poseDataRef, int localPoseTextureId) {
             if (localPoseTextureId >= 0) {
-                return this.cacheByTextureId.get(localPoseTextureId);
+                return this.cacheByPoseKey.get(poseKey(poseDataRef, localPoseTextureId));
             }
 
             return this.cacheByPoseRef.get(poseDataRef);
@@ -284,15 +294,15 @@ final class ChaosGpuBoneComputeBackend implements ChaosGpuBoneResolveBackend {
 
             if (localPoseTextureId >= 0) {
                 CachedResolvedPose pose;
-                if (this.cacheByTextureId.size() >= MAX_CACHED_POSES_PER_MESH) {
-                    Map.Entry<Integer, CachedResolvedPose> eldest = this.cacheByTextureId.entrySet().iterator().next();
+                if (this.cacheByPoseKey.size() >= MAX_CACHED_POSES_PER_MESH) {
+                    Map.Entry<Long, CachedResolvedPose> eldest = this.cacheByPoseKey.entrySet().iterator().next();
                     pose = eldest.getValue();
-                    this.cacheByTextureId.remove(eldest.getKey());
+                    this.cacheByPoseKey.remove(eldest.getKey());
                 } else {
-                    pose = this.createPose();
+                    pose = this.obtainPose();
                 }
 
-                this.cacheByTextureId.put(localPoseTextureId, pose);
+                this.cacheByPoseKey.put(poseKey(poseDataRef, localPoseTextureId), pose);
                 return pose;
             }
 
@@ -301,10 +311,10 @@ final class ChaosGpuBoneComputeBackend implements ChaosGpuBoneResolveBackend {
                 Object oldestRef = this.cacheOrder.removeFirst();
                 pose = this.cacheByPoseRef.remove(oldestRef);
                 if (pose == null) {
-                    pose = this.createPose();
+                    pose = this.obtainPose();
                 }
             } else {
-                pose = this.createPose();
+                pose = this.obtainPose();
             }
             this.cacheByPoseRef.put(poseDataRef, pose);
             this.cacheOrder.addLast(poseDataRef);
@@ -313,9 +323,9 @@ final class ChaosGpuBoneComputeBackend implements ChaosGpuBoneResolveBackend {
 
         private void invalidateLocalPose(Object poseDataRef, int localPoseTextureId) {
             if (localPoseTextureId >= 0) {
-                CachedResolvedPose cachedPose = this.cacheByTextureId.remove(localPoseTextureId);
+                CachedResolvedPose cachedPose = this.cacheByPoseKey.remove(poseKey(poseDataRef, localPoseTextureId));
                 if (cachedPose != null) {
-                    cachedPose.close();
+                    this.availablePoses.addLast(cachedPose);
                 }
                 return;
             }
@@ -323,8 +333,13 @@ final class ChaosGpuBoneComputeBackend implements ChaosGpuBoneResolveBackend {
             CachedResolvedPose cachedPose = this.cacheByPoseRef.remove(poseDataRef);
             if (cachedPose != null) {
                 this.cacheOrder.remove(poseDataRef);
-                cachedPose.close();
+                this.availablePoses.addLast(cachedPose);
             }
+        }
+
+        private CachedResolvedPose obtainPose() {
+            CachedResolvedPose reused = this.availablePoses.pollFirst();
+            return reused != null ? reused : this.createPose();
         }
 
         private CachedResolvedPose createPose() {
@@ -348,7 +363,11 @@ final class ChaosGpuBoneComputeBackend implements ChaosGpuBoneResolveBackend {
             for (CachedResolvedPose cachedPose : this.cacheByPoseRef.values()) {
                 cachedPose.close();
             }
-            for (CachedResolvedPose cachedPose : this.cacheByTextureId.values()) {
+            for (CachedResolvedPose cachedPose : this.availablePoses) {
+                cachedPose.close();
+            }
+            this.availablePoses.clear();
+            for (CachedResolvedPose cachedPose : this.cacheByPoseKey.values()) {
                 cachedPose.close();
             }
         }

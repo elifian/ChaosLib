@@ -19,6 +19,7 @@ uniform int UseBoneLightSampler;
 uniform int UseWorldLightVolume;
 uniform int BoneCount;
 uniform int BoneDataResolved;
+uniform int BonePoseBase;
 uniform float EmissiveStrength;
 uniform vec3 Light0_Direction;
 uniform vec3 Light1_Direction;
@@ -41,7 +42,7 @@ flat out int boneIndexValue;
 flat out int emissiveBoneTexelIndex;
 
 vec4 readBonePoseTexel(int texelIndex) {
-    return texelFetch(BonePoseSampler, texelIndex);
+    return texelFetch(BonePoseSampler, BonePoseBase + texelIndex);
 }
 
 mat4 readBonePoseData(int boneIndex) {

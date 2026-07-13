@@ -12,6 +12,7 @@ uniform samplerBuffer RuntimeChannelSampler;
 uniform samplerBuffer ControllerStateSampler;
 uniform int BoneCount;
 uniform int ControllerStateCount;
+uniform int PoseBase;
 
 layout(std430, binding = 0) buffer SampledPoseBuffer {
     vec4 poseData[];
@@ -24,7 +25,7 @@ void main() {
     if (index >= uint(BoneCount)) {
         return;
     }
-    int base = int(index) * 4;
+    int base = PoseBase + int(index) * 4;
     vec4 pose0;
     vec4 pose1;
     vec4 pose2;

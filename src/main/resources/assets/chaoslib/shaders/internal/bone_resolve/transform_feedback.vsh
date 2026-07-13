@@ -4,6 +4,7 @@ in int BoneIndex;
 in int BoneDepth;
 
 uniform samplerBuffer LocalBonePoseSampler;
+uniform int LocalPoseBase;
 uniform samplerBuffer PreviousResolvedBoneSampler;
 uniform int ResolveDepth;
 
@@ -13,7 +14,7 @@ out vec4 TfPose2;
 out vec4 TfPose3;
 
 vec4 readLocalPoseTexel(int texelIndex) {
-    return texelFetch(LocalBonePoseSampler, texelIndex);
+    return texelFetch(LocalBonePoseSampler, LocalPoseBase + texelIndex);
 }
 
 mat4 readLocalPose(int boneIndex) {

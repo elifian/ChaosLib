@@ -335,7 +335,11 @@ public final class ChaosGpuGeoRenderer {
         bindings.useBoneLightSampler().set(ChaosGpuLightDataStorage.bindBoneLights(boneLightData) ? 1 : 0);
         bindings.useWorldLightVolume().set(ChaosGpuWorldLightVolumeStorage.bindCurrentVolume(shader) ? 1 : 0);
         bindings.boneCount().set(mesh.getIndexedBones().size());
-        bindings.boneDataResolved().set(ChaosGpuRenderRuntime.isResolvedBoneBackendActive() ? 1 : 0);
+        boolean resolvedBoneBackend = ChaosGpuRenderRuntime.isResolvedBoneBackendActive();
+        bindings.boneDataResolved().set(resolvedBoneBackend ? 1 : 0);
+        if (bindings.bonePoseBase() != null) {
+            bindings.bonePoseBase().set(resolvedBoneBackend ? 0 : ChaosGpuAnimationPoseStorage.poseBaseFor(bonePoseData));
+        }
         bindings.emissiveEnabled().set(emissiveTexture != null ? 1 : 0);
         bindings.emissiveStrength().set(emissiveStrength);
         setupModelViewUniform(shader, modelViewMatrix);
@@ -432,6 +436,7 @@ public final class ChaosGpuGeoRenderer {
                 shader.getUniform("UseWorldLightVolume"),
                 shader.getUniform("BoneCount"),
                 shader.getUniform("BoneDataResolved"),
+                shader.getUniform("BonePoseBase"),
                 shader.getUniform("UseEmissiveLayer"),
                 shader.getUniform("EmissiveStrength")
         );
@@ -445,6 +450,7 @@ public final class ChaosGpuGeoRenderer {
             Uniform useWorldLightVolume,
             Uniform boneCount,
             Uniform boneDataResolved,
+            Uniform bonePoseBase,
             Uniform emissiveEnabled,
             Uniform emissiveStrength) {
         private boolean isComplete() {

@@ -4,6 +4,7 @@ in vec3 Normal;
 in vec4 Tangent;
 
 uniform samplerBuffer BonePoseSampler;
+uniform int BonePoseBase;
 uniform ivec2 LightUV;
 uniform int UseBoneLightSampler;
 uniform int BoneDataResolved;
@@ -62,7 +63,7 @@ mat4 rotationZMatrix(float angle) {
 }
 
 vec4 readBonePoseTexel(int texelIndex) {
-    return texelFetch(BonePoseSampler, texelIndex);
+    return texelFetch(BonePoseSampler, BonePoseBase + texelIndex);
 }
 
 mat4 readBonePoseData(int boneIndex) {

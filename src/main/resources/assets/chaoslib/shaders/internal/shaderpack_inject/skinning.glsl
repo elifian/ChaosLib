@@ -10,6 +10,7 @@ uniform isamplerBuffer chaos_BoneLightSampler;
 uniform isamplerBuffer chaos_BlockLightVolumeSampler;
 uniform isamplerBuffer chaos_SkyLightVolumeSampler;
 uniform int chaos_BoneDataResolved;
+uniform int chaos_PoseBase;
 uniform int chaos_UseBoneLightSampler;
 uniform int chaos_UseWorldLightVolume;
 uniform ivec2 chaos_LightUV;
@@ -53,7 +54,7 @@ mat4 chaos_rotationZMatrix(float angle) {
 }
 
 int chaos_poseBase() {
-    return chaos_Instanced != 0 ? texelFetch(chaos_InstancePoseBaseSampler, gl_InstanceID).r : 0;
+    return chaos_Instanced != 0 ? texelFetch(chaos_InstancePoseBaseSampler, gl_InstanceID).r : chaos_PoseBase;
 }
 
 mat4 chaos_modelMatrix() {

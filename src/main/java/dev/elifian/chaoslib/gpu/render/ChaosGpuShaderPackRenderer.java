@@ -87,6 +87,7 @@ public final class ChaosGpuShaderPackRenderer {
     private static int lightUniformLocation = -1;
     private static int useBoneLightSamplerUniformLocation = -1;
     private static int boneDataResolvedUniformLocation = -1;
+    private static int bonePoseBaseUniformLocation = -1;
     private static int modelWorldRelUniformLocation = -1;
     private static int useWorldLightVolumeUniformLocation = -1;
     private static int cameraWorldPosUniformLocation = -1;
@@ -130,6 +131,7 @@ public final class ChaosGpuShaderPackRenderer {
             lightUniformLocation = -1;
             useBoneLightSamplerUniformLocation = -1;
             boneDataResolvedUniformLocation = -1;
+        bonePoseBaseUniformLocation = -1;
             modelWorldRelUniformLocation = -1;
             useWorldLightVolumeUniformLocation = -1;
             cameraWorldPosUniformLocation = -1;
@@ -922,6 +924,9 @@ public final class ChaosGpuShaderPackRenderer {
             GL20.glUniform1i(uniforms.bonePoseSampler(), SKINNED_BONE_POSE_UNIT);
             GL20.glUniform1i(uniforms.boneIndexSampler(), SKINNED_BONE_INDEX_UNIT);
             GL20.glUniform1i(uniforms.boneDataResolved(), 0);
+            if (uniforms.poseBase() != -1) {
+                GL20.glUniform1i(uniforms.poseBase(), 0);
+            }
             GL20.glUniform1i(uniforms.instanced(), 1);
             GL20.glUniform1i(uniforms.instanceMatrixSampler(), SKINNED_INSTANCE_MATRIX_UNIT);
             GL20.glUniform1i(uniforms.instancePoseBaseSampler(), SKINNED_INSTANCE_POSE_BASE_UNIT);
@@ -1035,6 +1040,11 @@ public final class ChaosGpuShaderPackRenderer {
             GL20.glUniform1i(uniforms.bonePoseSampler(), SKINNED_BONE_POSE_UNIT);
             GL20.glUniform1i(uniforms.boneIndexSampler(), SKINNED_BONE_INDEX_UNIT);
             GL20.glUniform1i(uniforms.boneDataResolved(), resolvedBoneBackend ? 1 : 0);
+            if (uniforms.poseBase() != -1) {
+                GL20.glUniform1i(uniforms.poseBase(), resolvedBoneBackend
+                        ? 0
+                        : ChaosGpuAnimationPoseStorage.poseBaseFor(bonePoseData));
+            }
             GL20.glUniformMatrix4fv(uniforms.modelWorldRelMatrix(), false, worldRelMatrix.get(MATRIX4_UNIFORM.get()));
 
             if (uniforms.lightUv() != -1) {
@@ -1135,8 +1145,14 @@ public final class ChaosGpuShaderPackRenderer {
             if (useBoneLightSamplerUniformLocation != -1) {
                 GL20.glUniform1i(useBoneLightSamplerUniformLocation, useBoneLightSampler ? 1 : 0);
             }
+            boolean resolvedBoneBackend = ChaosGpuRenderRuntime.isResolvedBoneBackendActive();
             if (boneDataResolvedUniformLocation != -1) {
-                GL20.glUniform1i(boneDataResolvedUniformLocation, ChaosGpuRenderRuntime.isResolvedBoneBackendActive() ? 1 : 0);
+                GL20.glUniform1i(boneDataResolvedUniformLocation, resolvedBoneBackend ? 1 : 0);
+            }
+            if (bonePoseBaseUniformLocation != -1) {
+                GL20.glUniform1i(bonePoseBaseUniformLocation, resolvedBoneBackend
+                        ? 0
+                        : ChaosGpuAnimationPoseStorage.poseBaseFor(bonePoseData));
             }
             if (modelWorldRelUniformLocation != -1) {
                 GL20.glUniformMatrix4fv(modelWorldRelUniformLocation, false, worldRelMatrix.get(MATRIX4_UNIFORM.get()));
@@ -1292,6 +1308,7 @@ public final class ChaosGpuShaderPackRenderer {
         lightUniformLocation = GL20.glGetUniformLocation(program, "LightUV");
         useBoneLightSamplerUniformLocation = GL20.glGetUniformLocation(program, "UseBoneLightSampler");
         boneDataResolvedUniformLocation = GL20.glGetUniformLocation(program, "BoneDataResolved");
+        bonePoseBaseUniformLocation = GL20.glGetUniformLocation(program, "BonePoseBase");
         modelWorldRelUniformLocation = GL20.glGetUniformLocation(program, "ModelWorldRelMat");
         useWorldLightVolumeUniformLocation = GL20.glGetUniformLocation(program, "UseWorldLightVolume");
         cameraWorldPosUniformLocation = GL20.glGetUniformLocation(program, "CameraWorldPos");
@@ -1327,6 +1344,7 @@ public final class ChaosGpuShaderPackRenderer {
             int cameraWorldPos,
             int blockLightVolumeSampler,
             int skyLightVolumeSampler,
+            int poseBase,
             int instanced,
             int instanceMatrixSampler,
             int instancePoseBaseSampler,
@@ -1348,6 +1366,7 @@ public final class ChaosGpuShaderPackRenderer {
                     GL20.glGetUniformLocation(programId, "chaos_CameraWorldPos"),
                     GL20.glGetUniformLocation(programId, "chaos_BlockLightVolumeSampler"),
                     GL20.glGetUniformLocation(programId, "chaos_SkyLightVolumeSampler"),
+                    GL20.glGetUniformLocation(programId, "chaos_PoseBase"),
                     GL20.glGetUniformLocation(programId, "chaos_Instanced"),
                     GL20.glGetUniformLocation(programId, "chaos_InstanceMatrixSampler"),
                     GL20.glGetUniformLocation(programId, "chaos_InstancePoseBaseSampler"),

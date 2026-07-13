@@ -14,7 +14,7 @@ import java.util.Map;
 @OnlyIn(Dist.CLIENT)
 public final class ChaosGpuInstancedPoseBatchStorage {
     private static final ThreadLocal<UploadBuffer> UPLOAD_BUFFER = ThreadLocal.withInitial(UploadBuffer::new);
-    private static final ThreadLocal<Map<Integer, Integer>> POSE_BUFFER_SLOTS = ThreadLocal.withInitial(HashMap::new);
+    private static final ThreadLocal<Map<Long, Integer>> POSE_BUFFER_SLOTS = ThreadLocal.withInitial(HashMap::new);
     private static int poseBufferId = -1;
     private static int poseTextureId = -1;
     private static long poseBufferCapacity;
@@ -54,10 +54,10 @@ public final class ChaosGpuInstancedPoseBatchStorage {
         long totalBytes = bytesPerPose * count;
         ensureCapacity(totalBytes);
 
-        Map<Integer, Integer> bufferSlots = POSE_BUFFER_SLOTS.get();
+        Map<Long, Integer> bufferSlots = POSE_BUFFER_SLOTS.get();
         bufferSlots.clear();
         int nextSlot = 0;
-        int lastSourceBufferId = -1;
+        long lastSourceKey = -1L;
         int lastTexelBase = 0;
 
         boolean copiedAnyGpuPose = false;
@@ -70,14 +70,16 @@ public final class ChaosGpuInstancedPoseBatchStorage {
             Object poseData = poseChunk[i];
             int sourceBufferId = ChaosGpuAnimationPoseStorage.bufferIdFor(poseData);
             if (sourceBufferId >= 0) {
-                if (sourceBufferId == lastSourceBufferId) {
+                int sourcePoseBase = ChaosGpuAnimationPoseStorage.poseBaseFor(poseData);
+                long sourceKey = ((long) sourceBufferId << 32) | (sourcePoseBase & 0xFFFFFFFFL);
+                if (sourceKey == lastSourceKey) {
                     poseBaseOutput[i] = lastTexelBase;
                     continue;
                 }
-                Integer existing = bufferSlots.get(sourceBufferId);
+                Integer existing = bufferSlots.get(sourceKey);
                 if (existing != null) {
                     poseBaseOutput[i] = existing;
-                    lastSourceBufferId = sourceBufferId;
+                    lastSourceKey = sourceKey;
                     lastTexelBase = existing;
                     continue;
                 }
@@ -86,8 +88,8 @@ public final class ChaosGpuInstancedPoseBatchStorage {
                 long byteOffset = bytesPerPose * nextSlot;
                 nextSlot++;
                 poseBaseOutput[i] = texelBase;
-                bufferSlots.put(sourceBufferId, texelBase);
-                lastSourceBufferId = sourceBufferId;
+                bufferSlots.put(sourceKey, texelBase);
+                lastSourceKey = sourceKey;
                 lastTexelBase = texelBase;
 
                 copiedAnyGpuPose = true;
@@ -96,7 +98,8 @@ public final class ChaosGpuInstancedPoseBatchStorage {
                     ChaosGlDebug.check("ChaosGpuInstancedPoseBatchStorage.buildLocalPoseBatch.glBindBuffer.copyRead");
                     boundReadBufferId = sourceBufferId;
                 }
-                GL31.glCopyBufferSubData(GL31.GL_COPY_READ_BUFFER, GL31.GL_COPY_WRITE_BUFFER, 0L, byteOffset, bytesPerPose);
+                long sourceByteOffset = (long) sourcePoseBase * 4 * Float.BYTES;
+                GL31.glCopyBufferSubData(GL31.GL_COPY_READ_BUFFER, GL31.GL_COPY_WRITE_BUFFER, sourceByteOffset, byteOffset, bytesPerPose);
                 ChaosGlDebug.check("ChaosGpuInstancedPoseBatchStorage.buildLocalPoseBatch.glCopyBufferSubData");
                 continue;
             }
@@ -105,7 +108,7 @@ public final class ChaosGpuInstancedPoseBatchStorage {
             long byteOffset = bytesPerPose * nextSlot;
             nextSlot++;
             poseBaseOutput[i] = texelBase;
-            lastSourceBufferId = -1;
+            lastSourceKey = -1L;
 
             if (!(poseData instanceof float[] rawPoseData) || rawPoseData.length != floatsPerPose) {
                 GL15.glBindBuffer(GL31.GL_COPY_READ_BUFFER, 0);

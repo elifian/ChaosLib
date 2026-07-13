@@ -32,6 +32,7 @@ final class ChaosGpuBonePrepass implements ChaosGpuBoneResolveBackend {
     private static int localPoseSamplerLocation = -1;
     private static int previousResolvedSamplerLocation = -1;
     private static int resolveDepthLocation = -1;
+    private static int localPoseBaseLocation = -1;
     private static int localPoseBufferId = -1;
     private static int localPoseTextureId = -1;
 
@@ -57,6 +58,7 @@ final class ChaosGpuBonePrepass implements ChaosGpuBoneResolveBackend {
             localPoseSamplerLocation = -1;
             previousResolvedSamplerLocation = -1;
             resolveDepthLocation = -1;
+            localPoseBaseLocation = -1;
         }
         if (localPoseTextureId != -1) {
             GL11.glDeleteTextures(localPoseTextureId);
@@ -113,6 +115,9 @@ final class ChaosGpuBonePrepass implements ChaosGpuBoneResolveBackend {
             bindTextureBufferToUnit(LOCAL_POSE_TEXTURE_UNIT, localPoseTexture);
             GL20.glUniform1i(localPoseSamplerLocation, LOCAL_POSE_TEXTURE_UNIT);
             ChaosGlDebug.check("ChaosGpuBonePrepass.resolveAndBind.glUniform1i.LocalBonePoseSampler");
+            if (localPoseBaseLocation != -1) {
+                GL20.glUniform1i(localPoseBaseLocation, ChaosGpuAnimationPoseStorage.poseBaseFor(localPoseData));
+            }
             if (ChaosGlDebug.failIfErrored("ChaosGpuBonePrepass.resolveAndBind.localPoseSetup")) {
                 return -1;
             }
