@@ -117,6 +117,8 @@ gradle-app.setting
 # Common working directory
 run/
 runs/
+**/run/
+**/run-server/
 scripts
 .old
 

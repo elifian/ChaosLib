@@ -1,0 +1,117 @@
+plugins {
+    id 'net.neoforged.moddev'
+    id 'maven-publish'
+}
+
+base {
+    archivesName = "${project.archives_name}-neoforge-${project.minecraft_version}"
+}
+
+evaluationDependsOn(':common')
+
+neoForge {
+    version = project.neoforge_version
+
+    parchment {
+        minecraftVersion = project.parchment_minecraft_version
+        mappingsVersion = project.parchment_mappings_version
+    }
+
+    runs {
+        client {
+            client()
+            gameDirectory = file('run')
+        }
+        server {
+            server()
+            gameDirectory = file('run-server')
+        }
+    }
+
+    mods {
+        chaoslib {
+            sourceSet sourceSets.main
+        }
+    }
+
+    addModdingDependenciesTo sourceSets.test
+}
+
+sourceSets {
+    main {
+        java {
+            srcDir project(':common').file('src/main/java')
+        }
+        resources {
+            srcDir project(':common').file('src/main/resources')
+        }
+    }
+}
+
+configurations {
+    compatMods
+}
+
+def sodiumModJar = layout.buildDirectory.file('compat/sodium-mod.jar')
+
+def extractSodiumMod = tasks.register('extractSodiumMod', Copy) {
+    from(zipTree(configurations.compatMods.fileCollection { it.name.startsWith('sodium') }.singleFile)) {
+        include 'META-INF/jarjar/net.caffeinemc.sodium-*-mod.jar'
+    }
+    into sodiumModJar.get().asFile.parentFile
+    includeEmptyDirs = false
+    eachFile { it.relativePath = new RelativePath(true, 'sodium-mod.jar') }
+}
+
+dependencies {
+    compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:0.4.1"))
+
+    compatMods "curse.maven:sodium-394468:$sodium_file"
+    compileOnly files(sodiumModJar) { builtBy extractSodiumMod }
+
+    compileOnly "maven.modrinth:iris:$iris_version"
+    compatMods "maven.modrinth:iris:$iris_version"
+
+    compileOnly "curse.maven:chloride-931925:$chloride_file"
+    compatMods "curse.maven:chloride-931925:$chloride_file"
+
+    implementation "curse.maven:spark-361579:6225208"
+
+    testImplementation platform("org.junit:junit-bom:5.10.2")
+    testImplementation "org.junit.jupiter:junit-jupiter"
+    testImplementation "org.junit.jupiter:junit-jupiter-params"
+}
+
+tasks.register('installCompatMods', Sync) {
+    from configurations.compatMods
+    from(fileTree(rootProject.file('libs'))) {
+        include '*.jar'
+    }
+    into layout.projectDirectory.dir('run/mods')
+}
+
+tasks.matching { it.name in ['runClient', 'runServer'] }.configureEach {
+    dependsOn 'installCompatMods'
+}
+
+processResources {
+    inputs.property 'version', project.version
+
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand version: inputs.properties.version
+    }
+}
+
+java {
+    withSourcesJar()
+    withJavadocJar()
+}
+
+tasks.named('test', Test).configure {
+    useJUnitPlatform()
+    workingDir = file("$buildDir/test-runtime")
+    systemProperty 'log4j.configurationFile', file('src/test/resources/log4j2-test.xml').absolutePath
+    doFirst {
+        workingDir.mkdirs()
+    }
+}

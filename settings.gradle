@@ -1,7 +1,13 @@
 pluginManagement {
     repositories {
         maven { url = 'https://maven.neoforged.net/releases' }
+        maven { url = 'https://maven.fabricmc.net/' }
         gradlePluginPortal()
+    }
+
+    plugins {
+        id 'net.neoforged.moddev' version '2.0.141'
+        id 'fabric-loom' version "${loom_version}"
     }
 }
 
@@ -10,3 +16,7 @@ plugins {
 }
 
 rootProject.name = 'chaoslib'
+
+include 'common'
+include 'neoforge'
+include 'fabric'
