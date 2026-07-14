@@ -9,10 +9,13 @@ public final class ChaosLibRenderingOptions {
 
     public boolean shaderPackInlineSkinning = true;
 
+    public boolean retainedGpuPoses = true;
+
     public ChaosLibRenderingOptions copy() {
         ChaosLibRenderingOptions copy = new ChaosLibRenderingOptions();
         copy.amdRenderingSafetyMode = this.amdRenderingSafetyMode;
         copy.shaderPackInlineSkinning = this.shaderPackInlineSkinning;
+        copy.retainedGpuPoses = this.retainedGpuPoses;
         return copy;
     }
 }
