@@ -2,7 +2,7 @@ package dev.elifian.chaoslib.mixin.fabric.render.client;
 
 import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.vertex.PoseStack;
-import dev.elifian.chaoslib.platform.fabric.FabricRenderEventHelper;
+import dev.elifian.chaoslib.platform.render.ChaosWorldRenderStageDispatcher;
 import dev.elifian.chaoslib.platform.render.ChaosWorldRenderStage;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
@@ -39,7 +39,7 @@ abstract class WorldRenderStageMixin {
             CallbackInfo info,
             @Local PoseStack poseStack
     ) {
-        FabricRenderEventHelper.dispatch(
+        ChaosWorldRenderStageDispatcher.dispatch(
                 ChaosWorldRenderStage.AFTER_ENTITIES, projectionMatrix, poseStack, camera,
                 deltaTracker.getGameTimeDeltaPartialTick(false));
     }
@@ -59,7 +59,7 @@ abstract class WorldRenderStageMixin {
             CallbackInfo info,
             @Local PoseStack poseStack
     ) {
-        FabricRenderEventHelper.dispatch(
+        ChaosWorldRenderStageDispatcher.dispatch(
                 ChaosWorldRenderStage.AFTER_BLOCK_ENTITIES, projectionMatrix, poseStack, camera,
                 deltaTracker.getGameTimeDeltaPartialTick(false));
     }

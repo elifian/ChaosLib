@@ -1,4 +1,4 @@
-package dev.elifian.chaoslib.model.baked.fabric;
+package dev.elifian.chaoslib.platform.fabric.model;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.elifian.chaoslib.model.baked.GeoStaticModelData;

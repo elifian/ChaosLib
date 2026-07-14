@@ -1,9 +1,9 @@
 package dev.elifian.chaoslib.platform.neoforge;
 
 import dev.elifian.chaoslib.api.animatable.GeoBlockEntity;
-import dev.elifian.chaoslib.client.model.baked.StaticGeoGeometry;
+import dev.elifian.chaoslib.platform.neoforge.model.NeoForgeStaticGeoGeometry;
 import dev.elifian.chaoslib.model.baked.StaticGeoBakedModel;
-import dev.elifian.chaoslib.model.baked.neoforge.NeoForgeStaticGeoBakedModel;
+import dev.elifian.chaoslib.platform.neoforge.model.NeoForgeStaticGeoBakedModel;
 import dev.elifian.chaoslib.platform.render.GeoFrozenRenderSupport;
 import dev.elifian.chaoslib.platform.services.StaticModelHelper;
 import dev.elifian.chaoslib.renderer.block.GeoBlockFrozenRenderHelper;
@@ -27,7 +27,7 @@ public final class NeoForgeStaticModelHelper implements StaticModelHelper {
     @Override
     public void clearStaticRenderCaches() {
         GeoBlockFrozenRenderHelper.clearAllCaches();
-        StaticGeoGeometry.clearBakeCache();
+        NeoForgeStaticGeoGeometry.clearBakeCache();
     }
 
     @Override

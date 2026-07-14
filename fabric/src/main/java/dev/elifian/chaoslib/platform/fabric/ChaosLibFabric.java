@@ -1,4 +1,4 @@
-package dev.elifian.chaoslib.fabric;
+package dev.elifian.chaoslib.platform.fabric;
 
 import dev.elifian.chaoslib.init.ChaosExampleRegistrations;
 import dev.elifian.chaoslib.init.ChaosLibBootstrap;

@@ -13,8 +13,8 @@
   "icon": "icon.png",
   "environment": "*",
   "entrypoints": {
-    "main": ["dev.elifian.chaoslib.fabric.ChaosLibFabric"],
-    "client": ["dev.elifian.chaoslib.fabric.ChaosLibFabricClient"],
+    "main": ["dev.elifian.chaoslib.platform.fabric.ChaosLibFabric"],
+    "client": ["dev.elifian.chaoslib.platform.fabric.ChaosLibFabricClient"],
     "sodium:config_api_user": ["dev.elifian.chaoslib.compat.sodium.ChaosSodiumConfigEntryPoint"]
   },
   "mixins": [

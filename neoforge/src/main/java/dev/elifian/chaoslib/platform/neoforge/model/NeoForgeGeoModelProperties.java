@@ -1,4 +1,4 @@
-package dev.elifian.chaoslib.model.baked.neoforge;
+package dev.elifian.chaoslib.platform.neoforge.model;
 
 import dev.elifian.chaoslib.model.baked.GeoStaticModelData;
 import net.neoforged.neoforge.client.model.data.ModelProperty;

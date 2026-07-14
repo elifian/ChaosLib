@@ -1,6 +1,6 @@
-package dev.elifian.chaoslib.fabric;
+package dev.elifian.chaoslib.platform.fabric;
 
-import dev.elifian.chaoslib.client.model.baked.fabric.FabricStaticGeoModelPlugin;
+import dev.elifian.chaoslib.platform.fabric.model.FabricStaticGeoModelPlugin;
 import dev.elifian.chaoslib.init.ChaosLibBootstrap;
 import net.fabricmc.api.ClientModInitializer;
 

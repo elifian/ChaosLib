@@ -1,10 +1,9 @@
 {
   "required": true,
-  "package": "dev.elifian.chaoslib.mixin",
+  "package": "dev.elifian.chaoslib.platform.neoforge.mixin",
   "compatibilityLevel": "JAVA_21",
   "minVersion": "0.8",
   "client": [
-    "multipart.client.EntityRenderDispatcherMixin",
     "render.client.BlockEntityModelDataMixin"
   ],
   "injectors": {

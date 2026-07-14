@@ -5,7 +5,7 @@ import dev.elifian.chaoslib.renderer.block.GeoBlockFrozenRenderHelper;
 import dev.elifian.chaoslib.api.animatable.GeoBlockEntity;
 import dev.elifian.chaoslib.client.model.baked.StaticGeoModelBaker;
 import dev.elifian.chaoslib.model.baked.StaticGeoBakedModel;
-import dev.elifian.chaoslib.model.baked.fabric.FabricStaticGeoBakedModel;
+import dev.elifian.chaoslib.platform.fabric.model.FabricStaticGeoBakedModel;
 import dev.elifian.chaoslib.platform.render.GeoFrozenRenderSupport;
 import dev.elifian.chaoslib.platform.services.StaticModelHelper;
 import net.minecraft.client.renderer.MultiBufferSource;

@@ -1,4 +1,4 @@
-package dev.elifian.chaoslib.neoforge;
+package dev.elifian.chaoslib.platform.neoforge;
 
 import dev.elifian.chaoslib.ChaosLib;
 import dev.elifian.chaoslib.init.ChaosExampleRegistrations;

@@ -1,4 +1,4 @@
-package dev.elifian.chaoslib.client.model.baked.fabric;
+package dev.elifian.chaoslib.platform.fabric.model;
 
 import dev.elifian.chaoslib.client.model.baked.StaticGeoBakeContext;
 import dev.elifian.chaoslib.client.model.baked.StaticGeoModelBaker;

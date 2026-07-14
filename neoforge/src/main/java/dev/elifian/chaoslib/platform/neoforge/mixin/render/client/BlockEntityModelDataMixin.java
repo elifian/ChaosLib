@@ -1,8 +1,8 @@
-package dev.elifian.chaoslib.mixin.render.client;
+package dev.elifian.chaoslib.platform.neoforge.mixin.render.client;
 
 import dev.elifian.chaoslib.api.animatable.GeoBlockEntity;
 import dev.elifian.chaoslib.model.baked.GeoStaticModelData;
-import dev.elifian.chaoslib.model.baked.neoforge.NeoForgeGeoModelProperties;
+import dev.elifian.chaoslib.platform.neoforge.model.NeoForgeGeoModelProperties;
 import dev.elifian.chaoslib.renderer.block.StaticGeoRenderStateResolver;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.client.model.data.ModelData;

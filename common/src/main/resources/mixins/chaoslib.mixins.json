@@ -5,6 +5,7 @@
   "minVersion": "0.8",
   "client": [
     "multipart.client.ClientPlayerInteractionManagerMixin",
+    "multipart.client.EntityRenderDispatcherMixin",
     "multipart.client.GameRendererMixin",
     "multipart.client.MinecraftClientAccessor",
     "render.client.BlockEntityMixin",

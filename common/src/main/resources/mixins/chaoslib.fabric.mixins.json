@@ -4,7 +4,6 @@
   "compatibilityLevel": "JAVA_21",
   "minVersion": "0.8",
   "client": [
-    "multipart.client.EntityRenderDispatcherMixin",
     "render.client.WorldRenderStageMixin",
     "render.client.BlockEntityRenderAttachmentMixin"
   ],

@@ -1,5 +1,7 @@
-package dev.elifian.chaoslib.client.model.baked;
+package dev.elifian.chaoslib.platform.neoforge.model;
 
+import dev.elifian.chaoslib.client.model.baked.StaticGeoBakeContext;
+import dev.elifian.chaoslib.client.model.baked.StaticGeoModelBaker;
 import dev.elifian.chaoslib.platform.ClientOnly;
 import net.minecraft.client.renderer.block.model.ItemOverrides;
 import net.minecraft.client.renderer.block.model.ItemTransforms;
@@ -19,7 +21,7 @@ import java.util.function.Function;
  * Plugs the shared static geo baker into NeoForge's custom geometry loader.
  */
 @ClientOnly
-public final class StaticGeoGeometry implements IUnbakedGeometry<StaticGeoGeometry> {
+public final class NeoForgeStaticGeoGeometry implements IUnbakedGeometry<NeoForgeStaticGeoGeometry> {
     public static void clearBakeCache() {
         StaticGeoModelBaker.clearBakeCache();
     }
