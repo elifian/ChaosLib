@@ -35,6 +35,7 @@ public final class ChaosGpuBoneResolveDispatcher {
     }
 
     public static int resolveAndBind(ChaosGpuGeoMesh mesh, Object localPoseData) {
+        ChaosGpuAnimationPoseStorage.ensureBatchFlushed();
         return switch (getResolvedBackendMode()) {
             case COMPUTE -> COMPUTE_BACKEND.resolveAndBind(mesh, localPoseData);
             case TRANSFORM_FEEDBACK -> TRANSFORM_FEEDBACK_BACKEND.resolveAndBind(mesh, localPoseData);
@@ -43,6 +44,7 @@ public final class ChaosGpuBoneResolveDispatcher {
     }
 
     public static float[] resolveAndRead(ChaosGpuGeoMesh mesh, Object localPoseData) {
+        ChaosGpuAnimationPoseStorage.ensureBatchFlushed();
         return switch (getResolvedBackendMode()) {
             case COMPUTE -> COMPUTE_BACKEND.resolveAndRead(mesh, localPoseData);
             case TRANSFORM_FEEDBACK -> TRANSFORM_FEEDBACK_BACKEND.resolveAndRead(mesh, localPoseData);

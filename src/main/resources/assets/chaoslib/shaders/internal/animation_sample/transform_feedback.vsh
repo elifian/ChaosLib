@@ -21,6 +21,7 @@ out vec4 TfPose3;
 void main() {
     int boneIndex = gl_VertexID;
     gl_Position = vec4(0.0, 0.0, 0.0, 1.0);
+    gControllerStateCount = ControllerStateCount;
 
     if (boneIndex < 0 || boneIndex >= BoneCount) {
         TfPose0 = vec4(0.0);

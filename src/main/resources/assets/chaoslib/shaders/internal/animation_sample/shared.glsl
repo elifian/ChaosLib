@@ -56,20 +56,26 @@ vec4 readBoneDefinitionTexel(int index) {
     return texelFetch(BoneDefinitionSampler, index);
 }
 
+int gActiveStateBase = 0;
+int gTransitionPoseBase = 0;
+int gRuntimeChannelBase = 0;
+int gControllerStateBase = 0;
+int gControllerStateCount = 0;
+
 vec4 readActiveStateTexel(int index) {
-    return texelFetch(ActiveStateSampler, index);
+    return texelFetch(ActiveStateSampler, gActiveStateBase + index);
 }
 
 vec4 readTransitionPoseTexel(int index) {
-    return texelFetch(TransitionPoseSampler, index);
+    return texelFetch(TransitionPoseSampler, gTransitionPoseBase + index);
 }
 
 vec4 readRuntimeChannelTexel(int index) {
-    return texelFetch(RuntimeChannelSampler, index);
+    return texelFetch(RuntimeChannelSampler, gRuntimeChannelBase + index);
 }
 
 vec4 readControllerStateTexel(int index) {
-    return texelFetch(ControllerStateSampler, index);
+    return texelFetch(ControllerStateSampler, gControllerStateBase + index);
 }
 
 vec4 readClip(int clipIndex) {
@@ -536,7 +542,7 @@ void sampleBonePose(int boneIndex, out vec4 pose0, out vec4 pose1, out vec4 pose
     vec3 rotationAccum = vec3(0.0);
     vec3 scaleAccum = vec3(0.0);
 
-    for (int controllerIndex = 0; controllerIndex < ControllerStateCount; controllerIndex++) {
+    for (int controllerIndex = 0; controllerIndex < gControllerStateCount; controllerIndex++) {
         vec4 controllerState = readControllerStateTexel(controllerIndex);
         int stateStart = int(controllerState.x);
         int stateCount = int(controllerState.y);

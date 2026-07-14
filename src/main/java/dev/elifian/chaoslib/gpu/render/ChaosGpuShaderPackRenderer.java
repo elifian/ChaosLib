@@ -1013,6 +1013,7 @@ public final class ChaosGpuShaderPackRenderer {
             return false;
         }
 
+        ChaosGpuAnimationPoseStorage.ensureBatchFlushed();
         boolean resolvedBoneBackend = ChaosGpuRenderRuntime.isResolvedBoneBackendActive();
         int bonePoseTextureId = resolvedBoneBackend
                 ? ChaosGpuBoneResolveDispatcher.resolveAndBind(mesh, bonePoseData)

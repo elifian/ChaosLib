@@ -11,26 +11,42 @@ uniform samplerBuffer TransitionPoseSampler;
 uniform samplerBuffer RuntimeChannelSampler;
 uniform samplerBuffer ControllerStateSampler;
 uniform int BoneCount;
-uniform int ControllerStateCount;
-uniform int PoseBase;
+uniform int RequestCount;
+uniform int ActiveStateStride;
+uniform int ControllerStateStride;
+uniform int TransitionPoseStride;
+uniform int RuntimeChannelStride;
 
 layout(std430, binding = 0) buffer SampledPoseBuffer {
     vec4 poseData[];
 };
 
+layout(std430, binding = 1) buffer PoseRequestBuffer {
+    ivec4 poseRequests[];
+};
+
 #include "shared.glsl"
 
 void main() {
-    uint index = gl_GlobalInvocationID.x;
-    if (index >= uint(BoneCount)) {
+    uint boneIndex = gl_GlobalInvocationID.x;
+    int requestIndex = int(gl_GlobalInvocationID.y);
+    if (boneIndex >= uint(BoneCount) || requestIndex >= RequestCount) {
         return;
     }
-    int base = PoseBase + int(index) * 4;
+
+    ivec4 request = poseRequests[requestIndex];
+    gActiveStateBase = requestIndex * ActiveStateStride;
+    gControllerStateBase = requestIndex * ControllerStateStride;
+    gTransitionPoseBase = requestIndex * TransitionPoseStride;
+    gRuntimeChannelBase = requestIndex * RuntimeChannelStride;
+    gControllerStateCount = request.y;
+
+    int base = request.x + int(boneIndex) * 4;
     vec4 pose0;
     vec4 pose1;
     vec4 pose2;
     vec4 pose3;
-    sampleBonePose(int(index), pose0, pose1, pose2, pose3);
+    sampleBonePose(int(boneIndex), pose0, pose1, pose2, pose3);
     poseData[base] = pose0;
     poseData[base + 1] = pose1;
     poseData[base + 2] = pose2;

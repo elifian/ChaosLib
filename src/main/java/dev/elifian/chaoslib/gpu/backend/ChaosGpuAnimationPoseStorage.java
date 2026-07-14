@@ -23,6 +23,7 @@ import org.lwjgl.opengl.*;
 import org.lwjgl.system.MemoryUtil;
 
 import java.nio.FloatBuffer;
+import java.nio.IntBuffer;
 import java.util.*;
 import java.util.function.Function;
 
@@ -37,6 +38,8 @@ public final class ChaosGpuAnimationPoseStorage {
     private static final int RUNTIME_CHANNEL_TEXTURE_UNIT = 14;
     private static final int CONTROLLER_STATE_TEXTURE_UNIT = 15;
     private static final int WORKGROUP_SIZE = 64;
+    private static final ThreadLocal<RequestUploadBuffer> REQUEST_UPLOAD_BUFFER = ThreadLocal.withInitial(RequestUploadBuffer::new);
+    private static int batchUploadTag;
     private static final int MAX_CACHED_POSES_PER_STATE = 16;
     private static final float[] EMPTY_TEXTURE_BUFFER_UPLOAD = new float[4];
     private static final String COMPUTE_SHADER = ChaosGpuShaderSources.load("assets/chaoslib/shaders/internal/animation_sample/compute.comp");
@@ -56,8 +59,13 @@ public final class ChaosGpuAnimationPoseStorage {
     private static int computeRuntimeChannelSamplerLocation = -1;
     private static int computeControllerStateSamplerLocation = -1;
     private static int computeBoneCountLocation = -1;
-    private static int computeControllerStateCountLocation = -1;
-    private static int computePoseBaseLocation = -1;
+    private static int computeRequestCountLocation = -1;
+    private static int computeActiveStateStrideLocation = -1;
+    private static int computeControllerStateStrideLocation = -1;
+    private static int computeTransitionPoseStrideLocation = -1;
+    private static int computeRuntimeChannelStrideLocation = -1;
+    private static final Map<Object, BatchGroupState> BATCH_GROUP_STATES = new HashMap<>();
+    private static final Object SINGLE_DISPATCH_GROUP_KEY = new Object();
     private static int transformFeedbackProgram = -1;
     private static int tfClipSamplerLocation = -1;
     private static int tfChannelSamplerLocation = -1;
@@ -175,8 +183,15 @@ public final class ChaosGpuAnimationPoseStorage {
         computeRuntimeChannelSamplerLocation = -1;
         computeControllerStateSamplerLocation = -1;
         computeBoneCountLocation = -1;
-        computeControllerStateCountLocation = -1;
-        computePoseBaseLocation = -1;
+        computeRequestCountLocation = -1;
+        computeActiveStateStrideLocation = -1;
+        computeControllerStateStrideLocation = -1;
+        computeTransitionPoseStrideLocation = -1;
+        computeRuntimeChannelStrideLocation = -1;
+        for (BatchGroupState groupState : BATCH_GROUP_STATES.values()) {
+            groupState.close();
+        }
+        BATCH_GROUP_STATES.clear();
         tfClipSamplerLocation = -1;
         tfChannelSamplerLocation = -1;
         tfKeyframeSamplerLocation = -1;
@@ -291,10 +306,7 @@ public final class ChaosGpuAnimationPoseStorage {
                 return null;
             }
 
-            PayloadState retainedPayloadState = getOrCreatePayloadState(payload);
-            if (!dispatchComputeToArena(retainedPayloadState, meshState, activeStateCollection, mesh.getIndexedBones().size(), slot.poseBase())) {
-                return null;
-            }
+            ChaosGpuAnimationBatchScheduler.submit(mesh, payload, slot.poseBase(), activeStateCollection);
 
             LocalPoseHandle handle = new LocalPoseHandle(slot.poseBase());
             slot.update(animationKey, handle);
@@ -327,18 +339,154 @@ public final class ChaosGpuAnimationPoseStorage {
         return cachedPose.handle();
     }
 
-    private static boolean dispatchComputeToArena(
-            PayloadState payloadState,
-            MeshState meshState,
-            ActiveStateCollection activeStateCollection,
-            int boneCount,
-            int poseBase) {
-        int arenaBufferId = ChaosGpuPoseArena.getBufferId();
-        if (arenaBufferId < 0) {
-            return false;
+    public static void ensureBatchFlushed() {
+        if (!ChaosGpuAnimationBatchScheduler.hasPendingWork()) {
+            return;
         }
 
-        return dispatchCompute(payloadState, meshState, arenaBufferId, poseBase, activeStateCollection, boneCount);
+        if (!ensureComputeProgram()) {
+            ChaosGpuAnimationBatchScheduler.discardPending();
+            return;
+        }
+
+        ChaosGpuAnimationBatchScheduler.flush(ChaosGpuAnimationPoseStorage::dispatchGroup);
+    }
+
+    private static void dispatchGroup(
+            ChaosGpuGeoMesh mesh,
+            ChaosGpuAnimationPayload payload,
+            List<ChaosGpuAnimationBatchScheduler.PendingRequest> requests) {
+        int arenaBufferId = ChaosGpuPoseArena.getBufferId();
+        int boneCount = mesh.getIndexedBones().size();
+        if (arenaBufferId < 0 || boneCount <= 0) {
+            return;
+        }
+
+        MeshState meshState = getOrCreateMeshState(mesh);
+        PayloadState payloadState = getOrCreatePayloadState(payload);
+        BatchGroupState groupState = getOrCreateBatchGroupState(mesh, payload);
+        BatchStrides strides = uploadBatchState(groupState, requests, boneCount);
+
+        GL20.glUseProgram(computeProgram);
+        ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.dispatchGroup.glUseProgram");
+        try {
+            if (!bindComputeState(payloadState, meshState, groupState, strides, boneCount, requests.size())) {
+                return;
+            }
+
+            GL30.glBindBufferBase(GL43.GL_SHADER_STORAGE_BUFFER, 0, arenaBufferId);
+            GL30.glBindBufferBase(GL43.GL_SHADER_STORAGE_BUFFER, 1, groupState.requestBufferId());
+            ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.dispatchGroup.glBindBufferBase");
+            GL43.glDispatchCompute(
+                    Math.max(1, (boneCount + WORKGROUP_SIZE - 1) / WORKGROUP_SIZE),
+                    requests.size(),
+                    1
+            );
+            ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.dispatchGroup.glDispatchCompute");
+            GL42.glMemoryBarrier(GL43.GL_SHADER_STORAGE_BARRIER_BIT
+                    | GL43.GL_TEXTURE_FETCH_BARRIER_BIT
+                    | GL42.GL_TEXTURE_UPDATE_BARRIER_BIT
+                    | GL42.GL_BUFFER_UPDATE_BARRIER_BIT);
+            ChaosGlDebug.failIfErrored("ChaosGpuAnimationPoseStorage.dispatchGroup.dispatch");
+        } finally {
+            GL30.glBindBufferBase(GL43.GL_SHADER_STORAGE_BUFFER, 0, 0);
+            GL30.glBindBufferBase(GL43.GL_SHADER_STORAGE_BUFFER, 1, 0);
+            unbindInternalSamplers();
+            GL20.glUseProgram(0);
+        }
+    }
+
+    private static BatchStrides uploadBatchState(
+            BatchGroupState groupState,
+            List<ChaosGpuAnimationBatchScheduler.PendingRequest> requests,
+            int boneCount) {
+        int maxActiveStates = 1;
+        int maxControllerStates = 1;
+        int maxRuntimeTexels = 1;
+        for (ChaosGpuAnimationBatchScheduler.PendingRequest request : requests) {
+            ActiveStateCollection collection = (ActiveStateCollection) request.activeStateCollection();
+            maxActiveStates = Math.max(maxActiveStates, collection.clipStates().size());
+            maxControllerStates = Math.max(maxControllerStates, collection.controllerStates().size());
+            maxRuntimeTexels = Math.max(maxRuntimeTexels, collection.runtimeChannelData().length / 4);
+        }
+
+        int transitionStride = maxControllerStates * boneCount * 3;
+        int requestCount = requests.size();
+        float[] activeStateData = new float[requestCount * maxActiveStates * 4];
+        float[] controllerStateData = new float[requestCount * maxControllerStates * 4];
+        float[] transitionPoseData = new float[requestCount * transitionStride * 4];
+        float[] runtimeChannelData = new float[requestCount * maxRuntimeTexels * 4];
+        int[] requestData = new int[requestCount * 4];
+
+        for (int requestIndex = 0; requestIndex < requestCount; requestIndex++) {
+            ChaosGpuAnimationBatchScheduler.PendingRequest request = requests.get(requestIndex);
+            ActiveStateCollection collection = (ActiveStateCollection) request.activeStateCollection();
+
+            List<ActiveClipState> clipStates = collection.clipStates();
+            int activeStateOffset = requestIndex * maxActiveStates * 4;
+            for (int i = 0; i < clipStates.size(); i++) {
+                ActiveClipState state = clipStates.get(i);
+                int offset = activeStateOffset + i * 4;
+                activeStateData[offset] = state.clipIndex();
+                activeStateData[offset + 1] = state.localTimeSeconds();
+                activeStateData[offset + 2] = state.weight();
+                activeStateData[offset + 3] = state.runtimeSampleStart();
+            }
+
+            List<ControllerState> controllerStates = collection.controllerStates();
+            int controllerStateOffset = requestIndex * maxControllerStates * 4;
+            for (int i = 0; i < controllerStates.size(); i++) {
+                ControllerState state = controllerStates.get(i);
+                int offset = controllerStateOffset + i * 4;
+                controllerStateData[offset] = state.stateStart();
+                controllerStateData[offset + 1] = state.stateCount();
+                controllerStateData[offset + 2] = state.overrideBlend() ? 1.0f : 0.0f;
+                controllerStateData[offset + 3] = 0.0f;
+            }
+
+            float[] transitionChunk = collection.transitionPoseData();
+            System.arraycopy(
+                    transitionChunk,
+                    0,
+                    transitionPoseData,
+                    requestIndex * transitionStride * 4,
+                    Math.min(transitionChunk.length, transitionStride * 4)
+            );
+
+            float[] runtimeChunk = collection.runtimeChannelData();
+            System.arraycopy(
+                    runtimeChunk,
+                    0,
+                    runtimeChannelData,
+                    requestIndex * maxRuntimeTexels * 4,
+                    Math.min(runtimeChunk.length, maxRuntimeTexels * 4)
+            );
+
+            requestData[requestIndex * 4] = request.poseBase();
+            requestData[requestIndex * 4 + 1] = controllerStates.size();
+        }
+
+        groupState.uploadStates(activeStateData, controllerStateData, transitionPoseData, runtimeChannelData, requestData);
+        return new BatchStrides(maxActiveStates, maxControllerStates, transitionStride, maxRuntimeTexels);
+    }
+
+    private static BatchGroupState getOrCreateBatchGroupState(ChaosGpuGeoMesh mesh, ChaosGpuAnimationPayload payload) {
+        return getOrCreateBatchGroupState(new BatchGroupKey(mesh, payload));
+    }
+
+    private static BatchGroupState getOrCreateBatchGroupState(Object groupKey) {
+        return BATCH_GROUP_STATES.computeIfAbsent(groupKey, ignored -> new BatchGroupState());
+    }
+
+    private record BatchStrides(
+            int activeStateStride,
+            int controllerStateStride,
+            int transitionPoseStride,
+            int runtimeChannelStride
+    ) {
+    }
+
+    private record BatchGroupKey(ChaosGpuGeoMesh mesh, ChaosGpuAnimationPayload payload) {
     }
 
     private static BackendMode backendMode() {
@@ -362,60 +510,71 @@ public final class ChaosGpuAnimationPoseStorage {
     }
 
     private static boolean dispatchCompute(PayloadState payloadState, MeshState meshState, int outputBufferId, int poseBase, ActiveStateCollection activeStateCollection, int boneCount) {
-        ActiveStateTextureSet scratch = getOrCreateScratchActiveStateTextures();
-        uploadActiveStateResources(activeStateCollection, scratch);
+        BatchGroupState groupState = getOrCreateBatchGroupState(SINGLE_DISPATCH_GROUP_KEY);
+        BatchStrides strides = uploadBatchState(
+                groupState,
+                List.of(new ChaosGpuAnimationBatchScheduler.PendingRequest(poseBase, activeStateCollection)),
+                boneCount
+        );
 
         GL20.glUseProgram(computeProgram);
         ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.dispatchCompute.glUseProgram");
         try {
-            bindTextureToUnit(CLIP_TEXTURE_UNIT, payloadState.clipTextureId);
-            bindTextureToUnit(CHANNEL_TEXTURE_UNIT, payloadState.channelTextureId);
-            bindTextureToUnit(KEYFRAME_TEXTURE_UNIT, payloadState.keyframeTextureId);
-            bindTextureToUnit(BONE_DEFINITION_TEXTURE_UNIT, meshState.definitionTextureId);
-            bindTextureToUnit(ACTIVE_STATE_TEXTURE_UNIT, scratch.activeStateTextureId);
-            bindTextureToUnit(TRANSITION_POSE_TEXTURE_UNIT, scratch.transitionPoseTextureId);
-            bindTextureToUnit(RUNTIME_CHANNEL_TEXTURE_UNIT, scratch.runtimeChannelTextureId);
-            bindTextureToUnit(CONTROLLER_STATE_TEXTURE_UNIT, scratch.controllerStateTextureId);
-            GL20.glUniform1i(computeClipSamplerLocation, CLIP_TEXTURE_UNIT);
-            ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.dispatchCompute.glUniform1i.ClipSampler");
-            GL20.glUniform1i(computeChannelSamplerLocation, CHANNEL_TEXTURE_UNIT);
-            ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.dispatchCompute.glUniform1i.ChannelSampler");
-            GL20.glUniform1i(computeKeyframeSamplerLocation, KEYFRAME_TEXTURE_UNIT);
-            ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.dispatchCompute.glUniform1i.KeyframeSampler");
-            GL20.glUniform1i(computeBoneDefinitionSamplerLocation, BONE_DEFINITION_TEXTURE_UNIT);
-            ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.dispatchCompute.glUniform1i.BoneDefinitionSampler");
-            GL20.glUniform1i(computeActiveStateSamplerLocation, ACTIVE_STATE_TEXTURE_UNIT);
-            ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.dispatchCompute.glUniform1i.ActiveStateSampler");
-            GL20.glUniform1i(computeTransitionPoseSamplerLocation, TRANSITION_POSE_TEXTURE_UNIT);
-            ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.dispatchCompute.glUniform1i.TransitionPoseSampler");
-            GL20.glUniform1i(computeRuntimeChannelSamplerLocation, RUNTIME_CHANNEL_TEXTURE_UNIT);
-            ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.dispatchCompute.glUniform1i.RuntimeChannelSampler");
-            GL20.glUniform1i(computeControllerStateSamplerLocation, CONTROLLER_STATE_TEXTURE_UNIT);
-            ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.dispatchCompute.glUniform1i.ControllerStateSampler");
-            GL20.glUniform1i(computeBoneCountLocation, boneCount);
-            ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.dispatchCompute.glUniform1i.BoneCount");
-            GL20.glUniform1i(computeControllerStateCountLocation, activeStateCollection.controllerStates().size());
-            ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.dispatchCompute.glUniform1i.ControllerStateCount");
-            if (computePoseBaseLocation != -1) {
-                GL20.glUniform1i(computePoseBaseLocation, poseBase);
-            }
-            if (ChaosGlDebug.failIfErrored("ChaosGpuAnimationPoseStorage.dispatchCompute.uniforms")) {
+            if (!bindComputeState(payloadState, meshState, groupState, strides, boneCount, 1)) {
                 return false;
             }
+
             GL30.glBindBufferBase(GL43.GL_SHADER_STORAGE_BUFFER, 0, outputBufferId);
-            ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.dispatchCompute.glBindBufferBase.output");
+            GL30.glBindBufferBase(GL43.GL_SHADER_STORAGE_BUFFER, 1, groupState.requestBufferId());
+            ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.dispatchCompute.glBindBufferBase");
             GL43.glDispatchCompute(Math.max(1, (boneCount + WORKGROUP_SIZE - 1) / WORKGROUP_SIZE), 1, 1);
             ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.dispatchCompute.glDispatchCompute");
-            GL42.glMemoryBarrier(GL43.GL_SHADER_STORAGE_BARRIER_BIT | GL43.GL_TEXTURE_FETCH_BARRIER_BIT | GL42.GL_TEXTURE_UPDATE_BARRIER_BIT | GL42.GL_BUFFER_UPDATE_BARRIER_BIT);
-            ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.dispatchCompute.glMemoryBarrier");
+            GL42.glMemoryBarrier(GL43.GL_SHADER_STORAGE_BARRIER_BIT
+                    | GL43.GL_TEXTURE_FETCH_BARRIER_BIT
+                    | GL42.GL_TEXTURE_UPDATE_BARRIER_BIT
+                    | GL42.GL_BUFFER_UPDATE_BARRIER_BIT);
             return !ChaosGlDebug.failIfErrored("ChaosGpuAnimationPoseStorage.dispatchCompute.dispatch");
         } finally {
             GL30.glBindBufferBase(GL43.GL_SHADER_STORAGE_BUFFER, 0, 0);
-            ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.dispatchCompute.cleanup.glBindBufferBase.0");
+            GL30.glBindBufferBase(GL43.GL_SHADER_STORAGE_BUFFER, 1, 0);
             unbindInternalSamplers();
             GL20.glUseProgram(0);
-            ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.dispatchCompute.cleanup.glUseProgram.0");
+            ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.dispatchCompute.cleanup");
         }
+    }
+
+    private static boolean bindComputeState(
+            PayloadState payloadState,
+            MeshState meshState,
+            BatchGroupState groupState,
+            BatchStrides strides,
+            int boneCount,
+            int requestCount) {
+        ActiveStateTextureSet stateTextures = groupState.stateTextures();
+        bindTextureToUnit(CLIP_TEXTURE_UNIT, payloadState.clipTextureId);
+        bindTextureToUnit(CHANNEL_TEXTURE_UNIT, payloadState.channelTextureId);
+        bindTextureToUnit(KEYFRAME_TEXTURE_UNIT, payloadState.keyframeTextureId);
+        bindTextureToUnit(BONE_DEFINITION_TEXTURE_UNIT, meshState.definitionTextureId);
+        bindTextureToUnit(ACTIVE_STATE_TEXTURE_UNIT, stateTextures.activeStateTextureId);
+        bindTextureToUnit(TRANSITION_POSE_TEXTURE_UNIT, stateTextures.transitionPoseTextureId);
+        bindTextureToUnit(RUNTIME_CHANNEL_TEXTURE_UNIT, stateTextures.runtimeChannelTextureId);
+        bindTextureToUnit(CONTROLLER_STATE_TEXTURE_UNIT, stateTextures.controllerStateTextureId);
+
+        GL20.glUniform1i(computeClipSamplerLocation, CLIP_TEXTURE_UNIT);
+        GL20.glUniform1i(computeChannelSamplerLocation, CHANNEL_TEXTURE_UNIT);
+        GL20.glUniform1i(computeKeyframeSamplerLocation, KEYFRAME_TEXTURE_UNIT);
+        GL20.glUniform1i(computeBoneDefinitionSamplerLocation, BONE_DEFINITION_TEXTURE_UNIT);
+        GL20.glUniform1i(computeActiveStateSamplerLocation, ACTIVE_STATE_TEXTURE_UNIT);
+        GL20.glUniform1i(computeTransitionPoseSamplerLocation, TRANSITION_POSE_TEXTURE_UNIT);
+        GL20.glUniform1i(computeRuntimeChannelSamplerLocation, RUNTIME_CHANNEL_TEXTURE_UNIT);
+        GL20.glUniform1i(computeControllerStateSamplerLocation, CONTROLLER_STATE_TEXTURE_UNIT);
+        GL20.glUniform1i(computeBoneCountLocation, boneCount);
+        GL20.glUniform1i(computeRequestCountLocation, requestCount);
+        GL20.glUniform1i(computeActiveStateStrideLocation, strides.activeStateStride());
+        GL20.glUniform1i(computeControllerStateStrideLocation, strides.controllerStateStride());
+        GL20.glUniform1i(computeTransitionPoseStrideLocation, strides.transitionPoseStride());
+        GL20.glUniform1i(computeRuntimeChannelStrideLocation, strides.runtimeChannelStride());
+        return !ChaosGlDebug.failIfErrored("ChaosGpuAnimationPoseStorage.bindComputeState");
     }
 
     private static boolean dispatchTransformFeedback(PayloadState payloadState, MeshState meshState, CachedPose cachedPose, ActiveStateCollection activeStateCollection, int boneCount) {
@@ -1079,9 +1238,12 @@ public final class ChaosGpuAnimationPoseStorage {
         ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.ensureComputeProgram.glGetUniformLocation.ControllerStateSampler");
         computeBoneCountLocation = GL20.glGetUniformLocation(glProgram, "BoneCount");
         ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.ensureComputeProgram.glGetUniformLocation.BoneCount");
-        computeControllerStateCountLocation = GL20.glGetUniformLocation(glProgram, "ControllerStateCount");
-        computePoseBaseLocation = GL20.glGetUniformLocation(glProgram, "PoseBase");
-        ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.ensureComputeProgram.glGetUniformLocation.ControllerStateCount");
+        computeRequestCountLocation = GL20.glGetUniformLocation(glProgram, "RequestCount");
+        computeActiveStateStrideLocation = GL20.glGetUniformLocation(glProgram, "ActiveStateStride");
+        computeControllerStateStrideLocation = GL20.glGetUniformLocation(glProgram, "ControllerStateStride");
+        computeTransitionPoseStrideLocation = GL20.glGetUniformLocation(glProgram, "TransitionPoseStride");
+        computeRuntimeChannelStrideLocation = GL20.glGetUniformLocation(glProgram, "RuntimeChannelStride");
+        ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.ensureComputeProgram.glGetUniformLocation.batch");
         return true;
     }
 
@@ -1632,6 +1794,65 @@ public final class ChaosGpuAnimationPoseStorage {
     }
 
     private record TextureBufferHandle(int bufferId, int textureId) {
+    }
+
+    private static final class BatchGroupState implements AutoCloseable {
+        private final ActiveStateTextureSet stateTextures = new ActiveStateTextureSet();
+        private int requestBufferId = -1;
+
+        private ActiveStateTextureSet stateTextures() {
+            return this.stateTextures;
+        }
+
+        private int requestBufferId() {
+            return this.requestBufferId;
+        }
+
+        private void uploadStates(
+                float[] activeStateData,
+                float[] controllerStateData,
+                float[] transitionPoseData,
+                float[] runtimeChannelData,
+                int[] requestData) {
+            this.stateTextures.uploadActiveState(activeStateData, activeStateData.length, ++batchUploadTag);
+            this.stateTextures.uploadControllerStates(controllerStateData, controllerStateData.length, ++batchUploadTag);
+            this.stateTextures.uploadTransitionPose(transitionPoseData, ++batchUploadTag);
+            this.stateTextures.uploadRuntimeChannels(runtimeChannelData, ++batchUploadTag);
+
+            if (this.requestBufferId == -1) {
+                this.requestBufferId = GL15.glGenBuffers();
+            }
+
+            IntBuffer buffer = REQUEST_UPLOAD_BUFFER.get().prepare(requestData);
+            GL15.glBindBuffer(GL43.GL_SHADER_STORAGE_BUFFER, this.requestBufferId);
+            GL15.glBufferData(GL43.GL_SHADER_STORAGE_BUFFER, buffer, GL15.GL_DYNAMIC_DRAW);
+            ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.BatchGroupState.uploadStates.glBufferData");
+            GL15.glBindBuffer(GL43.GL_SHADER_STORAGE_BUFFER, 0);
+        }
+
+        @Override
+        public void close() {
+            this.stateTextures.close();
+            if (this.requestBufferId != -1) {
+                GL15.glDeleteBuffers(this.requestBufferId);
+                this.requestBufferId = -1;
+            }
+        }
+    }
+
+    private static final class RequestUploadBuffer {
+        private IntBuffer buffer = MemoryUtil.memAllocInt(16);
+
+        private IntBuffer prepare(int[] source) {
+            if (this.buffer.capacity() < source.length) {
+                MemoryUtil.memFree(this.buffer);
+                this.buffer = MemoryUtil.memAllocInt(source.length);
+            }
+            this.buffer.clear();
+            this.buffer.put(source);
+            this.buffer.flip();
+            return this.buffer;
+        }
     }
 
     private static final class ActiveStateTextureSet implements AutoCloseable {
