@@ -50,6 +50,7 @@ dependencies {
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
     compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:0.4.1"))
+    compileOnly "org.ow2.asm:asm:9.7"
 
     // The compat layer lives in :common and compiles against these; the Fabric builds of Sodium and
     // Iris ship the same classes, so the same sources apply here.
