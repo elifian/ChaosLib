@@ -36,6 +36,13 @@
       "environment": "client"
     }
   ],
+  "custom": {
+    "chaoslib:geo_models": [
+      "dev.elifian.chaoslib.api.example.ProceduralBlockModelExample",
+      "dev.elifian.chaoslib.api.example.AnimatedEntityModelExample",
+      "dev.elifian.chaoslib.api.example.MultipartMobModelExample"
+    ]
+  },
   "depends": {
     "fabricloader": ">=0.16.0",
     "fabric-api": "*",
