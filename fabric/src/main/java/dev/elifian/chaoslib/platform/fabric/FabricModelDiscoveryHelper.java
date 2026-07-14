@@ -9,6 +9,7 @@ import net.fabricmc.loader.api.metadata.CustomValue;
 import net.fabricmc.loader.api.metadata.ModDependency;
 import org.objectweb.asm.ClassReader;
 
+import java.io.File;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -82,7 +83,7 @@ public final class FabricModelDiscoveryHelper implements ModelDiscoveryHelper {
 
     private static List<String> scan(ModContainer mod) {
         List<String> classNames = new ArrayList<>();
-        for (Path root : mod.getRootPaths()) {
+        for (Path root : scanRoots(mod)) {
             try (Stream<Path> files = Files.walk(root)) {
                 files.filter(Files::isRegularFile)
                         .filter(path -> path.getFileName().toString().endsWith(".class"))
@@ -98,6 +99,26 @@ public final class FabricModelDiscoveryHelper implements ModelDiscoveryHelper {
         }
 
         return classNames;
+    }
+
+    /**
+     * The mod's own roots hold its classes in production. In a dev run they hold only the resources
+     * -- the classes sit in a sibling output directory on the classpath -- so those are added too.
+     */
+    private static List<Path> scanRoots(ModContainer mod) {
+        List<Path> roots = new ArrayList<>(mod.getRootPaths());
+        if (!FabricLoader.getInstance().isDevelopmentEnvironment()) {
+            return roots;
+        }
+
+        for (String entry : System.getProperty("java.class.path", "").split(File.pathSeparator)) {
+            Path path = Path.of(entry);
+            if (Files.isDirectory(path)) {
+                roots.add(path);
+            }
+        }
+
+        return roots;
     }
 
     private static String geoModelClassName(Path classFile) {

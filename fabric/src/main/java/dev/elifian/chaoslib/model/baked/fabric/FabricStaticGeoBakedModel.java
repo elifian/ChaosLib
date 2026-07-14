@@ -4,6 +4,9 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import dev.elifian.chaoslib.model.baked.GeoStaticModelData;
 import dev.elifian.chaoslib.model.baked.StaticGeoBakedModel;
 import dev.elifian.chaoslib.platform.ClientOnly;
+import net.fabricmc.fabric.api.renderer.v1.RendererAccess;
+import net.fabricmc.fabric.api.renderer.v1.material.BlendMode;
+import net.fabricmc.fabric.api.renderer.v1.material.RenderMaterial;
 import net.fabricmc.fabric.api.renderer.v1.model.FabricBakedModel;
 import net.fabricmc.fabric.api.renderer.v1.render.RenderContext;
 import net.fabricmc.fabric.api.rendering.data.v1.RenderAttachedBlockView;
@@ -47,22 +50,46 @@ public final class FabricStaticGeoBakedModel implements BakedModel, FabricBakedM
                                Supplier<RandomSource> randomSupplier, RenderContext context) {
         GeoStaticModelData.State staticState = resolveState(blockView, pos);
         for (RenderType renderLayer : this.model.getRenderLayers(state, staticState)) {
-            emitQuads(context, this.model.getQuads(state, null, staticState, renderLayer));
+            RenderMaterial material = materialFor(renderLayer);
+            emitQuads(context, this.model.getQuads(state, null, staticState, renderLayer), material, null);
             for (Direction face : Direction.values()) {
-                emitQuads(context, this.model.getQuads(state, face, staticState, renderLayer));
+                emitQuads(context, this.model.getQuads(state, face, staticState, renderLayer), material, face);
             }
         }
+    }
+
+    private static RenderMaterial materialFor(RenderType renderLayer) {
+        return RendererAccess.INSTANCE.getRenderer().materialFinder()
+                .clear()
+                .blendMode(blendModeFor(renderLayer))
+                .find();
+    }
+
+    private static BlendMode blendModeFor(RenderType renderLayer) {
+        if (renderLayer == RenderType.solid()) {
+            return BlendMode.SOLID;
+        }
+        if (renderLayer == RenderType.cutoutMipped()) {
+            return BlendMode.CUTOUT_MIPPED;
+        }
+        if (renderLayer == RenderType.translucent()) {
+            return BlendMode.TRANSLUCENT;
+        }
+
+        return BlendMode.CUTOUT;
     }
 
     @Override
     public void emitItemQuads(net.minecraft.world.item.ItemStack stack, Supplier<RandomSource> randomSupplier,
                               RenderContext context) {
-        emitQuads(context, this.model.getQuads(null, null, null, null));
+        RenderMaterial material = materialFor(RenderType.cutout());
+        emitQuads(context, this.model.getQuads(null, null, null, null), material, null);
     }
 
-    private static void emitQuads(RenderContext context, List<BakedQuad> quads) {
+    private static void emitQuads(RenderContext context, List<BakedQuad> quads, RenderMaterial material,
+                                  @Nullable Direction cullFace) {
         for (BakedQuad quad : quads) {
-            context.getEmitter().fromVanilla(quad, null, null).emit();
+            context.getEmitter().fromVanilla(quad, material, cullFace).emit();
         }
     }
 
