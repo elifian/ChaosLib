@@ -406,7 +406,7 @@ public final class ChaosGpuAnimationPoseStorage {
             ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.dispatchCompute.glBindBufferBase.output");
             GL43.glDispatchCompute(Math.max(1, (boneCount + WORKGROUP_SIZE - 1) / WORKGROUP_SIZE), 1, 1);
             ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.dispatchCompute.glDispatchCompute");
-            GL42.glMemoryBarrier(GL43.GL_SHADER_STORAGE_BARRIER_BIT | GL43.GL_TEXTURE_FETCH_BARRIER_BIT | GL42.GL_TEXTURE_UPDATE_BARRIER_BIT);
+            GL42.glMemoryBarrier(GL43.GL_SHADER_STORAGE_BARRIER_BIT | GL43.GL_TEXTURE_FETCH_BARRIER_BIT | GL42.GL_TEXTURE_UPDATE_BARRIER_BIT | GL42.GL_BUFFER_UPDATE_BARRIER_BIT);
             ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.dispatchCompute.glMemoryBarrier");
             return !ChaosGlDebug.failIfErrored("ChaosGpuAnimationPoseStorage.dispatchCompute.dispatch");
         } finally {

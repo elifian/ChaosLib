@@ -7,6 +7,8 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL30;
 import org.lwjgl.opengl.GL31;
+import org.lwjgl.opengl.GL42;
+import org.lwjgl.opengl.GL43;
 
 import java.util.ArrayDeque;
 import java.util.HashMap;
@@ -15,7 +17,7 @@ import java.util.Map;
 @OnlyIn(Dist.CLIENT)
 public final class ChaosGpuPoseArena {
     private static final int TEXELS_PER_BONE = 4;
-    private static final int INITIAL_TEXEL_CAPACITY = 8192;
+    private static final int INITIAL_TEXEL_CAPACITY = 65536;
 
     private static final Map<Integer, ArrayDeque<Integer>> FREE_SLOTS = new HashMap<>();
 
@@ -107,6 +109,8 @@ public final class ChaosGpuPoseArena {
         }
 
         if (usedTexels > 0) {
+            GL42.glMemoryBarrier(GL43.GL_SHADER_STORAGE_BARRIER_BIT | GL42.GL_BUFFER_UPDATE_BARRIER_BIT);
+            ChaosGlDebug.check("ChaosGpuPoseArena.ensureCapacity.glMemoryBarrier");
             GL15.glBindBuffer(GL31.GL_COPY_READ_BUFFER, bufferId);
             GL15.glBindBuffer(GL31.GL_COPY_WRITE_BUFFER, grownBufferId);
             GL31.glCopyBufferSubData(
