@@ -34,7 +34,6 @@ neoForge {
         }
     }
 
-    addModdingDependenciesTo sourceSets.test
 }
 
 sourceSets {
@@ -77,9 +76,6 @@ dependencies {
 
     implementation "curse.maven:spark-361579:6225208"
 
-    testImplementation platform("org.junit:junit-bom:5.10.2")
-    testImplementation "org.junit.jupiter:junit-jupiter"
-    testImplementation "org.junit.jupiter:junit-jupiter-params"
 }
 
 tasks.register('installCompatMods', Sync) {
@@ -105,13 +101,4 @@ processResources {
 java {
     withSourcesJar()
     withJavadocJar()
-}
-
-tasks.named('test', Test).configure {
-    useJUnitPlatform()
-    workingDir = file("$buildDir/test-runtime")
-    systemProperty 'log4j.configurationFile', file('src/test/resources/log4j2-test.xml').absolutePath
-    doFirst {
-        workingDir.mkdirs()
-    }
 }

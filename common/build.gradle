@@ -13,6 +13,8 @@ neoForge {
         minecraftVersion = project.parchment_minecraft_version
         mappingsVersion = project.parchment_mappings_version
     }
+
+    addModdingDependenciesTo sourceSets.test
 }
 
 configurations {
@@ -50,6 +52,7 @@ dependencies {
 tasks.named('test', Test).configure {
     useJUnitPlatform()
     workingDir = file("$buildDir/test-runtime")
+    systemProperty 'log4j.configurationFile', file('src/test/resources/log4j2-test.xml').absolutePath
     doFirst {
         workingDir.mkdirs()
     }
