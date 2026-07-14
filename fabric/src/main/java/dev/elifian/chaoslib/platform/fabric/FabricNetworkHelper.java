@@ -19,7 +19,7 @@ public final class FabricNetworkHelper implements NetworkHelper {
             BiConsumer<T, ServerPlayer> handler) {
         PayloadTypeRegistry.playC2S().register(type, codec);
         ServerPlayNetworking.registerGlobalReceiver(type, (payload, context) ->
-                context.server().execute(() -> handler.accept(payload, context.player())));
+                handler.accept(payload, context.player()));
     }
 
     @Override

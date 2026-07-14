@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.Unique;
  * Feeds the block entity's static render state to NeoForge's chunk mesher. The state itself is
  * resolved by shared code; only this hand-off is loader-specific.
  */
-@SuppressWarnings("AddedMixinMembersNamePattern")
+@SuppressWarnings({"AddedMixinMembersNamePattern", "unused", "MissingUnique"})
 @Mixin(BlockEntity.class)
 abstract class BlockEntityModelDataMixin {
     @Unique
