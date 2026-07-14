@@ -1,6 +1,8 @@
 package dev.elifian.chaoslib.platform;
 
+import dev.elifian.chaoslib.platform.services.ClientLifecycleHelper;
 import dev.elifian.chaoslib.platform.services.ModelDiscoveryHelper;
+import dev.elifian.chaoslib.platform.services.RegistrationHelper;
 import dev.elifian.chaoslib.platform.services.NetworkHelper;
 import dev.elifian.chaoslib.platform.services.PlatformHelper;
 import dev.elifian.chaoslib.platform.services.RenderEventHelper;
@@ -18,6 +20,8 @@ public final class Services {
     public static final RenderEventHelper RENDER_EVENTS = load(RenderEventHelper.class);
     public static final ModelDiscoveryHelper MODEL_DISCOVERY = load(ModelDiscoveryHelper.class);
     public static final StaticModelHelper STATIC_MODELS = load(StaticModelHelper.class);
+    public static final RegistrationHelper REGISTRATION = load(RegistrationHelper.class);
+    public static final ClientLifecycleHelper CLIENT_LIFECYCLE = load(ClientLifecycleHelper.class);
 
     private Services() {
     }

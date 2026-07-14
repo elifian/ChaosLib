@@ -4,7 +4,7 @@ import dev.elifian.chaoslib.api.model.GeoModel;
 import net.minecraft.resources.ResourceLocation;
 
 import dev.elifian.chaoslib.platform.ClientOnly;
-import dev.elifian.chaoslib.platform.Services;
+
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
@@ -24,7 +24,7 @@ public final class StaticGeoModelAutoDiscovery {
             return;
         }
 
-        Services.MODEL_DISCOVERY.findGeoModelClassNames()
+        StaticGeoModelScanner.findGeoModelClassNames()
                 .forEach(StaticGeoModelAutoDiscovery::instantiateStaticGeoModel);
     }
 

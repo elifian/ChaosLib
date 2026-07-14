@@ -10,7 +10,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
 import dev.elifian.chaoslib.platform.ClientOnly;
-import dev.elifian.chaoslib.platform.Services;
+import dev.elifian.chaoslib.model.baked.StaticGeoModelScanner;
 import net.minecraft.core.registries.BuiltInRegistries;
 
 import java.lang.reflect.Constructor;
@@ -48,7 +48,7 @@ public final class ChaosSodiumBlockEntityOptionRegistry {
             return;
         }
 
-        Services.MODEL_DISCOVERY.findGeoModelClassNames()
+        StaticGeoModelScanner.findGeoModelClassNames()
                 .forEach(ChaosSodiumBlockEntityOptionRegistry::registerModel);
     }
 

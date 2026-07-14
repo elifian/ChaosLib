@@ -4,12 +4,13 @@ import dev.elifian.chaoslib.api.model.GeoModel;
 import dev.elifian.chaoslib.platform.services.ModelDiscoveryHelper;
 import net.neoforged.fml.ModList;
 
+import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
 
 public final class NeoForgeModelDiscoveryHelper implements ModelDiscoveryHelper {
     @Override
-    public List<String> findGeoModelClassNames() {
+    public List<String> knownGeoModelClassNames() {
         return ModList.get().getAllScanData().stream()
                 .flatMap(scanData -> scanData.getClasses().stream())
                 .filter(classData -> classData.parent() != null)
@@ -18,5 +19,10 @@ public final class NeoForgeModelDiscoveryHelper implements ModelDiscoveryHelper 
                 .distinct()
                 .sorted(Comparator.naturalOrder())
                 .toList();
+    }
+
+    @Override
+    public List<Path> classScanRoots() {
+        return List.of();
     }
 }
