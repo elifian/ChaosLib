@@ -49,6 +49,11 @@ dependencies {
     testImplementation "org.junit.jupiter:junit-jupiter-params"
 }
 
+// :common ships in the loader jars rather than on its own, so building it builds those.
+tasks.named('build') {
+    finalizedBy ':neoforge:build', ':fabric:build'
+}
+
 tasks.named('test', Test).configure {
     useJUnitPlatform()
     workingDir = file("$buildDir/test-runtime")

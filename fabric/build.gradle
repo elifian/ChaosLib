@@ -26,11 +26,11 @@ loom {
     runs {
         client {
             client()
-            runDir 'run'
+            runDir '../run-fabric'
         }
         server {
             server()
-            runDir 'run-server'
+            runDir '../run-fabric-server'
         }
     }
 }
@@ -70,11 +70,15 @@ tasks.register('installCompatMods', Sync) {
     from(fileTree(rootProject.file('libs'))) {
         include '*.jar'
     }
-    into layout.projectDirectory.dir('run/mods')
+    into rootProject.layout.projectDirectory.dir('run-fabric/mods')
 }
 
 tasks.matching { it.name in ['runClient', 'runServer'] }.configureEach {
     dependsOn 'installCompatMods'
+}
+
+tasks.named('remapJar') {
+    destinationDirectory = rootProject.layout.buildDirectory.dir('libs')
 }
 
 processResources {

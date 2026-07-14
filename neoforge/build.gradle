@@ -20,11 +20,11 @@ neoForge {
     runs {
         client {
             client()
-            gameDirectory = file('run')
+            gameDirectory = rootProject.file('run-neoforge')
         }
         server {
             server()
-            gameDirectory = file('run-server')
+            gameDirectory = rootProject.file('run-neoforge-server')
         }
     }
 
@@ -83,7 +83,7 @@ tasks.register('installCompatMods', Sync) {
     from(fileTree(rootProject.file('libs'))) {
         include '*.jar'
     }
-    into layout.projectDirectory.dir('run/mods')
+    into rootProject.layout.projectDirectory.dir('run-neoforge/mods')
 }
 
 tasks.matching { it.name in ['runClient', 'runServer'] }.configureEach {
@@ -101,4 +101,8 @@ processResources {
 java {
     withSourcesJar()
     withJavadocJar()
+}
+
+tasks.withType(Jar).configureEach {
+    destinationDirectory = rootProject.layout.buildDirectory.dir('libs')
 }

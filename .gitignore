@@ -117,8 +117,10 @@ gradle-app.setting
 # Common working directory
 run/
 runs/
-**/run/
-**/run-server/
+run-neoforge/
+run-neoforge-server/
+run-fabric/
+run-fabric-server/
 scripts
 .old
 
