@@ -1,6 +1,7 @@
 package dev.elifian.chaoslib.renderer.block;
 
 import dev.elifian.chaoslib.api.model.GeoModel;
+import dev.elifian.chaoslib.gpu.backend.ChaosGpuAnimationPoseStorage;
 import dev.elifian.chaoslib.gpu.backend.ChaosGpuPoseSlotStore;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
@@ -19,6 +20,7 @@ public final class ChaosBlockEntityRenderFrameClock {
         }
         GeoModel.clearProceduralFramePoseDedup();
         ChaosGpuPoseSlotStore.beginFrame();
+        ChaosGpuAnimationPoseStorage.beginFrame();
     }
 
     public static int frameId() {

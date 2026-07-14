@@ -66,6 +66,7 @@ public final class ChaosGpuAnimationPoseStorage {
     private static int computeRuntimeChannelStrideLocation = -1;
     private static final Map<Object, BatchGroupState> BATCH_GROUP_STATES = new HashMap<>();
     private static final Object SINGLE_DISPATCH_GROUP_KEY = new Object();
+    private static final Map<FramePoseKey, LocalPoseHandle> FRAME_POSE_DEDUP = new HashMap<>();
     private static int transformFeedbackProgram = -1;
     private static int tfClipSamplerLocation = -1;
     private static int tfChannelSamplerLocation = -1;
@@ -302,6 +303,11 @@ public final class ChaosGpuAnimationPoseStorage {
                 return (LocalPoseHandle) slot.poseHandle();
             }
 
+            LocalPoseHandle sharedHandle = FRAME_POSE_DEDUP.get(new FramePoseKey(mesh, animationKey));
+            if (sharedHandle != null) {
+                return sharedHandle;
+            }
+
             if (!ensureComputeProgram()) {
                 return null;
             }
@@ -310,6 +316,7 @@ public final class ChaosGpuAnimationPoseStorage {
 
             LocalPoseHandle handle = new LocalPoseHandle(slot.poseBase());
             slot.update(animationKey, handle);
+            FRAME_POSE_DEDUP.put(new FramePoseKey(mesh, animationKey), handle);
             ChaosGpuBoneResolveDispatcher.invalidateLocalPose(handle, ChaosGpuPoseArena.getTextureId());
             return handle;
         }
@@ -337,6 +344,10 @@ public final class ChaosGpuAnimationPoseStorage {
         }
 
         return cachedPose.handle();
+    }
+
+    public static void beginFrame() {
+        FRAME_POSE_DEDUP.clear();
     }
 
     public static void ensureBatchFlushed() {
@@ -489,6 +500,9 @@ public final class ChaosGpuAnimationPoseStorage {
     }
 
     private record BatchGroupKey(ChaosGpuGeoMesh mesh, ChaosGpuAnimationPayload payload) {
+    }
+
+    private record FramePoseKey(ChaosGpuGeoMesh mesh, Object animationKey) {
     }
 
     private static BackendMode backendMode() {

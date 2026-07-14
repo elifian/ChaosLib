@@ -41,6 +41,7 @@ import java.util.Optional;
 import java.util.function.Function;
 
 public final class GeoAnimationRuntime {
+    private static final double POSE_TIME_QUANTIZATION = 16.0d;
     private static final ThreadLocal<RuntimeContext> RUNTIME_CONTEXT = ThreadLocal.withInitial(RuntimeContext::new);
 
     private GeoAnimationRuntime() {
@@ -110,20 +111,19 @@ public final class GeoAnimationRuntime {
         for (AnimationPlaybackController<?> controller : controllers) {
             controllerList.add(controller);
         }
-        long[] numericKey = new long[1 + controllerList.size() * 11];
+        long[] numericKey = new long[controllerList.size() * 11];
         RawAnimation[] animationKey = new RawAnimation[controllerList.size() * 2];
-        numericKey[0] = Math.round(animationTick * 1000.0d);
-        int numericIndex = 1;
+        int numericIndex = 0;
         int animationIndex = 0;
         for (AnimationPlaybackController<?> controller : controllerList) {
-            numericKey[numericIndex++] = Math.round(controller.getAccumulatedAnimationTick() * 1000.0d);
+            numericKey[numericIndex++] = quantizeTick(controller.getAccumulatedAnimationTick());
             animationKey[animationIndex++] = controller.getCurrentAnimation();
-            numericKey[numericIndex++] = Math.round(controller.getAnimationStartedTick() * 1000.0d);
-            numericKey[numericIndex++] = Math.round(controller.getCurrentAnimationFrozenTick() * 1000.0d);
+            numericKey[numericIndex++] = quantizeTick(animationTick - controller.getAnimationStartedTick());
+            numericKey[numericIndex++] = quantizeTick(animationTick - controller.getCurrentAnimationFrozenTick());
             animationKey[animationIndex++] = controller.getPreviousAnimation();
-            numericKey[numericIndex++] = Math.round(controller.getPreviousAnimationStartedTick() * 1000.0d);
-            numericKey[numericIndex++] = Math.round(controller.getPreviousAnimationFrozenTick() * 1000.0d);
-            numericKey[numericIndex++] = Math.round(controller.getTransitionStartedTick() * 1000.0d);
+            numericKey[numericIndex++] = quantizeTick(animationTick - controller.getPreviousAnimationStartedTick());
+            numericKey[numericIndex++] = quantizeTick(animationTick - controller.getPreviousAnimationFrozenTick());
+            numericKey[numericIndex++] = quantizeTick(animationTick - controller.getTransitionStartedTick());
             numericKey[numericIndex++] = controller.getTransitionLengthTicks();
             numericKey[numericIndex++] = transitionPoseStateKey(controller.getTransitionBonePoses());
             numericKey[numericIndex++] = Math.round(controller.getAnimationSpeed() * 1000.0d);
@@ -131,6 +131,10 @@ public final class GeoAnimationRuntime {
             numericKey[numericIndex++] = controller.getBlendMode().ordinal();
         }
         return new AnimationStateCacheKey(numericKey, animationKey);
+    }
+
+    private static long quantizeTick(double tick) {
+        return Math.round(tick * POSE_TIME_QUANTIZATION);
     }
 
     private static int transitionPoseStateKey(Map<String, AnimationPlaybackController.TransitionBonePose> poses) {
