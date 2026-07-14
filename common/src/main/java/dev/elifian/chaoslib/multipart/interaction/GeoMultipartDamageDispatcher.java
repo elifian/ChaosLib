@@ -78,14 +78,12 @@ public final class GeoMultipartDamageDispatcher {
         return Optional.empty();
     }
 
-    private static boolean canApplyMultipartDamage(LivingEntity owner, DamageSource source) {
-        Entity attacker = source.getEntity();
-        if (attacker instanceof Player playerAttacker) {
-            // Mirror vanilla melee pacing so multipart hits only land on real cooled-down attacks.
-            if (playerAttacker.getAttackStrengthScale(0.5f) < 0.9f) {
-                return false;
-            }
+    private static <T extends LivingEntity & GeoMultipartEntity> boolean canApplyMultipartDamage(T owner, DamageSource source) {
+        if (!(source.getEntity() instanceof Player playerAttacker)) {
+            return true;
         }
-        return true;
+
+        float required = owner.getMultipartMinAttackStrength();
+        return required <= 0.0f || GeoMultipartAttackStrength.resolve(playerAttacker) >= required;
     }
 }

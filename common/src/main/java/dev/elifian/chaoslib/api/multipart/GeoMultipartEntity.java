@@ -172,6 +172,17 @@ public interface GeoMultipartEntity extends GeoBoneTrackingAnimatable {
     }
 
     /**
+     * Returns how far the attacker's swing must have recovered before a melee hit is allowed to land
+     * on a multipart hitbox, on vanilla's 0..1 attack strength scale.
+     *
+     * <p>Defaults to vanilla's own melee pacing: a swing that has not recovered does not reach the
+     * parts, and the hit is dropped. Return {@code 0.0f} to let every swing through.</p>
+     */
+    default float getMultipartMinAttackStrength() {
+        return 0.9f;
+    }
+
+    /**
      * Returns whether virtual multipart parts should contribute collision shapes.
      */
     default boolean hasMultipartCollisions() {
