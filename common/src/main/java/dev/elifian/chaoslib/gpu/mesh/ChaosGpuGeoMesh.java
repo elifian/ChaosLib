@@ -2,25 +2,15 @@ package dev.elifian.chaoslib.gpu.mesh;
 
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
-import dev.elifian.chaoslib.cache.object.BakedGeoModel;
-import dev.elifian.chaoslib.cache.object.GeoBone;
-import dev.elifian.chaoslib.cache.object.GeoCube;
-import dev.elifian.chaoslib.cache.object.GeoLocator;
-import dev.elifian.chaoslib.cache.object.GeoQuad;
-import dev.elifian.chaoslib.cache.object.GeoVertex;
+import dev.elifian.chaoslib.cache.object.*;
 import dev.elifian.chaoslib.gpu.debug.ChaosGlDebug;
-
 import dev.elifian.chaoslib.platform.ClientOnly;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL15;
-import org.lwjgl.opengl.GL20;
-import org.lwjgl.opengl.GL30;
-import org.lwjgl.opengl.GL31;
+import org.lwjgl.opengl.*;
 import org.lwjgl.system.MemoryUtil;
 
 import java.nio.ByteBuffer;

@@ -1,7 +1,6 @@
 package dev.elifian.chaoslib.platform.neoforge.model;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import dev.elifian.chaoslib.model.baked.GeoStaticModelData;
 import dev.elifian.chaoslib.model.baked.StaticGeoBakedModel;
 import dev.elifian.chaoslib.platform.ClientOnly;
 import net.minecraft.client.renderer.RenderType;

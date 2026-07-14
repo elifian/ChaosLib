@@ -3,20 +3,14 @@ package dev.elifian.chaoslib.api.model.render;
 import dev.elifian.chaoslib.api.animatable.GeoAnimatable;
 import dev.elifian.chaoslib.client.render.LiveRenderColorInterpolator;
 import dev.elifian.chaoslib.model.AnimatedBoneSelection;
+import dev.elifian.chaoslib.platform.ClientOnly;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
-
-import dev.elifian.chaoslib.platform.ClientOnly;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Objects;
-import java.util.function.BiFunction;
-import java.util.function.Function;
-import java.util.function.Predicate;
-import java.util.function.Supplier;
-import java.util.function.ToDoubleFunction;
-import java.util.function.ToIntFunction;
+import java.util.function.*;
 
 @ClientOnly
 public final class GeoRenderPass<T extends GeoAnimatable> {

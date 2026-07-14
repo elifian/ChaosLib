@@ -1,9 +1,8 @@
 package dev.elifian.chaoslib.api.model.render;
 
+import dev.elifian.chaoslib.platform.ClientOnly;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
-
-import dev.elifian.chaoslib.platform.ClientOnly;
 import org.jetbrains.annotations.Nullable;
 
 @ClientOnly

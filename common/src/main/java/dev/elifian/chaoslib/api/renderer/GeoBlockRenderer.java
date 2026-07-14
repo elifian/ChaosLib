@@ -1,6 +1,9 @@
 package dev.elifian.chaoslib.api.renderer;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
 import dev.elifian.chaoslib.animatable.state.GeoRenderStateAccess;
 import dev.elifian.chaoslib.animatable.state.GeoRenderStateTracker;
 import dev.elifian.chaoslib.api.animatable.GeoBlockEntity;
@@ -13,56 +16,48 @@ import dev.elifian.chaoslib.cache.object.BakedGeoModel;
 import dev.elifian.chaoslib.cache.object.GeoBone;
 import dev.elifian.chaoslib.client.animation.GeoBoneTrackingHelper;
 import dev.elifian.chaoslib.client.texture.AnimatedTextureSupport;
+import dev.elifian.chaoslib.compat.iris.IrisCompat;
 import dev.elifian.chaoslib.compat.sodium.ChaosSodiumBlockEntitySettings;
 import dev.elifian.chaoslib.compat.sodium.ChaosSodiumDebugOverlay;
 import dev.elifian.chaoslib.compat.sodium.ChaosSodiumGpuSkinningMode;
-import dev.elifian.chaoslib.compat.iris.IrisCompat;
 import dev.elifian.chaoslib.gpu.backend.ChaosGpuAnimationPoseStorage;
 import dev.elifian.chaoslib.gpu.backend.ChaosGpuBoneResolveDispatcher;
 import dev.elifian.chaoslib.gpu.backend.ChaosGpuRuntimePolicy;
 import dev.elifian.chaoslib.gpu.mesh.ChaosGpuGeoMesh;
-import dev.elifian.chaoslib.gpu.render.ChaosGpuBoneLightSampler;
-import dev.elifian.chaoslib.gpu.render.ChaosGpuGeoRenderer;
-import dev.elifian.chaoslib.gpu.render.ChaosGpuRenderRuntime;
-import dev.elifian.chaoslib.gpu.render.ChaosGpuShaderPackRenderer;
-import dev.elifian.chaoslib.gpu.render.ChaosShaderRenderPhase;
+import dev.elifian.chaoslib.gpu.render.*;
 import dev.elifian.chaoslib.model.AnimatedBoneSelection;
 import dev.elifian.chaoslib.model.GeoBlockRenderMode;
 import dev.elifian.chaoslib.model.baked.StaticGeoRenderMode;
+import dev.elifian.chaoslib.platform.ClientOnly;
 import dev.elifian.chaoslib.platform.Services;
 import dev.elifian.chaoslib.platform.render.GeoFrozenRenderSupport;
 import dev.elifian.chaoslib.util.RenderUtils;
-import net.minecraft.world.level.block.RenderShape;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.HorizontalDirectionalBlock;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.entity.ItemRenderer;
-import net.minecraft.world.item.ItemDisplayContext;
-import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockAndTintGetter;
-
-import dev.elifian.chaoslib.platform.ClientOnly;
+import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 
 import java.util.*;
 import java.util.function.Consumer;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.math.Axis;
-import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import net.minecraft.util.Mth;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
 
 @ClientOnly
 /**
@@ -970,7 +965,8 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
         YZ
     }
 
-    private record LivePassBatchKey(RenderType renderLayer, ResourceLocation texture, @Nullable ResourceLocation emissiveTexture,
+    private record LivePassBatchKey(RenderType renderLayer, ResourceLocation texture,
+                                    @Nullable ResourceLocation emissiveTexture,
                                     int packedLight, int color, float emissiveStrength) {
     }
 

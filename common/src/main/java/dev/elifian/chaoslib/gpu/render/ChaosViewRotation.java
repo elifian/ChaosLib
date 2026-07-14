@@ -1,11 +1,10 @@
 package dev.elifian.chaoslib.gpu.render;
 
 import com.mojang.blaze3d.shaders.Uniform;
+import dev.elifian.chaoslib.platform.ClientOnly;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ShaderInstance;
-
-import dev.elifian.chaoslib.platform.ClientOnly;
 import org.joml.Matrix3f;
 
 @ClientOnly

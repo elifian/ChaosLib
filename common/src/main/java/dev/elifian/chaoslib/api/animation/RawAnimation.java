@@ -1,10 +1,6 @@
 package dev.elifian.chaoslib.api.animation;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 
 /**
  * Immutable animation clip sequence definition used by controllers and graphs.

@@ -1,61 +1,47 @@
 package dev.elifian.chaoslib.api.renderer;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
 import dev.elifian.chaoslib.api.animatable.GeoAnimatable;
 import dev.elifian.chaoslib.api.animatable.GeoBoneTrackingAnimatable;
+import dev.elifian.chaoslib.api.animation.AnimationState;
+import dev.elifian.chaoslib.api.model.GeoModel;
+import dev.elifian.chaoslib.api.model.render.GeoRenderColor;
+import dev.elifian.chaoslib.api.model.render.GeoRenderPass;
+import dev.elifian.chaoslib.api.multipart.GeoMultipartEntity;
+import dev.elifian.chaoslib.api.multipart.GeoTrackedBonePose;
 import dev.elifian.chaoslib.cache.object.BakedGeoModel;
-import dev.elifian.chaoslib.cache.object.GeoBone;
 import dev.elifian.chaoslib.client.animation.GeoBoneTrackingHelper;
 import dev.elifian.chaoslib.client.multipart.GeoMultipartSyncHelper;
 import dev.elifian.chaoslib.client.texture.AnimatedTextureSupport;
 import dev.elifian.chaoslib.compat.iris.IrisCompat;
-import dev.elifian.chaoslib.api.animation.AnimationState;
-import dev.elifian.chaoslib.gpu.render.ChaosShaderRenderPhase;
 import dev.elifian.chaoslib.compat.sodium.ChaosSodiumDebugOverlay;
-import dev.elifian.chaoslib.gpu.backend.ChaosGpuAnimationPoseStorage;
 import dev.elifian.chaoslib.gpu.backend.ChaosGpuBoneResolveDispatcher;
 import dev.elifian.chaoslib.gpu.mesh.ChaosGpuGeoMesh;
-import dev.elifian.chaoslib.gpu.render.ChaosGpuBoneLightSampler;
-import dev.elifian.chaoslib.gpu.render.ChaosGpuGeoRenderer;
-import dev.elifian.chaoslib.gpu.render.ChaosGpuRenderCapture;
-import dev.elifian.chaoslib.gpu.render.ChaosGpuRenderRuntime;
-import dev.elifian.chaoslib.gpu.render.ChaosGpuPoseDataCache;
-import dev.elifian.chaoslib.gpu.render.ChaosGpuShaderPackRenderer;
-import dev.elifian.chaoslib.api.model.render.GeoRenderColor;
-import dev.elifian.chaoslib.api.model.render.GeoRenderPass;
+import dev.elifian.chaoslib.gpu.render.*;
 import dev.elifian.chaoslib.model.AnimatedBoneSelection;
-import dev.elifian.chaoslib.api.model.GeoModel;
-import dev.elifian.chaoslib.api.multipart.GeoMultipartEntity;
-import dev.elifian.chaoslib.api.multipart.GeoTrackedBonePose;
+import dev.elifian.chaoslib.platform.ClientOnly;
 import dev.elifian.chaoslib.renderer.entity.GeoEntityRenderPipeline;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.renderer.RenderType;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
-import net.minecraft.client.Minecraft;
-import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.core.BlockPos;
-import net.minecraft.util.Mth;
-import com.mojang.math.Axis;
 import net.minecraft.world.phys.Vec3;
-
-import dev.elifian.chaoslib.platform.ClientOnly;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 
-import java.util.Map;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.Objects;
-import java.util.Set;
-import java.util.WeakHashMap;
+import java.util.*;
 
 @ClientOnly
 /**
@@ -685,22 +671,22 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
             if (ChaosGpuRenderRuntime.isShaderPackPipelineActive()) {
                 return ChaosGpuShaderPackRenderer.renderCapture(
                         poseStack,
-                    animatable,
-                    this.model,
-                    animationState,
-                    texture,
-                    emissiveTexture,
-                    model,
-                    packedLight,
-                    null,
-                    includedBones,
-                    emissiveTexture != null && emissiveStrength > 0.0f ? null : Set.of(),
-                    emissiveStrength,
-                    packedOverlay,
-                    renderLayer,
-                    emissiveTexture != null && emissiveStrength > 0.0f ? renderLayer : null,
-                    ChaosShaderRenderPhase.ENTITIES,
-                    poseCacheKey
+                        animatable,
+                        this.model,
+                        animationState,
+                        texture,
+                        emissiveTexture,
+                        model,
+                        packedLight,
+                        null,
+                        includedBones,
+                        emissiveTexture != null && emissiveStrength > 0.0f ? null : Set.of(),
+                        emissiveStrength,
+                        packedOverlay,
+                        renderLayer,
+                        emissiveTexture != null && emissiveStrength > 0.0f ? renderLayer : null,
+                        ChaosShaderRenderPhase.ENTITIES,
+                        poseCacheKey
                 );
             }
 
@@ -802,7 +788,9 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
         );
     }
 
-    private record LivePassBatchKey(RenderType renderLayer, ResourceLocation texture, @Nullable ResourceLocation emissiveTexture, int packedLight, int color, float emissiveStrength) {
+    private record LivePassBatchKey(RenderType renderLayer, ResourceLocation texture,
+                                    @Nullable ResourceLocation emissiveTexture, int packedLight, int color,
+                                    float emissiveStrength) {
     }
 
     private static final class LivePassBatch {
