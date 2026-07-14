@@ -14,7 +14,8 @@
   "environment": "*",
   "entrypoints": {
     "main": ["dev.elifian.chaoslib.fabric.ChaosLibFabric"],
-    "client": ["dev.elifian.chaoslib.fabric.ChaosLibFabricClient"]
+    "client": ["dev.elifian.chaoslib.fabric.ChaosLibFabricClient"],
+    "sodium:config_api_user": ["dev.elifian.chaoslib.compat.sodium.ChaosSodiumConfigEntryPoint"]
   },
   "mixins": [
     "mixins/chaoslib.mixins.json",

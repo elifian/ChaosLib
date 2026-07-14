@@ -2,6 +2,7 @@ package dev.elifian.chaoslib.init;
 
 import dev.elifian.chaoslib.ChaosLib;
 import dev.elifian.chaoslib.api.example.AnimatedEntityExample;
+import dev.elifian.chaoslib.api.example.ChaosExampleContent;
 import dev.elifian.chaoslib.api.example.AnimatedEntityRendererExample;
 import dev.elifian.chaoslib.api.example.MultipartMobExample;
 import dev.elifian.chaoslib.api.example.MultipartMobRendererExample;
@@ -81,12 +82,21 @@ public final class ModExampleRegistries {
         }
     }
 
+    private static void publishExampleContent() {
+        ChaosExampleContent.setMultipartEntity(EXAMPLE_MULTIPART_ENTITY.get());
+        ChaosExampleContent.setAnimatedEntity(EXAMPLE_ANIMATED_ENTITY.get());
+        ChaosExampleContent.setProceduralBlock(EXAMPLE_PROCEDURAL_BLOCK.get());
+        ChaosExampleContent.setProceduralBlockEntity(EXAMPLE_PROCEDURAL_BLOCK_ENTITY.get());
+    }
+
     private static void onCreateAttributes(EntityAttributeCreationEvent event) {
+        publishExampleContent();
         event.put(EXAMPLE_MULTIPART_ENTITY.get(), MultipartMobExample.createAttributes().build());
         event.put(EXAMPLE_ANIMATED_ENTITY.get(), AnimatedEntityExample.createAttributes().build());
     }
 
     private static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        publishExampleContent();
         event.registerEntityRenderer(EXAMPLE_MULTIPART_ENTITY.get(), MultipartMobRendererExample::new);
         event.registerEntityRenderer(EXAMPLE_ANIMATED_ENTITY.get(), AnimatedEntityRendererExample::new);
         event.registerBlockEntityRenderer(EXAMPLE_PROCEDURAL_BLOCK_ENTITY.get(), ProceduralBlockRendererExample::new);

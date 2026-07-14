@@ -1,7 +1,6 @@
 package dev.elifian.chaoslib.api.example;
 
 import com.mojang.serialization.MapCodec;
-import dev.elifian.chaoslib.init.ModExampleRegistries;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
@@ -68,7 +67,7 @@ public class ProceduralBlockExample extends BaseEntityBlock {
     @Override
     public @Nullable <T extends BlockEntity> BlockEntityTicker<T> getTicker(
             Level level, BlockState state, BlockEntityType<T> type) {
-        return createTickerHelper(type, ModExampleRegistries.EXAMPLE_PROCEDURAL_BLOCK_ENTITY.get(), ProceduralBlockEntityExample::tick);
+        return createTickerHelper(type, ChaosExampleContent.proceduralBlockEntity(), ProceduralBlockEntityExample::tick);
     }
 
     @Override

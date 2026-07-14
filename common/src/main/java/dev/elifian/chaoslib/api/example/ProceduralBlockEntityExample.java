@@ -2,7 +2,6 @@ package dev.elifian.chaoslib.api.example;
 
 import dev.elifian.chaoslib.api.animatable.GeoBlockEntity;
 import dev.elifian.chaoslib.api.animation.AnimatableManager;
-import dev.elifian.chaoslib.init.ModExampleRegistries;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -39,7 +38,7 @@ public class ProceduralBlockEntityExample extends BlockEntity implements GeoBloc
     private ItemStack heldStack = ItemStack.EMPTY;
 
     public ProceduralBlockEntityExample(BlockPos pos, BlockState state) {
-        super(ModExampleRegistries.EXAMPLE_PROCEDURAL_BLOCK_ENTITY.get(), pos, state);
+        super(ChaosExampleContent.proceduralBlockEntity(), pos, state);
         this.renderBoundingBox = new AABB(pos).inflate(0.5d);
     }
 

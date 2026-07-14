@@ -62,7 +62,6 @@ public final class ProceduralBlockRendererExample extends GeoBlockRenderer<Proce
         poseStack.translate(0.0f, -0.5f, 0.0f);
     }
 
-    @Override
     public AABB getRenderBoundingBox(ProceduralBlockEntityExample animatable) {
         return animatable.getRenderBoundingBox();
     }

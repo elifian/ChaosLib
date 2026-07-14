@@ -35,6 +35,10 @@ loom {
     }
 }
 
+configurations {
+    compatMods
+}
+
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     mappings loom.layered {
@@ -54,6 +58,22 @@ dependencies {
     }
     compileOnly "maven.modrinth:iris:$iris_version"
     compileOnly "curse.maven:chloride-931925:$chloride_file"
+
+    // Loaded in the dev client so the Sodium/Iris paths can actually be exercised.
+    compatMods "maven.modrinth:sodium:$sodium_fabric_version"
+    compatMods "maven.modrinth:iris:$iris_fabric_version"
+}
+
+tasks.register('installCompatMods', Sync) {
+    from configurations.compatMods
+    from(fileTree(rootProject.file('libs'))) {
+        include '*.jar'
+    }
+    into layout.projectDirectory.dir('run/mods')
+}
+
+tasks.matching { it.name in ['runClient', 'runServer'] }.configureEach {
+    dependsOn 'installCompatMods'
 }
 
 processResources {
