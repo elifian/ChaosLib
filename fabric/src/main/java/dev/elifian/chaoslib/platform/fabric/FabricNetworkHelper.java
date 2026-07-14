@@ -1,0 +1,12 @@
+package dev.elifian.chaoslib.platform.fabric;
+
+import dev.elifian.chaoslib.platform.services.NetworkHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+
+public final class FabricNetworkHelper implements NetworkHelper {
+    @Override
+    public void sendToServer(CustomPacketPayload payload) {
+        ClientPlayNetworking.send(payload);
+    }
+}

@@ -22,6 +22,17 @@ loom {
     mixin {
         useLegacyMixinAp = false
     }
+
+    runs {
+        client {
+            client()
+            runDir 'run'
+        }
+        server {
+            server()
+            runDir 'run-server'
+        }
+    }
 }
 
 dependencies {
@@ -35,6 +46,14 @@ dependencies {
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
     compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:0.4.1"))
+
+    // The compat layer lives in :common and compiles against these; the Fabric builds of Sodium and
+    // Iris ship the same classes, so the same sources apply here.
+    compileOnly project(':common').files(project(':common').layout.buildDirectory.file('compat/sodium-mod.jar')) {
+        builtBy project(':common').tasks.named('extractSodiumMod')
+    }
+    compileOnly "maven.modrinth:iris:$iris_version"
+    compileOnly "curse.maven:chloride-931925:$chloride_file"
 }
 
 processResources {
@@ -45,6 +64,3 @@ processResources {
     }
 }
 
-java {
-    withSourcesJar()
-}

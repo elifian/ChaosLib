@@ -32,6 +32,7 @@ def extractSodiumMod = tasks.register('extractSodiumMod', Copy) {
 
 dependencies {
     compileOnly "org.spongepowered:mixin:0.8.5"
+    compileOnly "org.ow2.asm:asm-tree:9.7"
     compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:0.4.1"))
 
     // Sodium/Iris/Chloride ship the same classes on both loaders, so the compat layer compiles

@@ -1,9 +1,9 @@
 package dev.elifian.chaoslib.mixin.compat;
 
-import net.neoforged.fml.loading.LoadingModList;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
+import org.spongepowered.asm.service.MixinService;
 
 import java.util.List;
 import java.util.Map;
@@ -13,15 +13,18 @@ import java.util.Set;
  * Shared mixin config plugin for every third-party-mod compat config.
  *
  * <p>Each compat mixin lives in {@code dev.elifian.chaoslib.mixin.compat.<module>.*} and is only
- * applied when the corresponding mod is loaded. The required mod id is the {@code <module>} package
- * segment by default (e.g. {@code compat.guideme.*} requires mod {@code guideme}); add an entry to
- * {@link #MODULE_MOD_IDS} for a module whose mod id differs or that should accept several ids.</p>
+ * applied when the corresponding mod is present. Presence is decided by looking for one of the mod's
+ * own classes: this runs before either loader's mod list exists, and works the same on NeoForge and
+ * Fabric.</p>
  */
 public final class ChaosLibCompatMixinPlugin implements IMixinConfigPlugin {
     private static final String[] GATED_MARKERS = {".mixin.compat.", ".mixin.additional."};
 
-    /** Overrides for modules whose accepted mod ids differ from the package segment. */
-    private static final Map<String, List<String>> MODULE_MOD_IDS = Map.of();
+    /** A class that only exists when the module's mod is installed. */
+    private static final Map<String, List<String>> MODULE_MARKER_CLASSES = Map.of(
+            "sodium", List.of("net.caffeinemc.mods.sodium.client.render.SodiumWorldRenderer"),
+            "iris", List.of("net.irisshaders.iris.Iris")
+    );
 
     @Override
     public void onLoad(String mixinPackage) {
@@ -40,17 +43,22 @@ public final class ChaosLibCompatMixinPlugin implements IMixinConfigPlugin {
             return true;
         }
 
-        LoadingModList modList = LoadingModList.get();
-        if (modList == null) {
-            return false;
-        }
-
-        for (String modId : MODULE_MOD_IDS.getOrDefault(module, List.of(module))) {
-            if (modList.getModFileById(modId) != null) {
+        for (String markerClass : MODULE_MARKER_CLASSES.getOrDefault(module, List.of())) {
+            if (isClassPresent(markerClass)) {
                 return true;
             }
         }
+
         return false;
+    }
+
+    private static boolean isClassPresent(String className) {
+        try {
+            MixinService.getService().getBytecodeProvider().getClassNode(className.replace('.', '/'));
+            return true;
+        } catch (Exception exception) {
+            return false;
+        }
     }
 
     private static String moduleOf(String mixinClassName) {
