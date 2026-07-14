@@ -28,29 +28,21 @@ public final class ChaosGpuInstanceDataStorage {
     public static final int LIGHT_BASE_TEXTURE_UNIT = 10;
     public static final int INSTANCE_MATRIX_TEXTURE_UNIT = 13;
     public static final int INSTANCE_COLOR_TEXTURE_UNIT = 14;
-    private static final ThreadLocal<IntUploadBuffer> PACKED_LIGHT_UPLOAD_BUFFER = ThreadLocal.withInitial(IntUploadBuffer::new);
-    private static final ThreadLocal<FloatUploadBuffer> EMISSIVE_STRENGTH_UPLOAD_BUFFER = ThreadLocal.withInitial(FloatUploadBuffer::new);
-    private static final ThreadLocal<IntUploadBuffer> POSE_BASE_UPLOAD_BUFFER = ThreadLocal.withInitial(IntUploadBuffer::new);
-    private static final ThreadLocal<IntUploadBuffer> EMISSIVE_BASE_UPLOAD_BUFFER = ThreadLocal.withInitial(IntUploadBuffer::new);
-    private static final ThreadLocal<IntUploadBuffer> BONE_LIGHT_UPLOAD_BUFFER = ThreadLocal.withInitial(IntUploadBuffer::new);
-    private static final ThreadLocal<IntUploadBuffer> LIGHT_BASE_UPLOAD_BUFFER = ThreadLocal.withInitial(IntUploadBuffer::new);
-    private static final ThreadLocal<FloatUploadBuffer> INSTANCE_MATRIX_UPLOAD_BUFFER = ThreadLocal.withInitial(FloatUploadBuffer::new);
-    private static final ThreadLocal<FloatUploadBuffer> INSTANCE_COLOR_UPLOAD_BUFFER = ThreadLocal.withInitial(FloatUploadBuffer::new);
-    private static int packedLightBufferId = -1;
+    private static ChaosGpuStreamingTextureBuffer packedLightStream;
     private static int packedLightTextureId = -1;
-    private static int emissiveStrengthBufferId = -1;
+    private static ChaosGpuStreamingTextureBuffer emissiveStrengthStream;
     private static int emissiveStrengthTextureId = -1;
-    private static int poseBaseBufferId = -1;
+    private static ChaosGpuStreamingTextureBuffer poseBaseStream;
     private static int poseBaseTextureId = -1;
-    private static int emissiveBaseBufferId = -1;
+    private static ChaosGpuStreamingTextureBuffer emissiveBaseStream;
     private static int emissiveBaseTextureId = -1;
-    private static int boneLightBufferId = -1;
+    private static ChaosGpuStreamingTextureBuffer boneLightStream;
     private static int boneLightTextureId = -1;
-    private static int lightBaseBufferId = -1;
+    private static ChaosGpuStreamingTextureBuffer lightBaseStream;
     private static int lightBaseTextureId = -1;
-    private static int instanceMatrixBufferId = -1;
+    private static ChaosGpuStreamingTextureBuffer instanceMatrixStream;
     private static int instanceMatrixTextureId = -1;
-    private static int instanceColorBufferId = -1;
+    private static ChaosGpuStreamingTextureBuffer instanceColorStream;
     private static int instanceColorTextureId = -1;
     private static int[] lastUploadedPackedLight;
     private static int lastUploadedPackedLightCount;
@@ -68,14 +60,6 @@ public final class ChaosGpuInstanceDataStorage {
     private static int lastUploadedInstanceMatrixCount;
     private static float[] lastUploadedInstanceColors;
     private static int lastUploadedInstanceColorCount;
-    private static int packedLightBufferCapacity;
-    private static int emissiveStrengthBufferCapacity;
-    private static int poseBaseBufferCapacity;
-    private static int emissiveBaseBufferCapacity;
-    private static int boneLightBufferCapacity;
-    private static int lightBaseBufferCapacity;
-    private static int instanceMatrixBufferCapacity;
-    private static int instanceColorBufferCapacity;
 
     private ChaosGpuInstanceDataStorage() {
     }
@@ -85,54 +69,62 @@ public final class ChaosGpuInstanceDataStorage {
     }
 
     public static void invalidateAll() {
-        deleteTextureAndBuffer(packedLightTextureId, packedLightBufferId);
-        deleteTextureAndBuffer(emissiveStrengthTextureId, emissiveStrengthBufferId);
-        deleteTextureAndBuffer(poseBaseTextureId, poseBaseBufferId);
-        deleteTextureAndBuffer(emissiveBaseTextureId, emissiveBaseBufferId);
-        deleteTextureAndBuffer(boneLightTextureId, boneLightBufferId);
-        deleteTextureAndBuffer(lightBaseTextureId, lightBaseBufferId);
-        deleteTextureAndBuffer(instanceMatrixTextureId, instanceMatrixBufferId);
-        deleteTextureAndBuffer(instanceColorTextureId, instanceColorBufferId);
+        if (packedLightStream != null) {
+            packedLightStream.close();
+            packedLightStream = null;
+        }
         packedLightTextureId = -1;
-        packedLightBufferId = -1;
-        emissiveStrengthTextureId = -1;
-        emissiveStrengthBufferId = -1;
-        poseBaseTextureId = -1;
-        poseBaseBufferId = -1;
-        emissiveBaseTextureId = -1;
-        emissiveBaseBufferId = -1;
-        boneLightTextureId = -1;
-        boneLightBufferId = -1;
-        lightBaseTextureId = -1;
-        lightBaseBufferId = -1;
-        instanceMatrixTextureId = -1;
-        instanceMatrixBufferId = -1;
-        instanceColorTextureId = -1;
-        instanceColorBufferId = -1;
         lastUploadedPackedLight = null;
         lastUploadedPackedLightCount = 0;
+        if (emissiveStrengthStream != null) {
+            emissiveStrengthStream.close();
+            emissiveStrengthStream = null;
+        }
+        emissiveStrengthTextureId = -1;
         lastUploadedEmissiveStrength = null;
         lastUploadedEmissiveStrengthCount = 0;
+        if (poseBaseStream != null) {
+            poseBaseStream.close();
+            poseBaseStream = null;
+        }
+        poseBaseTextureId = -1;
         lastUploadedPoseBase = null;
         lastUploadedPoseBaseCount = 0;
+        if (emissiveBaseStream != null) {
+            emissiveBaseStream.close();
+            emissiveBaseStream = null;
+        }
+        emissiveBaseTextureId = -1;
         lastUploadedEmissiveBase = null;
         lastUploadedEmissiveBaseCount = 0;
+        if (boneLightStream != null) {
+            boneLightStream.close();
+            boneLightStream = null;
+        }
+        boneLightTextureId = -1;
         lastUploadedBoneLight = null;
         lastUploadedBoneLightCount = 0;
+        if (lightBaseStream != null) {
+            lightBaseStream.close();
+            lightBaseStream = null;
+        }
+        lightBaseTextureId = -1;
         lastUploadedLightBase = null;
         lastUploadedLightBaseCount = 0;
+        if (instanceMatrixStream != null) {
+            instanceMatrixStream.close();
+            instanceMatrixStream = null;
+        }
+        instanceMatrixTextureId = -1;
         lastUploadedInstanceMatrices = null;
         lastUploadedInstanceMatrixCount = 0;
+        if (instanceColorStream != null) {
+            instanceColorStream.close();
+            instanceColorStream = null;
+        }
+        instanceColorTextureId = -1;
         lastUploadedInstanceColors = null;
         lastUploadedInstanceColorCount = 0;
-        packedLightBufferCapacity = 0;
-        emissiveStrengthBufferCapacity = 0;
-        poseBaseBufferCapacity = 0;
-        emissiveBaseBufferCapacity = 0;
-        boneLightBufferCapacity = 0;
-        lightBaseBufferCapacity = 0;
-        instanceMatrixBufferCapacity = 0;
-        instanceColorBufferCapacity = 0;
     }
 
     public static @Nullable InstanceTextures uploadForInstancedShaders(
@@ -297,60 +289,30 @@ public final class ChaosGpuInstanceDataStorage {
     }
 
     private static void ensureInitialized() {
-        if (packedLightBufferId == -1) {
-            packedLightBufferId = GL15.glGenBuffers();
-            ChaosGlDebug.check("ChaosGpuInstanceDataStorage.ensureInitialized.glGenBuffers.packedLight");
-            packedLightTextureId = GL11.glGenTextures();
-            ChaosGlDebug.check("ChaosGpuInstanceDataStorage.ensureInitialized.glGenTextures.packedLight");
+        if (packedLightStream == null) {
+            packedLightStream = new ChaosGpuStreamingTextureBuffer(GL30.GL_R32I);
         }
-        if (emissiveStrengthBufferId == -1) {
-            emissiveStrengthBufferId = GL15.glGenBuffers();
-            ChaosGlDebug.check("ChaosGpuInstanceDataStorage.ensureInitialized.glGenBuffers.emissiveStrength");
-            emissiveStrengthTextureId = GL11.glGenTextures();
-            ChaosGlDebug.check("ChaosGpuInstanceDataStorage.ensureInitialized.glGenTextures.emissiveStrength");
+        if (emissiveStrengthStream == null) {
+            emissiveStrengthStream = new ChaosGpuStreamingTextureBuffer(GL30.GL_R32F);
         }
-        if (poseBaseBufferId == -1) {
-            poseBaseBufferId = GL15.glGenBuffers();
-            ChaosGlDebug.check("ChaosGpuInstanceDataStorage.ensureInitialized.glGenBuffers.poseBase");
-            poseBaseTextureId = GL11.glGenTextures();
-            ChaosGlDebug.check("ChaosGpuInstanceDataStorage.ensureInitialized.glGenTextures.poseBase");
+        if (poseBaseStream == null) {
+            poseBaseStream = new ChaosGpuStreamingTextureBuffer(GL30.GL_R32I);
         }
-        if (emissiveBaseBufferId == -1) {
-            emissiveBaseBufferId = GL15.glGenBuffers();
-            ChaosGlDebug.check("ChaosGpuInstanceDataStorage.ensureInitialized.glGenBuffers.emissiveBase");
-            emissiveBaseTextureId = GL11.glGenTextures();
-            ChaosGlDebug.check("ChaosGpuInstanceDataStorage.ensureInitialized.glGenTextures.emissiveBase");
+        if (emissiveBaseStream == null) {
+            emissiveBaseStream = new ChaosGpuStreamingTextureBuffer(GL30.GL_R32I);
         }
-        if (boneLightBufferId == -1) {
-            boneLightBufferId = GL15.glGenBuffers();
-            ChaosGlDebug.check("ChaosGpuInstanceDataStorage.ensureInitialized.glGenBuffers.boneLight");
-            boneLightTextureId = GL11.glGenTextures();
-            ChaosGlDebug.check("ChaosGpuInstanceDataStorage.ensureInitialized.glGenTextures.boneLight");
+        if (boneLightStream == null) {
+            boneLightStream = new ChaosGpuStreamingTextureBuffer(GL30.GL_R32I);
         }
-        if (lightBaseBufferId == -1) {
-            lightBaseBufferId = GL15.glGenBuffers();
-            ChaosGlDebug.check("ChaosGpuInstanceDataStorage.ensureInitialized.glGenBuffers.lightBase");
-            lightBaseTextureId = GL11.glGenTextures();
-            ChaosGlDebug.check("ChaosGpuInstanceDataStorage.ensureInitialized.glGenTextures.lightBase");
+        if (lightBaseStream == null) {
+            lightBaseStream = new ChaosGpuStreamingTextureBuffer(GL30.GL_R32I);
         }
-        if (instanceMatrixBufferId != -1) {
-            if (instanceColorBufferId == -1) {
-                instanceColorBufferId = GL15.glGenBuffers();
-                ChaosGlDebug.check("ChaosGpuInstanceDataStorage.ensureInitialized.glGenBuffers.instanceColor");
-                instanceColorTextureId = GL11.glGenTextures();
-                ChaosGlDebug.check("ChaosGpuInstanceDataStorage.ensureInitialized.glGenTextures.instanceColor");
-            }
-            return;
+        if (instanceMatrixStream == null) {
+            instanceMatrixStream = new ChaosGpuStreamingTextureBuffer(GL30.GL_RGBA32F);
         }
-
-        instanceMatrixBufferId = GL15.glGenBuffers();
-        ChaosGlDebug.check("ChaosGpuInstanceDataStorage.ensureInitialized.glGenBuffers.instanceMatrix");
-        instanceMatrixTextureId = GL11.glGenTextures();
-        ChaosGlDebug.check("ChaosGpuInstanceDataStorage.ensureInitialized.glGenTextures.instanceMatrix");
-        instanceColorBufferId = GL15.glGenBuffers();
-        ChaosGlDebug.check("ChaosGpuInstanceDataStorage.ensureInitialized.glGenBuffers.instanceColor");
-        instanceColorTextureId = GL11.glGenTextures();
-        ChaosGlDebug.check("ChaosGpuInstanceDataStorage.ensureInitialized.glGenTextures.instanceColor");
+        if (instanceColorStream == null) {
+            instanceColorStream = new ChaosGpuStreamingTextureBuffer(GL30.GL_RGBA32F);
+        }
     }
 
     private static void uploadPackedLightIfNeeded(int[] packedLightData, int packedLightCount) {
@@ -358,20 +320,7 @@ public final class ChaosGpuInstanceDataStorage {
             return;
         }
 
-        IntBuffer buffer = PACKED_LIGHT_UPLOAD_BUFFER.get().prepare(packedLightData, packedLightCount);
-        GL15.glBindBuffer(GL31.GL_TEXTURE_BUFFER, packedLightBufferId);
-        ChaosGlDebug.check("ChaosGpuInstanceDataStorage.uploadPackedLightIfNeeded.glBindBuffer");
-        if (packedLightBufferCapacity < packedLightCount) {
-            GL15.glBufferData(GL31.GL_TEXTURE_BUFFER, buffer, GL15.GL_DYNAMIC_DRAW);
-            ChaosGlDebug.check("ChaosGpuInstanceDataStorage.uploadPackedLightIfNeeded.glBufferData");
-            attachTextureBuffer(packedLightTextureId, GL30.GL_R32I, packedLightBufferId);
-            packedLightBufferCapacity = packedLightCount;
-        } else {
-            GL15.glBufferSubData(GL31.GL_TEXTURE_BUFFER, 0L, buffer);
-            ChaosGlDebug.check("ChaosGpuInstanceDataStorage.uploadPackedLightIfNeeded.glBufferSubData");
-        }
-        GL15.glBindBuffer(GL31.GL_TEXTURE_BUFFER, 0);
-        ChaosGlDebug.check("ChaosGpuInstanceDataStorage.uploadPackedLightIfNeeded.glBindBuffer.0");
+        packedLightTextureId = packedLightStream.upload(packedLightData, packedLightCount);
         lastUploadedPackedLight = copy(lastUploadedPackedLight, packedLightData, packedLightCount);
         lastUploadedPackedLightCount = packedLightCount;
     }
@@ -381,20 +330,7 @@ public final class ChaosGpuInstanceDataStorage {
             return;
         }
 
-        FloatBuffer buffer = EMISSIVE_STRENGTH_UPLOAD_BUFFER.get().prepare(emissiveStrengthData, emissiveStrengthCount);
-        GL15.glBindBuffer(GL31.GL_TEXTURE_BUFFER, emissiveStrengthBufferId);
-        ChaosGlDebug.check("ChaosGpuInstanceDataStorage.uploadEmissiveStrengthIfNeeded.glBindBuffer");
-        if (emissiveStrengthBufferCapacity < emissiveStrengthCount) {
-            GL15.glBufferData(GL31.GL_TEXTURE_BUFFER, buffer, GL15.GL_DYNAMIC_DRAW);
-            ChaosGlDebug.check("ChaosGpuInstanceDataStorage.uploadEmissiveStrengthIfNeeded.glBufferData");
-            attachTextureBuffer(emissiveStrengthTextureId, GL30.GL_R32F, emissiveStrengthBufferId);
-            emissiveStrengthBufferCapacity = emissiveStrengthCount;
-        } else {
-            GL15.glBufferSubData(GL31.GL_TEXTURE_BUFFER, 0L, buffer);
-            ChaosGlDebug.check("ChaosGpuInstanceDataStorage.uploadEmissiveStrengthIfNeeded.glBufferSubData");
-        }
-        GL15.glBindBuffer(GL31.GL_TEXTURE_BUFFER, 0);
-        ChaosGlDebug.check("ChaosGpuInstanceDataStorage.uploadEmissiveStrengthIfNeeded.glBindBuffer.0");
+        emissiveStrengthTextureId = emissiveStrengthStream.upload(emissiveStrengthData, emissiveStrengthCount);
         lastUploadedEmissiveStrength = copy(lastUploadedEmissiveStrength, emissiveStrengthData, emissiveStrengthCount);
         lastUploadedEmissiveStrengthCount = emissiveStrengthCount;
     }
@@ -404,20 +340,7 @@ public final class ChaosGpuInstanceDataStorage {
             return;
         }
 
-        IntBuffer buffer = POSE_BASE_UPLOAD_BUFFER.get().prepare(poseBaseData, poseBaseCount);
-        GL15.glBindBuffer(GL31.GL_TEXTURE_BUFFER, poseBaseBufferId);
-        ChaosGlDebug.check("ChaosGpuInstanceDataStorage.uploadPoseBaseIfNeeded.glBindBuffer");
-        if (poseBaseBufferCapacity < poseBaseCount) {
-            GL15.glBufferData(GL31.GL_TEXTURE_BUFFER, buffer, GL15.GL_DYNAMIC_DRAW);
-            ChaosGlDebug.check("ChaosGpuInstanceDataStorage.uploadPoseBaseIfNeeded.glBufferData");
-            attachTextureBuffer(poseBaseTextureId, GL30.GL_R32I, poseBaseBufferId);
-            poseBaseBufferCapacity = poseBaseCount;
-        } else {
-            GL15.glBufferSubData(GL31.GL_TEXTURE_BUFFER, 0L, buffer);
-            ChaosGlDebug.check("ChaosGpuInstanceDataStorage.uploadPoseBaseIfNeeded.glBufferSubData");
-        }
-        GL15.glBindBuffer(GL31.GL_TEXTURE_BUFFER, 0);
-        ChaosGlDebug.check("ChaosGpuInstanceDataStorage.uploadPoseBaseIfNeeded.glBindBuffer.0");
+        poseBaseTextureId = poseBaseStream.upload(poseBaseData, poseBaseCount);
         lastUploadedPoseBase = copy(lastUploadedPoseBase, poseBaseData, poseBaseCount);
         lastUploadedPoseBaseCount = poseBaseCount;
     }
@@ -427,20 +350,7 @@ public final class ChaosGpuInstanceDataStorage {
             return;
         }
 
-        IntBuffer buffer = EMISSIVE_BASE_UPLOAD_BUFFER.get().prepare(emissiveBaseData, emissiveBaseCount);
-        GL15.glBindBuffer(GL31.GL_TEXTURE_BUFFER, emissiveBaseBufferId);
-        ChaosGlDebug.check("ChaosGpuInstanceDataStorage.uploadEmissiveBaseIfNeeded.glBindBuffer");
-        if (emissiveBaseBufferCapacity < emissiveBaseCount) {
-            GL15.glBufferData(GL31.GL_TEXTURE_BUFFER, buffer, GL15.GL_DYNAMIC_DRAW);
-            ChaosGlDebug.check("ChaosGpuInstanceDataStorage.uploadEmissiveBaseIfNeeded.glBufferData");
-            attachTextureBuffer(emissiveBaseTextureId, GL30.GL_R32I, emissiveBaseBufferId);
-            emissiveBaseBufferCapacity = emissiveBaseCount;
-        } else {
-            GL15.glBufferSubData(GL31.GL_TEXTURE_BUFFER, 0L, buffer);
-            ChaosGlDebug.check("ChaosGpuInstanceDataStorage.uploadEmissiveBaseIfNeeded.glBufferSubData");
-        }
-        GL15.glBindBuffer(GL31.GL_TEXTURE_BUFFER, 0);
-        ChaosGlDebug.check("ChaosGpuInstanceDataStorage.uploadEmissiveBaseIfNeeded.glBindBuffer.0");
+        emissiveBaseTextureId = emissiveBaseStream.upload(emissiveBaseData, emissiveBaseCount);
         lastUploadedEmissiveBase = copy(lastUploadedEmissiveBase, emissiveBaseData, emissiveBaseCount);
         lastUploadedEmissiveBaseCount = emissiveBaseCount;
     }
@@ -450,20 +360,7 @@ public final class ChaosGpuInstanceDataStorage {
             return;
         }
 
-        IntBuffer buffer = BONE_LIGHT_UPLOAD_BUFFER.get().prepare(boneLightData, boneLightCount);
-        GL15.glBindBuffer(GL31.GL_TEXTURE_BUFFER, boneLightBufferId);
-        ChaosGlDebug.check("ChaosGpuInstanceDataStorage.uploadBoneLightIfNeeded.glBindBuffer");
-        if (boneLightBufferCapacity < boneLightCount) {
-            GL15.glBufferData(GL31.GL_TEXTURE_BUFFER, buffer, GL15.GL_DYNAMIC_DRAW);
-            ChaosGlDebug.check("ChaosGpuInstanceDataStorage.uploadBoneLightIfNeeded.glBufferData");
-            attachTextureBuffer(boneLightTextureId, GL30.GL_R32I, boneLightBufferId);
-            boneLightBufferCapacity = boneLightCount;
-        } else {
-            GL15.glBufferSubData(GL31.GL_TEXTURE_BUFFER, 0L, buffer);
-            ChaosGlDebug.check("ChaosGpuInstanceDataStorage.uploadBoneLightIfNeeded.glBufferSubData");
-        }
-        GL15.glBindBuffer(GL31.GL_TEXTURE_BUFFER, 0);
-        ChaosGlDebug.check("ChaosGpuInstanceDataStorage.uploadBoneLightIfNeeded.glBindBuffer.0");
+        boneLightTextureId = boneLightStream.upload(boneLightData, boneLightCount);
         lastUploadedBoneLight = copy(lastUploadedBoneLight, boneLightData, boneLightCount);
         lastUploadedBoneLightCount = boneLightCount;
     }
@@ -473,20 +370,7 @@ public final class ChaosGpuInstanceDataStorage {
             return;
         }
 
-        IntBuffer buffer = LIGHT_BASE_UPLOAD_BUFFER.get().prepare(lightBaseData, lightBaseCount);
-        GL15.glBindBuffer(GL31.GL_TEXTURE_BUFFER, lightBaseBufferId);
-        ChaosGlDebug.check("ChaosGpuInstanceDataStorage.uploadLightBaseIfNeeded.glBindBuffer");
-        if (lightBaseBufferCapacity < lightBaseCount) {
-            GL15.glBufferData(GL31.GL_TEXTURE_BUFFER, buffer, GL15.GL_DYNAMIC_DRAW);
-            ChaosGlDebug.check("ChaosGpuInstanceDataStorage.uploadLightBaseIfNeeded.glBufferData");
-            attachTextureBuffer(lightBaseTextureId, GL30.GL_R32I, lightBaseBufferId);
-            lightBaseBufferCapacity = lightBaseCount;
-        } else {
-            GL15.glBufferSubData(GL31.GL_TEXTURE_BUFFER, 0L, buffer);
-            ChaosGlDebug.check("ChaosGpuInstanceDataStorage.uploadLightBaseIfNeeded.glBufferSubData");
-        }
-        GL15.glBindBuffer(GL31.GL_TEXTURE_BUFFER, 0);
-        ChaosGlDebug.check("ChaosGpuInstanceDataStorage.uploadLightBaseIfNeeded.glBindBuffer.0");
+        lightBaseTextureId = lightBaseStream.upload(lightBaseData, lightBaseCount);
         lastUploadedLightBase = copy(lastUploadedLightBase, lightBaseData, lightBaseCount);
         lastUploadedLightBaseCount = lightBaseCount;
     }
@@ -496,20 +380,7 @@ public final class ChaosGpuInstanceDataStorage {
             return;
         }
 
-        FloatBuffer buffer = INSTANCE_MATRIX_UPLOAD_BUFFER.get().prepare(instanceMatrixData, matrixFloatCount);
-        GL15.glBindBuffer(GL31.GL_TEXTURE_BUFFER, instanceMatrixBufferId);
-        ChaosGlDebug.check("ChaosGpuInstanceDataStorage.uploadInstanceMatricesIfNeeded.glBindBuffer");
-        if (instanceMatrixBufferCapacity < matrixFloatCount) {
-            GL15.glBufferData(GL31.GL_TEXTURE_BUFFER, buffer, GL15.GL_DYNAMIC_DRAW);
-            ChaosGlDebug.check("ChaosGpuInstanceDataStorage.uploadInstanceMatricesIfNeeded.glBufferData");
-            attachTextureBuffer(instanceMatrixTextureId, GL30.GL_RGBA32F, instanceMatrixBufferId);
-            instanceMatrixBufferCapacity = matrixFloatCount;
-        } else {
-            GL15.glBufferSubData(GL31.GL_TEXTURE_BUFFER, 0L, buffer);
-            ChaosGlDebug.check("ChaosGpuInstanceDataStorage.uploadInstanceMatricesIfNeeded.glBufferSubData");
-        }
-        GL15.glBindBuffer(GL31.GL_TEXTURE_BUFFER, 0);
-        ChaosGlDebug.check("ChaosGpuInstanceDataStorage.uploadInstanceMatricesIfNeeded.glBindBuffer.0");
+        instanceMatrixTextureId = instanceMatrixStream.upload(instanceMatrixData, matrixFloatCount);
         lastUploadedInstanceMatrices = copy(lastUploadedInstanceMatrices, instanceMatrixData, matrixFloatCount);
         lastUploadedInstanceMatrixCount = matrixFloatCount;
     }
@@ -519,20 +390,7 @@ public final class ChaosGpuInstanceDataStorage {
             return;
         }
 
-        FloatBuffer buffer = INSTANCE_COLOR_UPLOAD_BUFFER.get().prepare(instanceColorData, instanceColorFloatCount);
-        GL15.glBindBuffer(GL31.GL_TEXTURE_BUFFER, instanceColorBufferId);
-        ChaosGlDebug.check("ChaosGpuInstanceDataStorage.uploadInstanceColorsIfNeeded.glBindBuffer");
-        if (instanceColorBufferCapacity < instanceColorFloatCount) {
-            GL15.glBufferData(GL31.GL_TEXTURE_BUFFER, buffer, GL15.GL_DYNAMIC_DRAW);
-            ChaosGlDebug.check("ChaosGpuInstanceDataStorage.uploadInstanceColorsIfNeeded.glBufferData");
-            attachTextureBuffer(instanceColorTextureId, GL30.GL_RGBA32F, instanceColorBufferId);
-            instanceColorBufferCapacity = instanceColorFloatCount;
-        } else {
-            GL15.glBufferSubData(GL31.GL_TEXTURE_BUFFER, 0L, buffer);
-            ChaosGlDebug.check("ChaosGpuInstanceDataStorage.uploadInstanceColorsIfNeeded.glBufferSubData");
-        }
-        GL15.glBindBuffer(GL31.GL_TEXTURE_BUFFER, 0);
-        ChaosGlDebug.check("ChaosGpuInstanceDataStorage.uploadInstanceColorsIfNeeded.glBindBuffer.0");
+        instanceColorTextureId = instanceColorStream.upload(instanceColorData, instanceColorFloatCount);
         lastUploadedInstanceColors = copy(lastUploadedInstanceColors, instanceColorData, instanceColorFloatCount);
         lastUploadedInstanceColorCount = instanceColorFloatCount;
     }
@@ -597,19 +455,6 @@ public final class ChaosGpuInstanceDataStorage {
         ChaosGlDebug.check("ChaosGpuInstanceDataStorage.unbindTexture.glBindTexture.0." + textureUnit);
     }
 
-    private static void attachTextureBuffer(int textureId, int internalFormat, int bufferId) {
-        GL11.glBindTexture(GL31.GL_TEXTURE_BUFFER, textureId);
-        ChaosGlDebug.check("ChaosGpuInstanceDataStorage.attachTextureBuffer.glBindTexture");
-        if (GL.getCapabilities().OpenGL31) {
-            GL31.glTexBuffer(GL31.GL_TEXTURE_BUFFER, internalFormat, bufferId);
-            ChaosGlDebug.check("ChaosGpuInstanceDataStorage.attachTextureBuffer.glTexBuffer");
-        } else {
-            ARBTextureBufferObject.glTexBufferARB(ARBTextureBufferObject.GL_TEXTURE_BUFFER_ARB, internalFormat, bufferId);
-            ChaosGlDebug.check("ChaosGpuInstanceDataStorage.attachTextureBuffer.glTexBufferARB");
-        }
-        GL11.glBindTexture(GL31.GL_TEXTURE_BUFFER, 0);
-        ChaosGlDebug.check("ChaosGpuInstanceDataStorage.attachTextureBuffer.glBindTexture.0");
-    }
 
     private static void deleteTextureAndBuffer(int textureId, int bufferId) {
         if (textureId != -1) {
@@ -622,35 +467,5 @@ public final class ChaosGpuInstanceDataStorage {
         }
     }
 
-    private static final class IntUploadBuffer {
-        private IntBuffer buffer = MemoryUtil.memAllocInt(16);
 
-        private IntBuffer prepare(int[] source, int length) {
-            if (this.buffer.capacity() < length) {
-                MemoryUtil.memFree(this.buffer);
-                this.buffer = MemoryUtil.memAllocInt(length);
-            }
-
-            this.buffer.clear();
-            this.buffer.put(source, 0, length);
-            this.buffer.flip();
-            return this.buffer;
-        }
-    }
-
-    private static final class FloatUploadBuffer {
-        private FloatBuffer buffer = MemoryUtil.memAllocFloat(16);
-
-        private FloatBuffer prepare(float[] source, int length) {
-            if (this.buffer.capacity() < length) {
-                MemoryUtil.memFree(this.buffer);
-                this.buffer = MemoryUtil.memAllocFloat(length);
-            }
-
-            this.buffer.clear();
-            this.buffer.put(source, 0, length);
-            this.buffer.flip();
-            return this.buffer;
-        }
-    }
 }
