@@ -367,6 +367,7 @@ public final class ChaosGpuAnimationPoseStorage {
         BatchGroupState groupState = getOrCreateBatchGroupState(mesh, payload);
         BatchStrides strides = uploadBatchState(groupState, requests, boneCount);
 
+        int previousProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
         GL20.glUseProgram(computeProgram);
         ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.dispatchGroup.glUseProgram");
         try {
@@ -392,7 +393,8 @@ public final class ChaosGpuAnimationPoseStorage {
             GL30.glBindBufferBase(GL43.GL_SHADER_STORAGE_BUFFER, 0, 0);
             GL30.glBindBufferBase(GL43.GL_SHADER_STORAGE_BUFFER, 1, 0);
             unbindInternalSamplers();
-            GL20.glUseProgram(0);
+            GL20.glUseProgram(previousProgram);
+            ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.dispatchGroup.restoreProgram");
         }
     }
 
@@ -517,6 +519,7 @@ public final class ChaosGpuAnimationPoseStorage {
                 boneCount
         );
 
+        int previousProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
         GL20.glUseProgram(computeProgram);
         ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.dispatchCompute.glUseProgram");
         try {
@@ -538,7 +541,7 @@ public final class ChaosGpuAnimationPoseStorage {
             GL30.glBindBufferBase(GL43.GL_SHADER_STORAGE_BUFFER, 0, 0);
             GL30.glBindBufferBase(GL43.GL_SHADER_STORAGE_BUFFER, 1, 0);
             unbindInternalSamplers();
-            GL20.glUseProgram(0);
+            GL20.glUseProgram(previousProgram);
             ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.dispatchCompute.cleanup");
         }
     }

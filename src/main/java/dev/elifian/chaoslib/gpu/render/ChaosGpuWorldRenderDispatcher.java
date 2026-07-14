@@ -2,6 +2,7 @@ package dev.elifian.chaoslib.gpu.render;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.elifian.chaoslib.compat.iris.IrisCompat;
+import dev.elifian.chaoslib.gpu.backend.ChaosGpuAnimationPoseStorage;
 import dev.elifian.chaoslib.gpu.debug.ChaosGlDebug;
 import dev.elifian.chaoslib.gpu.mesh.ChaosGpuGeoMesh;
 import dev.elifian.chaoslib.gpu.shader.ChaosGpuShaderManager;
@@ -227,6 +228,7 @@ public final class ChaosGpuWorldRenderDispatcher {
     }
 
     private static void flush(Matrix4f projectionMatrix) {
+        ChaosGpuAnimationPoseStorage.ensureBatchFlushed();
         if (ORDERED_BATCHES.isEmpty()) {
             return;
         }
@@ -385,6 +387,7 @@ public final class ChaosGpuWorldRenderDispatcher {
     }
 
     private static void flushShaderPackTarget(ShaderPackPassTarget target) {
+        ChaosGpuAnimationPoseStorage.ensureBatchFlushed();
         List<BatchAccumulator> orderedBatches = SHADERPACK_ORDERED_BATCHES.get(target);
         if (orderedBatches == null || orderedBatches.isEmpty()) {
             maybeClearFrameCaches();

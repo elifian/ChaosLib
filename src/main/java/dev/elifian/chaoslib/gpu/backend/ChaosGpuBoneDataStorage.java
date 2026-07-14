@@ -91,7 +91,6 @@ public final class ChaosGpuBoneDataStorage {
             return false;
         }
 
-        ChaosGpuAnimationPoseStorage.ensureBatchFlushed();
 
         ensureInitialized();
         if (usesResolvedBoneBackend()) {

@@ -47,7 +47,6 @@ public final class ChaosGpuInstancedPoseBatchStorage {
             return false;
         }
 
-        ChaosGpuAnimationPoseStorage.ensureBatchFlushed();
 
         ensureInitialized();
         int floatsPerPose = mesh.getIndexedBones().size() * 16;
