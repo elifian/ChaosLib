@@ -23,7 +23,7 @@ public final class ModClientRegistries {
 
         ChaosShaderRegistrar.register(modEventBus);
         ChaosClientResourceRegistrar.register(modEventBus);
-        ChaosClientRenderRegistrar.register(modEventBus);
+        ChaosClientRenderRegistrar.register();
 
         ChaosSodiumCompatBootstrap.registerIfAvailable();
         modEventBus.addListener(ModClientRegistries::onRegisterGuiLayers);

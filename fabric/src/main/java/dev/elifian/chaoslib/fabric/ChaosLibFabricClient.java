@@ -9,6 +9,7 @@ import dev.elifian.chaoslib.client.resource.ChaosLibClientReloadManager;
 import dev.elifian.chaoslib.compat.sodium.ChaosSodiumCompatBootstrap;
 import dev.elifian.chaoslib.config.ChaosLibClientConfig;
 import dev.elifian.chaoslib.gpu.backend.ChaosGpuRuntimePolicy;
+import dev.elifian.chaoslib.init.ChaosClientRenderRegistrar;
 import dev.elifian.chaoslib.gpu.shader.ChaosGpuShaderManager;
 import dev.elifian.chaoslib.gpu.shader.ChaosGuiShaderManager;
 import dev.elifian.chaoslib.model.baked.StaticGeoModelAutoDiscovery;
@@ -51,6 +52,7 @@ public final class ChaosLibFabricClient implements ClientModInitializer {
         BlockEntityRendererRegistry.register(ChaosExampleContent.proceduralBlockEntity(), ProceduralBlockRendererExample::new);
 
         ResourceManagerHelper.get(PackType.CLIENT_RESOURCES).registerReloadListener(new ChaosLibResourceReloadListener());
+        ChaosClientRenderRegistrar.register();
         ChaosSodiumCompatBootstrap.registerIfAvailable();
     }
 
