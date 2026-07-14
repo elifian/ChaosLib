@@ -27,7 +27,6 @@ import java.util.Objects;
 public final class ChaosLibClientConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH = FMLPaths.CONFIGDIR.get().resolve("chaoslib").resolve("chaoslib-client.json");
-    private static final Path LEGACY_EMBEDDIUM_CONFIG_PATH = FMLPaths.CONFIGDIR.get().resolve("chaoslib-embeddium.json");
     private static ChaosLibClientOptions options = new ChaosLibClientOptions();
     private static boolean loaded;
     private static long version;
@@ -51,8 +50,6 @@ public final class ChaosLibClientConfig {
                 ChaosLib.LOGGER.warn("Failed to load ChaosLib client config, using defaults", exception);
                 options = new ChaosLibClientOptions();
             }
-        } else {
-            migrateLegacyEmbeddiumConfig();
         }
 
         sanitize(options);
@@ -64,8 +61,8 @@ public final class ChaosLibClientConfig {
         return options;
     }
 
-    public static ChaosLibEmbeddiumOptions embeddium() {
-        return get().embeddium;
+    public static ChaosLibSodiumOptions sodium() {
+        return get().sodium;
     }
 
     public static ChaosLibRenderingOptions rendering() {
@@ -88,47 +85,6 @@ public final class ChaosLibClientConfig {
         invalidateRuntimeState();
     }
 
-    @Deprecated(forRemoval = true)
-    private static void migrateLegacyEmbeddiumConfig() {
-        if (!hasLegacyEmbeddiumConfig()) {
-            return;
-        }
-
-        ChaosLibEmbeddiumOptions legacyOptions = readLegacyEmbeddiumConfig();
-        if (legacyOptions == null) {
-            useDefaultEmbeddiumOptionsAfterFailedMigration();
-            return;
-        }
-
-        applyMigratedEmbeddiumOptions(legacyOptions);
-    }
-
-    @Deprecated(forRemoval = true)
-    private static boolean hasLegacyEmbeddiumConfig() {
-        return Files.exists(LEGACY_EMBEDDIUM_CONFIG_PATH);
-    }
-
-    @Deprecated(forRemoval = true)
-    private static ChaosLibEmbeddiumOptions readLegacyEmbeddiumConfig() {
-        try (Reader reader = Files.newBufferedReader(LEGACY_EMBEDDIUM_CONFIG_PATH)) {
-            return GSON.fromJson(reader, ChaosLibEmbeddiumOptions.class);
-        } catch (IOException exception) {
-            ChaosLib.LOGGER.warn("Failed to migrate legacy ChaosLib Embeddium config, using default Embeddium options", exception);
-            return null;
-        }
-    }
-
-    @Deprecated(forRemoval = true)
-    private static void applyMigratedEmbeddiumOptions(ChaosLibEmbeddiumOptions legacyOptions) {
-        options.embeddium = legacyOptions;
-        options.dependenciesRemoved = true;
-    }
-
-    @Deprecated(forRemoval = true)
-    private static void useDefaultEmbeddiumOptionsAfterFailedMigration() {
-        options.embeddium = new ChaosLibEmbeddiumOptions();
-    }
-
     private static void save() {
         try {
             Files.createDirectories(CONFIG_PATH.getParent());
@@ -148,14 +104,14 @@ public final class ChaosLibClientConfig {
             value.rendering.amdRenderingSafetyMode = ChaosAmdRenderingSafetyMode.AUTO;
         }
 
-        if (value.embeddium == null) {
-            value.embeddium = new ChaosLibEmbeddiumOptions();
+        if (value.sodium == null) {
+            value.sodium = new ChaosLibSodiumOptions();
         }
-        sanitizeEmbeddium(value.embeddium);
+        sanitizeSodium(value.sodium);
         return value;
     }
 
-    private static void sanitizeEmbeddium(ChaosLibEmbeddiumOptions value) {
+    private static void sanitizeSodium(ChaosLibSodiumOptions value) {
         value.forcedFreezeRadius = Math.max(0, Math.min(256, value.forcedFreezeRadius));
         value.forcedModelDataRadius = Math.max(0, Math.min(256, value.forcedModelDataRadius));
         if (value.objectOverrides == null) {
@@ -173,7 +129,7 @@ public final class ChaosLibClientConfig {
     }
 
     private static void invalidateRuntimeState() {
-        ChaosBlockEntityRenderDispatch.setDiagnosticsEnabled(options.embeddium.showDebugOverlay);
+        ChaosBlockEntityRenderDispatch.setDiagnosticsEnabled(options.sodium.showDebugOverlay);
         ChaosSodiumBlockEntitySettings.clearRuntimeCache();
         StaticOnlyBlockEntityRenderCache.clear();
         GeoBlockFrozenRenderHelper.clearAllCaches();

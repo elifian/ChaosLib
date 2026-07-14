@@ -1,6 +1,5 @@
 package dev.elifian.chaoslib.gpu.backend;
 
-import dev.elifian.chaoslib.config.ChaosLibClientConfig;
 import dev.elifian.chaoslib.gpu.mesh.ChaosGpuGeoMesh;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
@@ -22,8 +21,7 @@ public final class ChaosGpuPoseSlotStore {
     }
 
     public static boolean isSupported() {
-        return ChaosLibClientConfig.rendering().retainedGpuPoses
-                && ChaosGpuPoseArena.isSupported()
+        return ChaosGpuPoseArena.isSupported()
                 && ChaosGpuRuntimePolicy.getAnimationBackendMode() == ChaosGpuRuntimePolicy.AnimationBackendMode.COMPUTE;
     }
 

@@ -17,7 +17,7 @@ public class ChaosSodiumConfigEntryPoint implements ConfigEntryPoint {
         ChaosSodiumOptionsStorage storage = new ChaosSodiumOptionsStorage();
         ModOptionsBuilder options = builder.registerOwnModOptions()
                 .setName("ChaosLib")
-                .setIcon(ChaosLib.id("textures/gui/embeddium_icon.png"))
+                .setIcon(ChaosLib.id("textures/gui/sodium_icon.png"))
                 .addPage(ChaosSodiumOptionGroupFactory.createGlobalPage(builder, storage))
                 .addPage(ChaosSodiumOptionGroupFactory.createAdditionalPage(builder, storage));
 

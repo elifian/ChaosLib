@@ -857,8 +857,7 @@ public final class ChaosGpuShaderPackRenderer {
             int[] renderedItemIds,
             float[] shaderColor,
             int instanceCount) {
-        if (!ChaosLibClientConfig.rendering().shaderPackInlineSkinning
-                || instanceCount < 2
+        if (instanceCount < 2
                 || !ChaosGpuInstancedPoseBatchStorage.isSupported()
                 || !ChaosGpuRenderRuntime.isInstancedWorldDrawSupported()) {
             return false;
@@ -999,10 +998,6 @@ public final class ChaosGpuShaderPackRenderer {
             float shaderColorGreen,
             float shaderColorBlue,
             float shaderColorAlpha) {
-        if (!ChaosLibClientConfig.rendering().shaderPackInlineSkinning) {
-            return false;
-        }
-
         int boneIndexTextureId = mesh.getBoneIndexTextureId();
         if (boneIndexTextureId < 0) {
             return false;

@@ -20,6 +20,6 @@ public enum ChaosBlockEntityRenderBackend {
     }
 
     public Component displayText() {
-        return Component.translatable("chaoslib.embeddium.debug.render_backend." + this.translationSuffix);
+        return Component.translatable("chaoslib.sodium.debug.render_backend." + this.translationSuffix);
     }
 }

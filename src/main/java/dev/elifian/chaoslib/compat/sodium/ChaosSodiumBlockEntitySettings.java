@@ -3,7 +3,7 @@ package dev.elifian.chaoslib.compat.sodium;
 import dev.elifian.chaoslib.api.animatable.GeoBlockEntity;
 import dev.elifian.chaoslib.api.model.GeoModel;
 import dev.elifian.chaoslib.cache.object.BakedGeoModel;
-import dev.elifian.chaoslib.config.ChaosLibEmbeddiumOptions;
+import dev.elifian.chaoslib.config.ChaosLibSodiumOptions;
 import dev.elifian.chaoslib.config.ChaosLibClientConfig;
 import dev.elifian.chaoslib.config.ChaosLibObjectOverride;
 import dev.elifian.chaoslib.model.AnimatedBoneSelection;
@@ -23,7 +23,7 @@ public final class ChaosSodiumBlockEntitySettings {
     }
 
     public static boolean areDistanceOverridesEnabled() {
-        return ChaosLibClientConfig.embeddium().enableForcedBlockEntityDistances;
+        return ChaosLibClientConfig.sodium().enableForcedBlockEntityDistances;
     }
 
     public static double resolveFrozenRenderRadius(double configuredRadius) {
@@ -86,7 +86,7 @@ public final class ChaosSodiumBlockEntitySettings {
     }
 
     private static double resolveGlobalFrozenRenderRadius(double configuredRadius) {
-        ChaosLibEmbeddiumOptions options = ChaosLibClientConfig.embeddium();
+        ChaosLibSodiumOptions options = ChaosLibClientConfig.sodium();
         if (!options.enableForcedBlockEntityDistances) {
             return configuredRadius;
         }
@@ -96,7 +96,7 @@ public final class ChaosSodiumBlockEntitySettings {
     }
 
     private static double resolveGlobalModelDataTransitionDistance(double configuredDistance) {
-        ChaosLibEmbeddiumOptions options = ChaosLibClientConfig.embeddium();
+        ChaosLibSodiumOptions options = ChaosLibClientConfig.sodium();
         if (!options.enableForcedBlockEntityDistances) {
             return configuredDistance;
         }
@@ -127,7 +127,7 @@ public final class ChaosSodiumBlockEntitySettings {
             ChaosSodiumGpuSkinningMode objectGpuSkinningMode
     ) {
         static RuntimeSettings create(Class<?> blockEntityClass, long version) {
-            ChaosLibEmbeddiumOptions options = ChaosLibClientConfig.embeddium();
+            ChaosLibSodiumOptions options = ChaosLibClientConfig.sodium();
             ChaosSodiumBlockEntityOptionRegistry.Entry entry = ChaosSodiumBlockEntityOptionRegistry.get(blockEntityClass.getName());
             ChaosLibObjectOverride override = entry == null
                     ? null

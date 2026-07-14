@@ -7,7 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 @OnlyIn(Dist.CLIENT)
-public final class ChaosLibEmbeddiumOptions {
+public final class ChaosLibSodiumOptions {
     public boolean enableForcedBlockEntityDistances;
     public int forcedFreezeRadius = 64;
     public int forcedModelDataRadius = 64;
@@ -19,8 +19,8 @@ public final class ChaosLibEmbeddiumOptions {
         return this.objectOverrides.computeIfAbsent(key, ignored -> new ChaosLibObjectOverride(defaultFreezeRadius, defaultModelDataRadius));
     }
 
-    public ChaosLibEmbeddiumOptions copy() {
-        ChaosLibEmbeddiumOptions copy = new ChaosLibEmbeddiumOptions();
+    public ChaosLibSodiumOptions copy() {
+        ChaosLibSodiumOptions copy = new ChaosLibSodiumOptions();
         copy.enableForcedBlockEntityDistances = this.enableForcedBlockEntityDistances;
         copy.forcedFreezeRadius = this.forcedFreezeRadius;
         copy.forcedModelDataRadius = this.forcedModelDataRadius;

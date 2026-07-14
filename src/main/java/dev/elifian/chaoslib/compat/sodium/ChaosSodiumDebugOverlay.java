@@ -56,7 +56,7 @@ public final class ChaosSodiumDebugOverlay {
     }
 
     public static int resolveTopLeftReservedOffset() {
-        if (!ChaosLibClientConfig.embeddium().showDebugOverlay) {
+        if (!ChaosLibClientConfig.sodium().showDebugOverlay) {
             return 0;
         }
 
@@ -94,7 +94,7 @@ public final class ChaosSodiumDebugOverlay {
     }
 
     private static void renderOverlay(GuiGraphics graphics, DeltaTracker deltaTracker) {
-        boolean showDebugOverlay = ChaosLibClientConfig.embeddium().showDebugOverlay;
+        boolean showDebugOverlay = ChaosLibClientConfig.sodium().showDebugOverlay;
         ChaosBlockEntityRenderDispatch.setDiagnosticsEnabled(showDebugOverlay);
         if (!showDebugOverlay) {
             return;
@@ -190,12 +190,12 @@ public final class ChaosSodiumDebugOverlay {
     private static OverlayState resolveEntityOverlayState(Minecraft client, Entity entity) {
         DiagnosticState state = resolveEntityDiagnosticState(client, entity);
         Component[] lines = new Component[]{
-                Component.translatable("chaoslib.embeddium.debug.title"),
-                Component.translatable("chaoslib.embeddium.debug.target", entity.getDisplayName()),
-                Component.translatable("chaoslib.embeddium.debug.preparation_path",
-                        Component.translatable("chaoslib.embeddium.debug.path." + state.path().toLowerCase())),
-                Component.translatable("chaoslib.embeddium.debug.gpu_path_supported", yesNo(state.gpuPathSupported())),
-                Component.translatable("chaoslib.embeddium.debug.gpu_live_path_available", yesNo(state.gpuLiveCapable()))
+                Component.translatable("chaoslib.sodium.debug.title"),
+                Component.translatable("chaoslib.sodium.debug.target", entity.getDisplayName()),
+                Component.translatable("chaoslib.sodium.debug.preparation_path",
+                        Component.translatable("chaoslib.sodium.debug.path." + state.path().toLowerCase())),
+                Component.translatable("chaoslib.sodium.debug.gpu_path_supported", yesNo(state.gpuPathSupported())),
+                Component.translatable("chaoslib.sodium.debug.gpu_live_path_available", yesNo(state.gpuLiveCapable()))
         };
         if (state.shouldShowReason()) {
             lines = appendReason(lines, state.reasonKey());
@@ -232,14 +232,14 @@ public final class ChaosSodiumDebugOverlay {
         ChaosBlockEntityRenderDispatch.Snapshot renderSnapshot = ChaosBlockEntityRenderDispatch.get(blockEntity);
         ChaosSodiumGpuSkinningMode mode = ChaosSodiumBlockEntitySettings.resolveGpuSkinningMode(blockEntity);
         Component[] lines = new Component[]{
-                Component.translatable("chaoslib.embeddium.debug.title"),
-                Component.translatable("chaoslib.embeddium.debug.target", entry.displayName()),
-                Component.translatable("chaoslib.embeddium.debug.render_backend", renderSnapshot.backend().displayText()),
-                Component.translatable("chaoslib.embeddium.debug.skinning", effectiveSkinningText(mode, state)),
-                Component.translatable("chaoslib.embeddium.debug.preparation_path",
-                        Component.translatable("chaoslib.embeddium.debug.path." + state.path().toLowerCase())),
-                Component.translatable("chaoslib.embeddium.debug.gpu_path_supported", yesNo(state.gpuPathSupported())),
-                Component.translatable("chaoslib.embeddium.debug.gpu_live_path_available", yesNo(state.gpuLiveCapable()))
+                Component.translatable("chaoslib.sodium.debug.title"),
+                Component.translatable("chaoslib.sodium.debug.target", entry.displayName()),
+                Component.translatable("chaoslib.sodium.debug.render_backend", renderSnapshot.backend().displayText()),
+                Component.translatable("chaoslib.sodium.debug.skinning", effectiveSkinningText(mode, state)),
+                Component.translatable("chaoslib.sodium.debug.preparation_path",
+                        Component.translatable("chaoslib.sodium.debug.path." + state.path().toLowerCase())),
+                Component.translatable("chaoslib.sodium.debug.gpu_path_supported", yesNo(state.gpuPathSupported())),
+                Component.translatable("chaoslib.sodium.debug.gpu_live_path_available", yesNo(state.gpuLiveCapable()))
         };
         if (state.shouldShowReason()) {
             lines = appendReason(lines, state.reasonKey());
@@ -359,12 +359,12 @@ public final class ChaosSodiumDebugOverlay {
     }
 
     private static Component yesNo(boolean value) {
-        return Component.translatable(value ? "chaoslib.embeddium.debug.yes" : "chaoslib.embeddium.debug.no");
+        return Component.translatable(value ? "chaoslib.sodium.debug.yes" : "chaoslib.sodium.debug.no");
     }
 
     private static Component effectiveSkinningText(ChaosSodiumGpuSkinningMode mode, DiagnosticState state) {
-        return Component.translatable("chaoslib.embeddium.debug.skinning_effective", mode.displayText(),
-                Component.translatable("chaoslib.embeddium.debug.path." + state.path().toLowerCase()));
+        return Component.translatable("chaoslib.sodium.debug.skinning_effective", mode.displayText(),
+                Component.translatable("chaoslib.sodium.debug.path." + state.path().toLowerCase()));
     }
 
     private static double currentHitDistanceSquared(Vec3 start, HitResult hitResult, double reach) {
@@ -378,8 +378,8 @@ public final class ChaosSodiumDebugOverlay {
     private static Component[] appendReason(Component[] lines, String reasonKey) {
         Component[] extended = new Component[lines.length + 1];
         System.arraycopy(lines, 0, extended, 0, lines.length);
-        extended[lines.length] = Component.translatable("chaoslib.embeddium.debug.reason",
-                Component.translatable("chaoslib.embeddium.debug.reason." + reasonKey));
+        extended[lines.length] = Component.translatable("chaoslib.sodium.debug.reason",
+                Component.translatable("chaoslib.sodium.debug.reason." + reasonKey));
         return extended;
     }
 
