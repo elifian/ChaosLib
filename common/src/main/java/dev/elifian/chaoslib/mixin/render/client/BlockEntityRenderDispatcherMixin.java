@@ -2,7 +2,7 @@ package dev.elifian.chaoslib.mixin.render.client;
 
 import dev.elifian.chaoslib.api.animatable.GeoBlockEntity;
 import dev.elifian.chaoslib.api.renderer.GeoBlockRenderer;
-import dev.elifian.chaoslib.compat.iris.IrisCompat;
+import dev.elifian.chaoslib.compat.iris.IrisCompatInternal;
 import dev.elifian.chaoslib.renderer.block.ChaosBlockEntityRenderBackend;
 import dev.elifian.chaoslib.renderer.block.ChaosBlockEntityRenderDispatch;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -77,7 +77,7 @@ abstract class BlockEntityRenderDispatcherMixin {
         }
 
         if (renderer instanceof GeoBlockRenderer<?> geoRenderer) {
-            if (IrisCompat.isShadowPassActive()) {
+            if (IrisCompatInternal.isShadowPassActive()) {
                 ChaosBlockEntityRenderDispatch.record(blockEntity, ChaosBlockEntityRenderBackend.MINECRAFT, "shadow_pass");
                 return;
             }
@@ -138,7 +138,7 @@ abstract class BlockEntityRenderDispatcherMixin {
             return;
         }
 
-        if (IrisCompat.isShadowPassActive()) {
+        if (IrisCompatInternal.isShadowPassActive()) {
             ChaosBlockEntityRenderDispatch.record(blockEntity, ChaosBlockEntityRenderBackend.MINECRAFT, "shadow_pass");
             return;
         }
@@ -157,7 +157,7 @@ abstract class BlockEntityRenderDispatcherMixin {
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static void renderReported(BlockEntityRenderer renderer, BlockEntity blockEntity, float tickDelta, PoseStack matrices, MultiBufferSource vertexConsumers, int light, int overlay) {
         try {
-            IrisCompat.withBlockEntityContext(blockEntity, () -> renderer.render(blockEntity, tickDelta, matrices, vertexConsumers, light, overlay));
+            IrisCompatInternal.withBlockEntityContext(blockEntity, () -> renderer.render(blockEntity, tickDelta, matrices, vertexConsumers, light, overlay));
         } catch (Throwable throwable) {
             CrashReport crashReport = CrashReport.forThrowable(throwable, "Rendering ChaosLib Block Entity");
             CrashReportCategory section = crashReport.addCategory("Block Entity Details");

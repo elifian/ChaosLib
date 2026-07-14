@@ -7,7 +7,7 @@ import dev.elifian.chaoslib.api.model.GeoModel;
 import dev.elifian.chaoslib.cache.object.BakedGeoModel;
 import dev.elifian.chaoslib.client.texture.AnimatedTextureSupport;
 import dev.elifian.chaoslib.compat.iris.ChaosIrisShaderPackProgramCompiler;
-import dev.elifian.chaoslib.compat.iris.IrisCompat;
+import dev.elifian.chaoslib.compat.iris.IrisCompatInternal;
 import com.mojang.blaze3d.platform.GlStateManager;
 import dev.elifian.chaoslib.config.ChaosAmdRenderingSafetyMode;
 import dev.elifian.chaoslib.config.ChaosLibClientConfig;
@@ -244,8 +244,8 @@ public final class ChaosGpuShaderPackRenderer {
             return false;
         }
 
-        RenderType phasedRenderType = IrisCompat.wrapRenderLayer(renderType, phase);
-        RenderType phasedEmissiveRenderType = IrisCompat.wrapRenderLayer(emissiveRenderType, phase);
+        RenderType phasedRenderType = IrisCompatInternal.wrapRenderLayer(renderType, phase);
+        RenderType phasedEmissiveRenderType = IrisCompatInternal.wrapRenderLayer(emissiveRenderType, phase);
 
         ChaosGpuGeoMesh baseMesh = ChaosGpuGeoMesh.getOrCreate(model, includedBones, shouldNormalizeAnimatedTextureUv(texture, includedBones));
         if (baseMesh.getInstancedVertexCount() <= 0) {
@@ -455,8 +455,8 @@ public final class ChaosGpuShaderPackRenderer {
             return null;
         }
 
-        RenderType phasedRenderType = IrisCompat.wrapRenderLayer(renderType, phase);
-        RenderType phasedEmissiveRenderType = IrisCompat.wrapRenderLayer(emissiveRenderType, phase);
+        RenderType phasedRenderType = IrisCompatInternal.wrapRenderLayer(renderType, phase);
+        RenderType phasedEmissiveRenderType = IrisCompatInternal.wrapRenderLayer(emissiveRenderType, phase);
 
         ChaosGpuGeoMesh baseMesh = ChaosGpuGeoMesh.getOrCreate(model, includedBones, shouldNormalizeAnimatedTextureUv(texture, includedBones));
         if (baseMesh.getInstancedVertexCount() <= 0) {
@@ -539,9 +539,9 @@ public final class ChaosGpuShaderPackRenderer {
                     modelViewMatrix,
                     packedLight,
                     boneLightData,
-                    IrisCompat.currentRenderedEntityId(),
-                    IrisCompat.currentRenderedBlockEntityId(),
-                    IrisCompat.currentRenderedItemId(),
+                    IrisCompatInternal.currentRenderedEntityId(),
+                    IrisCompatInternal.currentRenderedBlockEntityId(),
+                    IrisCompatInternal.currentRenderedItemId(),
                     renderType,
                     OverlayTexture.NO_OVERLAY,
                     shaderColor[0],
@@ -549,7 +549,7 @@ public final class ChaosGpuShaderPackRenderer {
                     shaderColor[2],
                     shaderColor[3],
                     shader,
-                    IrisCompat.isShadowPassActive(),
+                    IrisCompatInternal.isShadowPassActive(),
                     phase
             );
         } finally {
@@ -592,7 +592,7 @@ public final class ChaosGpuShaderPackRenderer {
         }
 
         return ChaosGpuWorldRenderDispatcher.enqueue(
-                IrisCompat.wrapRenderLayer(renderType, phase),
+                IrisCompatInternal.wrapRenderLayer(renderType, phase),
                 mesh,
                 null,
                 null,
@@ -653,7 +653,7 @@ public final class ChaosGpuShaderPackRenderer {
                 shaderColorBlue,
                 shaderColorAlpha,
                 shader,
-                IrisCompat.isShadowPassActive(),
+                IrisCompatInternal.isShadowPassActive(),
                 phase
         );
     }
@@ -757,9 +757,9 @@ public final class ChaosGpuShaderPackRenderer {
                     modelViewMatrix,
                     packedLight,
                     boneLightData,
-                    IrisCompat.currentRenderedEntityId(),
-                    IrisCompat.currentRenderedBlockEntityId(),
-                    IrisCompat.currentRenderedItemId(),
+                    IrisCompatInternal.currentRenderedEntityId(),
+                    IrisCompatInternal.currentRenderedBlockEntityId(),
+                    IrisCompatInternal.currentRenderedItemId(),
                     renderType,
                     OverlayTexture.NO_OVERLAY,
                     shaderColor[0],
@@ -767,7 +767,7 @@ public final class ChaosGpuShaderPackRenderer {
                     shaderColor[2],
                     shaderColor[3],
                     shader,
-                    IrisCompat.isShadowPassActive(),
+                    IrisCompatInternal.isShadowPassActive(),
                     phase
             );
         } finally {

@@ -62,16 +62,35 @@ public final class ChaosIrisShaderPackProgramCompiler {
 
         boolean shadowPass = ShadowRenderingState.areShadowsCurrentlyBeingRendered();
         ShaderKey shaderKey = selectShaderKey(phase, renderLayer, shadowPass);
-        CacheKey key = new CacheKey(shaderKey, phase, skinned);
+        return getOrCreateShader(irisPipeline, new CacheKey(shaderKey, phase, skinned));
+    }
 
+    public static synchronized @Nullable ShaderInstance getShadowShader(ChaosShaderRenderPhase phase) {
+        if (!ShadowRenderingState.areShadowsCurrentlyBeingRendered()) {
+            return null;
+        }
+
+        WorldRenderingPipeline pipeline = Iris.getPipelineManager().getPipelineNullable();
+        if (!(pipeline instanceof IrisRenderingPipeline irisPipeline)) {
+            return null;
+        }
+
+        return getOrCreateShader(
+                irisPipeline,
+                new CacheKey(ShaderKey.SHADOW_ENTITIES_CUTOUT, phase, false)
+        );
+    }
+
+    private static @Nullable ShaderInstance getOrCreateShader(
+            IrisRenderingPipeline pipeline, CacheKey key) {
         Map<CacheKey, Optional<ShaderInstance>> pipelineCache =
-                SHADER_CACHE.computeIfAbsent(irisPipeline, ignored -> new HashMap<>());
+                SHADER_CACHE.computeIfAbsent(pipeline, ignored -> new HashMap<>());
         Optional<ShaderInstance> cached = pipelineCache.get(key);
         if (cached != null) {
             return cached.orElse(null);
         }
 
-        ShaderInstance shader = createShader(irisPipeline, key);
+        ShaderInstance shader = createShader(pipeline, key);
         pipelineCache.put(key, Optional.ofNullable(shader));
         return shader;
     }

@@ -16,7 +16,7 @@ import dev.elifian.chaoslib.cache.object.BakedGeoModel;
 import dev.elifian.chaoslib.cache.object.GeoBone;
 import dev.elifian.chaoslib.client.animation.GeoBoneTrackingHelper;
 import dev.elifian.chaoslib.client.texture.AnimatedTextureSupport;
-import dev.elifian.chaoslib.compat.iris.IrisCompat;
+import dev.elifian.chaoslib.compat.iris.IrisCompatInternal;
 import dev.elifian.chaoslib.compat.sodium.ChaosSodiumBlockEntitySettings;
 import dev.elifian.chaoslib.compat.sodium.ChaosSodiumDebugOverlay;
 import dev.elifian.chaoslib.compat.sodium.ChaosSodiumGpuSkinningMode;
@@ -141,7 +141,7 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
      * Resolves the render layer used for the primary pass of the given block entity.
      */
     protected RenderType getRenderType(T animatable, ResourceLocation texture) {
-        return IrisCompat.wrapBlockEntityRenderLayer(this.model.getRenderPolicy().getRenderType(animatable, texture));
+        return IrisCompatInternal.wrapBlockEntityRenderLayer(this.model.getRenderPolicy().getRenderType(animatable, texture));
     }
 
     /**
@@ -659,7 +659,7 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
         }
         if (emissiveTexture != null && emissiveBones != null && !emissiveBones.isEmpty()) {
             ResourceLocation renderEmissiveTexture = AnimatedTextureSupport.resolveRenderTexture(emissiveTexture);
-            RenderType emissiveRenderType = IrisCompat.wrapBlockEntityRenderLayer(this.model.getEmissiveRenderType(animatable, renderEmissiveTexture));
+            RenderType emissiveRenderType = IrisCompatInternal.wrapBlockEntityRenderLayer(this.model.getEmissiveRenderType(animatable, renderEmissiveTexture));
             previousTextureMatrix = AnimatedTextureSupport.pushTextureMatrix(renderEmissiveTexture);
             try {
                 renderWorldLitPass(
@@ -757,7 +757,7 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
                 RenderType renderType = getRenderType(animatable, texture);
                 RenderType emissiveRenderType = emissiveTexture == null || emissiveBones.isEmpty()
                         ? null
-                        : IrisCompat.wrapBlockEntityRenderLayer(this.model.getEmissiveRenderType(animatable, emissiveTexture));
+                        : IrisCompatInternal.wrapBlockEntityRenderLayer(this.model.getEmissiveRenderType(animatable, emissiveTexture));
                 boolean rendered;
                 if (ChaosGpuRenderRuntime.isShaderPackPipelineActive()) {
                     rendered = ChaosGpuShaderPackRenderer.render(
@@ -829,7 +829,7 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
                     if (emissiveTexture != null && !emissiveBones.isEmpty()) {
                         RenderType fallbackEmissiveRenderType = emissiveRenderType != null
                                 ? emissiveRenderType
-                                : IrisCompat.wrapBlockEntityRenderLayer(this.model.getEmissiveRenderType(animatable, emissiveTexture));
+                                : IrisCompatInternal.wrapBlockEntityRenderLayer(this.model.getEmissiveRenderType(animatable, emissiveTexture));
                         renderWorldLitPass(
                                 bakedModel,
                                 poseStack,
@@ -1217,7 +1217,7 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
                 continue;
             }
 
-            RenderType renderLayer = IrisCompat.wrapBlockEntityRenderLayer(pass.getLiveRenderLayer(animatable, renderTexture));
+            RenderType renderLayer = IrisCompatInternal.wrapBlockEntityRenderLayer(pass.getLiveRenderLayer(animatable, renderTexture));
             int passPackedLight = pass.resolvePackedLight(animatable, packedLight);
             int passColor = pass.getLiveColor(animatable, partialTick);
             ResourceLocation passEmissiveTexture = pass.getLiveEmissiveTexture(animatable, texture);

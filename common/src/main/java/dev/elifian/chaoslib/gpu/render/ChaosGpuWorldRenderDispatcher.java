@@ -1,7 +1,7 @@
 package dev.elifian.chaoslib.gpu.render;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import dev.elifian.chaoslib.compat.iris.IrisCompat;
+import dev.elifian.chaoslib.compat.iris.IrisCompatInternal;
 import dev.elifian.chaoslib.gpu.backend.ChaosGpuAnimationPoseStorage;
 import dev.elifian.chaoslib.gpu.debug.ChaosGlDebug;
 import dev.elifian.chaoslib.gpu.mesh.ChaosGpuGeoMesh;
@@ -87,9 +87,9 @@ public final class ChaosGpuWorldRenderDispatcher {
         float shaderColorBlue = currentShaderColor[2] * shaderColorScale;
         float shaderColorAlpha = currentShaderColor[3];
         if (shaderPackPipelineActive) {
-            int renderedEntityId = IrisCompat.currentRenderedEntityId();
-            int renderedBlockEntityId = IrisCompat.currentRenderedBlockEntityId();
-            int renderedItemId = IrisCompat.currentRenderedItemId();
+            int renderedEntityId = IrisCompatInternal.currentRenderedEntityId();
+            int renderedBlockEntityId = IrisCompatInternal.currentRenderedBlockEntityId();
+            int renderedItemId = IrisCompatInternal.currentRenderedItemId();
             ShaderPackPassTarget target = resolveShaderPackTarget(renderLayer, phase);
             Map<BatchKey, BatchAccumulator> batches = SHADERPACK_BATCHES.get(target);
             Map<BatchKey, Integer> batchCounts = SHADERPACK_BATCH_COUNTS.get(target);
@@ -517,7 +517,7 @@ public final class ChaosGpuWorldRenderDispatcher {
     }
 
     private static ShaderPackPassTarget resolveShaderPackTarget(RenderType renderLayer, ChaosShaderRenderPhase phase) {
-        boolean shadowPass = IrisCompat.isShadowPassActive();
+        boolean shadowPass = IrisCompatInternal.isShadowPassActive();
         boolean translucent = isTranslucent(renderLayer);
 
         return switch (phase) {

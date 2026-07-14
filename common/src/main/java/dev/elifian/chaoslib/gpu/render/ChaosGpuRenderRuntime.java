@@ -1,7 +1,7 @@
 package dev.elifian.chaoslib.gpu.render;
 
 import dev.elifian.chaoslib.cache.object.BakedGeoModel;
-import dev.elifian.chaoslib.compat.iris.IrisCompat;
+import dev.elifian.chaoslib.compat.iris.IrisCompatInternal;
 import dev.elifian.chaoslib.gpu.backend.ChaosGpuBoneDataStorage;
 import dev.elifian.chaoslib.gpu.backend.ChaosGpuBoneResolveDispatcher;
 import dev.elifian.chaoslib.gpu.backend.ChaosGpuRuntimePolicy;
@@ -22,7 +22,7 @@ public final class ChaosGpuRenderRuntime {
     public static boolean isGpuPathSupported() {
         return ChaosGpuBoneDataStorage.isSupported()
                 && ChaosGpuRuntimePolicy.isCoreGpuShaderSupported()
-                && (!IrisCompat.isOculusShaderPackActive() || ChaosGpuRuntimePolicy.isShaderPackTransformFeedbackSupported());
+                && (!IrisCompatInternal.isIrisShaderPackActive() || ChaosGpuRuntimePolicy.isShaderPackTransformFeedbackSupported());
     }
 
     public static boolean isResolvedBoneBackendActive() {
@@ -34,7 +34,7 @@ public final class ChaosGpuRenderRuntime {
     }
 
     public static boolean isShaderPackPipelineActive() {
-        return IrisCompat.isOculusShaderPackActive() && ChaosGpuRuntimePolicy.isShaderPackTransformFeedbackSupported();
+        return IrisCompatInternal.isIrisShaderPackActive() && ChaosGpuRuntimePolicy.isShaderPackTransformFeedbackSupported();
     }
 
     public static boolean shouldFlushWorldStage(ChaosWorldRenderStage stage) {

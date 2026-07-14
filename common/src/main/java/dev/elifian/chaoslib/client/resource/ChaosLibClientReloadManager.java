@@ -2,7 +2,7 @@ package dev.elifian.chaoslib.client.resource;
 
 import dev.elifian.chaoslib.api.model.GeoModel;
 import dev.elifian.chaoslib.platform.Services;
-import dev.elifian.chaoslib.compat.iris.IrisCompat;
+import dev.elifian.chaoslib.compat.iris.IrisCompatInternal;
 import dev.elifian.chaoslib.gpu.shader.ChaosGpuShaderManager;
 import dev.elifian.chaoslib.client.render.StaticOnlyBlockEntityRenderCache;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -26,6 +26,6 @@ public final class ChaosLibClientReloadManager {
         StaticOnlyBlockEntityRenderCache.clear();
         Services.STATIC_MODELS.clearStaticRenderCaches();
         ChaosGpuShaderManager.invalidateRuntimeCaches();
-        IrisCompat.invalidateCaches();
+        IrisCompatInternal.invalidateCaches();
     }
 }

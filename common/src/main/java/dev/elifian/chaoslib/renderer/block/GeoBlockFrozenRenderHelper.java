@@ -5,7 +5,7 @@ import dev.elifian.chaoslib.api.renderer.GeoBlockRenderer;
 import dev.elifian.chaoslib.cache.object.BakedGeoModel;
 import dev.elifian.chaoslib.cache.object.GeoBone;
 import dev.elifian.chaoslib.compat.sodium.ChaosSodiumBlockEntitySettings;
-import dev.elifian.chaoslib.compat.iris.IrisCompat;
+import dev.elifian.chaoslib.compat.iris.IrisCompatInternal;
 import dev.elifian.chaoslib.gpu.render.ChaosShaderRenderPhase;
 import dev.elifian.chaoslib.gpu.backend.ChaosGpuAnimationPoseStorage;
 import dev.elifian.chaoslib.gpu.mesh.ChaosGpuGeoMesh;
@@ -22,7 +22,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.RenderType;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.block.model.ItemOverrides;
 import net.minecraft.client.renderer.block.model.ItemTransforms;
@@ -377,7 +376,7 @@ public final class GeoBlockFrozenRenderHelper<T extends BlockEntity & GeoBlockEn
         renderer.rotateBlock(renderer.getFacing(animatable), poseStack);
         poseStack.mulPose(renderer.getGeoModel().getBlockEntityRootTransform(animatable));
         try {
-            RenderType renderLayer = IrisCompat.wrapBlockEntityRenderLayer(
+            RenderType renderLayer = IrisCompatInternal.wrapBlockEntityRenderLayer(
                     renderer.getGeoModel().getRenderPolicy().getRenderType(animatable, frozenGpuState.texture())
             );
             int[] boneLightData = ChaosGpuWorldLightVolumeStorage.shouldUseVolume(packedLight)
@@ -409,7 +408,7 @@ public final class GeoBlockFrozenRenderHelper<T extends BlockEntity & GeoBlockEn
 
                 ChaosGpuGeoMesh emissiveMesh = ChaosGpuGeoMesh.getOrCreate(renderer.getGeoModel().getBakedModel(renderer.getGeoModel().getModelResource(animatable)), frozenGpuState.emissiveBones());
                 Object emissivePoseData = prepareStaticBonePoseData(emissiveMesh, frozenGpuState.bonePoses(), frozenGpuState.poseKey());
-                RenderType emissiveRenderLayer = IrisCompat.wrapBlockEntityRenderLayer(
+                RenderType emissiveRenderLayer = IrisCompatInternal.wrapBlockEntityRenderLayer(
                         renderer.getGeoModel().getRenderPolicy().getEmissiveRenderType(animatable, emissiveTexture)
                 );
                 return ChaosGpuShaderPackRenderer.renderPreparedMeshPass(

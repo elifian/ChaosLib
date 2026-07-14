@@ -16,7 +16,7 @@ import dev.elifian.chaoslib.cache.object.BakedGeoModel;
 import dev.elifian.chaoslib.client.animation.GeoBoneTrackingHelper;
 import dev.elifian.chaoslib.client.multipart.GeoMultipartSyncHelper;
 import dev.elifian.chaoslib.client.texture.AnimatedTextureSupport;
-import dev.elifian.chaoslib.compat.iris.IrisCompat;
+import dev.elifian.chaoslib.compat.iris.IrisCompatInternal;
 import dev.elifian.chaoslib.compat.sodium.ChaosSodiumDebugOverlay;
 import dev.elifian.chaoslib.gpu.backend.ChaosGpuBoneResolveDispatcher;
 import dev.elifian.chaoslib.gpu.mesh.ChaosGpuGeoMesh;
@@ -87,7 +87,7 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
     }
 
     protected RenderType getRenderType(T animatable, ResourceLocation texture) {
-        return IrisCompat.wrapEntityRenderLayer(this.model.getRenderPolicy().getRenderType(animatable, texture));
+        return IrisCompatInternal.wrapEntityRenderLayer(this.model.getRenderPolicy().getRenderType(animatable, texture));
     }
 
     @Override
@@ -200,7 +200,7 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
         }
         if (emissiveTexture != null && emissiveBones != null && !emissiveBones.isEmpty()) {
             ResourceLocation renderEmissiveTexture = AnimatedTextureSupport.resolveRenderTexture(emissiveTexture);
-            RenderType emissiveRenderType = IrisCompat.wrapEntityRenderLayer(this.model.getEmissiveRenderType(animatable, renderEmissiveTexture));
+            RenderType emissiveRenderType = IrisCompatInternal.wrapEntityRenderLayer(this.model.getEmissiveRenderType(animatable, renderEmissiveTexture));
             previousTextureMatrix = AnimatedTextureSupport.pushTextureMatrix(renderEmissiveTexture);
             try {
                 RenderSystem.setShaderColor(shaderRed, shaderGreen, shaderBlue, shaderAlpha * alpha);
@@ -339,7 +339,7 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
                 continue;
             }
 
-            RenderType renderLayer = IrisCompat.wrapEntityRenderLayer(pass.getLiveRenderLayer(animatable, renderTexture));
+            RenderType renderLayer = IrisCompatInternal.wrapEntityRenderLayer(pass.getLiveRenderLayer(animatable, renderTexture));
             int passPackedLight = pass.resolvePackedLight(animatable, packedLight);
             int passColor = pass.getLiveColor(animatable, partialTick);
             ResourceLocation passEmissiveTexture = pass.getLiveEmissiveTexture(animatable, texture);

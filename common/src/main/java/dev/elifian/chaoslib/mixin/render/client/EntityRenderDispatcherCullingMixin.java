@@ -1,7 +1,7 @@
 package dev.elifian.chaoslib.mixin.render.client;
 
 import dev.elifian.chaoslib.api.animatable.GeoLivingEntity;
-import dev.elifian.chaoslib.compat.iris.IrisCompat;
+import dev.elifian.chaoslib.compat.iris.IrisCompatInternal;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -42,7 +42,7 @@ abstract class EntityRenderDispatcherCullingMixin {
             return;
         }
 
-        if (IrisCompat.isShadowPassActive()) {
+        if (IrisCompatInternal.isShadowPassActive()) {
             return;
         }
 

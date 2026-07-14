@@ -3,33 +3,35 @@ package dev.elifian.chaoslib.compat.iris;
 import dev.elifian.chaoslib.gpu.render.ChaosShaderRenderPhase;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.ShaderInstance;
 import dev.elifian.chaoslib.platform.Services;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.function.Supplier;
 
-public final class IrisCompat {
-    private static Boolean oculusLoaded;
+public final class IrisCompatInternal {
+    private static Boolean irisLoaded;
 
-    private IrisCompat() {
+    private IrisCompatInternal() {
     }
 
-    public static boolean isOculusLoaded() {
-        Boolean cached = oculusLoaded;
+    public static boolean isIrisLoaded() {
+        Boolean cached = irisLoaded;
         if (cached != null) {
             return cached;
         }
 
         boolean loaded = Services.PLATFORM.isModLoaded("iris");
-        oculusLoaded = loaded;
+        irisLoaded = loaded;
         return loaded;
     }
 
-    public static boolean isOculusShaderPackActive() {
-        return isOculusLoaded() && IrisBridge.isShaderPackActive();
+    public static boolean isIrisShaderPackActive() {
+        return isIrisLoaded() && IrisBridge.isShaderPackActive();
     }
 
     public static RenderType wrapRenderLayer(RenderType renderLayer, ChaosShaderRenderPhase phase) {
-        if (!isOculusShaderPackActive()) {
+        if (!isIrisShaderPackActive()) {
             return renderLayer;
         }
 
@@ -38,6 +40,10 @@ public final class IrisCompat {
 
     public static RenderType wrapEntityRenderLayer(RenderType renderLayer) {
         return wrapRenderLayer(renderLayer, ChaosShaderRenderPhase.ENTITIES);
+    }
+
+    public static RenderType wrapEntityRenderLayer(RenderType renderLayer, RenderType shadowRenderLayer) {
+        return wrapEntityRenderLayer(isShadowPassActive() ? shadowRenderLayer : renderLayer);
     }
 
     public static RenderType wrapBlockEntityRenderLayer(RenderType renderLayer) {
@@ -49,7 +55,7 @@ public final class IrisCompat {
     }
 
     public static void withPhase(ChaosShaderRenderPhase phase, Runnable action) {
-        if (!isOculusShaderPackActive()) {
+        if (!isIrisShaderPackActive()) {
             action.run();
             return;
         }
@@ -58,7 +64,7 @@ public final class IrisCompat {
     }
 
     public static <T> T withPhase(ChaosShaderRenderPhase phase, Supplier<T> action) {
-        if (!isOculusShaderPackActive()) {
+        if (!isIrisShaderPackActive()) {
             return action.get();
         }
 
@@ -66,7 +72,7 @@ public final class IrisCompat {
     }
 
     public static void withBlockEntityContext(BlockEntity blockEntity, Runnable action) {
-        if (!isOculusShaderPackActive()) {
+        if (!isIrisShaderPackActive()) {
             action.run();
             return;
         }
@@ -75,7 +81,7 @@ public final class IrisCompat {
     }
 
     public static int currentRenderedEntityId() {
-        if (!isOculusShaderPackActive()) {
+        if (!isIrisShaderPackActive()) {
             return 0;
         }
 
@@ -83,7 +89,7 @@ public final class IrisCompat {
     }
 
     public static int currentRenderedBlockEntityId() {
-        if (!isOculusShaderPackActive()) {
+        if (!isIrisShaderPackActive()) {
             return 0;
         }
 
@@ -91,7 +97,7 @@ public final class IrisCompat {
     }
 
     public static int currentRenderedItemId() {
-        if (!isOculusShaderPackActive()) {
+        if (!isIrisShaderPackActive()) {
             return 0;
         }
 
@@ -99,11 +105,19 @@ public final class IrisCompat {
     }
 
     public static boolean isShadowPassActive() {
-        return isOculusShaderPackActive() && IrisBridge.isShadowPassActive();
+        return isIrisShaderPackActive() && IrisBridge.isShadowPassActive();
+    }
+
+    public static @Nullable ShaderInstance getShadowShader(ChaosShaderRenderPhase phase) {
+        if (!isShadowPassActive()) {
+            return null;
+        }
+
+        return ChaosIrisShaderPackProgramCompiler.getShadowShader(phase);
     }
 
     public static void withVanillaVertexFormatState(Runnable action) {
-        if (!isOculusShaderPackActive()) {
+        if (!isIrisShaderPackActive()) {
             action.run();
             return;
         }
@@ -112,7 +126,7 @@ public final class IrisCompat {
     }
 
     public static void invalidateCaches() {
-        if (!isOculusLoaded()) {
+        if (!isIrisLoaded()) {
             return;
         }
 
