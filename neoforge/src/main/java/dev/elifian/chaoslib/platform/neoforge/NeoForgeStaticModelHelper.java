@@ -2,12 +2,21 @@ package dev.elifian.chaoslib.platform.neoforge;
 
 import dev.elifian.chaoslib.api.animatable.GeoBlockEntity;
 import dev.elifian.chaoslib.client.model.baked.StaticGeoGeometry;
+import dev.elifian.chaoslib.model.baked.StaticGeoBakedModel;
+import dev.elifian.chaoslib.model.baked.neoforge.NeoForgeStaticGeoBakedModel;
 import dev.elifian.chaoslib.platform.render.GeoFrozenRenderSupport;
 import dev.elifian.chaoslib.platform.services.StaticModelHelper;
 import dev.elifian.chaoslib.renderer.block.GeoBlockFrozenRenderHelper;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.client.model.data.ModelData;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.phys.AABB;
 
 public final class NeoForgeStaticModelHelper implements StaticModelHelper {
     @Override
@@ -26,8 +35,20 @@ public final class NeoForgeStaticModelHelper implements StaticModelHelper {
         blockEntity.requestModelDataUpdate();
     }
 
+
     @Override
-    public <T extends BlockEntity> AABB getRenderBoundingBox(BlockEntityRenderer<T> renderer, T blockEntity) {
-        return renderer.getRenderBoundingBox(blockEntity);
+    public BakedModel wrapStaticModel(StaticGeoBakedModel model) {
+        return new NeoForgeStaticGeoBakedModel(model);
+    }
+
+    @Override
+    public void renderStaticModel(PoseStack poseStack, MultiBufferSource bufferSource, BlockState state,
+                                  BakedModel model, RandomSource random, int packedLight, int packedOverlay) {
+        var modelRenderer = Minecraft.getInstance().getBlockRenderer().getModelRenderer();
+        for (RenderType layer : model.getRenderTypes(state, random, ModelData.EMPTY)) {
+            VertexConsumer consumer = bufferSource.getBuffer(layer);
+            modelRenderer.renderModel(poseStack.last(), consumer, state, model, 1.0f, 1.0f, 1.0f,
+                    packedLight, packedOverlay, ModelData.EMPTY, layer);
+        }
     }
 }

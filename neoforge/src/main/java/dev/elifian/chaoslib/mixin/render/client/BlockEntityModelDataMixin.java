@@ -1,6 +1,8 @@
 package dev.elifian.chaoslib.mixin.render.client;
 
 import dev.elifian.chaoslib.api.animatable.GeoBlockEntity;
+import dev.elifian.chaoslib.model.baked.GeoStaticModelData;
+import dev.elifian.chaoslib.model.baked.neoforge.NeoForgeGeoModelProperties;
 import dev.elifian.chaoslib.renderer.block.StaticGeoRenderStateResolver;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.client.model.data.ModelData;
@@ -9,7 +11,7 @@ import org.spongepowered.asm.mixin.Unique;
 
 /**
  * Feeds the block entity's static render state to NeoForge's chunk mesher. The state itself is
- * kept by the common {@link BlockEntityMixin}; only this hand-off is loader-specific.
+ * resolved by shared code; only this hand-off is loader-specific.
  */
 @SuppressWarnings("AddedMixinMembersNamePattern")
 @Mixin(BlockEntity.class)
@@ -18,10 +20,13 @@ abstract class BlockEntityModelDataMixin {
     private static final StaticGeoRenderStateResolver CHAOS_STATIC_RENDER_STATE_RESOLVER = new StaticGeoRenderStateResolver();
 
     public ModelData getModelData() {
-        if ((Object) this instanceof GeoBlockEntity geoBlockEntity) {
-            return CHAOS_STATIC_RENDER_STATE_RESOLVER.resolve(geoBlockEntity);
+        if (!((Object) this instanceof GeoBlockEntity geoBlockEntity)) {
+            return ModelData.EMPTY;
         }
 
-        return ModelData.EMPTY;
+        GeoStaticModelData.State state = CHAOS_STATIC_RENDER_STATE_RESOLVER.resolveState(geoBlockEntity);
+        return state == null
+                ? ModelData.EMPTY
+                : ModelData.builder().with(NeoForgeGeoModelProperties.STATE, state).build();
     }
 }

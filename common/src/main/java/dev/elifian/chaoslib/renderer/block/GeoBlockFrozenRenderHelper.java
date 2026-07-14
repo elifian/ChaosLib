@@ -35,8 +35,8 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.util.RandomSource;
 
 import dev.elifian.chaoslib.platform.ClientOnly;
+import dev.elifian.chaoslib.platform.Services;
 import dev.elifian.chaoslib.platform.render.GeoFrozenRenderSupport;
-import net.neoforged.neoforge.client.model.data.ModelData;
 import org.joml.Matrix4f;
 
 import java.util.*;
@@ -103,12 +103,8 @@ public final class GeoBlockFrozenRenderHelper<T extends BlockEntity & GeoBlockEn
         poseStack.translate(-0.5d, 0.0d, -0.5d);
 
         BlockState state = animatable.getBlockState();
-        var modelRenderer = Minecraft.getInstance().getBlockRenderer().getModelRenderer();
         RandomSource random = RandomSource.create(state.getSeed(animatable.getBlockPos()));
-        for (RenderType layer : frozen.model().getRenderTypes(state, random, ModelData.EMPTY)) {
-            VertexConsumer consumer = bufferSource.getBuffer(layer);
-            modelRenderer.renderModel(poseStack.last(), consumer, state, frozen.model(), 1.0f, 1.0f, 1.0f, packedLight, packedOverlay, ModelData.EMPTY, layer);
-        }
+        Services.STATIC_MODELS.renderStaticModel(poseStack, bufferSource, state, frozen.model(), random, packedLight, packedOverlay);
         poseStack.popPose();
         if (!frozen.liveBones().isEmpty()) {
             renderer.renderFrozenLiveBones(poseStack, animatable, bufferSource, partialTick, packedLight, packedOverlay, frozen.liveBones());

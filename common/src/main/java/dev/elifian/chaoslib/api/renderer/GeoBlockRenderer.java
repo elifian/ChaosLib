@@ -270,6 +270,14 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
     }
 
     /**
+     * Returns the box this renderer draws within. On NeoForge this also overrides the loader's own
+     * hook, so both platforms cull the block entity against the same box.
+     */
+    public AABB getRenderBoundingBox(T animatable) {
+        return new AABB(animatable.getBlockPos());
+    }
+
+    /**
      * Returns whether rendering should be skipped because the block entity is fully enclosed.
      */
     protected boolean shouldSkipEnclosedRender(T animatable) {
@@ -295,7 +303,7 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
             return access.getGeoEnclosedCullValue();
         }
 
-        boolean enclosed = isFullyEnclosed(animatable.getLevel(), Services.STATIC_MODELS.getRenderBoundingBox(this, animatable));
+        boolean enclosed = isFullyEnclosed(animatable.getLevel(), this.getRenderBoundingBox(animatable));
         access.setGeoEnclosedCullPos(pos.immutable());
         access.setGeoEnclosedCullState(state);
         access.setGeoEnclosedCullValue(enclosed);

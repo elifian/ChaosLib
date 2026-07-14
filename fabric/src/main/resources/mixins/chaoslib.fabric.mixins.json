@@ -5,7 +5,8 @@
   "minVersion": "0.8",
   "client": [
     "multipart.client.EntityRenderDispatcherMixin",
-    "render.client.WorldRenderStageMixin"
+    "render.client.WorldRenderStageMixin",
+    "render.client.BlockEntityRenderAttachmentMixin"
   ],
   "injectors": {
     "defaultRequire": 1

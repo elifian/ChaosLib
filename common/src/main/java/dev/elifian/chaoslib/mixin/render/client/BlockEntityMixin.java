@@ -71,9 +71,6 @@ abstract class BlockEntityMixin implements GeoRenderStateAccess {
     @Unique
     private GeoStaticModelData.State geoCachedStaticModelDataState;
 
-    @Unique
-    private Object geoCachedModelData;
-
     @Inject(method = "setBlockState", at = @At("HEAD"))
     private void invalidateGeoRenderCaches(BlockState state, CallbackInfo info) {
         this.geoEnclosedCullPos = null;
@@ -273,19 +270,8 @@ abstract class BlockEntityMixin implements GeoRenderStateAccess {
     }
 
     @Override
-    public Object getGeoCachedModelData() {
-        return this.geoCachedModelData;
-    }
-
-    @Override
-    public void setGeoCachedModelData(Object modelData) {
-        this.geoCachedModelData = modelData;
-    }
-
-    @Override
     public void invalidateGeoModelDataCache() {
         this.geoModelDataLastWorldTime = Long.MIN_VALUE;
         this.geoCachedStaticModelDataState = null;
-        this.geoCachedModelData = null;
     }
 }

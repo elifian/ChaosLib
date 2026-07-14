@@ -73,10 +73,6 @@ public interface GeoRenderStateAccess {
 
     void setGeoCachedStaticModelDataState(GeoStaticModelData.State state);
 
-    Object getGeoCachedModelData();
-
-    void setGeoCachedModelData(Object modelData);
-
     void invalidateGeoModelDataCache();
 
     int getGeoRenderActiveLastFrameId();

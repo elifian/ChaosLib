@@ -5,6 +5,7 @@ import dev.elifian.chaoslib.api.example.AnimatedEntityRendererExample;
 import dev.elifian.chaoslib.api.example.ChaosExampleContent;
 import dev.elifian.chaoslib.api.example.MultipartMobRendererExample;
 import dev.elifian.chaoslib.api.example.ProceduralBlockRendererExample;
+import dev.elifian.chaoslib.client.model.baked.fabric.FabricStaticGeoModelPlugin;
 import dev.elifian.chaoslib.client.resource.ChaosLibClientReloadManager;
 import dev.elifian.chaoslib.compat.sodium.ChaosSodiumCompatBootstrap;
 import dev.elifian.chaoslib.config.ChaosLibClientConfig;
@@ -52,6 +53,7 @@ public final class ChaosLibFabricClient implements ClientModInitializer {
         BlockEntityRendererRegistry.register(ChaosExampleContent.proceduralBlockEntity(), ProceduralBlockRendererExample::new);
 
         ResourceManagerHelper.get(PackType.CLIENT_RESOURCES).registerReloadListener(new ChaosLibResourceReloadListener());
+        FabricStaticGeoModelPlugin.register();
         ChaosClientRenderRegistrar.register();
         ChaosSodiumCompatBootstrap.registerIfAvailable();
     }

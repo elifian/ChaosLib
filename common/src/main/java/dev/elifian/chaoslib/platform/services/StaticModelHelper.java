@@ -1,10 +1,14 @@
 package dev.elifian.chaoslib.platform.services;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import dev.elifian.chaoslib.api.animatable.GeoBlockEntity;
+import dev.elifian.chaoslib.model.baked.StaticGeoBakedModel;
 import dev.elifian.chaoslib.platform.render.GeoFrozenRenderSupport;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.phys.AABB;
+import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * Static baked-model support. NeoForge bakes geo models into chunk meshes through its
@@ -25,8 +29,16 @@ public interface StaticModelHelper {
      */
     void requestModelDataUpdate(BlockEntity blockEntity);
 
+
     /**
-     * Returns the box the renderer draws within, which the enclosed-block culling test needs.
+     * Wraps a baked static geo model in whatever the loader's chunk mesher expects, so the
+     * per-block-entity render state reaches it.
      */
-    <T extends BlockEntity> AABB getRenderBoundingBox(BlockEntityRenderer<T> renderer, T blockEntity);
+    BakedModel wrapStaticModel(StaticGeoBakedModel model);
+
+    /**
+     * Draws a baked static model directly, once per render layer it uses.
+     */
+    void renderStaticModel(PoseStack poseStack, MultiBufferSource bufferSource, BlockState state,
+                           BakedModel model, RandomSource random, int packedLight, int packedOverlay);
 }
