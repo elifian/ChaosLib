@@ -1,6 +1,10 @@
 package dev.elifian.chaoslib.model.baked;
 
-import dev.elifian.chaoslib.cache.object.*;
+import dev.elifian.chaoslib.cache.object.BakedGeoModel;
+import dev.elifian.chaoslib.cache.object.GeoBone;
+import dev.elifian.chaoslib.cache.object.GeoCube;
+import dev.elifian.chaoslib.cache.object.GeoQuad;
+import dev.elifian.chaoslib.cache.object.GeoVertex;
 import dev.elifian.chaoslib.api.model.GeoModel;
 import dev.elifian.chaoslib.model.baked.neoforge.NeoForgeGeoModelProperties;
 import net.minecraft.world.level.block.state.BlockState;

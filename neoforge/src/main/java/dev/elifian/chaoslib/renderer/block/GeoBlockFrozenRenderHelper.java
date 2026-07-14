@@ -35,13 +35,14 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.util.RandomSource;
 
 import dev.elifian.chaoslib.platform.ClientOnly;
+import dev.elifian.chaoslib.platform.render.GeoFrozenRenderSupport;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import org.joml.Matrix4f;
 
 import java.util.*;
 
 @ClientOnly
-public final class GeoBlockFrozenRenderHelper<T extends BlockEntity & GeoBlockEntity> {
+public final class GeoBlockFrozenRenderHelper<T extends BlockEntity & GeoBlockEntity> implements GeoFrozenRenderSupport<T> {
     private static final Set<GeoBlockFrozenRenderHelper<?>> HELPERS = Collections.newSetFromMap(new WeakHashMap<>());
     private static final long CLEANUP_INTERVAL_TICKS = 200L;
     private final Map<T, FrozenRenderState> frozenRenderStates = new IdentityHashMap<>();
@@ -53,6 +54,7 @@ public final class GeoBlockFrozenRenderHelper<T extends BlockEntity & GeoBlockEn
         HELPERS.add(this);
     }
 
+    @Override
     public boolean shouldRenderFrozen(GeoBlockRenderer<T> renderer, T animatable) {
         double radius = ChaosSodiumBlockEntitySettings.resolveFrozenRenderRadius(animatable, renderer.getGeoModel().getFrozenBlockEntityRenderRadius());
         if (radius <= 0.0d) {
@@ -67,6 +69,7 @@ public final class GeoBlockFrozenRenderHelper<T extends BlockEntity & GeoBlockEn
         return Vec3.atCenterOf(animatable.getBlockPos()).distanceToSqr(client.player.position()) > radius * radius;
     }
 
+    @Override
     public boolean renderFrozen(GeoBlockRenderer<T> renderer, PoseStack poseStack, T animatable, MultiBufferSource bufferSource, float partialTick, int packedLight, int packedOverlay) {
         cleanupIfNeeded(animatable);
         FrozenRenderState frozen = this.frozenRenderStates.get(animatable);
@@ -113,6 +116,7 @@ public final class GeoBlockFrozenRenderHelper<T extends BlockEntity & GeoBlockEn
         return true;
     }
 
+    @Override
     public void onReturnToLive(T animatable) {
         if (!this.hasFrozenState) {
             return;
@@ -127,6 +131,7 @@ public final class GeoBlockFrozenRenderHelper<T extends BlockEntity & GeoBlockEn
         }
     }
 
+    @Override
     public void clear(T animatable) {
         if (!this.hasFrozenState) {
             return;
@@ -137,6 +142,7 @@ public final class GeoBlockFrozenRenderHelper<T extends BlockEntity & GeoBlockEn
         refreshFrozenStateFlag();
     }
 
+    @Override
     public void applyThawTransitionIfActive(GeoBlockRenderer<T> renderer, T animatable, float partialTick) {
         cleanupIfNeeded(animatable);
         ThawTransitionState thawState = this.thawTransitionStates.get(animatable);
@@ -159,6 +165,7 @@ public final class GeoBlockFrozenRenderHelper<T extends BlockEntity & GeoBlockEn
         }
     }
 
+    @Override
     public boolean hasActiveThawTransition(T animatable) {
         cleanupIfNeeded(animatable);
         return this.thawTransitionStates.containsKey(animatable);

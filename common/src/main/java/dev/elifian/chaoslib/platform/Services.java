@@ -1,8 +1,10 @@
 package dev.elifian.chaoslib.platform;
 
+import dev.elifian.chaoslib.platform.services.ModelDiscoveryHelper;
 import dev.elifian.chaoslib.platform.services.NetworkHelper;
 import dev.elifian.chaoslib.platform.services.PlatformHelper;
 import dev.elifian.chaoslib.platform.services.RenderEventHelper;
+import dev.elifian.chaoslib.platform.services.StaticModelHelper;
 
 import java.util.ServiceLoader;
 
@@ -14,6 +16,8 @@ public final class Services {
     public static final PlatformHelper PLATFORM = load(PlatformHelper.class);
     public static final NetworkHelper NETWORK = load(NetworkHelper.class);
     public static final RenderEventHelper RENDER_EVENTS = load(RenderEventHelper.class);
+    public static final ModelDiscoveryHelper MODEL_DISCOVERY = load(ModelDiscoveryHelper.class);
+    public static final StaticModelHelper STATIC_MODELS = load(StaticModelHelper.class);
 
     private Services() {
     }

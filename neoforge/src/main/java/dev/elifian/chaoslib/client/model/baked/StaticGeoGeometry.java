@@ -1,10 +1,18 @@
 package dev.elifian.chaoslib.client.model.baked;
 
 import dev.elifian.chaoslib.api.model.render.GeoRenderPass;
-import dev.elifian.chaoslib.cache.object.*;
+import dev.elifian.chaoslib.cache.object.BakedGeoModel;
+import dev.elifian.chaoslib.cache.object.GeoBone;
+import dev.elifian.chaoslib.cache.object.GeoCube;
+import dev.elifian.chaoslib.cache.object.GeoQuad;
+import dev.elifian.chaoslib.cache.object.GeoVertex;
 import dev.elifian.chaoslib.loading.GeoModelLoader;
 import dev.elifian.chaoslib.mixin.render.client.JsonUnbakedModelAccessor;
-import dev.elifian.chaoslib.model.baked.*;
+import dev.elifian.chaoslib.model.baked.StaticGeoBakedModel;
+import dev.elifian.chaoslib.model.baked.StaticGeoBonePose;
+import dev.elifian.chaoslib.model.baked.StaticGeoModelRegistry;
+import dev.elifian.chaoslib.model.baked.StaticGeoQuadCullingMode;
+import dev.elifian.chaoslib.model.baked.StaticGeoRenderMode;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.resources.model.BakedModel;

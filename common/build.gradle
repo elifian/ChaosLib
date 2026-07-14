@@ -15,9 +15,31 @@ neoForge {
     }
 }
 
+configurations {
+    compatMods
+}
+
+def sodiumModJar = layout.buildDirectory.file('compat/sodium-mod.jar')
+
+def extractSodiumMod = tasks.register('extractSodiumMod', Copy) {
+    from(zipTree(configurations.compatMods.fileCollection { it.name.startsWith('sodium') }.singleFile)) {
+        include 'META-INF/jarjar/net.caffeinemc.sodium-*-mod.jar'
+    }
+    into sodiumModJar.get().asFile.parentFile
+    includeEmptyDirs = false
+    eachFile { it.relativePath = new RelativePath(true, 'sodium-mod.jar') }
+}
+
 dependencies {
     compileOnly "org.spongepowered:mixin:0.8.5"
     compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:0.4.1"))
+
+    // Sodium/Iris/Chloride ship the same classes on both loaders, so the compat layer compiles
+    // once here and both platform projects inherit it.
+    compatMods "curse.maven:sodium-394468:$sodium_file"
+    compileOnly files(sodiumModJar) { builtBy extractSodiumMod }
+    compileOnly "maven.modrinth:iris:$iris_version"
+    compileOnly "curse.maven:chloride-931925:$chloride_file"
 
     testImplementation platform("org.junit:junit-bom:5.10.2")
     testImplementation "org.junit.jupiter:junit-jupiter"

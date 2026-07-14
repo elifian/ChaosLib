@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "package": "dev.elifian.chaoslib.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "minVersion": "0.8",
+  "client": [
+    "multipart.client.EntityRenderDispatcherMixin",
+    "render.client.BlockEntityMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

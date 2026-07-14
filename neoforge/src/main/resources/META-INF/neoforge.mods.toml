@@ -17,6 +17,10 @@ logoFile = "icon.png"
 [[mixins]]
 config = "mixins/chaoslib.mixins.json"
 
+# Mixins that target NeoForge's own patches to vanilla classes (ModelData, PartEntity).
+[[mixins]]
+config = "mixins/chaoslib.neoforge.mixins.json"
+
 # Compat configs are gated per-module by ChaosLibCompatMixinPlugin: their mixins only apply when
 # the corresponding mod (sodium / iris) is present.
 [[mixins]]

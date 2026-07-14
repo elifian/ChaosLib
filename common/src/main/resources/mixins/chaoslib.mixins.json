@@ -1,0 +1,29 @@
+{
+  "required": true,
+  "package": "dev.elifian.chaoslib.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "minVersion": "0.8",
+  "client": [
+    "multipart.client.ClientPlayerInteractionManagerMixin",
+    "multipart.client.GameRendererMixin",
+    "multipart.client.MinecraftClientAccessor",
+    "render.client.BlockEntityRenderDispatcherMixin",
+    "render.client.EntityRenderDispatcherCullingMixin",
+    "render.client.JsonUnbakedModelAccessor",
+    "render.client.LightingProviderMixin",
+    "render.client.WorldRendererAccessor",
+    "render.client.WorldRendererMixin"
+  ],
+  "mixins": [
+    "multipart.server.EntityMixin",
+    "multipart.server.EntityViewMixin",
+    "multipart.server.LivingEntityMixin",
+    "multipart.server.PersistentProjectileEntityMixin",
+    "multipart.server.PlayerEntityMixin",
+    "multipart.server.ProjectileEntityAccessor",
+    "multipart.server.ProjectileUtilMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
