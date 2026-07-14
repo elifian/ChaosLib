@@ -296,9 +296,7 @@ public final class ChaosGpuAnimationPoseStorage {
                 return null;
             }
 
-            LocalPoseHandle handle = slot.poseHandle() instanceof LocalPoseHandle existing
-                    ? existing
-                    : new LocalPoseHandle(slot.poseBase());
+            LocalPoseHandle handle = new LocalPoseHandle(slot.poseBase());
             slot.update(animationKey, handle);
             ChaosGpuBoneResolveDispatcher.invalidateLocalPose(handle, ChaosGpuPoseArena.getTextureId());
             return handle;
