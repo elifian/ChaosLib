@@ -5,7 +5,7 @@
   "minVersion": "0.8",
   "client": [
     "multipart.client.EntityRenderDispatcherMixin",
-    "render.client.BlockEntityMixin"
+    "render.client.BlockEntityModelDataMixin"
   ],
   "injectors": {
     "defaultRequire": 1

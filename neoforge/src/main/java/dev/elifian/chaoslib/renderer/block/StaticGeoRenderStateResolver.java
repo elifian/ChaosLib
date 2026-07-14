@@ -22,8 +22,9 @@ public final class StaticGeoRenderStateResolver {
         GeoRenderStateAccess renderState = (GeoRenderStateAccess) vanillaBlockEntity;
         BlockState state = vanillaBlockEntity.getBlockState();
         long worldTime = vanillaBlockEntity.getLevel() != null ? vanillaBlockEntity.getLevel().getGameTime() : Long.MIN_VALUE;
-        if (renderState.getGeoModelDataLastWorldTime() == worldTime) {
-            return (ModelData) renderState.getGeoCachedModelData();
+        if (renderState.getGeoModelDataLastWorldTime() == worldTime
+                && renderState.getGeoCachedModelData() instanceof ModelData cached) {
+            return cached;
         }
 
         if (vanillaBlockEntity.getLevel() != null && vanillaBlockEntity.getLevel().isClientSide()) {
