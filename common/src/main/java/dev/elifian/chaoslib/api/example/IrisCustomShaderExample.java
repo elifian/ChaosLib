@@ -32,8 +32,6 @@ public final class IrisCustomShaderExample {
     private static final ResourceLocation SHADER_ID = ChaosLib.id("example_iris_effect");
     private static @Nullable ShaderInstance shader;
 
-    private static final RenderStateShard.ShaderStateShard SHADER_STATE =
-            new RenderStateShard.ShaderStateShard(() -> shader);
     private static final Function<ResourceLocation, RenderType> EFFECT_LAYERS =
             Util.memoize(IrisCustomShaderExample::createEffectLayer);
 
@@ -45,8 +43,8 @@ public final class IrisCustomShaderExample {
      * {@code assets/chaoslib/shaders/core/example_iris_effect.json}.
      *
      * <p>The registry loads the shader again after a resource reload and replaces this reference.
-     * Existing render layers read the field through {@link #SHADER_STATE}, so they immediately use
-     * the reloaded instance without rebuilding their cached composite state.</p>
+     * Existing render layers read the field through a supplier, so they immediately use the
+     * reloaded instance without rebuilding their cached composite state.</p>
      */
     public static void registerShader(ChaosShaderRegistry registry) {
         registry.register(SHADER_ID, DefaultVertexFormat.NEW_ENTITY, loadedShader -> shader = loadedShader);
@@ -84,23 +82,46 @@ public final class IrisCustomShaderExample {
      * blending, and vertex format match the data written by {@link Model#renderToBuffer}.</p>
      */
     private static RenderType createEffectLayer(ResourceLocation texture) {
-        RenderType.CompositeState state = RenderType.CompositeState.builder()
-                .setShaderState(SHADER_STATE)
-                .setTextureState(new RenderStateShard.TextureStateShard(texture, false, false))
-                .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY)
-                .setCullState(RenderStateShard.NO_CULL)
-                .setLightmapState(RenderStateShard.LIGHTMAP)
-                .setOverlayState(RenderStateShard.OVERLAY)
-                .createCompositeState(true);
+        return new EffectRenderType(texture);
+    }
 
-        return RenderType.create(
-                "chaoslib_example_iris_effect",
-                DefaultVertexFormat.NEW_ENTITY,
-                VertexFormat.Mode.QUADS,
-                1536,
-                true,
-                true,
-                state
-        );
+    /**
+     * Keeps Mojang's protected render-state implementation details inside a real RenderType
+     * subclass. That makes the example compile in the common module without loader access
+     * transformers while retaining the same state sequence as a composite render type.
+     */
+    private static final class EffectRenderType extends RenderType {
+        private EffectRenderType(ResourceLocation texture) {
+            this(createStates(texture));
+        }
+
+        private EffectRenderType(RenderStateShard[] states) {
+            super("chaoslib_example_iris_effect", DefaultVertexFormat.NEW_ENTITY,
+                    VertexFormat.Mode.QUADS, 1536, true, true,
+                    () -> setup(states), () -> clear(states));
+        }
+
+        private static RenderStateShard[] createStates(ResourceLocation texture) {
+            return new RenderStateShard[]{
+                    new ShaderStateShard(() -> shader),
+                    new TextureStateShard(texture, false, false),
+                    TRANSLUCENT_TRANSPARENCY,
+                    NO_CULL,
+                    LIGHTMAP,
+                    OVERLAY
+            };
+        }
+
+        private static void setup(RenderStateShard[] states) {
+            for (RenderStateShard state : states) {
+                state.setupRenderState();
+            }
+        }
+
+        private static void clear(RenderStateShard[] states) {
+            for (int i = states.length - 1; i >= 0; i--) {
+                states[i].clearRenderState();
+            }
+        }
     }
 }
