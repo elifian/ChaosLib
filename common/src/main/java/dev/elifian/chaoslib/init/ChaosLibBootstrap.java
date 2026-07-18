@@ -1,5 +1,6 @@
 package dev.elifian.chaoslib.init;
 
+import dev.elifian.chaoslib.api.example.IrisCustomShaderExample;
 import dev.elifian.chaoslib.client.resource.ChaosLibClientReloadManager;
 import dev.elifian.chaoslib.compat.sodium.ChaosSodiumCompatBootstrap;
 import dev.elifian.chaoslib.compat.sodium.ChaosSodiumDebugOverlay;
@@ -33,6 +34,7 @@ public final class ChaosLibBootstrap {
             ChaosGpuRuntimePolicy.initialize();
             ChaosGpuShaderManager.registerShaders(registry);
             ChaosGuiShaderManager.registerShaders(registry);
+            IrisCustomShaderExample.registerShader(registry);
         });
         Services.CLIENT_LIFECYCLE.onClientResourceReload(ChaosLibClientReloadManager::reload);
         Services.CLIENT_LIFECYCLE.registerDebugOverlay(ChaosSodiumDebugOverlay::renderOverlay);
