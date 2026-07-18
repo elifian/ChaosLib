@@ -1,6 +1,14 @@
+buildscript {
+    dependencies {
+        classpath files('gradle/plugins/chaos-merge-0.1.0.jar')
+    }
+}
+
 plugins {
     id 'base'
 }
+
+apply plugin: 'dev.elifian.chaosmerge'
 
 subprojects {
     apply plugin: 'java'
@@ -49,4 +57,27 @@ subprojects {
         options.addBooleanOption('quiet', true)
         options.addStringOption('Xdoclint:none', '-quiet')
     }
+}
+
+evaluationDependsOn(':common')
+evaluationDependsOn(':fabric')
+evaluationDependsOn(':neoforge')
+
+chaosMerge {
+    fabricJar = project(':fabric').tasks.named('remapJar').flatMap { it.archiveFile }
+    neoForgeJar = project(':neoforge').tasks.named('jar').flatMap { it.archiveFile }
+    destinationDirectory = layout.buildDirectory.dir('libs')
+    archiveBaseName = archives_name
+    archiveVersion = minecraft_version + '-' + mod_version
+    archiveClassifier = 'universal'
+    basePackage = 'dev.elifian.chaoslib'
+    commonPackage = 'dev.elifian.chaoslib.common'
+    sourceFabricPackage = 'dev.elifian.chaoslib.platform.fabric'
+    sourceNeoForgePackage = 'dev.elifian.chaoslib.platform.neoforge'
+    fabricPackage = 'dev.elifian.chaoslib.fabric'
+    neoForgePackage = 'dev.elifian.chaoslib.neoforge'
+}
+
+tasks.named('build') {
+    dependsOn tasks.named('chaosMergeJar')
 }
