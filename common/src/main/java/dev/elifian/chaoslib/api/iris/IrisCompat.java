@@ -163,6 +163,10 @@ public final class IrisCompat {
         IrisCompatInternal.withVanillaVertexFormatState(action);
     }
 
+    public static boolean isRenderingLevel() {
+        return IrisCompatInternal.isRenderingLevel();
+    }
+
     public static void unlockDepthColorState() {
         IrisCompatInternal.unlockDepthColorState();
     }

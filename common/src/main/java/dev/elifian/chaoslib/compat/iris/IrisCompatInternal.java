@@ -134,6 +134,10 @@ public final class IrisCompatInternal {
         IrisBridge.withVanillaVertexFormatState(action);
     }
 
+    public static boolean isRenderingLevel() {
+        return isIrisShaderPackActive() && IrisBridge.isRenderingLevel();
+    }
+
     public static void unlockDepthColorState() {
         if (!isIrisShaderPackActive()) {
             return;

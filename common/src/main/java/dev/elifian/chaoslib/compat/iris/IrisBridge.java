@@ -56,6 +56,8 @@ final class IrisBridge {
 //$$
         //$$ void withVanillaVertexFormatState(Runnable action);
 //$$
+        //$$ boolean isRenderingLevel();
+//$$
         //$$ void unlockDepthColorState();
 //$$
         //$$ boolean bindDefaultFramebuffer();
@@ -233,6 +235,15 @@ final class IrisBridge {
             //$$ current.withVanillaVertexFormatState(action);
 //#endif
         }
+    }
+
+    static boolean isRenderingLevel() {
+//#if MC >= 1.21.1
+        return ImmediateState.isRenderingLevel;
+//#else
+        //$$ Provider current = provider;
+        //$$ return current != null && current.isRenderingLevel();
+//#endif
     }
 
     static void unlockDepthColorState() {

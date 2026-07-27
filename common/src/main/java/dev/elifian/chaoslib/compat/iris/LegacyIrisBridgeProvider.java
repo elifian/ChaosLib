@@ -141,6 +141,11 @@
     //$$ }
 //$$
     //$$ @Override
+    //$$ public boolean isRenderingLevel() {
+        //$$ return ImmediateState.isRenderingLevel;
+    //$$ }
+//$$
+    //$$ @Override
     //$$ public void unlockDepthColorState() {
         //$$ DepthColorStorage.unlockDepthColor();
     //$$ }
