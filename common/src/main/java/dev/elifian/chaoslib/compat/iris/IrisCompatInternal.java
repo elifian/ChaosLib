@@ -21,7 +21,12 @@ public final class IrisCompatInternal {
             return cached;
         }
 
+//#if MC >= 1.21.1
         boolean loaded = Services.PLATFORM.isModLoaded("iris");
+//#else
+        //$$ boolean loaded = Services.PLATFORM.isModLoaded("iris")
+                //$$ || Services.PLATFORM.isModLoaded("oculus");
+//#endif
         irisLoaded = loaded;
         return loaded;
     }
@@ -113,7 +118,11 @@ public final class IrisCompatInternal {
             return null;
         }
 
+//#if MC >= 1.21.1
         return ChaosIrisShaderPackProgramCompiler.getShadowShader(phase);
+//#else
+        //$$ return ChaosShaderPackPrograms.getShadowShader(phase);
+//#endif
     }
 
     public static void withVanillaVertexFormatState(Runnable action) {
@@ -123,6 +132,30 @@ public final class IrisCompatInternal {
         }
 
         IrisBridge.withVanillaVertexFormatState(action);
+    }
+
+    public static void unlockDepthColorState() {
+        if (!isIrisShaderPackActive()) {
+            return;
+        }
+
+        IrisBridge.unlockDepthColorState();
+    }
+
+    public static boolean bindDefaultFramebuffer() {
+        if (!isIrisShaderPackActive() || isShadowPassActive()) {
+            return false;
+        }
+
+        return IrisBridge.bindDefaultFramebuffer();
+    }
+
+    public static void restoreFramebuffer() {
+        if (!isIrisShaderPackActive() || isShadowPassActive()) {
+            return;
+        }
+
+        IrisBridge.restoreFramebuffer();
     }
 
     public static void invalidateCaches() {

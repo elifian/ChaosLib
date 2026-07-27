@@ -4,10 +4,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 
-/**
- * Registry objects for the bundled examples. Each loader registers the content its own way
- * and stores the results here, so the example classes themselves stay loader-independent.
- */
+/** Registry objects for the bundled examples. */
 public final class ChaosExampleContent {
     public static final String MULTIPART_ENTITY_ID = "example_multipart_entity";
     public static final String ANIMATED_ENTITY_ID = "example_animated_entity";

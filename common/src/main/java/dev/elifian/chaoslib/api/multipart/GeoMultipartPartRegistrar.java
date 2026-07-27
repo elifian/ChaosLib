@@ -1,11 +1,8 @@
 package dev.elifian.chaoslib.api.multipart;
 
 /**
- * Registration helper used by {@link GeoMultipartEntity} implementations to declare tracked
- * multipart hitboxes during manager construction.
- *
- * <p>The registrar supports both fully custom {@link GeoEntityPart} instances and convenience
- * overloads that derive size and anchor information from tracked geo bones.</p>
+ * Registration helper used by {@link GeoMultipartEntity} implementations to declare tracked multipart
+ * hitboxes during manager construction.
  */
 public interface GeoMultipartPartRegistrar {
     /**
@@ -15,7 +12,6 @@ public interface GeoMultipartPartRegistrar {
 
     /**
      * Registers a multipart hitbox for a tracked bone.
-     * Size is resolved from the bone voxel bounds and centered on the voxel bounds center.
      *
      * @param trackedBoneName name of the tracked bone
      */
@@ -25,10 +21,9 @@ public interface GeoMultipartPartRegistrar {
 
     /**
      * Registers a multipart hitbox for a tracked bone.
-     * Size is resolved from the bone voxel bounds and centered on the selected anchor.
      *
      * @param trackedBoneName name of the tracked bone
-     * @param anchor          local point used as the hitbox center before offsets are applied
+     * @param anchor local point used as the hitbox center before offsets are applied
      */
     default void track(String trackedBoneName, GeoMultipartAnchor anchor) {
         this.track(trackedBoneName, anchor, GeoMultipartOffset.ZERO);
@@ -36,18 +31,16 @@ public interface GeoMultipartPartRegistrar {
 
     /**
      * Registers a multipart hitbox for a tracked bone.
-     * Size is resolved from the bone voxel bounds and offset from the selected anchor.
-     * Offset uses local bone space in block units after ChaosLib geo coordinate conversion.
      *
      * @param trackedBoneName name of the tracked bone
-     * @param anchor          local point used as the hitbox center before offsets are applied
-     * @param offset          local hitbox offset from the selected anchor
+     * @param anchor local point used as the hitbox center before offsets are applied
+     * @param offset local hitbox offset from the selected anchor
      */
     void track(String trackedBoneName, GeoMultipartAnchor anchor, GeoMultipartOffset offset);
 
     /**
-     * Registers a multipart hitbox that keeps the tracked bone's cube relief instead of collapsing
-     * all geometry into a single box.
+     * Registers a multipart hitbox that keeps the tracked bone's cube relief instead of collapsing all
+     * geometry into a single box.
      *
      * @param trackedBoneName name of the tracked bone
      */
@@ -56,21 +49,20 @@ public interface GeoMultipartPartRegistrar {
     }
 
     /**
-     * Registers a multipart hitbox that keeps the tracked bone's cube relief instead of collapsing
-     * all geometry into a single box, with an additional local offset applied to the whole shape.
+     * Registers a multipart hitbox that keeps the tracked bone's cube relief instead of collapsing all
+     * geometry into a single box, with an additional local offset applied to the whole shape.
      *
      * @param trackedBoneName name of the tracked bone
-     * @param offset          local offset applied to the detailed hitbox
+     * @param offset local offset applied to the detailed hitbox
      */
     void trackDetailed(String trackedBoneName, GeoMultipartOffset offset);
 
     /**
      * Registers an axis-aligned multipart hitbox bound to a tracked bone.
-     * Width is X, height is Y, depth defaults to width, centered on the bone pivot.
      *
      * @param trackedBoneName name of the tracked bone
-     * @param width           hitbox width on the local X axis
-     * @param height          hitbox height on the local Y axis
+     * @param width hitbox width on the local X axis
+     * @param height hitbox height on the local Y axis
      */
     default void track(String trackedBoneName, float width, float height) {
         this.track(trackedBoneName, GeoMultipartAnchor.PIVOT, width, height, width, 0.0f, 0.0f, 0.0f);
@@ -78,12 +70,11 @@ public interface GeoMultipartPartRegistrar {
 
     /**
      * Registers an axis-aligned multipart hitbox bound to a tracked bone.
-     * Width is X, height is Y, depth is Z, centered on the bone pivot.
      *
      * @param trackedBoneName name of the tracked bone
-     * @param width           hitbox width on the local X axis
-     * @param height          hitbox height on the local Y axis
-     * @param depth           hitbox depth on the local Z axis
+     * @param width hitbox width on the local X axis
+     * @param height hitbox height on the local Y axis
+     * @param depth hitbox depth on the local Z axis
      */
     default void track(String trackedBoneName, float width, float height, float depth) {
         this.track(trackedBoneName, GeoMultipartAnchor.PIVOT, width, height, depth, 0.0f, 0.0f, 0.0f);
@@ -91,15 +82,13 @@ public interface GeoMultipartPartRegistrar {
 
     /**
      * Registers an axis-aligned multipart hitbox bound to a tracked bone.
-     * Width is X, height is Y, depth defaults to width, offset from the bone pivot.
-     * Offset uses local bone space in block units.
      *
      * @param trackedBoneName name of the tracked bone
-     * @param width           hitbox width on the local X axis
-     * @param height          hitbox height on the local Y axis
-     * @param offsetX         local offset on the X axis
-     * @param offsetY         local offset on the Y axis
-     * @param offsetZ         local offset on the Z axis
+     * @param width hitbox width on the local X axis
+     * @param height hitbox height on the local Y axis
+     * @param offsetX local offset on the X axis
+     * @param offsetY local offset on the Y axis
+     * @param offsetZ local offset on the Z axis
      */
     default void track(String trackedBoneName, float width, float height, float offsetX, float offsetY, float offsetZ) {
         this.track(trackedBoneName, GeoMultipartAnchor.PIVOT, width, height, width, offsetX, offsetY, offsetZ);
@@ -107,16 +96,14 @@ public interface GeoMultipartPartRegistrar {
 
     /**
      * Registers an axis-aligned multipart hitbox bound to a tracked bone.
-     * Width is X, height is Y, depth is Z, offset from the bone pivot.
-     * Offset uses local bone space in block units.
      *
      * @param trackedBoneName name of the tracked bone
-     * @param width           hitbox width on the local X axis
-     * @param height          hitbox height on the local Y axis
-     * @param depth           hitbox depth on the local Z axis
-     * @param offsetX         local offset on the X axis
-     * @param offsetY         local offset on the Y axis
-     * @param offsetZ         local offset on the Z axis
+     * @param width hitbox width on the local X axis
+     * @param height hitbox height on the local Y axis
+     * @param depth hitbox depth on the local Z axis
+     * @param offsetX local offset on the X axis
+     * @param offsetY local offset on the Y axis
+     * @param offsetZ local offset on the Z axis
      */
     default void track(
             String trackedBoneName,
@@ -132,12 +119,11 @@ public interface GeoMultipartPartRegistrar {
 
     /**
      * Registers an axis-aligned multipart hitbox bound to a tracked bone.
-     * Width is X, height is Y, depth defaults to width, centered on the selected anchor.
      *
      * @param trackedBoneName name of the tracked bone
-     * @param anchor          local point used as the hitbox center before offsets are applied
-     * @param width           hitbox width on the local X axis
-     * @param height          hitbox height on the local Y axis
+     * @param anchor local point used as the hitbox center before offsets are applied
+     * @param width hitbox width on the local X axis
+     * @param height hitbox height on the local Y axis
      */
     default void track(String trackedBoneName, GeoMultipartAnchor anchor, float width, float height) {
         this.track(trackedBoneName, anchor, width, height, width, 0.0f, 0.0f, 0.0f);
@@ -145,13 +131,12 @@ public interface GeoMultipartPartRegistrar {
 
     /**
      * Registers an axis-aligned multipart hitbox bound to a tracked bone.
-     * Width is X, height is Y, depth is Z, centered on the selected anchor.
      *
      * @param trackedBoneName name of the tracked bone
-     * @param anchor          local point used as the hitbox center before offsets are applied
-     * @param width           hitbox width on the local X axis
-     * @param height          hitbox height on the local Y axis
-     * @param depth           hitbox depth on the local Z axis
+     * @param anchor local point used as the hitbox center before offsets are applied
+     * @param width hitbox width on the local X axis
+     * @param height hitbox height on the local Y axis
+     * @param depth hitbox depth on the local Z axis
      */
     default void track(String trackedBoneName, GeoMultipartAnchor anchor, float width, float height, float depth) {
         this.track(trackedBoneName, anchor, width, height, depth, 0.0f, 0.0f, 0.0f);
@@ -159,16 +144,14 @@ public interface GeoMultipartPartRegistrar {
 
     /**
      * Registers an axis-aligned multipart hitbox bound to a tracked bone.
-     * Width is X, height is Y, depth defaults to width, offset from the selected anchor.
-     * Offset uses local bone space in block units.
      *
      * @param trackedBoneName name of the tracked bone
-     * @param anchor          local point used as the hitbox center before offsets are applied
-     * @param width           hitbox width on the local X axis
-     * @param height          hitbox height on the local Y axis
-     * @param offsetX         local offset on the X axis
-     * @param offsetY         local offset on the Y axis
-     * @param offsetZ         local offset on the Z axis
+     * @param anchor local point used as the hitbox center before offsets are applied
+     * @param width hitbox width on the local X axis
+     * @param height hitbox height on the local Y axis
+     * @param offsetX local offset on the X axis
+     * @param offsetY local offset on the Y axis
+     * @param offsetZ local offset on the Z axis
      */
     default void track(
             String trackedBoneName,
@@ -184,17 +167,15 @@ public interface GeoMultipartPartRegistrar {
 
     /**
      * Registers an axis-aligned multipart hitbox bound to a tracked bone.
-     * Width is X, height is Y, depth is Z, offset from the selected anchor.
-     * Offset uses local bone space in block units.
      *
      * @param trackedBoneName name of the tracked bone
-     * @param anchor          local point used as the hitbox center before offsets are applied
-     * @param width           hitbox width on the local X axis
-     * @param height          hitbox height on the local Y axis
-     * @param depth           hitbox depth on the local Z axis
-     * @param offsetX         local offset on the X axis
-     * @param offsetY         local offset on the Y axis
-     * @param offsetZ         local offset on the Z axis
+     * @param anchor local point used as the hitbox center before offsets are applied
+     * @param width hitbox width on the local X axis
+     * @param height hitbox height on the local Y axis
+     * @param depth hitbox depth on the local Z axis
+     * @param offsetX local offset on the X axis
+     * @param offsetY local offset on the Y axis
+     * @param offsetZ local offset on the Z axis
      */
     void track(
             String trackedBoneName,

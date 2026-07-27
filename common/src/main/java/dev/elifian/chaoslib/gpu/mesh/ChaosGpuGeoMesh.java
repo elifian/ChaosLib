@@ -245,11 +245,7 @@ public final class ChaosGpuGeoMesh implements AutoCloseable {
         return this.boneIndices.getOrDefault(bone, 0);
     }
 
-    /**
-     * Returns the index of the bone with the given name, or {@code -1} if absent. Backed by a lazily
-     * built name-&gt;index map so procedural pose accumulation can iterate only the posed bones instead of
-     * scanning every bone of the mesh each frame.
-     */
+    /** Returns the index of the bone with the given name, or {@code -1} if absent. */
     public int getBoneIndexByName(String name) {
         Map<String, Integer> map = this.boneIndexByName;
         if (map == null) {

@@ -75,12 +75,7 @@ public final class ChaosGpuRuntimePolicy {
         return resolvedTransformFeedbackCapable ? ResolvedBackendMode.TRANSFORM_FEEDBACK : ResolvedBackendMode.NONE;
     }
 
-    /**
-     * Resolves whether the AMD-safe (non-compute) backend should be used. Driven by the
-     * configurable {@link ChaosAmdRenderingSafetyMode}: {@code FORCE_DEFAULT} keeps the
-     * capability-based choice (compute when supported), {@code FORCE_AMD_SAFE} always avoids
-     * compute, and {@code AUTO} avoids compute only on detected AMD/ATI/Radeon adapters.
-     */
+    /** Resolves whether the AMD-safe (non-compute) backend should be used. */
     public static boolean shouldUseAmdSafeBackend() {
         return switch (ChaosLibClientConfig.rendering().amdRenderingSafetyMode) {
             case FORCE_DEFAULT -> false;

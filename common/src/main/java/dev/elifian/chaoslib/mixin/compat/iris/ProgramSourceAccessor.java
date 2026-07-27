@@ -11,7 +11,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@SuppressWarnings("AddedMixinMembersNamePattern")
+//#if MC <= 1.21.1
+//$$ @SuppressWarnings({"AddedMixinMembersNamePattern", "unused"})
+//#endif
 @Mixin(value = ProgramSource.class, remap = false)
 public abstract class ProgramSourceAccessor implements ProgramSourceAccess {
     @Unique

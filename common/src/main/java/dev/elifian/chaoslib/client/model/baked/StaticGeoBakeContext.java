@@ -6,10 +6,7 @@ import net.minecraft.client.resources.model.Material;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 
-/**
- * What the static geo baker needs from the model being baked. NeoForge supplies this from its
- * geometry baking context; Fabric from the loaded block model.
- */
+/** What the static geo baker needs from the model being baked. */
 @ClientOnly
 public interface StaticGeoBakeContext {
     String modelName();
@@ -27,9 +24,6 @@ public interface StaticGeoBakeContext {
     @Nullable
     ItemTransforms transforms();
 
-    /**
-     * Extra transform declared by the model itself. NeoForge reads it from the model json;
-     * Fabric has no equivalent and leaves it as the identity.
-     */
+    /** Extra transform declared by the model itself. */
     Matrix4f rootTransform();
 }

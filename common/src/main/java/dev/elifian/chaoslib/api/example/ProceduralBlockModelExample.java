@@ -9,8 +9,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Procedural CPU/GPU bone pose, written every frame from block-entity state rather than sampled from
- * an animation file. Only the bones listed in {@link #getLiveRenderBones} leave the baked static
- * mesh, so the rest of the block stays on the fast static path.
+ * an animation file.
  */
 public final class ProceduralBlockModelExample extends GeoModel<ProceduralBlockEntityExample> {
     public static final ProceduralBlockModelExample INSTANCE = new ProceduralBlockModelExample();

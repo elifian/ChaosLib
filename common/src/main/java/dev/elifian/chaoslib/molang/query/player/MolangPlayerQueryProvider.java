@@ -58,7 +58,11 @@ public final class MolangPlayerQueryProvider implements MolangQueryProvider {
 
             @Override
             public boolean hasCape() {
+//#if MC >= 1.21.1
                 return player instanceof AbstractClientPlayer clientPlayer && clientPlayer.getSkin().capeTexture() != null;
+//#else
+                //$$ return player instanceof AbstractClientPlayer clientPlayer && clientPlayer.getCloakTextureLocation() != null;
+//#endif
             }
 
             @Override
@@ -73,7 +77,11 @@ public final class MolangPlayerQueryProvider implements MolangQueryProvider {
 
             @Override
             public @Nullable String getSkinId() {
+//#if MC >= 1.21.1
                 return player instanceof AbstractClientPlayer clientPlayer ? clientPlayer.getSkin().texture().toString() : null;
+//#else
+                //$$ return player instanceof AbstractClientPlayer clientPlayer ? clientPlayer.getSkinTextureLocation().toString() : null;
+//#endif
             }
 
             @Override

@@ -31,7 +31,11 @@ public final class GeoMultipartRaycastHelper {
             return Optional.empty();
         }
 
+//#if MC >= 1.21.1
         double reach = client.player != null ? client.player.entityInteractionRange() : 3.0d;
+//#else
+        //$$ double reach = 3.0d;
+//#endif
         Vec3 start = cameraEntity.getEyePosition(tickDelta);
         Vec3 end = start.add(cameraEntity.getViewVector(tickDelta).scale(reach));
         double vanillaDistanceSquared = currentHitDistanceSquared(start, client.hitResult, reach);

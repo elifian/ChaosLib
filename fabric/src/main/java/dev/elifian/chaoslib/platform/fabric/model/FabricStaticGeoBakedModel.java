@@ -28,11 +28,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 import java.util.function.Supplier;
 
-/**
- * Hands the shared static model to Fabric's chunk mesher. NeoForge passes the per-block-entity
- * render state as ModelData; on Fabric it arrives as a render attachment, so the quads are emitted
- * per block rather than returned from getQuads.
- */
+/** Hands the shared static model to Fabric's chunk mesher. */
 @ClientOnly
 public final class FabricStaticGeoBakedModel implements BakedModel, FabricBakedModel, StaticGeoItemPostTransform {
     private final StaticGeoBakedModel model;

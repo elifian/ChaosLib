@@ -24,10 +24,7 @@ import net.minecraft.world.level.material.MapColor;
 
 import java.util.function.Supplier;
 
-/**
- * The bundled examples: what they are and how they are built, in one place. Registration itself is
- * left to the platform layer, so both loaders end up with identical content.
- */
+/** The bundled examples: what they are and how they are built, in one place. */
 public final class ChaosExampleRegistrations {
     private static Supplier<EntityType<MultipartMobExample>> multipartEntity;
     private static Supplier<EntityType<AnimatedEntityExample>> animatedEntity;

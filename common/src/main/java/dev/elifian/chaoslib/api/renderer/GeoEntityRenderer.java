@@ -17,7 +17,11 @@ import dev.elifian.chaoslib.client.animation.GeoBoneTrackingHelper;
 import dev.elifian.chaoslib.client.multipart.GeoMultipartSyncHelper;
 import dev.elifian.chaoslib.client.texture.AnimatedTextureSupport;
 import dev.elifian.chaoslib.compat.iris.IrisCompatInternal;
+//#if MC >= 1.21.1
 import dev.elifian.chaoslib.compat.sodium.ChaosSodiumDebugOverlay;
+//#else
+//$$ import dev.elifian.chaoslib.compat.sodium.ChaosGpuSkinningDebugLog;
+//#endif
 import dev.elifian.chaoslib.gpu.backend.ChaosGpuBoneResolveDispatcher;
 import dev.elifian.chaoslib.gpu.mesh.ChaosGpuGeoMesh;
 import dev.elifian.chaoslib.gpu.render.*;
@@ -44,14 +48,7 @@ import org.joml.Matrix4f;
 import java.util.*;
 
 @ClientOnly
-/**
- * Base entity renderer for ChaosLib geo models.
- *
- * <p>This renderer resolves model resources, runs animation state through the GPU path, captures
- * tracked bone transforms, and synchronizes multipart bone data for
- * {@link GeoMultipartEntity} owners. Extend it to customize entity-specific transforms, render
- * layers, or render hooks while keeping the standard ChaosLib pipeline.</p>
- */
+/** Base entity renderer for ChaosLib geo models. */
 public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityRenderer<T> {
     private static final float DEFAULT_MOTION_ANIM_THRESHOLD = 0.015f;
     private static final int MOVING_STATE_HOLD_TICKS = 2;
@@ -125,7 +122,11 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
         EntityAnimationPreparationDecision decision = new EntityAnimationPreparationDecision(EntityAnimationPreparationPath.CPU);
         if (!isReRender) {
             rotateEntity(animatable, entityYaw, partialTick, poseStack);
+//#if MC >= 1.21.1
             poseStack.mulPose(this.model.getRenderPolicy().getEntityRootTransform(animatable));
+//#else
+            //$$ poseStack.mulPoseMatrix(this.model.getRenderPolicy().getEntityRootTransform(animatable));
+//#endif
             decision = determineEntityAnimationPreparation(animatable, model);
             if (decision.path() == EntityAnimationPreparationPath.GPU_LIVE) {
                 this.model.prepareLiveRenderAnimations(animatable, animatable.getId(), animationState);
@@ -595,7 +596,11 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
     private PoseStack createEntityLightPoseStack(T animatable, float entityYaw, float partialTick) {
         PoseStack lightPoseStack = new PoseStack();
         rotateEntity(animatable, entityYaw, partialTick, lightPoseStack);
+//#if MC >= 1.21.1
         lightPoseStack.mulPose(this.model.getRenderPolicy().getEntityRootTransform(animatable));
+//#else
+        //$$ lightPoseStack.mulPoseMatrix(this.model.getRenderPolicy().getEntityRootTransform(animatable));
+//#endif
         return lightPoseStack;
     }
 
@@ -631,7 +636,11 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
     }
 
     private EntityAnimationPreparationDecision recordEntityDecision(T animatable, EntityAnimationPreparationPath path, boolean gpuPathSupported, boolean gpuLiveCapable, String reasonKey) {
+//#if MC >= 1.21.1
         ChaosSodiumDebugOverlay.recordEntityDecision(animatable, path.name(), gpuPathSupported, gpuLiveCapable, reasonKey);
+//#else
+        //$$ ChaosGpuSkinningDebugLog.recordEntityDecision(animatable, path.name(), gpuPathSupported, gpuLiveCapable, reasonKey);
+//#endif
         return new EntityAnimationPreparationDecision(path);
     }
 

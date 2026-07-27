@@ -374,7 +374,11 @@ public final class GeoBlockFrozenRenderHelper<T extends BlockEntity & GeoBlockEn
         poseStack.pushPose();
         poseStack.translate(0.5d, 0.0d, 0.5d);
         renderer.rotateBlock(renderer.getFacing(animatable), poseStack);
+//#if MC >= 1.21.1
         poseStack.mulPose(renderer.getGeoModel().getBlockEntityRootTransform(animatable));
+//#else
+        //$$ poseStack.mulPoseMatrix(renderer.getGeoModel().getBlockEntityRootTransform(animatable));
+//#endif
         try {
             RenderType renderLayer = IrisCompatInternal.wrapBlockEntityRenderLayer(
                     renderer.getGeoModel().getRenderPolicy().getRenderType(animatable, frozenGpuState.texture())
@@ -461,7 +465,11 @@ public final class GeoBlockFrozenRenderHelper<T extends BlockEntity & GeoBlockEn
         if (path.endsWith(".png")) {
             path = path.substring(0, path.length() - ".png".length());
         }
+//#if MC >= 1.21.1
         return ResourceLocation.fromNamespaceAndPath(textureId.getNamespace(), path);
+//#else
+        //$$ return new ResourceLocation(textureId.getNamespace(), path);
+//#endif
     }
 
     private static Set<String> subtractBones(Set<String> source, Set<String> excluded) {

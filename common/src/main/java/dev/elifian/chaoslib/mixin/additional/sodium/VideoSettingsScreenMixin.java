@@ -1,3 +1,4 @@
+//#if MC >= 1.21.1
 package dev.elifian.chaoslib.mixin.additional.sodium;
 
 import dev.elifian.chaoslib.config.ChaosLibClientConfig;
@@ -64,3 +65,4 @@ public abstract class VideoSettingsScreenMixin {
         return chaoslib$enabled() ? Integer.MAX_VALUE / 2 : original;
     }
 }
+//#endif

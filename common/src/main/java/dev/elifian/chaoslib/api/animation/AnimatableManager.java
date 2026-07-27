@@ -7,13 +7,8 @@ import java.util.List;
 import java.util.Collections;
 
 /**
- * Owns the animation controllers registered for one animatable instance and coordinates their
- * per-tick processing.
- *
- * <p>This is the runtime bridge between a {@link GeoAnimatable} and its declared
- * {@link AnimationController} set. It builds the controller list once, exposes playback-oriented
- * views for render backends, and advances every controller against the current
- * {@link AnimationState}.</p>
+ * Owns the animation controllers registered for one animatable instance and coordinates their per-tick
+ * processing.
  */
 public final class AnimatableManager<T extends GeoAnimatable> {
     private final List<AnimationController<T>> controllers;

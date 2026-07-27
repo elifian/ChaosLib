@@ -47,7 +47,11 @@ public final class MolangRenderQueryProvider implements MolangQueryProvider {
 
             @Override
             public double getLastFrameTimeSeconds() {
+//#if MC >= 1.21.1
                 return Minecraft.getInstance().getTimer().getGameTimeDeltaTicks() / 20.0d;
+//#else
+                //$$ return Minecraft.getInstance().getDeltaFrameTime() / 20.0d;
+//#endif
             }
 
             @Override

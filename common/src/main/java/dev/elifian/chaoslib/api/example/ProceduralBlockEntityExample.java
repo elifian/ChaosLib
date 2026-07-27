@@ -15,17 +15,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 
-/**
- * Block entity whose bone pose is written directly from gameplay state instead of an animation file.
- * Use this shape when an animation controller would only mirror a numeric field such as progress,
- * rotation, pressure, or fill level.
- *
- * <p>The platform rises and sinks on a loop, and the item placed on it rides along with the
- * {@code platform} bone; {@link ProceduralBlockRendererExample} shows how an item is anchored.</p>
- *
- * <p>{@link #getPoseKey()} returns the animation tick: the GPU pose cache reuses one uploaded pose
- * per key, so every block at the same point of its cycle shares a single pose buffer.</p>
- */
+/** Block entity whose bone pose is written directly from gameplay state instead of an animation file. */
 public class ProceduralBlockEntityExample extends BlockEntity implements GeoBlockEntity {
     private static final int RISE_TICKS = 16;
     private static final int HOLD_TICKS = 12;
@@ -101,30 +91,51 @@ public class ProceduralBlockEntityExample extends BlockEntity implements GeoBloc
     }
 
     private static float easeInOutCubic(float t) {
-        return t < 0.5f
-                ? 4.0f * t * t * t
-                : 1.0f - (float) Math.pow(-2.0f * t + 2.0f, 3.0d) / 2.0f;
+        return t < 0.5f ? 4.0f * t * t * t : 1.0f - (float) Math.pow(-2.0f * t + 2.0f, 3.0d) / 2.0f;
     }
 
     @Override
+//#if MC >= 1.21.1
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
+//#else
+        //$$ protected void saveAdditional(CompoundTag tag) {
+        //$$ super.saveAdditional(tag);
+//#endif
         if (!this.heldStack.isEmpty()) {
+//#if MC >= 1.21.1
             tag.put("HeldItem", this.heldStack.save(registries));
+//#else
+            //$$ tag.put("HeldItem", this.heldStack.save(new CompoundTag()));
+//#endif
         }
     }
 
     @Override
+//#if MC >= 1.21.1
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
+//#else
+        //$$ public void load(CompoundTag tag) {
+        //$$ super.load(tag);
+//#endif
         this.heldStack = tag.contains("HeldItem")
+//#if MC >= 1.21.1
                 ? ItemStack.parse(registries, tag.getCompound("HeldItem")).orElse(ItemStack.EMPTY)
+//#else
+                //$$ ? ItemStack.of(tag.getCompound("HeldItem"))
+//#endif
                 : ItemStack.EMPTY;
     }
 
     @Override
+//#if MC >= 1.21.1
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         return this.saveWithoutMetadata(registries);
+//#else
+        //$$ public CompoundTag getUpdateTag() {
+        //$$ return this.saveWithoutMetadata();
+//#endif
     }
 
     @Override

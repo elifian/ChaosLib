@@ -19,15 +19,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 import java.util.function.Consumer;
 
-/**
- * Extends a block entity with ChaosLib animation, renderer-state, static-bake, and transient-sync
- * hooks.
- *
- * <p>Implement this interface on block entities that are rendered through
- * {@link GeoBlockRenderer}. The interface centralizes decisions about
- * when live geo rendering is active, when static baked rendering may be used, and how temporary
- * visual state is synchronized to tracking clients.</p>
- */
+/** Extends a block entity with ChaosLib animation, renderer-state, static-bake, and transient-sync hooks. */
 public interface GeoBlockEntity extends GeoAnimatable {
     /**
      * Returns whether this block entity is currently changing its live pose.
@@ -174,9 +166,6 @@ public interface GeoBlockEntity extends GeoAnimatable {
     /**
      * Returns whether transient client sync should invalidate static ModelData and rebuild the
      * surrounding chunk section.
-     *
-     * <p>Disabled by default because most transient BER animation updates only affect the live geo
-     * path and do not need chunk rebuilds.</p>
      */
     default boolean rebuildStaticModelOnTransientSync() {
         return false;

@@ -8,7 +8,11 @@ public final class IdentifierUtil {
     }
 
     public static ResourceLocation id(String namespace, String path) {
+//#if MC >= 1.21.1
         return ResourceLocation.fromNamespaceAndPath(namespace, path);
+//#else
+        //$$ return new ResourceLocation(namespace, path);
+//#endif
     }
 
     public static @Nullable ResourceLocation deriveEmissiveTexture(@Nullable ResourceLocation baseTextureId) {
@@ -21,6 +25,10 @@ public final class IdentifierUtil {
         String emissivePath = extensionIndex >= 0
                 ? path.substring(0, extensionIndex) + "_e" + path.substring(extensionIndex)
                 : path + "_e";
+//#if MC >= 1.21.1
         return ResourceLocation.fromNamespaceAndPath(baseTextureId.getNamespace(), emissivePath);
+//#else
+        //$$ return new ResourceLocation(baseTextureId.getNamespace(), emissivePath);
+//#endif
     }
 }

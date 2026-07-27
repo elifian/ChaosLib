@@ -9,9 +9,6 @@ public enum GeoBlockRenderMode {
      */
     AUTO,
 
-    /**
-     * Fully static block path. The model is rendered only by the baked block model and the BER is
-     * skipped even when the block entity exists.
-     */
+    /** Fully static block path. */
     STATIC_ONLY
 }

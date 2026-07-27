@@ -44,7 +44,11 @@ public final class StaticGeoModelRegistry {
 
     public static Entry lookup(ModelResourceLocation modelId) {
         StaticGeoModelAutoDiscovery.ensureDiscovered();
+//#if MC >= 1.21.1
         Entry direct = ENTRIES.get(modelId.id());
+//#else
+        //$$ Entry direct = ENTRIES.get(new ResourceLocation(modelId.getNamespace(), modelId.getPath()));
+//#endif
         if (direct != null) {
             return direct;
         }
@@ -52,8 +56,13 @@ public final class StaticGeoModelRegistry {
             return null;
         }
 
+//#if MC >= 1.21.1
         ResourceLocation id = modelId.id();
         return ENTRIES.get(ResourceLocation.fromNamespaceAndPath(id.getNamespace(), "block/" + id.getPath()));
+//#else
+        //$$ ResourceLocation id = new ResourceLocation(modelId.getNamespace(), modelId.getPath());
+        //$$ return ENTRIES.get(new ResourceLocation(id.getNamespace(), "block/" + id.getPath()));
+//#endif
     }
 
     public record Entry(

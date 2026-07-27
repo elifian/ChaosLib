@@ -1,3 +1,4 @@
+//#if MC >= 1.21.1
 package dev.elifian.chaoslib.mixin.compat.sodium;
 
 import net.minecraft.network.chat.Component;
@@ -9,3 +10,4 @@ public interface ConsoleActiveMessageAccessor {
     @Accessor("text")
     Component getText();
 }
+//#endif

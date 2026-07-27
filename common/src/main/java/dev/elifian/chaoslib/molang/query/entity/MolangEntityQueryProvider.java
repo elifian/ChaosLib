@@ -4,7 +4,9 @@ import dev.elifian.chaoslib.api.animation.AnimationState;
 import dev.elifian.chaoslib.molang.MolangQueryNames;
 import dev.elifian.chaoslib.molang.MolangQueryProvider;
 import dev.elifian.chaoslib.molang.MolangRuntime;
+//#if MC >= 1.21.1
 import net.minecraft.core.component.DataComponents;
+//#endif
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -180,7 +182,11 @@ public final class MolangEntityQueryProvider<T extends Entity> implements Molang
             case MolangQueryNames.HAS_PLAYER_RIDER -> bool(this.entity.getPassengers().stream().anyMatch(Player.class::isInstance));
             case MolangQueryNames.HAS_TARGET -> mob == null ? null : bool(mob.getTarget() != null);
             case MolangQueryNames.IS_USING_ITEM, MolangQueryNames.BLOCKING -> living == null ? null : bool(living.isUsingItem() || living.isBlocking());
+//#if MC >= 1.21.1
             case MolangQueryNames.IS_EATING -> living == null ? null : bool(living.isUsingItem() && living.getUseItem().has(DataComponents.FOOD));
+//#else
+            //$$ case MolangQueryNames.IS_EATING -> living == null ? null : bool(living.isUsingItem() && living.getUseItem().isEdible());
+//#endif
             case MolangQueryNames.IS_SLEEPING -> living == null ? null : bool(living.isSleeping());
             case MolangQueryNames.IS_LAYING_DOWN -> living == null ? null : bool(living.isSleeping());
             case MolangQueryNames.IS_GLIDING -> living == null ? null : bool(living.isFallFlying());

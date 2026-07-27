@@ -9,20 +9,20 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * Shared mixin config plugin for every third-party-mod compat config.
- *
- * <p>Each compat mixin lives in {@code dev.elifian.chaoslib.mixin.compat.<module>.*} and is only
- * applied when the corresponding mod is present. Presence is decided by looking for one of the mod's
- * own classes: this runs before either loader's mod list exists, and works the same on NeoForge and
- * Fabric.</p>
- */
+/** Shared mixin config plugin for every third-party-mod compat config. */
 public final class ChaosLibCompatMixinPlugin implements IMixinConfigPlugin {
     private static final String[] GATED_MARKERS = {".mixin.compat.", ".mixin.additional."};
 
     /** A class that only exists when the module's mod is installed. */
     private static final Map<String, List<String>> MODULE_MARKER_CLASSES = Map.of(
+//#if MC >= 1.21.1
             "sodium", List.of("net.caffeinemc.mods.sodium.client.render.SodiumWorldRenderer"),
+//#else
+            //$$ "sodium", List.of(
+                    //$$ "net.caffeinemc.mods.sodium.client.render.SodiumWorldRenderer",
+                    //$$ "me.jellysquid.mods.sodium.client.render.SodiumWorldRenderer"),
+            //$$ "embeddium", List.of("me.jellysquid.mods.sodium.client.render.SodiumWorldRenderer"),
+//#endif
             "iris", List.of("net.irisshaders.iris.Iris")
     );
 

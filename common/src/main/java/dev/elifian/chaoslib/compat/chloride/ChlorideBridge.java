@@ -1,3 +1,4 @@
+//#if MC >= 1.21.1
 package dev.elifian.chaoslib.compat.chloride;
 
 import me.srrapero720.chloride.ChlorideConfig;
@@ -55,3 +56,4 @@ final class ChlorideBridge {
         };
     }
 }
+//#endif

@@ -6,9 +6,8 @@ import dev.elifian.chaoslib.gpu.render.ChaosGpuWorldRenderDispatcher;
 import dev.elifian.chaoslib.platform.Services;
 
 /**
- * Wires ChaosLib's runtime render hooks: the GPU world render dispatcher (the batched flush),
- * the world light-volume updates and the multipart debug renderer. Every hook goes through the
- * platform layer, so both loaders call this the same way.
+ * Wires ChaosLib's runtime render hooks: the GPU world render dispatcher (the batched flush), the
+ * world light-volume updates and the multipart debug renderer.
  */
 public final class ChaosClientRenderRegistrar {
     private ChaosClientRenderRegistrar() {

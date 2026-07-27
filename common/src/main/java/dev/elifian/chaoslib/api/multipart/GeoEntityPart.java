@@ -14,13 +14,7 @@ import org.joml.Vector3f;
 import java.util.List;
 import java.util.Optional;
 
-/**
- * Runtime representation of a single virtual multipart hitbox bound to a tracked bone.
- *
- * <p>Each part stores its local box dimensions, interpolated world pose, and forwarding behavior
- * for interaction and damage so multipart owners can expose multiple logical hit targets without
- * spawning separate entities.</p>
- */
+/** Runtime representation of a single virtual multipart hitbox bound to a tracked bone. */
 public class GeoEntityPart<T extends LivingEntity & GeoMultipartEntity> {
     protected final T owner;
     private final String trackedBoneName;

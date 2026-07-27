@@ -9,20 +9,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 
-/**
- * Renders the procedural example block and the item it carries.
- *
- * <p>The item is not part of the geo mesh, so it is drawn as a render addition. Two hooks are needed:
- * {@link ProceduralBlockEntityExample#hasRenderAdditions()} keeps the block entity visible to the
- * renderer while its mesh is served from the baked static path, and {@link #hasStaticAdditionsToRender}
- * tells the renderer there is still something to draw, which routes the call into
- * {@link #renderModelDataAdditions}.</p>
- *
- * <p>Additions are drawn in block space (centered on X/Z, resting on the bottom of the block, with the
- * block facing already applied), so the item is placed at the platform's rest height plus the travel
- * the pose applies this frame. Reading the bone back from the model would not work: on the baked and
- * GPU paths the CPU bone tree is never posed, and the item would stay put while the platform moves.</p>
- */
+/** Renders the procedural example block and the item it carries. */
 public final class ProceduralBlockRendererExample extends GeoBlockRenderer<ProceduralBlockEntityExample> {
     private static final float HELD_ITEM_SCALE = 0.5f;
     private static final float HELD_ITEM_REST_Y = 12.0f / 16.0f;

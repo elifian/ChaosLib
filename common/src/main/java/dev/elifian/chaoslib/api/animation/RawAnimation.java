@@ -2,13 +2,7 @@ package dev.elifian.chaoslib.api.animation;
 
 import java.util.*;
 
-/**
- * Immutable animation clip sequence definition used by controllers and graphs.
- *
- * <p>A raw animation is composed of one or more named stages, each with its own playback mode.
- * Builders and chaining helpers are used to construct the declarative sequence that runtime
- * controllers later interpret.</p>
- */
+/** Immutable animation clip sequence definition used by controllers and graphs. */
 public final class RawAnimation {
     private static final Map<Stage, RawAnimation> SINGLE_STAGE_CACHE = new HashMap<>();
     private final List<Stage> stages;

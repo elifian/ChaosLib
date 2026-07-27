@@ -8,14 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * A block break particle drawn from a standalone texture instead of a block atlas sprite.
- *
- * <p>Vanilla's {@code TerrainParticle} can only sample the atlas, which rules out textures that are
- * produced or downloaded at runtime. This behaves the same otherwise -- same quarter-sprite patch,
- * same gravity and dimming -- but binds its own texture, so the particles match whatever the block
- * is actually rendered with.</p>
- */
+/** A block break particle drawn from a standalone texture instead of a block atlas sprite. */
 @ClientOnly
 public class ChaosBreakParticle extends SingleQuadParticle {
     private final ResourceLocation texture;

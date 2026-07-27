@@ -22,18 +22,7 @@ import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 
-/**
- * Reference multipart mob, spawnable with {@code /summon chaoslib:example_multipart_entity}.
- *
- * <p>The model is built like a nesting doll: the shells are parented into each other
- * ({@code shell_bottom -> shell_mid -> shell_top -> head}), so a rotation applied to an outer shell
- * carries every inner one with it. Each shell owns one virtual hitbox, which shows that hitboxes
- * follow animated bone poses rather than the entity bounding box (see them with F3+B).</p>
- *
- * <p>The vanilla bounding box is excluded from picking ({@link #isPickable()}), so every hit has to
- * land on a bone-bound part. Multipart collisions have to stay enabled for that: the multipart
- * raycast skips parts without collision, and the mob would become impossible to hit.</p>
- */
+/** Reference multipart mob, spawnable with {@code /summon chaoslib:example_multipart_entity}. */
 public class MultipartMobExample extends PathfinderMob implements GeoLivingEntity, GeoMultipartEntity {
     public static final String BONE_SHELL_BOTTOM = "shell_bottom";
     public static final String BONE_SHELL_MID = "shell_mid";
@@ -76,9 +65,15 @@ public class MultipartMobExample extends PathfinderMob implements GeoLivingEntit
     }
 
     @Override
+//#if MC >= 1.21.1
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(ATTACK_TICKS, 0);
+//#else
+        //$$ protected void defineSynchedData() {
+        //$$ super.defineSynchedData();
+        //$$ this.entityData.define(ATTACK_TICKS, 0);
+//#endif
     }
 
     @Override

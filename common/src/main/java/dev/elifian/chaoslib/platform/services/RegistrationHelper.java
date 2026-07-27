@@ -15,11 +15,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 
 import java.util.function.Supplier;
 
-/**
- * Registers content and its renderers. Shared code decides what is registered; each loader only
- * knows how. Registration may be deferred -- NeoForge does not accept entries until its own event
- * fires -- so everything is handed back as a {@link Supplier}.
- */
+/** Registers content and its renderers. */
 public interface RegistrationHelper {
     <T extends Entity> Supplier<EntityType<T>> registerEntityType(ResourceLocation id, Supplier<EntityType<T>> type);
 

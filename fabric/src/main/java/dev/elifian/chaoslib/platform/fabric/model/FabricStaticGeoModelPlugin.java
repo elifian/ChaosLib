@@ -15,13 +15,7 @@ import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 
-/**
- * Bakes every model ChaosLib registered as a static geo model through the shared baker. NeoForge
- * gets there through the model json's "loader" field, which vanilla ignores.
- *
- * <p>The baked model is swapped rather than the unbaked one: the item model inherits from the block
- * model, and vanilla insists a BlockModel's parent is itself a BlockModel.</p>
- */
+/** Bakes every model ChaosLib registered as a static geo model through the shared baker. */
 @ClientOnly
 public final class FabricStaticGeoModelPlugin {
     private FabricStaticGeoModelPlugin() {
@@ -34,7 +28,11 @@ public final class FabricStaticGeoModelPlugin {
 
     @Nullable
     private static BakedModel bakeStaticGeoModel(@Nullable BakedModel model, ModelModifier.AfterBake.Context context) {
+//#if MC >= 1.21.1
         ResourceLocation modelId = context.resourceId();
+//#else
+        //$$ ResourceLocation modelId = context.id();
+//#endif
         if (modelId == null
                 || !(context.sourceModel() instanceof BlockModel blockModel)
                 || StaticGeoModelRegistry.lookup(modelId) == null) {

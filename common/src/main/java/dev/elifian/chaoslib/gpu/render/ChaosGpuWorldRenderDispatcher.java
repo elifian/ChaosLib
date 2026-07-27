@@ -54,10 +54,9 @@ public final class ChaosGpuWorldRenderDispatcher {
     }
 
     /**
-     * Queued geometry is only flushed from the world render stages, so anything drawn outside
-     * {@code renderLevel} -- an item in a GUI slot, say -- would sit in the queue until the next
-     * frame's world pass and then be drawn against world state. Such calls are drawn immediately
-     * instead.
+     * Queued geometry is only flushed from the world render stages, so anything drawn outside {@code
+     * renderLevel} -- an item in a GUI slot, say -- would sit in the queue until the next frame's
+     * world pass and then be drawn against world state.
      */
     public static void beginWorldRender() {
         worldRenderActive = true;

@@ -10,11 +10,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
-/**
- * Resolves the static baked render state of a block entity, cached per world tick. Each loader
- * carries the result to its chunk mesher its own way: ModelData on NeoForge, a render attachment
- * on Fabric.
- */
+/** Resolves the static baked render state of a block entity, cached per world tick. */
 @ClientOnly
 public final class StaticGeoRenderStateResolver {
     @Nullable

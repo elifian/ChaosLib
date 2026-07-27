@@ -14,10 +14,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Stream;
 
-/**
- * Finds every direct GeoModel subclass. A loader that keeps scan data of its own answers straight
- * away; otherwise the class files under the roots it points at are read here.
- */
+/** Finds every direct GeoModel subclass. */
 @ClientOnly
 public final class StaticGeoModelScanner {
     private static final String GEO_MODEL_INTERNAL_NAME = GeoModel.class.getName().replace('.', '/');

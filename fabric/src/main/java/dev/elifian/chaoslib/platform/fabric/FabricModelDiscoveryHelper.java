@@ -14,8 +14,7 @@ import java.util.List;
 
 /**
  * Fabric keeps no scan data, so it points at the mods that depend on ChaosLib and lets the shared
- * scanner read their classes. In a dev run those classes sit in a sibling output directory rather
- * than under the mod's own root, so the classpath directories are offered as well.
+ * scanner read their classes.
  */
 public final class FabricModelDiscoveryHelper implements ModelDiscoveryHelper {
     @Override

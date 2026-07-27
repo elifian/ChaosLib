@@ -61,7 +61,11 @@ public final class StaticGeoModelBaker {
             ModelState modelState,
             ItemOverrides overrides
     ) {
+//#if MC >= 1.21.1
         ResourceLocation modelLocation = ResourceLocation.parse(context.modelName());
+//#else
+        //$$ ResourceLocation modelLocation = new ResourceLocation(context.modelName());
+//#endif
         ResourceLocation requestedModelId = resolveRequestedModelId(context, modelLocation);
         boolean blockModel = isBlockModel(modelLocation);
         boolean itemModel = !blockModel && requestedModelId.getPath().startsWith("item/");
@@ -434,7 +438,11 @@ public final class StaticGeoModelBaker {
             return null;
         }
 
+//#if MC >= 1.21.1
         return ResourceLocation.fromNamespaceAndPath(modelId.getNamespace(), path.substring("item/".length()));
+//#else
+        //$$ return new ResourceLocation(modelId.getNamespace(), path.substring("item/".length()));
+//#endif
     }
 
     private static ResourceLocation getParentModelId(BlockModel jsonModel) {
@@ -559,7 +567,11 @@ public final class StaticGeoModelBaker {
         if (path.endsWith(".png")) {
             path = path.substring(0, path.length() - 4);
         }
+//#if MC >= 1.21.1
         return ResourceLocation.fromNamespaceAndPath(textureId.getNamespace(), path);
+//#else
+        //$$ return new ResourceLocation(textureId.getNamespace(), path);
+//#endif
     }
 
     private static boolean isBlockModel(ResourceLocation modelLocation) {

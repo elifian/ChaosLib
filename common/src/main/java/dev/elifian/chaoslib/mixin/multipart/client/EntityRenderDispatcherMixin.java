@@ -14,12 +14,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Keeps the F3+B hitbox of a multipart owner out of the debug renderer when the owner asks for it;
- * its parts draw their own boxes.
- *
- * <p>NeoForge needed a second hook here, to blank out the part array it adds to Entity. It does not
- * any more: GeoMultipartEntity no longer claims to be one of its multipart entities, so the branch
- * that reads that array is never taken.</p>
+ * Keeps the F3+B hitbox of a multipart owner out of the debug renderer when the owner asks for it; its
+ * parts draw their own boxes.
  */
 @Mixin(EntityRenderDispatcher.class)
 abstract class EntityRenderDispatcherMixin {
@@ -29,9 +25,11 @@ abstract class EntityRenderDispatcherMixin {
             VertexConsumer vertices,
             Entity entity,
             float tickDelta,
+//#if MC >= 1.21.1
             float red,
             float green,
             float blue,
+//#endif
             CallbackInfo ci
     ) {
         if (entity instanceof GeoMultipartEntity multipart && !multipart.shouldRenderRootDebugHitbox() && !entity.isPickable()) {

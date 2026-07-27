@@ -9,20 +9,11 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 import java.util.Objects;
 
-/**
- * Vanilla-compatible core shader with automatic Iris shadow-program delegation.
- *
- * <p>The configured core shader is used during normal rendering. While Iris renders its shadow
- * map, {@link #apply()} activates the shader pack's matching shadow program instead. When Iris is
- * absent or shader packs are disabled, this class behaves like a regular {@link ShaderInstance}.</p>
- *
- * <p>Buffered translucent or effect renderers should also use
- * {@link IrisCompat#wrapEntityRenderLayer(RenderType, RenderType)} with a depth-writing shadow
- * layer. Shader delegation alone cannot add depth writes that the original render layer disabled.</p>
- */
+/** Vanilla-compatible core shader with automatic Iris shadow-program delegation. */
 public class IrisCompatibleShaderInstance extends ShaderInstance {
     private final IrisRenderPhase phase;
     private @Nullable ShaderInstance shadowDelegate;
+    private boolean framebufferBound;
 
     /**
      * Creates an entity-phase compatible shader.
@@ -65,6 +56,8 @@ public class IrisCompatibleShaderInstance extends ShaderInstance {
             delegate.apply();
         } else {
             super.apply();
+            IrisCompat.unlockDepthColorState();
+            this.framebufferBound = IrisCompat.bindDefaultFramebuffer();
         }
     }
 
@@ -75,7 +68,14 @@ public class IrisCompatibleShaderInstance extends ShaderInstance {
         if (delegate != null) {
             delegate.clear();
         } else {
-            super.clear();
+            try {
+                super.clear();
+            } finally {
+                if (this.framebufferBound) {
+                    this.framebufferBound = false;
+                    IrisCompat.restoreFramebuffer();
+                }
+            }
         }
     }
 

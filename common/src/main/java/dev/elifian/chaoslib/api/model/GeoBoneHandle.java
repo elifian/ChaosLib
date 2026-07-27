@@ -6,13 +6,7 @@ import org.joml.Vector3d;
 import java.util.List;
 import java.util.Optional;
 
-/**
- * Mutable runtime view over a baked geo bone.
- *
- * <p>This handle exposes hierarchical structure, transform components, visibility flags, and
- * world-space queries so model hooks can inspect or modify individual bones during rendering and
- * animation evaluation.</p>
- */
+/** Mutable runtime view over a baked geo bone. */
 public interface GeoBoneHandle {
     String getName();
 

@@ -11,15 +11,7 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
-/**
- * Creates block particles that sample a texture of the block's own choosing instead of the block
- * atlas.
- *
- * <p>Vanilla block particles -- breaking, cracking, running across a block -- can only read the
- * atlas, so a block textured at runtime breaks into invisible particles. A block advertises its
- * texture by implementing {@link ChaosBreakParticleProvider}, after which ChaosLib substitutes
- * these particles automatically; the methods here are for spawning them directly.</p>
- */
+/** Creates block particles that sample a texture of the block's own choosing instead of the block atlas. */
 @ClientOnly
 public final class ChaosBlockParticles {
     private ChaosBlockParticles() {

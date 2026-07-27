@@ -6,10 +6,7 @@ import net.minecraft.resources.ResourceLocation;
 
 import java.util.function.Consumer;
 
-/**
- * Sink handed to common code during core shader registration. The loader decides how the
- * shader is built and when the callback fires.
- */
+/** Sink handed to common code during core shader registration. */
 public interface ChaosShaderRegistry {
     void register(ResourceLocation id, VertexFormat vertexFormat, Consumer<ShaderInstance> onLoaded);
 }

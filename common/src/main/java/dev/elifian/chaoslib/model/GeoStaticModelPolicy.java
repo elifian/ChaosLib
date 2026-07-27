@@ -23,7 +23,11 @@ import java.util.Set;
 public interface GeoStaticModelPolicy<T extends GeoAnimatable> {
     default @Nullable ResourceLocation getStaticModelId() {
         ResourceLocation baseId = deriveDefaultStaticModelBaseId(this.getStaticGeoModelResource());
+//#if MC >= 1.21.1
         return baseId == null ? null : ResourceLocation.fromNamespaceAndPath(baseId.getNamespace(), "block/" + baseId.getPath());
+//#else
+        //$$ return baseId == null ? null : new ResourceLocation(baseId.getNamespace(), "block/" + baseId.getPath());
+//#endif
     }
 
     @Nullable ResourceLocation getStaticGeoModelResource();
@@ -87,6 +91,10 @@ public interface GeoStaticModelPolicy<T extends GeoAnimatable> {
             return null;
         }
 
+//#if MC >= 1.21.1
         return ResourceLocation.fromNamespaceAndPath(staticGeoModelId.getNamespace(), basePath);
+//#else
+        //$$ return new ResourceLocation(staticGeoModelId.getNamespace(), basePath);
+//#endif
     }
 }

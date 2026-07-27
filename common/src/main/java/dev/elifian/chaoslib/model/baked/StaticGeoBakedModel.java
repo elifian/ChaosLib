@@ -357,7 +357,11 @@ public class StaticGeoBakedModel implements BakedModel, StaticGeoItemPostTransfo
     @Override
     public void applyStaticGeoItemPostTransform(PoseStack poseStack) {
         if (this.postTransformation != null) {
+//#if MC >= 1.21.1
             poseStack.mulPose(this.postTransformation);
+//#else
+            //$$ poseStack.mulPoseMatrix(this.postTransformation);
+//#endif
         }
     }
 
@@ -464,8 +468,15 @@ public class StaticGeoBakedModel implements BakedModel, StaticGeoItemPostTransfo
             data[offset + StaticGeoVertexFormat.POSITION + 1] = Float.floatToRawIntBits(transformed.y());
             data[offset + StaticGeoVertexFormat.POSITION + 2] = Float.floatToRawIntBits(transformed.z());
             data[offset + StaticGeoVertexFormat.COLOR] = -1;
+//#if MC >= 1.21.1
             data[offset + StaticGeoVertexFormat.UV0] = Float.floatToRawIntBits(sprite.getU(vertex.texU()));
             data[offset + StaticGeoVertexFormat.UV0 + 1] = Float.floatToRawIntBits(sprite.getV(vertex.texV()));
+//#else
+            //$$ data[offset + StaticGeoVertexFormat.UV0] = Float.floatToRawIntBits(
+                    //$$ sprite.getU(vertex.texU() * 16.0f));
+            //$$ data[offset + StaticGeoVertexFormat.UV0 + 1] = Float.floatToRawIntBits(
+                    //$$ sprite.getV(vertex.texV() * 16.0f));
+//#endif
 
             if (StaticGeoVertexFormat.UV1 >= 0) {
                 data[offset + StaticGeoVertexFormat.UV1] = 0;

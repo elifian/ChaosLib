@@ -9,23 +9,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.function.Supplier;
 
-/**
- * Entry point for optional Iris shader-pack integration.
- *
- * <p>Callers do not need a compile-time or runtime dependency on Iris. Every operation falls back
- * to vanilla behavior when Iris is missing or shader packs are disabled.</p>
- *
- * <p>Buffered entity renderers should normally obtain their vertex consumer like this:</p>
- * <pre>{@code
- * RenderType normal = MyRenderTypes.effect(texture);
- * RenderType shadow = RenderType.entityCutoutNoCull(texture);
- * VertexConsumer vertices = buffers.getBuffer(
- *         IrisCompat.wrapEntityRenderLayer(normal, shadow));
- * }</pre>
- *
- * <p>The dedicated shadow layer must write depth. It lets translucent or custom-effect geometry
- * cast a stable shader-pack shadow without changing its normal appearance.</p>
- */
+/** Entry point for optional Iris shader-pack integration. */
 public final class IrisCompat {
     private IrisCompat() {
     }
@@ -60,9 +44,6 @@ public final class IrisCompat {
     /**
      * Associates a render layer with an Iris pipeline phase.
      *
-     * <p>The original layer is returned when Iris integration is inactive. Prefer the specialized
-     * entity, block-entity, and outline methods when possible.</p>
-     *
      * @param renderLayer layer used to submit geometry
      * @param phase pipeline phase represented by the geometry
      * @return an Iris-aware layer, or {@code renderLayer} when integration is inactive
@@ -82,17 +63,13 @@ public final class IrisCompat {
     }
 
     /**
-     * Selects a dedicated entity layer during the Iris shadow pass and associates the selected
-     * layer with the Iris entity phase.
-     *
-     * <p>Use this overload for translucent layers and custom shaders. The shadow layer should use
-     * the same silhouette texture and must write depth; {@link RenderType#entityCutoutNoCull} is a
-     * suitable default for textured models.</p>
+     * Selects a dedicated entity layer during the Iris shadow pass and associates the selected layer
+     * with the Iris entity phase.
      *
      * @param renderLayer layer used during normal world rendering
      * @param shadowRenderLayer depth-writing layer used while Iris renders its shadow map
-     * @return the selected Iris-aware layer; returns {@code renderLayer} unchanged without an
-     *         active shader pack
+     * @return the selected Iris-aware layer; returns {@code renderLayer} unchanged without an active
+     *         shader pack
      */
     public static RenderType wrapEntityRenderLayer(RenderType renderLayer, RenderType shadowRenderLayer) {
         return IrisCompatInternal.wrapEntityRenderLayer(renderLayer, shadowRenderLayer);
@@ -120,9 +97,6 @@ public final class IrisCompat {
 
     /**
      * Executes an immediate custom draw inside an Iris pipeline phase.
-     *
-     * <p>For geometry submitted through {@link RenderType} buffers, prefer wrapping the render
-     * layer instead.</p>
      *
      * @param phase phase active while {@code action} runs
      * @param action rendering operation to execute
@@ -183,21 +157,25 @@ public final class IrisCompat {
     /**
      * Runs vertex submission with Iris extended vertex-format writes temporarily disabled.
      *
-     * <p>Use this around custom buffers that explicitly emit the vanilla vertex format and cannot
-     * provide Iris extended attributes.</p>
-     *
      * @param action vertex submission operation
      */
     public static void withVanillaVertexFormatState(Runnable action) {
         IrisCompatInternal.withVanillaVertexFormatState(action);
     }
 
-    /**
-     * Clears cached Iris wrappers and compiled shader-pack delegates.
-     *
-     * <p>Mods normally do not need to call this. It is intended for renderer/resource reload
-     * integration.</p>
-     */
+    public static void unlockDepthColorState() {
+        IrisCompatInternal.unlockDepthColorState();
+    }
+
+    public static boolean bindDefaultFramebuffer() {
+        return IrisCompatInternal.bindDefaultFramebuffer();
+    }
+
+    public static void restoreFramebuffer() {
+        IrisCompatInternal.restoreFramebuffer();
+    }
+
+    /** Clears cached Iris wrappers and compiled shader-pack delegates. */
     public static void invalidateCaches() {
         IrisCompatInternal.invalidateCaches();
     }

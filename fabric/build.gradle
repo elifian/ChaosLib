@@ -3,34 +3,27 @@ plugins {
     id 'maven-publish'
 }
 
+def legacy = project.minecraft_version == '1.20.1'
+
 base {
     archivesName = "${project.archives_name}-fabric-${project.minecraft_version}"
 }
 
-sourceSets {
-    main {
-        java {
-            srcDir project(':common').file('src/main/java')
-        }
-        resources {
-            srcDir project(':common').file('src/main/resources')
-        }
-    }
-}
-
 loom {
+    if (legacy) {
+        accessWidenerPath = project(':common').file('src/main/resources/chaoslib.accesswidener')
+    }
     mixin {
         useLegacyMixinAp = false
     }
-
     runs {
         client {
             client()
-            runDir '../run-fabric'
+            runDir "../run/fabric-${project.minecraft_version}"
         }
         server {
             server()
-            runDir '../run-fabric-server'
+            runDir "../run/fabric-server-${project.minecraft_version}"
         }
     }
 }
@@ -48,21 +41,23 @@ dependencies {
 
     modImplementation "net.fabricmc:fabric-loader:${project.fabric_loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
-
-    compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:0.4.1"))
     compileOnly "org.ow2.asm:asm:9.7"
 
-    // The compat layer lives in :common and compiles against these; the Fabric builds of Sodium and
-    // Iris ship the same classes, so the same sources apply here.
-    compileOnly project(':common').files(project(':common').layout.buildDirectory.file('compat/sodium-mod.jar')) {
-        builtBy project(':common').tasks.named('extractSodiumMod')
+    if (legacy) {
+        compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:0.3.6"))
+        modCompileOnly "maven.modrinth:iris:${project.iris_fabric_version}"
+        modCompileOnly "maven.modrinth:sodium:${project.sodium_fabric_version}"
+    } else {
+        compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:0.4.1"))
+        compileOnly project(':common').files(project(':common').ext.sodiumModJar) {
+            builtBy project(':common').ext.extractSodiumMod
+        }
+        compileOnly "maven.modrinth:iris:${project.iris_version}"
+        compileOnly "curse.maven:chloride-931925:${project.chloride_file}"
     }
-    compileOnly "maven.modrinth:iris:$iris_version"
-    compileOnly "curse.maven:chloride-931925:$chloride_file"
 
-    // Loaded in the dev client so the Sodium/Iris paths can actually be exercised.
-    compatMods "maven.modrinth:sodium:$sodium_fabric_version"
-    compatMods "maven.modrinth:iris:$iris_fabric_version"
+    compatMods "maven.modrinth:sodium:${project.sodium_fabric_version}"
+    compatMods "maven.modrinth:iris:${project.iris_fabric_version}"
 }
 
 tasks.register('installCompatMods', Sync) {
@@ -70,7 +65,7 @@ tasks.register('installCompatMods', Sync) {
     from(fileTree(rootProject.file('libs'))) {
         include '*.jar'
     }
-    into rootProject.layout.projectDirectory.dir('run-fabric/mods')
+    into rootProject.layout.projectDirectory.dir("run/fabric-${project.minecraft_version}/mods")
 }
 
 tasks.matching { it.name in ['runClient', 'runServer'] }.configureEach {
@@ -78,14 +73,12 @@ tasks.matching { it.name in ['runClient', 'runServer'] }.configureEach {
 }
 
 tasks.named('remapJar') {
-    destinationDirectory = rootProject.layout.buildDirectory.dir('libs')
+    destinationDirectory = rootProject.layout.buildDirectory.dir('raw-libs/fabric')
 }
 
 processResources {
     inputs.property 'version', project.version
-
     filesMatching('fabric.mod.json') {
         expand version: inputs.properties.version
     }
 }
-

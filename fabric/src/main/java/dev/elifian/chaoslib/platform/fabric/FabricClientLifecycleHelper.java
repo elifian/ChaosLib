@@ -7,8 +7,10 @@ import net.fabricmc.fabric.api.client.rendering.v1.CoreShaderRegistrationCallbac
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
 import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
+//#if MC >= 1.21.1
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
+//#endif
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.PackType;
@@ -47,8 +49,13 @@ public final class FabricClientLifecycleHelper implements ClientLifecycleHelper 
     }
 
     @Override
+//#if MC >= 1.21.1
     public void registerDebugOverlay(BiConsumer<GuiGraphics, DeltaTracker> renderer) {
         HudRenderCallback.EVENT.register((graphics, deltaTracker) ->
                 renderer.accept(graphics, Minecraft.getInstance().getTimer()));
+//#else
+    //$$ public void registerDebugOverlay(BiConsumer<GuiGraphics, Float> renderer) {
+        //$$ HudRenderCallback.EVENT.register(renderer::accept);
+//#endif
     }
 }

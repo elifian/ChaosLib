@@ -2,12 +2,7 @@ package dev.elifian.chaoslib.api.animatable;
 
 import net.minecraft.world.entity.LivingEntity;
 
-/**
- * Marker interface for living entities rendered through ChaosLib geo models.
- *
- * <p>The default implementation exposes the entity age as the animation clock so controllers and
- * model hooks can evaluate against the same tick source used by vanilla living entities.</p>
- */
+/** Marker interface for living entities rendered through ChaosLib geo models. */
 public interface GeoLivingEntity extends GeoAnimatable {
     /**
      * Returns the animation clock for the current living entity instance.

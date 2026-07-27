@@ -23,12 +23,6 @@ import org.lwjgl.opengl.GL30C;
 /**
  * Blurs the scene already drawn into the main framebuffer behind a small GUI region (a debug panel),
  * cheaply and without a full-screen post pass.
- *
- * <p>The framebuffer cannot be sampled while it is also the draw target (feedback), so the region is first
- * snapshotted into a reusable off-screen framebuffer via {@code glBlitFramebuffer}, then a single Gaussian
- * pass ({@code chaoslib:gui_blur}) samples the snapshot into just the panel rectangle. Because the blurred
- * area is tiny the cost is negligible. Everything is wrapped so any failure (shader missing, GL issue) falls
- * back to no blur rather than breaking the HUD - callers should still draw their own darkening on top.</p>
  */
 @ClientOnly
 public final class ChaosGuiBlurRenderer {
@@ -44,10 +38,7 @@ public final class ChaosGuiBlurRenderer {
         }
     }
 
-    /**
-     * Blurs the scene behind the GUI rectangle {@code (x, y, width, height)}. Returns {@code false} (drawing
-     * nothing) when blur is unavailable, so the caller can fall back to a plain darkened panel.
-     */
+    /** Blurs the scene behind the GUI rectangle {@code (x, y, width, height)}. */
     public static boolean blur(GuiGraphics context, int x, int y, int width, int height) {
         ShaderInstance shader = ChaosGuiShaderManager.getGuiBlurShader();
         if (shader == null || width <= 0 || height <= 0) {
@@ -92,12 +83,22 @@ public final class ChaosGuiBlurRenderer {
 
             Matrix4f matrix = context.pose().last().pose();
             Tesselator tessellator = Tesselator.getInstance();
+//#if MC >= 1.21.1
             BufferBuilder buffer = tessellator.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
             buffer.addVertex(matrix, x, y, 0.0f).setUv(leftU, topV);
             buffer.addVertex(matrix, x, y + height, 0.0f).setUv(leftU, bottomV);
             buffer.addVertex(matrix, x + width, y + height, 0.0f).setUv(rightU, bottomV);
             buffer.addVertex(matrix, x + width, y, 0.0f).setUv(rightU, topV);
             BufferUploader.drawWithShader(buffer.buildOrThrow());
+//#else
+            //$$ BufferBuilder buffer = tessellator.getBuilder();
+            //$$ buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+            //$$ buffer.vertex(matrix, x, y, 0.0f).uv(leftU, topV).endVertex();
+            //$$ buffer.vertex(matrix, x, y + height, 0.0f).uv(leftU, bottomV).endVertex();
+            //$$ buffer.vertex(matrix, x + width, y + height, 0.0f).uv(rightU, bottomV).endVertex();
+            //$$ buffer.vertex(matrix, x + width, y, 0.0f).uv(rightU, topV).endVertex();
+            //$$ BufferUploader.drawWithShader(buffer.end());
+//#endif
 
             RenderSystem.enableCull();
             return true;

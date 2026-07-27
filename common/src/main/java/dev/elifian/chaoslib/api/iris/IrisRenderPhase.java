@@ -1,11 +1,6 @@
 package dev.elifian.chaoslib.api.iris;
 
-/**
- * Iris pipeline phase used while custom geometry is submitted.
- *
- * <p>The phase tells Iris which shader-pack program and material context should be used for a
- * custom draw. Use the most specific phase that matches the rendered object.</p>
- */
+/** Iris pipeline phase used while custom geometry is submitted. */
 public enum IrisRenderPhase {
     /** No entity-specific pipeline state. Intended for generic or already-managed draws. */
     NONE,

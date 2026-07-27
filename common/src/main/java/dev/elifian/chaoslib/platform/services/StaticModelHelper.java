@@ -10,11 +10,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * Static baked-model support. NeoForge bakes geo models into chunk meshes through its
- * geometry loader; Fabric has no equivalent yet, so it supplies no-op implementations
- * and block entities always render through the live geo path.
- */
+/** Static baked-model support. */
 public interface StaticModelHelper {
     <T extends BlockEntity & GeoBlockEntity> GeoFrozenRenderSupport<T> createFrozenRenderSupport();
 
@@ -23,10 +19,7 @@ public interface StaticModelHelper {
      */
     void clearStaticRenderCaches();
 
-    /**
-     * Asks the chunk mesher to re-read the block entity's static model data. No-op where
-     * static baking is unavailable.
-     */
+    /** Asks the chunk mesher to re-read the block entity's static model data. */
     void requestModelDataUpdate(BlockEntity blockEntity);
 
 

@@ -1,6 +1,6 @@
+//#if MC >= 1.21.1
 package dev.elifian.chaoslib.compat.sodium;
 
-import dev.elifian.chaoslib.ChaosLib;
 import dev.elifian.chaoslib.api.animatable.GeoAnimatable;
 import dev.elifian.chaoslib.api.animatable.GeoBlockEntity;
 import dev.elifian.chaoslib.api.model.GeoModel;
@@ -14,6 +14,7 @@ import dev.elifian.chaoslib.gpu.mesh.ChaosGpuGeoMesh;
 import dev.elifian.chaoslib.gpu.render.ChaosGpuRenderRuntime;
 import dev.elifian.chaoslib.mixin.compat.sodium.ConsoleActiveMessageAccessor;
 import dev.elifian.chaoslib.mixin.compat.sodium.ConsoleRendererAccessor;
+import dev.elifian.chaoslib.platform.ClientOnly;
 import dev.elifian.chaoslib.renderer.block.ChaosBlockEntityRenderDispatch;
 import net.caffeinemc.mods.sodium.client.gui.console.ConsoleRenderer;
 import net.minecraft.client.DeltaTracker;
@@ -25,13 +26,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.EntityHitResult;
-import net.minecraft.world.phys.HitResult;
-import net.minecraft.world.phys.Vec3;
-
-import dev.elifian.chaoslib.platform.ClientOnly;
+import net.minecraft.world.phys.*;
 
 import java.util.List;
 import java.util.Map;
@@ -387,3 +382,4 @@ public final class ChaosSodiumDebugOverlay {
                             boolean gpuLiveCapable, String reasonKey) {
     }
 }
+//#endif

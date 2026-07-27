@@ -13,11 +13,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/**
- * Routes the break burst of a block that provides its own particle texture. Vanilla would sample
- * the block atlas, which a runtime texture never reaches, so those blocks would break into
- * invisible particles.
- */
+/** Routes the break burst of a block that provides its own particle texture. */
 @Mixin(ParticleEngine.class)
 abstract class ParticleEngineMixin {
     @Shadow

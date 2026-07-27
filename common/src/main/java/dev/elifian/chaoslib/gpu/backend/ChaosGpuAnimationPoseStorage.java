@@ -841,14 +841,7 @@ public final class ChaosGpuAnimationPoseStorage {
         };
     }
 
-    /**
-     * Content hash of a pose-data array that only visits non-zero slots. The pose payload is dominated by
-     * zeros (only posed bones write values), so a full {@link Arrays#hashCode(float[])} spent most of its
-     * time hashing zeros. This stays a strict equality surrogate (it is compared directly in
-     * {@link ActiveStateKey#equals}): each contributing slot folds in both its index and its value, so two
-     * different poses still hash differently while identical poses hash identically. Zero and -0.0f are
-     * treated as equal, which is correct because both encode the identity contribution for that slot.
-     */
+    /** Content hash of a pose-data array that only visits non-zero slots. */
     private static int sparsePoseHash(float[] poseData) {
         int hash = 1;
         for (int i = 0; i < poseData.length; i++) {

@@ -20,29 +20,17 @@ neoForge {
     runs {
         client {
             client()
-            gameDirectory = rootProject.file('run-neoforge')
+            gameDirectory = rootProject.file("run/neoforge-${project.minecraft_version}")
         }
         server {
             server()
-            gameDirectory = rootProject.file('run-neoforge-server')
+            gameDirectory = rootProject.file("run/neoforge-server-${project.minecraft_version}")
         }
     }
 
     mods {
         chaoslib {
             sourceSet sourceSets.main
-        }
-    }
-
-}
-
-sourceSets {
-    main {
-        java {
-            srcDir project(':common').file('src/main/java')
-        }
-        resources {
-            srcDir project(':common').file('src/main/resources')
         }
     }
 }
@@ -52,9 +40,10 @@ configurations {
 }
 
 def sodiumModJar = layout.buildDirectory.file('compat/sodium-mod.jar')
-
 def extractSodiumMod = tasks.register('extractSodiumMod', Copy) {
-    from(zipTree(configurations.compatMods.fileCollection { it.name.startsWith('sodium') }.singleFile)) {
+    from(zipTree(configurations.compatMods.fileCollection {
+        it.name.startsWith('sodium')
+    }.singleFile)) {
         include 'META-INF/jarjar/net.caffeinemc.sodium-*-mod.jar'
     }
     into sodiumModJar.get().asFile.parentFile
@@ -64,18 +53,15 @@ def extractSodiumMod = tasks.register('extractSodiumMod', Copy) {
 
 dependencies {
     compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:0.4.1"))
-
-    compatMods "curse.maven:sodium-394468:$sodium_file"
-    compileOnly files(sodiumModJar) { builtBy extractSodiumMod }
-
-    compileOnly "maven.modrinth:iris:$iris_version"
-    compatMods "maven.modrinth:iris:$iris_version"
-
-    compileOnly "curse.maven:chloride-931925:$chloride_file"
-    compatMods "curse.maven:chloride-931925:$chloride_file"
-
+    compatMods "curse.maven:sodium-394468:${project.sodium_file}"
+    compileOnly files(sodiumModJar) {
+        builtBy extractSodiumMod
+    }
+    compileOnly "maven.modrinth:iris:${project.iris_version}"
+    compatMods "maven.modrinth:iris:${project.iris_version}"
+    compileOnly "curse.maven:chloride-931925:${project.chloride_file}"
+    compatMods "curse.maven:chloride-931925:${project.chloride_file}"
     implementation "curse.maven:spark-361579:6225208"
-
 }
 
 tasks.register('installCompatMods', Sync) {
@@ -83,7 +69,7 @@ tasks.register('installCompatMods', Sync) {
     from(fileTree(rootProject.file('libs'))) {
         include '*.jar'
     }
-    into rootProject.layout.projectDirectory.dir('run-neoforge/mods')
+    into rootProject.layout.projectDirectory.dir("run/neoforge-${project.minecraft_version}/mods")
 }
 
 tasks.matching { it.name in ['runClient', 'runServer'] }.configureEach {
@@ -92,7 +78,6 @@ tasks.matching { it.name in ['runClient', 'runServer'] }.configureEach {
 
 processResources {
     inputs.property 'version', project.version
-
     filesMatching('META-INF/neoforge.mods.toml') {
         expand version: inputs.properties.version
     }
@@ -103,6 +88,10 @@ java {
     withJavadocJar()
 }
 
-tasks.withType(Jar).configureEach {
-    destinationDirectory = rootProject.layout.buildDirectory.dir('libs')
+tasks.named('jar', Jar) {
+    destinationDirectory = rootProject.layout.buildDirectory.dir('raw-libs/neoforge')
+}
+
+tasks.matching { it.name in ['sourcesJar', 'javadocJar'] }.configureEach {
+    destinationDirectory = rootProject.layout.buildDirectory.dir('libs/neoforge')
 }

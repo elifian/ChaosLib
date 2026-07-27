@@ -66,10 +66,12 @@ public final class ChaosLibClientConfig {
 
     public static ChaosLibRenderingOptions rendering() {
         return get().rendering;
+//#if MC >= 1.21.1
     }
 
     public static ChaosLibAdditionalOptions additional() {
         return get().additional;
+//#endif
     }
 
     public static long version() {

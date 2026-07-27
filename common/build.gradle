@@ -1,64 +1,89 @@
-plugins {
-    id 'net.neoforged.moddev'
-}
+def legacy = project.minecraft_version == '1.20.1'
+apply plugin: legacy ? 'fabric-loom' : 'net.neoforged.moddev'
 
 base {
     archivesName = "${project.archives_name}-common-${project.minecraft_version}"
 }
 
-neoForge {
-    neoFormVersion = project.neoform_version
-
-    parchment {
-        minecraftVersion = project.parchment_minecraft_version
-        mappingsVersion = project.parchment_mappings_version
+if (legacy) {
+    loom {
+        accessWidenerPath = file('src/main/resources/chaoslib.accesswidener')
     }
+} else {
+    neoForge {
+        neoFormVersion = project.neoform_version
 
-    addModdingDependenciesTo sourceSets.test
+        parchment {
+            minecraftVersion = project.parchment_minecraft_version
+            mappingsVersion = project.parchment_mappings_version
+        }
+
+        addModdingDependenciesTo sourceSets.test
+    }
 }
 
 configurations {
     compatMods
 }
 
-def sodiumModJar = layout.buildDirectory.file('compat/sodium-mod.jar')
-
-def extractSodiumMod = tasks.register('extractSodiumMod', Copy) {
-    from(zipTree(configurations.compatMods.fileCollection { it.name.startsWith('sodium') }.singleFile)) {
-        include 'META-INF/jarjar/net.caffeinemc.sodium-*-mod.jar'
+if (!legacy) {
+    def sodiumModJar = layout.buildDirectory.file('compat/sodium-mod.jar')
+    def extractSodiumMod = tasks.register('extractSodiumMod', Copy) {
+        from(zipTree(configurations.compatMods.fileCollection {
+            it.name.startsWith('sodium')
+        }.singleFile)) {
+            include 'META-INF/jarjar/net.caffeinemc.sodium-*-mod.jar'
+        }
+        into sodiumModJar.get().asFile.parentFile
+        includeEmptyDirs = false
+        eachFile { it.relativePath = new RelativePath(true, 'sodium-mod.jar') }
     }
-    into sodiumModJar.get().asFile.parentFile
-    includeEmptyDirs = false
-    eachFile { it.relativePath = new RelativePath(true, 'sodium-mod.jar') }
+    ext.sodiumModJar = sodiumModJar
+    ext.extractSodiumMod = extractSodiumMod
 }
 
 dependencies {
+    if (legacy) {
+        minecraft "com.mojang:minecraft:${project.minecraft_version}"
+        mappings loom.layered {
+            officialMojangMappings()
+            parchment("org.parchmentmc.data:parchment-${project.parchment_minecraft_version}:${project.parchment_mappings_version}@zip")
+        }
+        modImplementation "net.fabricmc:fabric-loader:${project.fabric_loader_version}"
+        modCompileOnly "maven.modrinth:iris:${project.iris_fabric_version}"
+        modCompileOnly "maven.modrinth:sodium:${project.sodium_fabric_version}"
+        compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:0.3.6"))
+    } else {
+        compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:0.4.1"))
+        compatMods "curse.maven:sodium-394468:${project.sodium_file}"
+        compileOnly files(project.ext.sodiumModJar) {
+            builtBy project.ext.extractSodiumMod
+        }
+        compileOnly "maven.modrinth:iris:${project.iris_version}"
+        compileOnly "curse.maven:chloride-931925:${project.chloride_file}"
+    }
+
     compileOnly "org.spongepowered:mixin:0.8.5"
     compileOnly "org.ow2.asm:asm-tree:9.7"
-    compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:0.4.1"))
-
-    // Sodium/Iris/Chloride ship the same classes on both loaders, so the compat layer compiles
-    // once here and both platform projects inherit it.
-    compatMods "curse.maven:sodium-394468:$sodium_file"
-    compileOnly files(sodiumModJar) { builtBy extractSodiumMod }
-    compileOnly "maven.modrinth:iris:$iris_version"
-    compileOnly "curse.maven:chloride-931925:$chloride_file"
 
     testImplementation platform("org.junit:junit-bom:5.10.2")
     testImplementation "org.junit.jupiter:junit-jupiter"
     testImplementation "org.junit.jupiter:junit-jupiter-params"
 }
 
-// :common ships in the loader jars rather than on its own, so building it builds those.
 tasks.named('build') {
-    finalizedBy ':neoforge:build', ':fabric:build'
+    finalizedBy mcPreprocess.loaders()
+            .findAll { it != 'common' }
+            .collect { ":${it}:build" }
 }
 
 tasks.named('test', Test).configure {
     useJUnitPlatform()
-    workingDir = file("$buildDir/test-runtime")
-    systemProperty 'log4j.configurationFile', file('src/test/resources/log4j2-test.xml').absolutePath
-    doFirst {
-        workingDir.mkdirs()
+    if (!legacy) {
+        workingDir = file("$buildDir/test-runtime")
+        systemProperty 'log4j.configurationFile', file('src/test/resources/log4j2-test.xml').absolutePath
+        doFirst {
+            workingDir.mkdirs()
+        }
     }
 }

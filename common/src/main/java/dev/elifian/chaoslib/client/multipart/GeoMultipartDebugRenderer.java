@@ -137,12 +137,23 @@ public final class GeoMultipartDebugRenderer {
             float nx = length == 0.0f ? 0.0f : dx / length;
             float ny = length == 0.0f ? 1.0f : dy / length;
             float nz = length == 0.0f ? 0.0f : dz / length;
+//#if MC >= 1.21.1
             buffer.addVertex(entry.pose(), (float) from.x, (float) from.y, (float) from.z)
                     .setColor(red, green, blue, alpha)
                     .setNormal(entry, nx, ny, nz);
             buffer.addVertex(entry.pose(), (float) to.x, (float) to.y, (float) to.z)
                     .setColor(red, green, blue, alpha)
                     .setNormal(entry, nx, ny, nz);
+//#else
+            //$$ buffer.vertex(entry.pose(), (float) from.x, (float) from.y, (float) from.z)
+                    //$$ .color(red, green, blue, alpha)
+                    //$$ .normal(entry.normal(), nx, ny, nz)
+                    //$$ .endVertex();
+            //$$ buffer.vertex(entry.pose(), (float) to.x, (float) to.y, (float) to.z)
+                    //$$ .color(red, green, blue, alpha)
+                    //$$ .normal(entry.normal(), nx, ny, nz)
+                    //$$ .endVertex();
+//#endif
         }
     }
 

@@ -2,12 +2,7 @@ package dev.elifian.chaoslib.api.model;
 
 import org.joml.Vector3d;
 
-/**
- * Read-only view over a locator attached to a geo bone.
- *
- * <p>Locators provide named attachment points in model space that can be queried for offsets,
- * local rotation, and world-space position relative to a specific {@link GeoBoneHandle}.</p>
- */
+/** Read-only view over a locator attached to a geo bone. */
 public interface GeoLocatorHandle {
     String getName();
 

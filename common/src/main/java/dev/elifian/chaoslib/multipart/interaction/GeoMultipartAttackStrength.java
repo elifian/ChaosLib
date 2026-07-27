@@ -2,13 +2,7 @@ package dev.elifian.chaoslib.multipart.interaction;
 
 import net.minecraft.world.entity.player.Player;
 
-/**
- * The attack strength of the swing currently being resolved.
- *
- * <p>Vanilla resets the swing counter before it applies the damage, so by the time a multipart hit
- * is dispatched the entity's own strength always reads as if the swing had just started. The value
- * is captured at the top of the attack instead.</p>
- */
+/** The attack strength of the swing currently being resolved. */
 public final class GeoMultipartAttackStrength {
     private static final ThreadLocal<Float> CURRENT = new ThreadLocal<>();
 

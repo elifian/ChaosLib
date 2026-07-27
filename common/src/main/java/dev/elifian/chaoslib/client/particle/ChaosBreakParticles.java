@@ -20,10 +20,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Spawns block break particles that sample a standalone texture. Mirrors the grid vanilla's
- * {@code ParticleEngine.destroy} walks, so the particle count and spread match a normal block.
- */
+/** Spawns block break particles that sample a standalone texture. */
 @ClientOnly
 public final class ChaosBreakParticles {
     private static final Map<ResourceLocation, ParticleRenderType> RENDER_TYPES = new ConcurrentHashMap<>();
@@ -75,13 +72,26 @@ public final class ChaosBreakParticles {
     static ParticleRenderType renderTypeFor(ResourceLocation texture) {
         return RENDER_TYPES.computeIfAbsent(texture, id -> new ParticleRenderType() {
             @Override
+//#if MC >= 1.21.1
             public BufferBuilder begin(Tesselator tesselator, TextureManager textureManager) {
+//#else
+            //$$ public void begin(BufferBuilder builder, TextureManager textureManager) {
+//#endif
                 RenderSystem.enableBlend();
                 RenderSystem.defaultBlendFunc();
                 RenderSystem.depthMask(true);
                 RenderSystem.setShader(GameRenderer::getParticleShader);
                 RenderSystem.setShaderTexture(0, id);
+//#if MC >= 1.21.1
                 return tesselator.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.PARTICLE);
+//#else
+                //$$ builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.PARTICLE);
+            //$$ }
+//$$
+            //$$ @Override
+            //$$ public void end(Tesselator tesselator) {
+                //$$ tesselator.end();
+//#endif
             }
 
             @Override

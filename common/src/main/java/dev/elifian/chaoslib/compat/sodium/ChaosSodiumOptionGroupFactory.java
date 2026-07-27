@@ -1,3 +1,4 @@
+//#if MC >= 1.21.1
 package dev.elifian.chaoslib.compat.sodium;
 
 import dev.elifian.chaoslib.ChaosLib;
@@ -240,3 +241,4 @@ final class ChaosSodiumOptionGroupFactory {
         return Math.max(0, (int) Math.round(value));
     }
 }
+//#endif

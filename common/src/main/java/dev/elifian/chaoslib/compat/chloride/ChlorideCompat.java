@@ -1,3 +1,4 @@
+//#if MC >= 1.21.1
 package dev.elifian.chaoslib.compat.chloride;
 
 import net.minecraft.client.Minecraft;
@@ -28,3 +29,4 @@ public final class ChlorideCompat {
         return ChlorideBridge.resolveTopLeftFpsHudOffset(client);
     }
 }
+//#endif

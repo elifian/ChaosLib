@@ -222,7 +222,11 @@ public final class MolangItemQueryProvider implements MolangQueryProvider {
         }
         int count = 0;
         for (EquipmentSlot slot : EquipmentSlot.values()) {
+//#if MC >= 1.21.1
             if (slot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR && !this.access.getEquippedStack(slot).isEmpty()) {
+//#else
+            //$$ if (slot.getType() == EquipmentSlot.Type.ARMOR && !this.access.getEquippedStack(slot).isEmpty()) {
+//#endif
                 count++;
             }
         }
@@ -342,7 +346,11 @@ public final class MolangItemQueryProvider implements MolangQueryProvider {
 
             @Override
             public int getMaxUseTime() {
+//#if MC >= 1.21.1
                 return living == null ? 0 : stack.getUseDuration(living);
+//#else
+                //$$ return living == null ? 0 : stack.getUseDuration();
+//#endif
             }
 
             @Override
@@ -370,8 +378,13 @@ public final class MolangItemQueryProvider implements MolangQueryProvider {
                 try {
                     int separator = tagName.indexOf(':');
                     ResourceLocation id = separator >= 0
+//#if MC >= 1.21.1
                             ? ResourceLocation.fromNamespaceAndPath(tagName.substring(0, separator), tagName.substring(separator + 1))
                             : ResourceLocation.fromNamespaceAndPath("minecraft", tagName);
+//#else
+                            //$$ ? new ResourceLocation(tagName.substring(0, separator), tagName.substring(separator + 1))
+                            //$$ : new ResourceLocation("minecraft", tagName);
+//#endif
                     return stack.is(TagKey.create(Registries.ITEM, id));
                 } catch (RuntimeException ignored) {
                     return false;
@@ -385,7 +398,11 @@ public final class MolangItemQueryProvider implements MolangQueryProvider {
 
             @Override
             public @Nullable String getArmorMaterialName() {
+//#if MC >= 1.21.1
                 return stack.getItem() instanceof ArmorItem armorItem ? armorItem.getMaterial().getRegisteredName() : null;
+//#else
+                //$$ return stack.getItem() instanceof ArmorItem armorItem ? armorItem.getMaterial().getName() : null;
+//#endif
             }
         };
     }

@@ -1,3 +1,4 @@
+//#if MC >= 1.21.1
 package dev.elifian.chaoslib.mixin.compat.sodium;
 
 import com.llamalad7.mixinextras.sugar.ref.LocalBooleanRef;
@@ -61,3 +62,4 @@ abstract class SodiumWorldRendererMixin {
         ci.cancel();
     }
 }
+//#endif

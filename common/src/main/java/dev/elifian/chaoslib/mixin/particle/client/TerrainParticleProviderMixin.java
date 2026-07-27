@@ -17,8 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Substitutes the particle vanilla builds for block particle effects -- running across a block,
- * landing on it, cracking it -- when the block provides its own texture. This is the single point
- * every {@code ParticleTypes.BLOCK} effect goes through.
+ * landing on it, cracking it -- when the block provides its own texture.
  */
 @Mixin(TerrainParticle.Provider.class)
 abstract class TerrainParticleProviderMixin {
@@ -43,12 +42,7 @@ abstract class TerrainParticleProviderMixin {
         info.setReturnValue(ChaosBlockParticles.create(level, x, y, z, xSpeed, ySpeed, zSpeed, state, pos, texture));
     }
 
-    /**
-     * Locates the block the effect came from. Vanilla spawns running and landing particles just
-     * above the surface, so the point itself usually lands in the air block above; the block below
-     * is checked as well. Forge carries the real position on the particle options, but that is a
-     * loader extension, and this has to work on both.
-     */
+    /** Locates the block the effect came from. */
     @Unique
     private static @Nullable BlockPos sourcePos(BlockState state, ClientLevel level, double x, double y, double z) {
         BlockPos pos = BlockPos.containing(x, y, z);

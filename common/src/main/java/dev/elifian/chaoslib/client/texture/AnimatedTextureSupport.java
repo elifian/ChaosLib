@@ -219,12 +219,20 @@ public final class AnimatedTextureSupport {
         if (!path.endsWith(".png")) {
             path = path + ".png";
         }
+//#if MC >= 1.21.1
         return ResourceLocation.fromNamespaceAndPath(texture.getNamespace(), path);
+//#else
+        //$$ return new ResourceLocation(texture.getNamespace(), path);
+//#endif
     }
 
     static ResourceLocation resolveTextureMetadataId(ResourceLocation texture) {
         ResourceLocation textureResourceId = resolveTextureResourceId(texture);
+//#if MC >= 1.21.1
         return ResourceLocation.fromNamespaceAndPath(textureResourceId.getNamespace(), textureResourceId.getPath() + ".mcmeta");
+//#else
+        //$$ return new ResourceLocation(textureResourceId.getNamespace(), textureResourceId.getPath() + ".mcmeta");
+//#endif
     }
 
     private static Frame[] parseFrames(JsonArray framesJson, int frameCount, int defaultFrameTime) {
@@ -395,7 +403,11 @@ public final class AnimatedTextureSupport {
 
             this.frameImage = new NativeImage(this.frameWidth, this.frameHeight, false);
             this.frameTexture = new DynamicTexture(this.frameImage);
+//#if MC >= 1.21.1
             this.frameTextureId = ResourceLocation.fromNamespaceAndPath(
+//#else
+            //$$ this.frameTextureId = new ResourceLocation(
+//#endif
                     "chaoslib",
                     "generated/animated_frame/" + sanitize(sourceTexture.getNamespace()) + "/" + sanitize(sourceTexture.getPath())
             );

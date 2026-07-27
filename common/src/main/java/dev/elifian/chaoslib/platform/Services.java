@@ -6,14 +6,14 @@ import dev.elifian.chaoslib.platform.services.RegistrationHelper;
 import dev.elifian.chaoslib.platform.services.NetworkHelper;
 import dev.elifian.chaoslib.platform.services.PlatformHelper;
 import dev.elifian.chaoslib.platform.services.RenderEventHelper;
+//#if MC < 1.21.1
+//$$ import dev.elifian.chaoslib.platform.services.ShaderPackCompatHelper;
+//#endif
 import dev.elifian.chaoslib.platform.services.StaticModelHelper;
 
 import java.util.ServiceLoader;
 
-/**
- * Entry point for platform services. Each loader ships an implementation registered
- * via {@code META-INF/services}; common code reaches them through the constants here.
- */
+/** Entry point for platform services. */
 public final class Services {
     public static final PlatformHelper PLATFORM = load(PlatformHelper.class);
     public static final NetworkHelper NETWORK = load(NetworkHelper.class);
@@ -22,6 +22,9 @@ public final class Services {
     public static final StaticModelHelper STATIC_MODELS = load(StaticModelHelper.class);
     public static final RegistrationHelper REGISTRATION = load(RegistrationHelper.class);
     public static final ClientLifecycleHelper CLIENT_LIFECYCLE = load(ClientLifecycleHelper.class);
+//#if MC < 1.21.1
+    //$$ public static final ShaderPackCompatHelper SHADER_PACK_COMPAT = load(ShaderPackCompatHelper.class);
+//#endif
 
     private Services() {
     }

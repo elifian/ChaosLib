@@ -64,7 +64,11 @@ abstract class ClientPlayerInteractionManagerMixin {
             return Optional.empty();
         }
 
+//#if MC >= 1.21.1
         return GeoMultipartRaycastHelper.findMultipartPartHit(this.minecraft, this.minecraft.getCameraEntity(), this.minecraft.getTimer().getGameTimeDeltaPartialTick(false));
+//#else
+        //$$ return GeoMultipartRaycastHelper.findMultipartPartHit(this.minecraft, this.minecraft.getCameraEntity(), this.minecraft.getFrameTime());
+//#endif
     }
 
     @Unique

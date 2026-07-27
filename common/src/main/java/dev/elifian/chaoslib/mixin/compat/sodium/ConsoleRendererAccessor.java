@@ -1,3 +1,4 @@
+//#if MC >= 1.21.1
 package dev.elifian.chaoslib.mixin.compat.sodium;
 
 import net.caffeinemc.mods.sodium.client.gui.console.ConsoleRenderer;
@@ -16,3 +17,4 @@ public interface ConsoleRendererAccessor {
     @Accessor("activeMessages")
     LinkedList<?> getActiveMessages();
 }
+//#endif

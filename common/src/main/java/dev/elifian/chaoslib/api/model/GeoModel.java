@@ -48,11 +48,6 @@ import java.util.function.IntToDoubleFunction;
 /**
  * Base client-side geo model definition for a {@link GeoAnimatable}.
  *
- * <p>A {@code GeoModel} resolves model, texture, and animation resources, exposes render policy
- * for blocks, items, block entities, and living entities, and owns the baked-model and pose-cache
- * utilities used by ChaosLib renderers. Implementations usually override a small subset of
- * resource and render hooks while inheriting the default animation and static-render behavior.</p>
- *
  * @param <T> animatable type rendered by this model
  */
 public abstract class GeoModel<T extends GeoAnimatable> {
@@ -190,13 +185,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         return List.of();
     }
 
-    /**
-     * Returns the block render mode for the current animatable.
-     *
-     * <p>Use {@link GeoBlockRenderMode#STATIC_ONLY} for block entities that must render only as
-     * baked chunk geometry and never need live bones, renderer additions, tracked bones, or
-     * transitions.</p>
-     */
+    /** Returns the block render mode for the current animatable. */
     public GeoBlockRenderMode getBlockRenderMode(T animatable) {
         return GeoBlockRenderMode.AUTO;
     }
@@ -263,7 +252,11 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     public ResourceLocation getStaticModelId() {
         if (!this.staticModelIdResolved) {
             ResourceLocation baseId = this.resolveDefaultStaticModelBaseId();
+//#if MC >= 1.21.1
             this.cachedStaticModelId = baseId == null ? null : ResourceLocation.fromNamespaceAndPath(baseId.getNamespace(), "block/" + baseId.getPath());
+//#else
+            //$$ this.cachedStaticModelId = baseId == null ? null : new ResourceLocation(baseId.getNamespace(), "block/" + baseId.getPath());
+//#endif
             this.staticModelIdResolved = true;
         }
 
@@ -596,15 +589,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         return 32.0d;
     }
 
-    /**
-     * Returns the maximum radius at which a frozen block-entity render may remain visible.
-     *
-     * <p>This is separate from {@link #getFrozenBlockEntityRenderRadius()}, which only controls
-     * when the live animated render should transition into the frozen/static path.
-     *
-     * <p>The default keeps frozen renders visible as far as the client can currently see the
-     * world, while still allowing live animation to switch off much earlier.
-     */
+    /** Returns the maximum radius at which a frozen block-entity render may remain visible. */
     public double getFrozenBlockEntityVisibilityRadius() {
         return Double.POSITIVE_INFINITY;
     }
@@ -706,9 +691,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
 
     /**
      * Returns the block-atlas texture to bake the static variant with, or {@code null} to keep the
-     * model's single static texture. The variant key is the one carried from the block entity via
-     * {@link dev.elifian.chaoslib.api.animatable.GeoBlockEntity#getStaticPoseKey}, so a block entity
-     * can pick its baked chunk texture from its own state.
+     * model's single static texture.
      */
     public ResourceLocation getStaticVariantTexture(String variantKey) {
         return null;
@@ -720,16 +703,10 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     }
 
     /**
-     * Whether the given static item variant must be drawn by the item's custom renderer
-     * (a {@code BlockEntityWithoutLevelRenderer} on NeoForge, a builtin item renderer on Fabric)
-     * instead of the baked quads. Variants whose texture only exists at runtime -- a downloaded
-     * skin registered as a {@link net.minecraft.client.renderer.texture.DynamicTexture}, say --
-     * cannot be stitched into the block atlas, so baking them would fall back to the model's
-     * single static texture. Returning {@code true} routes just those variants through the live
-     * renderer and leaves every other variant on the cheap baked path.
-     *
-     * <p>The custom renderer is invoked with the item transforms and the model's item centering
-     * already applied to the pose stack, so it draws in the same space the baked quads occupy.</p>
+     * Whether the given static item variant must be drawn by the item's custom renderer //#if MC >=
+     * 1.21.1 (a {@code BlockEntityWithoutLevelRenderer} on NeoForge, a builtin item renderer on
+     * Fabric) //#else //$$ * (a {@code BlockEntityWithoutLevelRenderer} on Forge, a builtin item
+     * renderer on Fabric) //#endif instead of the baked quads.
      */
     public boolean usesCustomItemRenderer(String variantKey) {
         return false;
@@ -1082,15 +1059,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         return uploadedPose != null ? uploadedPose : poseData;
     }
 
-    /**
-     * Prepares live animation state for GPU rendering.
-     *
-     * <p>When a model does not require a CPU-only pose override, live rendering skips CPU
-     * application of controller keyframes and only advances controller state for GPU sampling.
-     * Models that override both {@link #applyCpuPose(GeoAnimatable, long, AnimationState)} and
-     * {@link #applyGpuPose(GeoAnimatable, AnimationState)} may still stay on the GPU path, with
-     * the CPU hook serving only as a fallback for non-GPU rendering paths.</p>
-     */
+    /** Prepares live animation state for GPU rendering. */
     public void prepareLiveRenderAnimations(T animatable, long instanceId, AnimationState<T> animationState) {
         if (requiresCpuCustomPoseFallback()) {
             if (getAnimationData(animatable) != null) {
@@ -1133,9 +1102,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
 
     /**
      * Whether the live CPU pose produced by {@link #handleAnimations} is fully captured by the content
-     * pose key, so it can be deduped across instances within a frame. Requires the GPU procedural path
-     * (no CPU fallback), no keyframe animation data and no playback controllers - exactly the conditions
-     * under which {@link GeoAnimatable#getPoseKey()} determines the entire pose.
+     * pose key, so it can be deduped across instances within a frame.
      */
     private boolean canDedupLiveCpuPose(T animatable, @Nullable GeoAnimationData animationData) {
         return animationData == null
@@ -1144,13 +1111,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
                 && getAnimatableManager(animatable).getPlaybackControllers().isEmpty();
     }
 
-    /**
-     * Prepares live animation state for CPU mesh rendering.
-     *
-     * <p>Unlike {@link #prepareLiveRenderAnimations(GeoAnimatable, long, AnimationState)}, this
-     * path always resolves controller output into the baked bones so a CPU renderer can consume
-     * the final animated pose directly.</p>
-     */
+    /** Prepares live animation state for CPU mesh rendering. */
     public void prepareCpuRenderAnimations(T animatable, long instanceId, AnimationState<T> animationState) {
         if (this.currentModel == null) {
             this.currentModel = getBakedModel(getModelResource(animatable));
@@ -1288,7 +1249,11 @@ public abstract class GeoModel<T extends GeoAnimatable> {
             return null;
         }
 
+//#if MC >= 1.21.1
         ResourceLocation blockId = ResourceLocation.fromNamespaceAndPath(staticModelId.getNamespace(), path.substring("block/".length()));
+//#else
+        //$$ ResourceLocation blockId = new ResourceLocation(staticModelId.getNamespace(), path.substring("block/".length()));
+//#endif
         Block block = BuiltInRegistries.BLOCK.get(blockId);
         return block == null ? null : block.defaultBlockState();
     }
@@ -1316,7 +1281,11 @@ public abstract class GeoModel<T extends GeoAnimatable> {
             return null;
         }
 
+//#if MC >= 1.21.1
         this.cachedDefaultStaticModelBaseId = ResourceLocation.fromNamespaceAndPath(staticGeoModelId.getNamespace(), basePath);
+//#else
+        //$$ this.cachedDefaultStaticModelBaseId = new ResourceLocation(staticGeoModelId.getNamespace(), basePath);
+//#endif
         this.defaultStaticModelBaseIdResolved = true;
         return this.cachedDefaultStaticModelBaseId;
     }
@@ -1457,15 +1426,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         return createAnimationCacheKey(animatable.getPoseKey(), getAnimatableManager(animatable).getPlaybackControllers(), animationState);
     }
 
-    /**
-     * Cache key for the GPU procedural pose token. Previously the procedural path always passed
-     * {@code null}, so the resolved bones were re-dispatched (compute/transform-feedback) every single
-     * frame for every block entity - even when its pose was static. We now return a stable content key
-     * while the block entity is idle ({@code !hasLivePose()}): the procedural pose is then partial-tick
-     * independent, so the token is cached and reused across frames, and even shared by every idle
-     * instance of the same mesh (they map to the same key + the same cached empty payload). Active block
-     * entities keep {@code null} so each frame re-resolves for smooth interpolation.
-     */
+    /** Cache key for the GPU procedural pose token. */
     private @Nullable Object resolveProceduralPoseCacheKey(T animatable) {
         if (animatable instanceof GeoBlockEntity blockEntity && !blockEntity.hasLivePose()) {
             return new ProceduralIdlePoseKey(animatable.getPoseKey());
@@ -1551,8 +1512,8 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     }
 
     /**
-     * Identity for an idle procedural pose, derived from the block entity's {@link GeoAnimatable#getPoseKey()}.
-     * Distinct type from {@link AnimationCacheKey} so the two never collide in the shared pose cache.
+     * Identity for an idle procedural pose, derived from the block entity's {@link
+     * GeoAnimatable#getPoseKey()}.
      */
     private record ProceduralIdlePoseKey(Object poseKey) {
     }

@@ -1,3 +1,4 @@
+//#if MC >= 1.21.1
 package dev.elifian.chaoslib.compat.sodium;
 
 import dev.elifian.chaoslib.ChaosLib;
@@ -27,3 +28,4 @@ public class ChaosSodiumConfigEntryPoint implements ConfigEntryPoint {
         }
     }
 }
+//#endif

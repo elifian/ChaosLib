@@ -20,13 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * Extends a living entity with ChaosLib-managed virtual multipart hitboxes.
- *
- * <p>Implementations register logical parts bound to tracked geo bones, write updated part poses
- * on the server, and optionally customize how damage, interaction, collision, and debug rendering
- * are forwarded from a virtual part back to the owning entity.</p>
- */
+/** Extends a living entity with ChaosLib-managed virtual multipart hitboxes. */
 public interface GeoMultipartEntity extends GeoBoneTrackingAnimatable {
     /**
      * Registers multipart hitboxes for this entity.
@@ -174,9 +168,6 @@ public interface GeoMultipartEntity extends GeoBoneTrackingAnimatable {
     /**
      * Returns how far the attacker's swing must have recovered before a melee hit is allowed to land
      * on a multipart hitbox, on vanilla's 0..1 attack strength scale.
-     *
-     * <p>Defaults to vanilla's own melee pacing: a swing that has not recovered does not reach the
-     * parts, and the hit is dropped. Return {@code 0.0f} to let every swing through.</p>
      */
     default float getMultipartMinAttackStrength() {
         return 0.9f;

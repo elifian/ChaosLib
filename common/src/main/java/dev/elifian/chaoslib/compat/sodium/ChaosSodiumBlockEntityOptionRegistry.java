@@ -162,7 +162,11 @@ public final class ChaosSodiumBlockEntityOptionRegistry {
             return null;
         }
 
+//#if MC >= 1.21.1
         return ResourceLocation.fromNamespaceAndPath(staticModelId.getNamespace(), path.substring("block/".length()));
+//#else
+        //$$ return new ResourceLocation(staticModelId.getNamespace(), path.substring("block/".length()));
+//#endif
     }
 
     private static String sanitizePath(String value) {

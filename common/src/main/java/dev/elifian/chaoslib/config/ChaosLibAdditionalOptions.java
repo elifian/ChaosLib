@@ -1,3 +1,4 @@
+//#if MC >= 1.21.1
 package dev.elifian.chaoslib.config;
 
 
@@ -13,3 +14,4 @@ public final class ChaosLibAdditionalOptions {
         return copy;
     }
 }
+//#endif

@@ -113,6 +113,7 @@ gradle-app.setting
 .gradletasknamecache
 
 **/build/
+**/generated/
 
 # Common working directory
 run/
@@ -121,6 +122,12 @@ run-neoforge/
 run-neoforge-server/
 run-fabric/
 run-fabric-server/
+run-neoforge-*/
+run-neoforge-server-*/
+run-fabric-*/
+run-fabric-server-*/
+run-forge-*/
+run-forge-server-*/
 scripts
 .old
 

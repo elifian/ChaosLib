@@ -10,7 +10,11 @@ import org.spongepowered.asm.mixin.injection.Slice;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(LevelRenderer.class)
+//#if MC >= 1.21.1
 public abstract class WorldRendererMixin {
+//#else
+//$$ public abstract class WorldRendererMixin { // shared Iris/Oculus hook
+//#endif
     @Inject(
             method = "renderLevel",
             at = @At(

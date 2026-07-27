@@ -18,7 +18,11 @@ import dev.elifian.chaoslib.client.animation.GeoBoneTrackingHelper;
 import dev.elifian.chaoslib.client.texture.AnimatedTextureSupport;
 import dev.elifian.chaoslib.compat.iris.IrisCompatInternal;
 import dev.elifian.chaoslib.compat.sodium.ChaosSodiumBlockEntitySettings;
+//#if MC >= 1.21.1
 import dev.elifian.chaoslib.compat.sodium.ChaosSodiumDebugOverlay;
+//#else
+//$$ import dev.elifian.chaoslib.compat.sodium.ChaosGpuSkinningDebugLog;
+//#endif
 import dev.elifian.chaoslib.compat.sodium.ChaosSodiumGpuSkinningMode;
 import dev.elifian.chaoslib.gpu.backend.ChaosGpuAnimationPoseStorage;
 import dev.elifian.chaoslib.gpu.backend.ChaosGpuBoneResolveDispatcher;
@@ -61,13 +65,8 @@ import java.util.function.Consumer;
 
 @ClientOnly
 /**
- * Default block-entity renderer for {@link GeoBlockEntity} implementations backed by a
- * {@link GeoModel}.
- *
- * <p>This renderer coordinates live animation playback, static baked rendering, emissive passes,
- * tracked bone export, and GPU backend selection for block entities implementing
- * {@link GeoBlockEntity}. Extend it when a block entity needs custom transforms or additional
- * render-time hooks on top of the default ChaosLib block pipeline.</p>
+ * Default block-entity renderer for {@link GeoBlockEntity} implementations backed by a {@link
+ * GeoModel}.
  *
  * @param <T> block entity type rendered by this renderer
  */
@@ -115,9 +114,7 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
 
     /**
      * Returns a reusable {@link AnimationState} for the current block entity render, avoiding a fresh
-     * allocation per visible block entity each frame. Safe because block-entity rendering runs on the
-     * render thread one entity at a time and the live and frozen render paths never nest, and the state is
-     * only read transiently during the render call.
+     * allocation per visible block entity each frame.
      */
     private AnimationState<T> acquireAnimationState(T animatable, float partialTick) {
         AnimationState<T> state = this.reusableAnimationState;
@@ -146,7 +143,7 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
 
     /**
      * Returns whether the block entity dispatcher can skip this instance before any BER culling or
-     * render work. Used by ChaosLib's dispatcher mixin for fully static block entities.
+     * render work.
      */
     @SuppressWarnings("unchecked")
     public final boolean shouldSkipBlockEntityDispatch(BlockEntity blockEntity) {
@@ -159,8 +156,7 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
 
     /**
      * Returns whether ChaosLib should dispatch this renderer directly instead of letting Minecraft's
-     * block entity dispatcher call it. Override only for renderers that depend on a third-party BER
-     * wrapper and must stay on the vanilla path.
+     * block entity dispatcher call it.
      */
     @SuppressWarnings("unchecked")
     public final boolean shouldUseChaosBlockEntityDispatch(BlockEntity blockEntity) {
@@ -264,10 +260,7 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
         this.animatable = null;
     }
 
-    /**
-     * Returns the box this renderer draws within. On NeoForge this also overrides the loader's own
-     * hook, so both platforms cull the block entity against the same box.
-     */
+    /** Returns the box this renderer draws within. */
     public AABB getRenderBoundingBox(T animatable) {
         return new AABB(animatable.getBlockPos());
     }
@@ -308,20 +301,6 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
     /**
      * Whether the animated GPU pass must be skipped because we are rendering outside ChaosLib's own
      * world render pass.
-     *
-     * <p>The block-entity pass issues an immediate, raw-GL draw with a custom shader and its own GL
-     * state. That is only safe inside the world render, where ChaosLib controls the surrounding draws.
-     * When a foreign immediate-mode context renders the BER instead - GuideME's in-world guidebook
-     * scene, or any GUI block preview - the leftover GL state corrupts that context's own buffer flush;
-     * AMD/ATI drivers then NULL-deref in {@code glDrawElements} ({@code atio6axx.dll}) while other
-     * vendors tolerate it. A foreign context is detected by the block entity's level differing from the
-     * client level (GuideME builds its scene in a separate {@code GuidebookLevel}).</p>
-     *
-     * <p>Gated by the same {@link ChaosGpuRuntimePolicy#shouldUseAmdSafeBackend() AMD safety policy} as
-     * the rest of the GPU backend, so only affected adapters change behavior ({@code FORCE_DEFAULT}
-     * and non-AMD GPUs keep the animated render everywhere). When skipped, the block's static model
-     * still renders normally through the block dispatcher, so the block stays visible - just without
-     * the animated overlay - instead of crashing.</p>
      */
     private boolean shouldSkipForeignContextGpuRender(T animatable) {
         if (!ChaosGpuRuntimePolicy.shouldUseAmdSafeBackend()) {
@@ -956,7 +935,11 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
     protected final void applyBlockEntityRenderTransform(PoseStack poseStack, T animatable) {
         poseStack.translate(0.5d, 0.0d, 0.5d);
         rotateBlock(getFacing(animatable), poseStack);
+//#if MC >= 1.21.1
         poseStack.mulPose(this.model.getBlockEntityRootTransform(animatable));
+//#else
+        //$$ poseStack.mulPoseMatrix(this.model.getBlockEntityRootTransform(animatable));
+//#endif
     }
 
     private enum AxisPlane {
@@ -1326,7 +1309,11 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
     }
 
     private BerAnimationPreparationDecision recordBerDecision(T animatable, ChaosSodiumGpuSkinningMode gpuSkinningMode, BerAnimationPreparationPath path, boolean gpuPathSupported, boolean gpuLiveCapable, String reasonKey) {
+//#if MC >= 1.21.1
         ChaosSodiumDebugOverlay.recordBlockEntityDecision(animatable, gpuSkinningMode, path.name(), gpuPathSupported, gpuLiveCapable, reasonKey);
+//#else
+        //$$ ChaosGpuSkinningDebugLog.recordBlockEntityDecision(animatable, gpuSkinningMode, path.name(), gpuPathSupported, gpuLiveCapable, reasonKey);
+//#endif
         return new BerAnimationPreparationDecision(path);
     }
 

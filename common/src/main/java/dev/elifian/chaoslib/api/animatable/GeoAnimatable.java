@@ -43,7 +43,7 @@ public interface GeoAnimatable {
 
     /**
      * Starts an animation locally, or synchronizes it to every tracking client when invoked for a
-     * server-side entity. Repeating the same animation restarts it from the beginning.
+     * server-side entity.
      */
     default void triggerAnimation(RawAnimation animation, AnimationPlaybackController.BlendMode blendMode) {
         GeoAnimationSync.trigger(this, animation, blendMode);

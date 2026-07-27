@@ -25,13 +25,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 
 /**
- * Reference entity animated from an animation file, spawnable with
- * {@code /summon chaoslib:example_animated_entity}.
- *
- * <p>The server flips {@link #setActive(boolean)} when the entity is right-clicked, tracked data
- * replicates the value, and the animation predicate picks the idle or the active clip from it: the
- * standard shape for state-driven animation, where gameplay owns a synced field and the controller
- * only reads it.</p>
+ * Reference entity animated from an animation file, spawnable with {@code /summon
+ * chaoslib:example_animated_entity}.
  */
 public class AnimatedEntityExample extends PathfinderMob implements GeoLivingEntity {
     static final ResourceLocation MODEL = ChaosLib.id("geo/example_animated_entity.geo.json");
@@ -75,9 +70,15 @@ public class AnimatedEntityExample extends PathfinderMob implements GeoLivingEnt
     }
 
     @Override
+//#if MC >= 1.21.1
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(ACTIVE, false);
+//#else
+        //$$ protected void defineSynchedData() {
+        //$$ super.defineSynchedData();
+        //$$ this.entityData.define(ACTIVE, false);
+//#endif
     }
 
     @Override

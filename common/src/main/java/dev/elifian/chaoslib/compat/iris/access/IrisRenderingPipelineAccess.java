@@ -10,8 +10,15 @@ import net.minecraft.client.renderer.ShaderInstance;
 
 import java.io.IOException;
 
+//#if MC < 1.21.1
+//$$ /** Mixin-provided access shared by Iris and Oculus. */
+//#endif
 public interface IrisRenderingPipelineAccess {
     ProgramSet chaoslib$getProgramSet();
+
+    void chaoslib$bindDefaultFramebuffer();
+
+    void chaoslib$restoreFramebuffer();
 
     ShaderInstance chaoslib$createShader(
             String name,
@@ -23,8 +30,12 @@ public interface IrisRenderingPipelineAccess {
             boolean isIntensity,
             boolean isFullbright,
             boolean isGlint,
+//#if MC >= 1.21.1
             boolean isText,
             boolean isIeCompat
+//#else
+            //$$ boolean isText
+//#endif
     ) throws IOException;
 
     ShaderInstance chaoslib$createShadowShader(
@@ -35,7 +46,11 @@ public interface IrisRenderingPipelineAccess {
             VertexFormat vertexFormat,
             boolean isIntensity,
             boolean isFullbright,
+//#if MC >= 1.21.1
             boolean isText,
             boolean isIeCompat
+//#else
+            //$$ boolean isText
+//#endif
     ) throws IOException;
 }

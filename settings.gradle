@@ -1,13 +1,27 @@
 pluginManagement {
+    def active = providers.gradleProperty('ver')
+            .orElse(providers.gradleProperty('active_version'))
+            .orElse(providers.gradleProperty('base_version')).get()
+    def vp = new Properties()
+    def versionFile = new File(settingsDir, "versions/${active}.properties")
+    if (!versionFile.isFile()) {
+        throw new GradleException("Unknown Minecraft version '${active}': ${versionFile}")
+    }
+    versionFile.withInputStream { vp.load(it) }
+
     repositories {
         maven { url = 'https://maven.neoforged.net/releases' }
         maven { url = 'https://maven.fabricmc.net/' }
+        maven { url = 'https://maven.minecraftforge.net/' }
+        maven { url = 'https://repo.spongepowered.org/repository/maven-public/' }
+        maven { url = 'https://maven.parchmentmc.org' }
         gradlePluginPortal()
+        mavenCentral()
     }
 
     plugins {
-        id 'net.neoforged.moddev' version '2.0.141'
-        id 'fabric-loom' version "${loom_version}"
+        id 'net.neoforged.moddev' version vp.getProperty('moddev_version')
+        id 'fabric-loom' version vp.getProperty('loom_version')
     }
 }
 
@@ -15,8 +29,20 @@ plugins {
     id 'org.gradle.toolchains.foojay-resolver-convention' version '0.8.0'
 }
 
-rootProject.name = 'chaoslib'
+def active = providers.gradleProperty('ver')
+        .orElse(providers.gradleProperty('active_version'))
+        .orElse(providers.gradleProperty('base_version')).get()
+def vp = new Properties()
+new File(settingsDir, "versions/${active}.properties").withInputStream { vp.load(it) }
+def loaders = vp.getProperty('loaders')
+if (loaders == null || loaders.isBlank()) {
+    throw new GradleException("versions/${active}.properties must declare loaders")
+}
+loaders = loaders
+        .split(',')
+        .collect { it.trim() }
+        .findAll { !it.isEmpty() }
 
+rootProject.name = 'chaoslib'
 include 'common'
-include 'neoforge'
-include 'fabric'
+loaders.each { include it }

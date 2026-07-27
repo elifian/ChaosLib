@@ -6,13 +6,7 @@ import net.minecraft.resources.ResourceLocation;
 
 import java.util.Set;
 
-/**
- * Client model for {@link MultipartMobExample}.
- *
- * <p>Multipart owners have to export their tracked bones every frame, so {@link #getTrackedBones}
- * forwards the bones registered by the entity and the pose cache stays off; otherwise the hitboxes
- * would lag a frame behind the rendered pose.</p>
- */
+/** Client model for {@link MultipartMobExample}. */
 public final class MultipartMobModelExample extends GeoModel<MultipartMobExample> {
     public static final MultipartMobModelExample INSTANCE = new MultipartMobModelExample();
 

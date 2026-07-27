@@ -6,7 +6,11 @@ import dev.elifian.chaoslib.api.animation.AnimationState;
 import dev.elifian.chaoslib.api.model.GeoModel;
 import dev.elifian.chaoslib.cache.object.BakedGeoModel;
 import dev.elifian.chaoslib.client.texture.AnimatedTextureSupport;
+//#if MC >= 1.21.1
 import dev.elifian.chaoslib.compat.iris.ChaosIrisShaderPackProgramCompiler;
+//#else
+//$$ import dev.elifian.chaoslib.compat.iris.ChaosShaderPackPrograms;
+//#endif
 import dev.elifian.chaoslib.compat.iris.IrisCompatInternal;
 import com.mojang.blaze3d.platform.GlStateManager;
 import dev.elifian.chaoslib.config.ChaosAmdRenderingSafetyMode;
@@ -148,7 +152,11 @@ public final class ChaosGpuShaderPackRenderer {
             skyLightVolumeSamplerUniformLocation = -1;
         }
 
+//#if MC >= 1.21.1
         ChaosIrisShaderPackProgramCompiler.invalidateAll();
+//#else
+        //$$ ChaosShaderPackPrograms.invalidateAll();
+//#endif
     }
 
     public static <T extends GeoAnimatable> boolean render(
@@ -716,7 +724,11 @@ public final class ChaosGpuShaderPackRenderer {
         }
 
         renderType.setupRenderState();
+//#if MC >= 1.21.1
         ShaderInstance shader = ChaosIrisShaderPackProgramCompiler.getShader(phase, renderType);
+//#else
+        //$$ ShaderInstance shader = ChaosShaderPackPrograms.getShader(phase, renderType);
+//#endif
         if (shader == null) {
             shader = RenderSystem.getShader();
         }
@@ -875,7 +887,11 @@ public final class ChaosGpuShaderPackRenderer {
             return false;
         }
 
+//#if MC >= 1.21.1
         ShaderInstance shader = ChaosIrisShaderPackProgramCompiler.getShader(phase, renderType, true);
+//#else
+        //$$ ShaderInstance shader = ChaosShaderPackPrograms.getShader(phase, renderType, true);
+//#endif
         if (shader == null) {
             return false;
         }
@@ -1010,7 +1026,11 @@ public final class ChaosGpuShaderPackRenderer {
             return false;
         }
 
+//#if MC >= 1.21.1
         ShaderInstance shader = ChaosIrisShaderPackProgramCompiler.getShader(phase, renderType, true);
+//#else
+        //$$ ShaderInstance shader = ChaosShaderPackPrograms.getShader(phase, renderType, true);
+//#endif
         if (shader == null) {
             return false;
         }

@@ -26,9 +26,9 @@ public final class AnimationState<T extends GeoAnimatable> {
     }
 
     /**
-     * Re-initialises this instance for a new evaluation (the simple {@link #AnimationState(GeoAnimatable, float)}
-     * form), so the renderer can reuse one short-lived instance per block entity instead of allocating a fresh
-     * one every frame. The state is transient and must not be retained across render calls.
+     * Re-initialises this instance for a new evaluation (the simple {@link
+     * #AnimationState(GeoAnimatable, float)} form), so the renderer can reuse one short-lived instance
+     * per block entity instead of allocating a fresh one every frame.
      */
     public void reset(T animatable, float partialTick) {
         this.animatable = animatable;
