@@ -34,6 +34,16 @@ public final class ChaosGpuBoneResolveDispatcher {
         return ChaosGpuRuntimePolicy.getResolvedBackendMode();
     }
 
+    public static void prewarm() {
+        switch (getResolvedBackendMode()) {
+            case COMPUTE -> COMPUTE_BACKEND.prewarm();
+            case TRANSFORM_FEEDBACK -> TRANSFORM_FEEDBACK_BACKEND.prewarm();
+            case NONE -> {
+            }
+        }
+        ChaosGpuAnimationPoseStorage.prewarm();
+    }
+
     public static int resolveAndBind(ChaosGpuGeoMesh mesh, Object localPoseData) {
         ChaosGpuAnimationPoseStorage.ensureBatchFlushed();
         return switch (getResolvedBackendMode()) {

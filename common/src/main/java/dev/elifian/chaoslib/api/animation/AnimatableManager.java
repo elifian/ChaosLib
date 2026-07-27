@@ -4,6 +4,7 @@ import dev.elifian.chaoslib.api.animatable.GeoAnimatable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Collections;
 
 /**
  * Owns the animation controllers registered for one animatable instance and coordinates their
@@ -17,32 +18,54 @@ import java.util.List;
 public final class AnimatableManager<T extends GeoAnimatable> {
     private final List<AnimationController<T>> controllers;
     private final List<AnimationPlaybackController<T>> playbackControllers;
+    private final List<AnimationController<T>> controllerView;
+    private final List<AnimationPlaybackController<T>> playbackControllerView;
+    private final AnimationController<T> triggeredController;
+    private boolean triggeredControllerActive;
 
-    private AnimatableManager(List<AnimationController<T>> controllers) {
-        this.controllers = List.copyOf(controllers);
-        ArrayList<AnimationPlaybackController<T>> playbackControllers = new ArrayList<>(this.controllers.size());
+    private AnimatableManager(T animatable, List<AnimationController<T>> controllers) {
+        this.triggeredController = new AnimationController<T>(animatable, 0, state -> PlayState.CONTINUE)
+                .priority(Integer.MAX_VALUE)
+                .blendMode(AnimationPlaybackController.BlendMode.ADDITIVE);
+        this.controllers = new ArrayList<>(controllers);
+        ArrayList<AnimationPlaybackController<T>> playbackControllers = new ArrayList<>(this.controllers.size() + 1);
         playbackControllers.addAll(this.controllers);
-        this.playbackControllers = List.copyOf(playbackControllers);
+        this.playbackControllers = playbackControllers;
+        this.controllerView = Collections.unmodifiableList(this.controllers);
+        this.playbackControllerView = Collections.unmodifiableList(this.playbackControllers);
     }
 
     public static <T extends GeoAnimatable> AnimatableManager<T> create(T animatable) {
         RegistrarImpl<T> registrar = new RegistrarImpl<>();
         animatable.registerControllers(registrar);
-        return new AnimatableManager<>(registrar.controllers);
+        return new AnimatableManager<>(animatable, registrar.controllers);
     }
 
     public List<AnimationController<T>> getControllers() {
-        return this.controllers;
+        return this.controllerView;
     }
 
     public List<AnimationPlaybackController<T>> getPlaybackControllers() {
-        return this.playbackControllers;
+        return this.playbackControllerView;
     }
 
     public void process(AnimationState<T> state) {
         for (AnimationController<T> controller : this.controllers) {
             controller.process(state);
         }
+    }
+
+    public void triggerAnimation(RawAnimation animation) {
+        triggerAnimation(animation, AnimationPlaybackController.BlendMode.ADDITIVE);
+    }
+
+    public void triggerAnimation(RawAnimation animation, AnimationPlaybackController.BlendMode blendMode) {
+        if (!this.triggeredControllerActive) {
+            this.triggeredControllerActive = true;
+            this.controllers.add(this.triggeredController);
+            this.playbackControllers.add(this.triggeredController);
+        }
+        this.triggeredController.blendMode(blendMode).trigger(animation);
     }
 
     /**

@@ -47,17 +47,15 @@ public final class ChaosGlDebug {
     }
 
     public static void check(String stage) {
-        if (useVanillaDebugCallback()) {
-            return;
-        }
         drainErrors(stage);
     }
 
     public static boolean failIfErrored(String stage) {
-        if (useVanillaDebugCallback()) {
-            return drainCallbackErrors(stage);
-        }
         return drainErrors(stage) > 0;
+    }
+
+    public static boolean hasActiveProgram() {
+        return GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM) != 0;
     }
 
     public static int captureVertexArrayBinding(String stage) {
@@ -91,11 +89,12 @@ public final class ChaosGlDebug {
             String key = stage + "-" + error + "-" + currentProgram;
             if (LOGGED_ERRORS.add(key)) {
                 ChaosLib.LOGGER.warn(
-                        "Chaos GL error after {}: {} ({}) currentProgram={}",
+                        "Chaos GL error after {}: {} ({}) currentProgram={}{}",
                         stage,
                         errorName(error),
                         String.format("0x%04X", error),
-                        currentProgram
+                        currentProgram,
+                        callbackDetail()
                 );
             }
             error = GL11.glGetError();
@@ -117,32 +116,27 @@ public final class ChaosGlDebug {
         }
     }
 
-    private static boolean drainCallbackErrors(String stage) {
+    private static String callbackDetail() {
+        if (!useVanillaDebugCallback()) {
+            return "";
+        }
+
         CallbackDebugMessage message = latestCallbackMessage();
-        if (message == null) {
-            return false;
+        if (message == null || !message.isError()) {
+            return "";
         }
 
         boolean isNewMessage = !message.fingerprint().equals(lastCallbackFingerprint) || message.count() != lastCallbackCount;
         lastCallbackFingerprint = message.fingerprint();
         lastCallbackCount = message.count();
-        if (!isNewMessage || !message.isError()) {
-            return false;
+        if (!isNewMessage) {
+            return "";
         }
 
-        String key = stage + "-" + message.fingerprint() + "-" + message.count();
-        if (LOGGED_ERRORS.add(key)) {
-            ChaosLib.LOGGER.warn(
-                    "Chaos GL debug callback near {}: id={}, source={}, type={}, severity={}, message='{}'",
-                    stage,
-                    message.id(),
-                    message.source(),
-                    message.type(),
-                    message.severity(),
-                    message.message()
-            );
-        }
-        return true;
+        return " (latest debug callback: id=" + message.id()
+                + ", source=" + message.source()
+                + ", severity=" + message.severity()
+                + ", message='" + message.message() + "')";
     }
 
     private static CallbackDebugMessage latestCallbackMessage() {

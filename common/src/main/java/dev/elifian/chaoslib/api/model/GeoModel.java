@@ -705,6 +705,37 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     }
 
     /**
+     * Returns the block-atlas texture to bake the static variant with, or {@code null} to keep the
+     * model's single static texture. The variant key is the one carried from the block entity via
+     * {@link dev.elifian.chaoslib.api.animatable.GeoBlockEntity#getStaticPoseKey}, so a block entity
+     * can pick its baked chunk texture from its own state.
+     */
+    public ResourceLocation getStaticVariantTexture(String variantKey) {
+        return null;
+    }
+
+    @Nullable
+    public String getStaticItemVariantKey(net.minecraft.world.item.ItemStack stack) {
+        return null;
+    }
+
+    /**
+     * Whether the given static item variant must be drawn by the item's custom renderer
+     * (a {@code BlockEntityWithoutLevelRenderer} on NeoForge, a builtin item renderer on Fabric)
+     * instead of the baked quads. Variants whose texture only exists at runtime -- a downloaded
+     * skin registered as a {@link net.minecraft.client.renderer.texture.DynamicTexture}, say --
+     * cannot be stitched into the block atlas, so baking them would fall back to the model's
+     * single static texture. Returning {@code true} routes just those variants through the live
+     * renderer and leaves every other variant on the cheap baked path.
+     *
+     * <p>The custom renderer is invoked with the item transforms and the model's item centering
+     * already applied to the pose stack, so it draws in the same space the baked quads occupy.</p>
+     */
+    public boolean usesCustomItemRenderer(String variantKey) {
+        return false;
+    }
+
+    /**
      * Returns the rest-pose overrides for the given static variant.
      */
     public Map<String, StaticGeoBonePose> getBoneRestPoses(String variantKey) {

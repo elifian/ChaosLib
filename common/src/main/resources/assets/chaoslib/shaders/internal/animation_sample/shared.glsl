@@ -541,12 +541,16 @@ void sampleBonePose(int boneIndex, out vec4 pose0, out vec4 pose1, out vec4 pose
     vec3 positionAccum = vec3(0.0);
     vec3 rotationAccum = vec3(0.0);
     vec3 scaleAccum = vec3(0.0);
+    vec3 additivePosition = vec3(0.0);
+    vec3 additiveRotation = vec3(0.0);
+    vec3 additiveScale = vec3(0.0);
 
     for (int controllerIndex = 0; controllerIndex < gControllerStateCount; controllerIndex++) {
         vec4 controllerState = readControllerStateTexel(controllerIndex);
         int stateStart = int(controllerState.x);
         int stateCount = int(controllerState.y);
-        bool overrideBlend = controllerState.z > 0.5;
+        bool overrideBlend = controllerState.z > 0.5 && controllerState.z < 1.5;
+        bool additiveBlend = controllerState.z > 1.5;
         int transitionBase = (controllerIndex * BoneCount + boneIndex) * 3;
         vec4 transitionPosition = readTransitionPoseTexel(transitionBase);
         vec4 transitionRotation = readTransitionPoseTexel(transitionBase + 1);
@@ -570,14 +574,17 @@ void sampleBonePose(int boneIndex, out vec4 pose0, out vec4 pose1, out vec4 pose
             if (overridesPosition) {
                 positionAccum = vec3(0.0);
                 positionWeight = 0.0;
+                additivePosition = vec3(0.0);
             }
             if (overridesRotation) {
                 rotationAccum = vec3(0.0);
                 rotationWeight = 0.0;
+                additiveRotation = vec3(0.0);
             }
             if (overridesScale) {
                 scaleAccum = vec3(0.0);
                 scaleWeight = 0.0;
+                additiveScale = vec3(0.0);
             }
         }
 
@@ -592,43 +599,64 @@ void sampleBonePose(int boneIndex, out vec4 pose0, out vec4 pose1, out vec4 pose
 
             vec4 sampledPosition = resolveLocalPositionContribution(boneIndex, activeState, parentModelRotation);
             if (sampledPosition.w > 0.5) {
-                positionAccum += sampledPosition.xyz * weight;
-                positionWeight += weight;
+                if (additiveBlend) {
+                    additivePosition += sampledPosition.xyz * weight;
+                } else {
+                    positionAccum += sampledPosition.xyz * weight;
+                    positionWeight += weight;
+                }
             }
 
             vec4 sampledRotation = resolveLocalRotationContribution(boneIndex, activeState, parentModelRotation);
             if (sampledRotation.w > 0.5) {
-                rotationAccum += sampledRotation.xyz * weight;
-                rotationWeight += weight;
+                if (additiveBlend) {
+                    additiveRotation += (sampledRotation.xyz - boneRotation.xyz) * weight;
+                } else {
+                    rotationAccum += sampledRotation.xyz * weight;
+                    rotationWeight += weight;
+                }
             }
 
             vec4 sampledScale = resolveLocalScaleContribution(boneIndex, activeState);
             if (sampledScale.w > 0.5) {
-                scaleAccum += (sampledScale.xyz - vec3(1.0)) * weight;
-                scaleWeight += weight;
+                if (additiveBlend) {
+                    additiveScale += (sampledScale.xyz - vec3(1.0)) * weight;
+                } else {
+                    scaleAccum += (sampledScale.xyz - vec3(1.0)) * weight;
+                    scaleWeight += weight;
+                }
             }
         }
 
-        positionAccum += transitionPosition.xyz;
-        positionWeight += transitionPosition.w;
-        rotationAccum += transitionRotation.xyz;
-        rotationWeight += transitionRotation.w;
-        scaleAccum += transitionScale.xyz;
-        scaleWeight += transitionScale.w;
+        if (additiveBlend) {
+            additivePosition += transitionPosition.xyz;
+            additiveRotation += transitionRotation.xyz - boneRotation.xyz * transitionRotation.w;
+            additiveScale += transitionScale.xyz;
+        } else {
+            positionAccum += transitionPosition.xyz;
+            positionWeight += transitionPosition.w;
+            rotationAccum += transitionRotation.xyz;
+            rotationWeight += transitionRotation.w;
+            scaleAccum += transitionScale.xyz;
+            scaleWeight += transitionScale.w;
+        }
     }
 
     if (positionWeight > 1.0e-6) {
         position = positionAccum / positionWeight;
     }
+    position += additivePosition;
     if (rotationWeight > 1.0e-6) {
         vec3 blendedRotation = rotationAccum / rotationWeight;
         rotation.x += blendedRotation.x - boneRotation.x;
         rotation.y += blendedRotation.y - boneRotation.y;
         rotation.z += blendedRotation.z - boneRotation.z;
     }
+    rotation += additiveRotation;
     if (scaleWeight > 1.0e-6) {
         scale += scaleAccum / scaleWeight;
     }
+    scale += additiveScale;
 
     pose0 = vec4(position, parentIndex);
     pose1 = vec4(pivot, 0.0);

@@ -23,12 +23,25 @@ public final class RawAnimation {
         return new Builder();
     }
 
+    public static RawAnimation fromStages(Collection<Stage> stages) {
+        return new RawAnimation(List.copyOf(stages));
+    }
+
     public RawAnimation thenLoop(String animationName) {
         if (this.stages.isEmpty()) {
             return singleStage(animationName, PlaybackMode.LOOP);
         }
         ArrayList<Stage> combinedStages = new ArrayList<>(this.stages);
         combinedStages.add(new Stage(animationName, PlaybackMode.LOOP));
+        return new RawAnimation(combinedStages);
+    }
+
+    public RawAnimation thenPlay(String animationName) {
+        if (this.stages.isEmpty()) {
+            return singleStage(animationName, PlaybackMode.PLAY_ONCE);
+        }
+        ArrayList<Stage> combinedStages = new ArrayList<>(this.stages);
+        combinedStages.add(new Stage(animationName, PlaybackMode.PLAY_ONCE));
         return new RawAnimation(combinedStages);
     }
 
@@ -73,6 +86,7 @@ public final class RawAnimation {
 
     public enum PlaybackMode {
         LOOP,
+        PLAY_ONCE,
         PLAY_AND_HOLD
     }
 
@@ -91,6 +105,14 @@ public final class RawAnimation {
                 return singleStage(animationName, PlaybackMode.LOOP);
             }
             this.stages.add(new Stage(animationName, PlaybackMode.LOOP));
+            return new RawAnimation(this.stages);
+        }
+
+        public RawAnimation thenPlay(String animationName) {
+            if (this.stages.isEmpty()) {
+                return singleStage(animationName, PlaybackMode.PLAY_ONCE);
+            }
+            this.stages.add(new Stage(animationName, PlaybackMode.PLAY_ONCE));
             return new RawAnimation(this.stages);
         }
 

@@ -4,6 +4,8 @@
   "compatibilityLevel": "JAVA_21",
   "minVersion": "0.8",
   "client": [
+    "particle.client.ParticleEngineMixin",
+    "particle.client.TerrainParticleProviderMixin",
     "multipart.client.ClientPlayerInteractionManagerMixin",
     "multipart.client.EntityRenderDispatcherMixin",
     "multipart.client.GameRendererMixin",

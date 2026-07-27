@@ -11,6 +11,7 @@ import dev.elifian.chaoslib.api.example.ProceduralBlockExample;
 import dev.elifian.chaoslib.api.example.ProceduralBlockRendererExample;
 import dev.elifian.chaoslib.platform.ClientOnly;
 import dev.elifian.chaoslib.platform.Services;
+import dev.elifian.chaoslib.config.ChaosLibCommonConfig;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.BlockItem;
@@ -81,6 +82,9 @@ public final class ChaosExampleRegistrations {
      * Publishes the registered types once the platform has actually created them.
      */
     public static void publish() {
+        if (!ChaosLibCommonConfig.examplesEnabled()) {
+            return;
+        }
         ChaosExampleContent.setMultipartEntity(multipartEntity.get());
         ChaosExampleContent.setAnimatedEntity(animatedEntity.get());
         ChaosExampleContent.setProceduralBlock(proceduralBlock.get());

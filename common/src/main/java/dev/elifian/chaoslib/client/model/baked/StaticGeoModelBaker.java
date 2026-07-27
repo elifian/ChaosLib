@@ -129,7 +129,7 @@ public final class StaticGeoModelBaker {
                 spriteGetter
         ));
 
-        return Services.STATIC_MODELS.wrapStaticModel(StaticGeoBakedModel.createLazy(
+        StaticGeoBakedModel bakedStaticModel = StaticGeoBakedModel.createLazy(
                 geoModel,
                 quadsByVariant,
                 variantKey -> bakeVariant(
@@ -157,7 +157,12 @@ public final class StaticGeoModelBaker {
                 transforms,
                 postTransform,
                 overrides
-        ));
+        );
+        if (itemModel) {
+            bakedStaticModel.setItemVariantOverrides(baker, entry.geoModelDefinition()::getStaticItemVariantKey);
+            bakedStaticModel.setCustomItemRendererSelector(entry.geoModelDefinition()::usesCustomItemRenderer);
+        }
+        return Services.STATIC_MODELS.wrapStaticModel(bakedStaticModel);
     }
 
     private static Map<StaticGeoRenderMode, StaticGeoBakedModel.LayeredQuadBuckets> bakeVariant(
@@ -178,6 +183,12 @@ public final class StaticGeoModelBaker {
             return bakeRenderPassVariant(variantKey, entry, geoModel, bakedRootTransform, itemModel, spriteGetter);
         }
 
+        ResourceLocation variantTextureId = entry.geoModelDefinition().getStaticVariantTexture(variantKey);
+        TextureAtlasSprite variantSprite = variantTextureId == null ? null
+                : spriteGetter.apply(new Material(InventoryMenu.BLOCK_ATLAS, toBlockAtlasId(variantTextureId)));
+        final TextureAtlasSprite bakeSprite = variantSprite != null ? variantSprite : bakedSprite;
+        final ResourceLocation bakeTextureId = variantSprite != null ? variantTextureId : staticTextureId;
+
         Map<String, StaticGeoBonePose> boneRestPoses = entry.geoModelDefinition().getBoneRestPoses(variantKey);
         Map<StaticGeoRenderMode, Set<String>> includedBonesByMode = Map.of(
                 StaticGeoRenderMode.NONE, entry.geoModelDefinition().getStaticBoneNames(geoModel, StaticGeoRenderMode.NONE),
@@ -192,7 +203,7 @@ public final class StaticGeoModelBaker {
         BakeCacheKey cacheKey = new BakeCacheKey(
                 entry.geoModelId(),
                 bakedRootTransform,
-                staticTextureId,
+                bakeTextureId,
                 hasEmissive ? emissiveTextureId : null,
                 entry.geoModelDefinition().getStaticQuadCullingMode(null),
                 boneRestPoses,
@@ -205,11 +216,11 @@ public final class StaticGeoModelBaker {
                     Map<StaticGeoRenderMode, StaticGeoBakedModel.LayeredQuadBuckets> combined = StaticGeoBakedModel.bakeQuadsByMode(
                             geoModel,
                             cacheKey.rootTransform(),
-                            bakedSprite,
+                            bakeSprite,
                             cacheKey.includedBonesByMode(),
                             boneRestPoses,
                             entry.geoModelDefinition().getStaticQuadCullingMode(null),
-                            staticTextureId,
+                            bakeTextureId,
                             entry.geoModelDefinition().getStaticRenderLayer(null),
                             false
                     );

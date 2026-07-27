@@ -212,6 +212,10 @@ public final class ChaosGpuWorldLightVolumeStorage {
             int blockLightTextureUnit,
             int skyLightTextureUnit
     ) {
+        if (!ChaosGlDebug.hasActiveProgram()) {
+            return false;
+        }
+
         if (useWorldLightVolumeUniformLocation < 0
                 || lightVolumeBlockOriginUniformLocation < 0
                 || lightVolumeSizeUniformLocation < 0

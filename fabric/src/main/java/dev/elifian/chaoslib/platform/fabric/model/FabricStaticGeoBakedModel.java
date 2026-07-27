@@ -3,6 +3,7 @@ package dev.elifian.chaoslib.platform.fabric.model;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.elifian.chaoslib.model.baked.GeoStaticModelData;
 import dev.elifian.chaoslib.model.baked.StaticGeoBakedModel;
+import dev.elifian.chaoslib.model.baked.StaticGeoItemPostTransform;
 import dev.elifian.chaoslib.platform.ClientOnly;
 import net.fabricmc.fabric.api.renderer.v1.RendererAccess;
 import net.fabricmc.fabric.api.renderer.v1.material.BlendMode;
@@ -33,7 +34,7 @@ import java.util.function.Supplier;
  * per block rather than returned from getQuads.
  */
 @ClientOnly
-public final class FabricStaticGeoBakedModel implements BakedModel, FabricBakedModel {
+public final class FabricStaticGeoBakedModel implements BakedModel, FabricBakedModel, StaticGeoItemPostTransform {
     private final StaticGeoBakedModel model;
 
     public FabricStaticGeoBakedModel(StaticGeoBakedModel model) {
@@ -146,5 +147,10 @@ public final class FabricStaticGeoBakedModel implements BakedModel, FabricBakedM
     public BakedModel applyTransform(ItemDisplayContext transformType, PoseStack poseStack, boolean applyLeftHandTransform) {
         this.model.applyTransform(transformType, poseStack, applyLeftHandTransform);
         return this;
+    }
+
+    @Override
+    public void applyStaticGeoItemPostTransform(PoseStack poseStack) {
+        this.model.applyStaticGeoItemPostTransform(poseStack);
     }
 }

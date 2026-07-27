@@ -90,6 +90,7 @@ public final class ChaosGpuLocatorDataStorage {
     }
 
     private static void dispatchResolve(MeshState state, int resolvedBoneTextureId, int outputTextureId) {
+        int previousProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
         GL20.glUseProgram(program);
         ChaosGlDebug.check("ChaosGpuLocatorDataStorage.dispatchResolve.glUseProgram");
         try {
@@ -111,8 +112,8 @@ public final class ChaosGpuLocatorDataStorage {
             GL30.glBindBufferBase(GL43.GL_SHADER_STORAGE_BUFFER, 0, 0);
             ChaosGlDebug.check("ChaosGpuLocatorDataStorage.dispatchResolve.cleanup.glBindBufferBase.0");
             unbindInternalSamplers();
-            GL20.glUseProgram(0);
-            ChaosGlDebug.check("ChaosGpuLocatorDataStorage.dispatchResolve.cleanup.glUseProgram.0");
+            GL20.glUseProgram(previousProgram);
+            ChaosGlDebug.check("ChaosGpuLocatorDataStorage.dispatchResolve.cleanup.restoreProgram");
         }
     }
 

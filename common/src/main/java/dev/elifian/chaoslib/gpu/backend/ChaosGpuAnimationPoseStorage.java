@@ -453,7 +453,7 @@ public final class ChaosGpuAnimationPoseStorage {
                 int offset = controllerStateOffset + i * 4;
                 controllerStateData[offset] = state.stateStart();
                 controllerStateData[offset + 1] = state.stateCount();
-                controllerStateData[offset + 2] = state.overrideBlend() ? 1.0f : 0.0f;
+                controllerStateData[offset + 2] = state.blendMode();
                 controllerStateData[offset + 3] = 0.0f;
             }
 
@@ -503,6 +503,10 @@ public final class ChaosGpuAnimationPoseStorage {
     }
 
     private record FramePoseKey(ChaosGpuGeoMesh mesh, Object animationKey) {
+    }
+
+    public static void prewarm() {
+        ensureProgram(backendMode());
     }
 
     private static BackendMode backendMode() {
@@ -598,6 +602,7 @@ public final class ChaosGpuAnimationPoseStorage {
         ActiveStateTextureSet scratch = getOrCreateScratchActiveStateTextures();
         uploadActiveStateResources(activeStateCollection, scratch);
 
+        int previousProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
         GL20.glUseProgram(transformFeedbackProgram);
         ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.dispatchTransformFeedback.glUseProgram");
         try {
@@ -655,8 +660,8 @@ public final class ChaosGpuAnimationPoseStorage {
             return !ChaosGlDebug.failIfErrored("ChaosGpuAnimationPoseStorage.dispatchTransformFeedback.draw");
         } finally {
             unbindInternalSamplers();
-            GL20.glUseProgram(0);
-            ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.dispatchTransformFeedback.cleanup.glUseProgram.0");
+            GL20.glUseProgram(previousProgram);
+            ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.dispatchTransformFeedback.cleanup.restoreProgram");
         }
     }
 
@@ -691,7 +696,7 @@ public final class ChaosGpuAnimationPoseStorage {
             int offset = i * 4;
             controllerStateData[offset] = state.stateStart();
             controllerStateData[offset + 1] = state.stateCount();
-            controllerStateData[offset + 2] = state.overrideBlend() ? 1.0f : 0.0f;
+            controllerStateData[offset + 2] = state.blendMode();
             controllerStateData[offset + 3] = 0.0f;
             controllerStateHash = 31 * controllerStateHash + Float.floatToIntBits(controllerStateData[offset]);
             controllerStateHash = 31 * controllerStateHash + Float.floatToIntBits(controllerStateData[offset + 1]);
@@ -710,7 +715,7 @@ public final class ChaosGpuAnimationPoseStorage {
             int offset = i * 3;
             controllerKey[offset] = Math.round(state.stateStart());
             controllerKey[offset + 1] = Math.round(state.stateCount());
-            controllerKey[offset + 2] = state.overrideBlend() ? 1 : 0;
+            controllerKey[offset + 2] = Float.floatToIntBits(state.blendMode());
         }
 
         int[] clipKey = new int[activeStates.size() * 4];
@@ -808,13 +813,13 @@ public final class ChaosGpuAnimationPoseStorage {
                 );
             }
 
-            controllerStates.add(new ControllerState(stateStart, states.size() - stateStart, controller.getBlendMode() == AnimationPlaybackController.BlendMode.OVERRIDE));
+            controllerStates.add(new ControllerState(stateStart, states.size() - stateStart, blendModeCode(controller.getBlendMode())));
         }
 
         if (proceduralPoseActive) {
             int controllerIndex = orderedControllers.size();
             accumulateProceduralPose(mesh, controllerIndex, proceduralLayer, transitionPoseData);
-            controllerStates.add(new ControllerState(states.size(), 0, proceduralLayer.blendMode() == AnimationPlaybackController.BlendMode.OVERRIDE));
+            controllerStates.add(new ControllerState(states.size(), 0, blendModeCode(proceduralLayer.blendMode())));
         }
 
         float[] runtimeChannelArray = toFloatArray(runtimeChannelData);
@@ -826,6 +831,14 @@ public final class ChaosGpuAnimationPoseStorage {
                 sparsePoseHash(transitionPoseData),
                 Arrays.hashCode(runtimeChannelArray)
         );
+    }
+
+    private static int blendModeCode(AnimationPlaybackController.BlendMode blendMode) {
+        return switch (blendMode) {
+            case AVERAGE -> 0;
+            case OVERRIDE -> 1;
+            case ADDITIVE -> 2;
+        };
     }
 
     /**
@@ -1095,10 +1108,7 @@ public final class ChaosGpuAnimationPoseStorage {
             }
         }
 
-        RawAnimation.Stage lastStage = rawAnimation.getStages().get(rawAnimation.getStages().size() - 1);
-        GeoAnimationData.AnimationClip lastClip = animationData.get(lastStage.animationName());
-        int clipIndex = payload.clipIndex(lastStage.animationName());
-        return lastClip == null || clipIndex < 0 ? null : new ControllerSample(clipIndex, lastClip.lengthSeconds());
+        return null;
     }
 
     private static PayloadState createPayloadState(ChaosGpuAnimationPayload payload) {
@@ -1430,7 +1440,7 @@ public final class ChaosGpuAnimationPoseStorage {
     private record ControllerSample(int clipIndex, float localTimeSeconds) {
     }
 
-    private record ControllerState(float stateStart, float stateCount, boolean overrideBlend) {
+    private record ControllerState(float stateStart, float stateCount, float blendMode) {
     }
 
     private record ActiveClipState(float clipIndex, float localTimeSeconds, float weight, float runtimeSampleStart) {

@@ -15,4 +15,6 @@ interface ChaosGpuBoneResolveBackend {
     int resolveAndBind(ChaosGpuGeoMesh mesh, Object localPoseData);
 
     float[] resolveAndRead(ChaosGpuGeoMesh mesh, Object localPoseData);
+
+    void prewarm();
 }

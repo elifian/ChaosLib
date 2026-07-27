@@ -110,7 +110,7 @@ public class MultipartMobExample extends PathfinderMob implements GeoLivingEntit
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
         controllers.add(new AnimationController<>(this, 5, this::movementAnimation)
                 .priority(0)
-                .blendMode(AnimationPlaybackController.BlendMode.MIX));
+                .blendMode(AnimationPlaybackController.BlendMode.AVERAGE));
         controllers.add(new AnimationController<>(this, 0, this::attackAnimation)
                 .priority(10)
                 .blendMode(AnimationPlaybackController.BlendMode.OVERRIDE));

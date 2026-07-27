@@ -1,5 +1,6 @@
 package dev.elifian.chaoslib.mixin.render.client;
 
+import dev.elifian.chaoslib.gpu.render.ChaosGpuWorldRenderDispatcher;
 import dev.elifian.chaoslib.renderer.block.ChaosBlockEntityRenderFrameClock;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
@@ -25,6 +26,21 @@ abstract class WorldRendererMixin {
             Matrix4f projectionMatrix,
             CallbackInfo info
     ) {
+        ChaosGpuWorldRenderDispatcher.beginWorldRender();
         ChaosBlockEntityRenderFrameClock.beginFrame();
+    }
+
+    @Inject(method = "renderLevel", at = @At("RETURN"))
+    private void endRenderFrame(
+            DeltaTracker deltaTracker,
+            boolean renderBlockOutline,
+            Camera camera,
+            GameRenderer gameRenderer,
+            LightTexture lightTexture,
+            Matrix4f frustumMatrix,
+            Matrix4f projectionMatrix,
+            CallbackInfo info
+    ) {
+        ChaosGpuWorldRenderDispatcher.endWorldRender();
     }
 }

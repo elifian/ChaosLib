@@ -33,7 +33,7 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 
 @ClientOnly
-public class StaticGeoBakedModel implements BakedModel {
+public class StaticGeoBakedModel implements BakedModel, StaticGeoItemPostTransform {
     private final Map<String, Map<StaticGeoRenderMode, LayeredQuadBuckets>> quadsByVariant;
     private final Function<String, Map<StaticGeoRenderMode, LayeredQuadBuckets>> variantBaker;
     private final StaticGeoRenderModeSelector renderModeSelector;
@@ -241,17 +241,124 @@ public class StaticGeoBakedModel implements BakedModel {
         return this.transformation;
     }
 
+    private ItemOverrides variantItemOverrides;
+    private Predicate<String> customItemRendererSelector = variantKey -> false;
+    private final Map<String, BakedModel> itemVariantViews = new ConcurrentHashMap<>();
+
+    public void setItemVariantOverrides(net.minecraft.client.resources.model.ModelBaker baker,
+                                        java.util.function.Function<net.minecraft.world.item.ItemStack, String> resolver) {
+        this.variantItemOverrides = new VariantItemOverrides(baker, resolver);
+    }
+
+    public void setCustomItemRendererSelector(Predicate<String> selector) {
+        this.customItemRendererSelector = selector;
+    }
+
     @Override
     public ItemOverrides getOverrides() {
-        return this.overrides;
+        return this.variantItemOverrides != null ? this.variantItemOverrides : this.overrides;
+    }
+
+    private final class VariantItemOverrides extends ItemOverrides {
+        private final java.util.function.Function<net.minecraft.world.item.ItemStack, String> resolver;
+
+        private VariantItemOverrides(net.minecraft.client.resources.model.ModelBaker baker,
+                                     java.util.function.Function<net.minecraft.world.item.ItemStack, String> resolver) {
+            super(baker, null, java.util.List.of());
+            this.resolver = resolver;
+        }
+
+        @Override
+        public BakedModel resolve(BakedModel model, net.minecraft.world.item.ItemStack stack,
+                                  net.minecraft.client.multiplayer.ClientLevel level,
+                                  net.minecraft.world.entity.LivingEntity entity, int seed) {
+            BakedModel resolved = StaticGeoBakedModel.this.overrides.resolve(model, stack, level, entity, seed);
+            if (resolved != null && resolved != model) {
+                return resolved;
+            }
+            String variant = this.resolver.apply(stack);
+            if (variant == null || variant.isEmpty()) {
+                return StaticGeoBakedModel.this;
+            }
+            return StaticGeoBakedModel.this.itemVariantView(variant);
+        }
+    }
+
+    private BakedModel itemVariantView(String variantKey) {
+        return this.itemVariantViews.computeIfAbsent(variantKey, ItemVariantView::new);
+    }
+
+    private final class ItemVariantView implements BakedModel, StaticGeoItemPostTransform {
+        private final String variantKey;
+
+        ItemVariantView(String variantKey) {
+            this.variantKey = variantKey;
+        }
+
+        @Override
+        public List<BakedQuad> getQuads(BlockState state, Direction face, RandomSource random) {
+            return StaticGeoBakedModel.this.getQuads(null, face,
+                    new GeoStaticModelData.State(StaticGeoRenderMode.ALL_BONES, this.variantKey), null);
+        }
+
+        @Override
+        public boolean useAmbientOcclusion() {
+            return StaticGeoBakedModel.this.useAmbientOcclusion();
+        }
+
+        @Override
+        public boolean isGui3d() {
+            return StaticGeoBakedModel.this.isGui3d();
+        }
+
+        @Override
+        public boolean usesBlockLight() {
+            return StaticGeoBakedModel.this.usesBlockLight();
+        }
+
+        @Override
+        public boolean isCustomRenderer() {
+            return StaticGeoBakedModel.this.customItemRendererSelector.test(this.variantKey);
+        }
+
+        @Override
+        public TextureAtlasSprite getParticleIcon() {
+            return StaticGeoBakedModel.this.getParticleIcon();
+        }
+
+        @Override
+        public ItemTransforms getTransforms() {
+            return StaticGeoBakedModel.this.getTransforms();
+        }
+
+        @Override
+        public ItemOverrides getOverrides() {
+            return ItemOverrides.EMPTY;
+        }
+
+        public BakedModel applyTransform(net.minecraft.world.item.ItemDisplayContext transformType,
+                                         com.mojang.blaze3d.vertex.PoseStack poseStack, boolean applyLeftHandTransform) {
+            StaticGeoBakedModel.this.applyTransform(transformType, poseStack, applyLeftHandTransform);
+            return this;
+        }
+
+        @Override
+        public void applyStaticGeoItemPostTransform(PoseStack poseStack) {
+            StaticGeoBakedModel.this.applyStaticGeoItemPostTransform(poseStack);
+        }
     }
 
     public BakedModel applyTransform(ItemDisplayContext transformType, PoseStack poseStack, boolean applyLeftHandTransform) {
         this.transformation.getTransform(transformType).apply(applyLeftHandTransform, poseStack);
+        this.applyStaticGeoItemPostTransform(poseStack);
+        return this;
+    }
+
+    @Override
+    public void applyStaticGeoItemPostTransform(PoseStack poseStack) {
         if (this.postTransformation != null) {
             poseStack.mulPose(this.postTransformation);
         }
-        return this;
     }
 
     public List<RenderType> getRenderLayers(BlockState state, @Nullable GeoStaticModelData.State staticState) {

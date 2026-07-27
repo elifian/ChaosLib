@@ -400,9 +400,13 @@ public final class ChaosGpuGeoRenderer {
     }
 
     static boolean prepareRenderState(ShaderInstance shader) {
+        ChaosGlDebug.check("ChaosGpuGeoRenderer.prepareRenderState.inherited");
         RenderSystem.setShader(() -> shader);
+        ChaosGlDebug.check("ChaosGpuGeoRenderer.prepareRenderState.setShader");
         shader.apply();
+        ChaosGlDebug.check("ChaosGpuGeoRenderer.prepareRenderState.shader.apply");
         Minecraft.getInstance().gameRenderer.lightTexture().turnOnLightLayer();
+        ChaosGlDebug.check("ChaosGpuGeoRenderer.prepareRenderState.turnOnLightLayer");
         RenderSystem.enableDepthTest();
         RenderSystem.depthMask(true);
         RenderSystem.disableCull();

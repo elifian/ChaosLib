@@ -40,6 +40,7 @@ public final class ChaosGpuWorldRenderDispatcher {
     // absorb that alternation; more passes than that fall back to the map lookup.
     private static BatchAccumulator lastBatch;
     private static BatchAccumulator lastBatch2;
+    private static boolean worldRenderActive;
 
     static {
         for (ShaderPackPassTarget target : ShaderPackPassTarget.values()) {
@@ -50,6 +51,54 @@ public final class ChaosGpuWorldRenderDispatcher {
     }
 
     private ChaosGpuWorldRenderDispatcher() {
+    }
+
+    /**
+     * Queued geometry is only flushed from the world render stages, so anything drawn outside
+     * {@code renderLevel} -- an item in a GUI slot, say -- would sit in the queue until the next
+     * frame's world pass and then be drawn against world state. Such calls are drawn immediately
+     * instead.
+     */
+    public static void beginWorldRender() {
+        worldRenderActive = true;
+    }
+
+    public static void endWorldRender() {
+        worldRenderActive = false;
+    }
+
+    public static boolean isWorldRenderActive() {
+        return worldRenderActive;
+    }
+
+    private static boolean drawImmediate(
+            ChaosGpuGeoMesh mesh,
+            ResourceLocation texture,
+            ResourceLocation emissiveTexture,
+            Matrix4f modelViewMatrix,
+            int packedLight,
+            int[] boneLightData,
+            Object boneMatrixData,
+            float[] emissiveMaskData,
+            float emissiveStrength) {
+        ShaderInstance shader = ChaosGpuShaderManager.getGeoShader();
+        if (shader == null) {
+            return false;
+        }
+
+        return ChaosGpuGeoRenderer.draw(
+                mesh,
+                texture,
+                emissiveTexture,
+                modelViewMatrix,
+                packedLight,
+                boneLightData,
+                boneMatrixData,
+                emissiveMaskData,
+                emissiveStrength,
+                RenderSystem.getProjectionMatrix(),
+                shader
+        );
     }
 
     public static void register() {
@@ -79,6 +128,10 @@ public final class ChaosGpuWorldRenderDispatcher {
         }
         if (mesh == null || mesh.getInstancedVertexCount() <= 0) {
             return true;
+        }
+
+        if (!worldRenderActive && !shaderPackPipelineActive) {
+            return drawImmediate(mesh, texture, emissiveTexture, modelViewMatrix, packedLight, boneLightData, boneMatrixData, emissiveMaskData, emissiveStrength);
         }
 
         float[] currentShaderColor = RenderSystem.getShaderColor();

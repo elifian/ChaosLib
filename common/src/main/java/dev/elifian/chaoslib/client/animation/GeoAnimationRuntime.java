@@ -78,13 +78,22 @@ public final class GeoAnimationRuntime {
                 clearOverriddenChannels(mixedSamples, blend.previousPose, blend.previousWeight);
                 clearOverriddenChannels(mixedSamples, blend.currentPose, blend.currentWeight);
             }
+            boolean additive = blend.controller().getBlendMode() == AnimationPlaybackController.BlendMode.ADDITIVE;
             for (Map.Entry<String, BoneSample> entry : blend.currentPose.entrySet()) {
-                mixedSamples.computeIfAbsent(entry.getKey(), ignored -> new MixedBoneSample())
-                        .accumulate(entry.getValue(), blend.currentWeight);
+                MixedBoneSample mixed = mixedSamples.computeIfAbsent(entry.getKey(), ignored -> new MixedBoneSample());
+                if (additive) {
+                    mixed.accumulateAdditive(entry.getValue(), blend.currentWeight);
+                } else {
+                    mixed.accumulateBlend(entry.getValue(), blend.currentWeight);
+                }
             }
             for (Map.Entry<String, BoneSample> entry : blend.previousPose.entrySet()) {
-                mixedSamples.computeIfAbsent(entry.getKey(), ignored -> new MixedBoneSample())
-                        .accumulate(entry.getValue(), blend.previousWeight);
+                MixedBoneSample mixed = mixedSamples.computeIfAbsent(entry.getKey(), ignored -> new MixedBoneSample());
+                if (additive) {
+                    mixed.accumulateAdditive(entry.getValue(), blend.previousWeight);
+                } else {
+                    mixed.accumulateBlend(entry.getValue(), blend.previousWeight);
+                }
             }
         }
 
@@ -353,9 +362,7 @@ public final class GeoAnimationRuntime {
             }
         }
 
-        RawAnimation.Stage lastStage = rawAnimation.getStages().get(rawAnimation.getStages().size() - 1);
-        GeoAnimationData.AnimationClip lastClip = animationData.get(lastStage.animationName());
-        return lastClip == null ? null : new ControllerSample(lastStage.animationName(), lastClip.lengthSeconds());
+        return null;
     }
 
     private static Map<String, BoneSample> sampleClipPose(GeoAnimationData animationData, String clipName, float animTimeSeconds, double animationTick, @Nullable AnimationState<?> animationState, Function<String, Optional<GeoBone>> boneResolver) {
@@ -1044,8 +1051,18 @@ public final class GeoAnimationRuntime {
         private float scaleY;
         private float scaleZ;
         private float scaleWeight;
+        private float additivePositionX;
+        private float additivePositionY;
+        private float additivePositionZ;
+        private float additiveRotationX;
+        private float additiveRotationY;
+        private float additiveRotationZ;
+        private float additiveRotationWeight;
+        private float additiveScaleX;
+        private float additiveScaleY;
+        private float additiveScaleZ;
 
-        private void accumulate(BoneSample sample, float weight) {
+        private void accumulateBlend(BoneSample sample, float weight) {
             if (weight <= 1.0e-4f) {
                 return;
             }
@@ -1069,42 +1086,77 @@ public final class GeoAnimationRuntime {
             }
         }
 
+        private void accumulateAdditive(BoneSample sample, float weight) {
+            if (weight <= 1.0e-4f) {
+                return;
+            }
+            if (sample.position != null) {
+                this.additivePositionX += sample.position.x * weight;
+                this.additivePositionY += sample.position.y * weight;
+                this.additivePositionZ += sample.position.z * weight;
+            }
+            if (sample.rotation != null) {
+                this.additiveRotationX += sample.rotation.x * weight;
+                this.additiveRotationY += sample.rotation.y * weight;
+                this.additiveRotationZ += sample.rotation.z * weight;
+                this.additiveRotationWeight += weight;
+            }
+            if (sample.scale != null) {
+                this.additiveScaleX += (sample.scale.x - 1.0f) * weight;
+                this.additiveScaleY += (sample.scale.y - 1.0f) * weight;
+                this.additiveScaleZ += (sample.scale.z - 1.0f) * weight;
+            }
+        }
+
         private void clearChannels(BoneSample sample) {
             if (sample.position != null) {
                 this.positionX = 0.0f;
                 this.positionY = 0.0f;
                 this.positionZ = 0.0f;
                 this.positionWeight = 0.0f;
+                this.additivePositionX = 0.0f;
+                this.additivePositionY = 0.0f;
+                this.additivePositionZ = 0.0f;
             }
             if (sample.rotation != null) {
                 this.rotationX = 0.0f;
                 this.rotationY = 0.0f;
                 this.rotationZ = 0.0f;
                 this.rotationWeight = 0.0f;
+                this.additiveRotationX = 0.0f;
+                this.additiveRotationY = 0.0f;
+                this.additiveRotationZ = 0.0f;
+                this.additiveRotationWeight = 0.0f;
             }
             if (sample.scale != null) {
                 this.scaleX = 0.0f;
                 this.scaleY = 0.0f;
                 this.scaleZ = 0.0f;
                 this.scaleWeight = 0.0f;
+                this.additiveScaleX = 0.0f;
+                this.additiveScaleY = 0.0f;
+                this.additiveScaleZ = 0.0f;
             }
         }
 
         private void apply(GeoBone bone) {
-            if (this.positionWeight > 1.0e-4f) {
-                bone.setPosX(this.positionX / this.positionWeight);
-                bone.setPosY(this.positionY / this.positionWeight);
-                bone.setPosZ(this.positionZ / this.positionWeight);
+            if (this.positionWeight > 1.0e-4f || this.additivePositionX != 0.0f || this.additivePositionY != 0.0f || this.additivePositionZ != 0.0f) {
+                bone.setPosX((this.positionWeight > 1.0e-4f ? this.positionX / this.positionWeight : 0.0f) + this.additivePositionX);
+                bone.setPosY((this.positionWeight > 1.0e-4f ? this.positionY / this.positionWeight : 0.0f) + this.additivePositionY);
+                bone.setPosZ((this.positionWeight > 1.0e-4f ? this.positionZ / this.positionWeight : 0.0f) + this.additivePositionZ);
             }
-            if (this.rotationWeight > 1.0e-4f) {
-                bone.setRotX(this.rotationX / this.rotationWeight);
-                bone.setRotY(this.rotationY / this.rotationWeight);
-                bone.setRotZ(this.rotationZ / this.rotationWeight);
+            if (this.rotationWeight > 1.0e-4f || this.additiveRotationWeight > 1.0e-4f) {
+                float baseX = this.rotationWeight > 1.0e-4f ? this.rotationX / this.rotationWeight : bone.getInitialRotX();
+                float baseY = this.rotationWeight > 1.0e-4f ? this.rotationY / this.rotationWeight : bone.getInitialRotY();
+                float baseZ = this.rotationWeight > 1.0e-4f ? this.rotationZ / this.rotationWeight : bone.getInitialRotZ();
+                bone.setRotX(baseX + this.additiveRotationX - bone.getInitialRotX() * this.additiveRotationWeight);
+                bone.setRotY(baseY + this.additiveRotationY - bone.getInitialRotY() * this.additiveRotationWeight);
+                bone.setRotZ(baseZ + this.additiveRotationZ - bone.getInitialRotZ() * this.additiveRotationWeight);
             }
-            if (this.scaleWeight > 1.0e-4f) {
-                bone.setScaleX(1.0f + this.scaleX / this.scaleWeight);
-                bone.setScaleY(1.0f + this.scaleY / this.scaleWeight);
-                bone.setScaleZ(1.0f + this.scaleZ / this.scaleWeight);
+            if (this.scaleWeight > 1.0e-4f || this.additiveScaleX != 0.0f || this.additiveScaleY != 0.0f || this.additiveScaleZ != 0.0f) {
+                bone.setScaleX(1.0f + (this.scaleWeight > 1.0e-4f ? this.scaleX / this.scaleWeight : 0.0f) + this.additiveScaleX);
+                bone.setScaleY(1.0f + (this.scaleWeight > 1.0e-4f ? this.scaleY / this.scaleWeight : 0.0f) + this.additiveScaleY);
+                bone.setScaleZ(1.0f + (this.scaleWeight > 1.0e-4f ? this.scaleZ / this.scaleWeight : 0.0f) + this.additiveScaleZ);
             }
         }
     }

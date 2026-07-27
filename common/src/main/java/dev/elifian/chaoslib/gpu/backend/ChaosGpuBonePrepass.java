@@ -109,6 +109,7 @@ final class ChaosGpuBonePrepass implements ChaosGpuBoneResolveBackend {
         }
         uploadIdentityPoseData(state.boneCount, state.workingBufferIds[0], state.workingTextureIds[0]);
 
+        int previousProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
         GL20.glUseProgram(program);
         ChaosGlDebug.check("ChaosGpuBonePrepass.resolveAndBind.glUseProgram");
         try {
@@ -163,8 +164,8 @@ final class ChaosGpuBonePrepass implements ChaosGpuBoneResolveBackend {
             return resolvedPose.textureId();
         } finally {
             unbindPrepassSamplers();
-            GL20.glUseProgram(0);
-            ChaosGlDebug.check("ChaosGpuBonePrepass.resolveAndBind.cleanup.glUseProgram.0");
+            GL20.glUseProgram(previousProgram);
+            ChaosGlDebug.check("ChaosGpuBonePrepass.resolveAndBind.cleanup.restoreProgram");
         }
     }
 
@@ -204,6 +205,11 @@ final class ChaosGpuBonePrepass implements ChaosGpuBoneResolveBackend {
 
         GL11.glFinish();
         ChaosGlDebug.check("ChaosGpuBonePrepass.ensureTransformFeedbackWritesVisible.glFinish");
+    }
+
+    @Override
+    public void prewarm() {
+        ensureProgram();
     }
 
     private static void ensureProgram() {
@@ -285,6 +291,8 @@ final class ChaosGpuBonePrepass implements ChaosGpuBoneResolveBackend {
         ChaosGlDebug.check("ChaosGpuBonePrepass.ensureProgram.glGetUniformLocation.PreviousResolvedBoneSampler");
         resolveDepthLocation = GL20.glGetUniformLocation(glProgram, "ResolveDepth");
         ChaosGlDebug.check("ChaosGpuBonePrepass.ensureProgram.glGetUniformLocation.ResolveDepth");
+        localPoseBaseLocation = GL20.glGetUniformLocation(glProgram, "LocalPoseBase");
+        ChaosGlDebug.check("ChaosGpuBonePrepass.ensureProgram.glGetUniformLocation.LocalPoseBase");
     }
 
     private static void uploadLocalPoseData(float[] localPoseData) {

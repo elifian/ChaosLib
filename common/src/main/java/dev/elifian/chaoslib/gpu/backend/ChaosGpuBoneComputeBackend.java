@@ -108,6 +108,7 @@ final class ChaosGpuBoneComputeBackend implements ChaosGpuBoneResolveBackend {
         }
 
         CachedResolvedPose resolvedPose = state.acquirePose(localPoseData, localPoseTexture);
+        int previousProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
         GL20.glUseProgram(program);
         ChaosGlDebug.check("ChaosGpuBoneComputeBackend.resolveAndBind.glUseProgram");
         try {
@@ -135,8 +136,8 @@ final class ChaosGpuBoneComputeBackend implements ChaosGpuBoneResolveBackend {
             GL30.glBindBufferBase(GL43.GL_SHADER_STORAGE_BUFFER, 0, 0);
             ChaosGlDebug.check("ChaosGpuBoneComputeBackend.resolveAndBind.cleanup.glBindBufferBase.0");
             unbindLocalPoseSampler();
-            GL20.glUseProgram(0);
-            ChaosGlDebug.check("ChaosGpuBoneComputeBackend.resolveAndBind.cleanup.glUseProgram.0");
+            GL20.glUseProgram(previousProgram);
+            ChaosGlDebug.check("ChaosGpuBoneComputeBackend.resolveAndBind.cleanup.restoreProgram");
         }
         bindResolvedTexture(resolvedPose.textureId());
         return resolvedPose.textureId();
@@ -168,6 +169,12 @@ final class ChaosGpuBoneComputeBackend implements ChaosGpuBoneResolveBackend {
         }
 
         return RESOLVED_READBACK_BUFFER.get().read(cachedPose.bufferId(), state.boneCount);
+    }
+
+    @Override
+    public void prewarm() {
+        ensureProgram();
+        ensureLocalPoseStorage();
     }
 
     private static void ensureProgram() {
@@ -216,6 +223,8 @@ final class ChaosGpuBoneComputeBackend implements ChaosGpuBoneResolveBackend {
         ChaosGlDebug.check("ChaosGpuBoneComputeBackend.ensureProgram.glGetUniformLocation.LocalBonePoseSampler");
         boneCountLocation = GL20.glGetUniformLocation(glProgram, "BoneCount");
         ChaosGlDebug.check("ChaosGpuBoneComputeBackend.ensureProgram.glGetUniformLocation.BoneCount");
+        localPoseBaseLocation = GL20.glGetUniformLocation(glProgram, "LocalPoseBase");
+        ChaosGlDebug.check("ChaosGpuBoneComputeBackend.ensureProgram.glGetUniformLocation.LocalPoseBase");
     }
 
     private static void ensureLocalPoseStorage() {

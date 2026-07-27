@@ -40,12 +40,12 @@ final class GpuProceduralPoseLayerTest {
     }
 
     @Test
-    void nullBlendIsMix() {
+    void nullBlendIsAdditive() {
         GpuProceduralPoseLayer layer = new GpuProceduralPoseLayer();
         layer.setBlendMode(AnimationPlaybackController.BlendMode.OVERRIDE);
         layer.setBlendMode(null);
 
-        assertEquals(AnimationPlaybackController.BlendMode.MIX, layer.blendMode());
+        assertEquals(AnimationPlaybackController.BlendMode.ADDITIVE, layer.blendMode());
     }
 
     @Test
@@ -65,6 +65,6 @@ final class GpuProceduralPoseLayerTest {
         assertEquals(0.0f, pose.rotZ());
         assertEquals(1.0f, pose.scaleY());
         assertEquals(1.0f, layer.weight());
-        assertEquals(AnimationPlaybackController.BlendMode.MIX, layer.blendMode());
+        assertEquals(AnimationPlaybackController.BlendMode.ADDITIVE, layer.blendMode());
     }
 }

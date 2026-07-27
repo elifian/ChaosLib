@@ -10,7 +10,11 @@ import java.util.Map;
  */
 public interface AnimationPlaybackController<T extends GeoAnimatable> {
     enum BlendMode {
-        MIX,
+        /** Averages this controller with other controllers affecting the same channel. */
+        AVERAGE,
+        /** Adds position, rotation, and scale deltas to the pose produced by lower-priority controllers. */
+        ADDITIVE,
+        /** Replaces lower-priority contributions for every channel animated by this controller. */
         OVERRIDE
     }
 
@@ -45,7 +49,7 @@ public interface AnimationPlaybackController<T extends GeoAnimatable> {
     }
 
     default BlendMode getBlendMode() {
-        return BlendMode.MIX;
+        return BlendMode.ADDITIVE;
     }
 
     PlayState process(AnimationState<T> state);

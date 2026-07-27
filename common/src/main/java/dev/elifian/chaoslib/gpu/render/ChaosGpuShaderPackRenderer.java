@@ -1128,6 +1128,7 @@ public final class ChaosGpuShaderPackRenderer {
 
     private static boolean runTransformFeedback(ChaosGpuGeoMesh mesh, TransformedMesh transformedMesh, Object bonePoseData, Matrix4f worldRelMatrix, int packedLight, int[] boneLightData) {
         int previousVertexArray = ChaosGlDebug.captureVertexArrayBinding("ChaosGpuShaderPackRenderer.runTransformFeedback.captureVertexArray");
+        int previousProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
         GL20.glUseProgram(transformFeedbackProgram);
         if (ChaosGlDebug.failIfErrored("ChaosGpuShaderPackRenderer.runTransformFeedback.glUseProgram")) {
             return false;
@@ -1188,7 +1189,7 @@ public final class ChaosGpuShaderPackRenderer {
             ChaosGpuBoneDataStorage.unbindSamplers();
             ChaosGpuLightDataStorage.unbindSampler();
             ChaosGpuWorldLightVolumeStorage.unbindSamplers();
-            GL20.glUseProgram(0);
+            GL20.glUseProgram(previousProgram);
             resetActiveShaderBindingState();
         }
     }

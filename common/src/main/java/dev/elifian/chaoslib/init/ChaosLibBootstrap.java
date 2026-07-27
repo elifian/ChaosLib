@@ -5,6 +5,8 @@ import dev.elifian.chaoslib.client.resource.ChaosLibClientReloadManager;
 import dev.elifian.chaoslib.compat.sodium.ChaosSodiumCompatBootstrap;
 import dev.elifian.chaoslib.compat.sodium.ChaosSodiumDebugOverlay;
 import dev.elifian.chaoslib.config.ChaosLibClientConfig;
+import dev.elifian.chaoslib.config.ChaosLibCommonConfig;
+import dev.elifian.chaoslib.gpu.backend.ChaosGpuBoneResolveDispatcher;
 import dev.elifian.chaoslib.gpu.backend.ChaosGpuRuntimePolicy;
 import dev.elifian.chaoslib.gpu.shader.ChaosGpuShaderManager;
 import dev.elifian.chaoslib.gpu.shader.ChaosGuiShaderManager;
@@ -21,12 +23,16 @@ public final class ChaosLibBootstrap {
     }
 
     public static void init() {
+        ChaosLibCommonConfig.load();
         ChaosNetworkRegistrations.register();
-        ChaosExampleRegistrations.register();
+        if (ChaosLibCommonConfig.examplesEnabled()) {
+            ChaosExampleRegistrations.register();
+        }
     }
 
     @ClientOnly
     public static void initClient() {
+        ChaosNetworkRegistrations.registerClientbound();
         ChaosLibClientConfig.load();
         StaticGeoModelAutoDiscovery.ensureDiscovered();
 
@@ -34,12 +40,20 @@ public final class ChaosLibBootstrap {
             ChaosGpuRuntimePolicy.initialize();
             ChaosGpuShaderManager.registerShaders(registry);
             ChaosGuiShaderManager.registerShaders(registry);
-            IrisCustomShaderExample.registerShader(registry);
+            if (ChaosLibCommonConfig.examplesEnabled()) {
+                IrisCustomShaderExample.registerShader(registry);
+            }
+            try {
+                ChaosGpuBoneResolveDispatcher.prewarm();
+            } catch (RuntimeException ignored) {
+            }
         });
         Services.CLIENT_LIFECYCLE.onClientResourceReload(ChaosLibClientReloadManager::reload);
         Services.CLIENT_LIFECYCLE.registerDebugOverlay(ChaosSodiumDebugOverlay::renderOverlay);
 
-        ChaosExampleRegistrations.registerRenderers();
+        if (ChaosLibCommonConfig.examplesEnabled()) {
+            ChaosExampleRegistrations.registerRenderers();
+        }
         ChaosClientRenderRegistrar.register();
         ChaosSodiumCompatBootstrap.registerIfAvailable();
     }

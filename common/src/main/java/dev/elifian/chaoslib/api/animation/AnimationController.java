@@ -12,7 +12,7 @@ public class AnimationController<T extends GeoAnimatable> implements AnimationPl
     private final T animatable;
     private int transitionLengthTicks;
     private int priority;
-    private BlendMode blendMode = BlendMode.MIX;
+    private BlendMode blendMode = BlendMode.ADDITIVE;
     private final @Nullable AnimationPredicate<T> predicate;
     private final @Nullable GraphMode<T, ? extends AnimationGraphState<T>> graphMode;
     private @Nullable RawAnimation currentAnimation;
@@ -28,6 +28,7 @@ public class AnimationController<T extends GeoAnimatable> implements AnimationPl
     private double lastAnimationTick = Double.NaN;
     private boolean startedTransitionThisTick;
     private Map<String, TransitionBonePose> transitionBonePoses = Map.of();
+    private @Nullable RawAnimation pendingTriggeredAnimation;
 
     /**
      * Creates a controller with a name, transition length, and predicate.
@@ -125,7 +126,7 @@ public class AnimationController<T extends GeoAnimatable> implements AnimationPl
     }
 
     public AnimationController<T> blendMode(BlendMode blendMode) {
-        this.blendMode = blendMode == null ? BlendMode.MIX : blendMode;
+        this.blendMode = blendMode == null ? BlendMode.ADDITIVE : blendMode;
         return this;
     }
 
@@ -234,6 +235,10 @@ public class AnimationController<T extends GeoAnimatable> implements AnimationPl
         this.animationSpeed = Math.max(0.0d, animationSpeed);
     }
 
+    void trigger(RawAnimation animation) {
+        this.pendingTriggeredAnimation = animation;
+    }
+
     /**
      * Clears the controller playback state so the next matching animation starts from the beginning.
      */
@@ -250,6 +255,7 @@ public class AnimationController<T extends GeoAnimatable> implements AnimationPl
         this.lastAnimationTick = Double.NaN;
         this.startedTransitionThisTick = false;
         this.transitionBonePoses = Map.of();
+        this.pendingTriggeredAnimation = null;
         if (this.graphMode != null) {
             this.graphMode.currentStateIndex = -1;
             this.graphMode.previousStateIndex = -1;
@@ -268,6 +274,12 @@ public class AnimationController<T extends GeoAnimatable> implements AnimationPl
         AnimationState<T> controllerState = state.forController(this);
         PlayState playState = this.predicate.test(controllerState);
         RawAnimation desiredAnimation = controllerState.getCurrentAnimation();
+        boolean forceRestart = this.pendingTriggeredAnimation != null;
+        if (forceRestart) {
+            desiredAnimation = this.pendingTriggeredAnimation;
+            this.pendingTriggeredAnimation = null;
+            playState = PlayState.CONTINUE;
+        }
         double animationTick = state.getAnimationTick();
         double scaledAnimationTick = this.advanceAnimationTick(animationTick);
 
@@ -281,7 +293,7 @@ public class AnimationController<T extends GeoAnimatable> implements AnimationPl
             }
             this.currentAnimation = null;
             this.animationStartedTick = scaledAnimationTick;
-        } else if (desiredAnimation != null && !desiredAnimation.equals(this.currentAnimation)) {
+        } else if (desiredAnimation != null && (forceRestart || !desiredAnimation.equals(this.currentAnimation))) {
             this.previousAnimation = this.currentAnimation;
             this.previousAnimationStartedTick = this.animationStartedTick;
             this.previousAnimationFrozenTick = scaledAnimationTick;

@@ -7,7 +7,7 @@ import java.util.Map;
 
 public final class GpuProceduralPoseLayer {
     private final LinkedHashMap<String, BonePose> bones = new LinkedHashMap<>();
-    private AnimationPlaybackController.BlendMode blendMode = AnimationPlaybackController.BlendMode.MIX;
+    private AnimationPlaybackController.BlendMode blendMode = AnimationPlaybackController.BlendMode.ADDITIVE;
     private float weight = 1.0f;
 
     public boolean isEmpty() {
@@ -24,7 +24,7 @@ public final class GpuProceduralPoseLayer {
     }
 
     public void setBlendMode(AnimationPlaybackController.BlendMode blendMode) {
-        this.blendMode = blendMode == null ? AnimationPlaybackController.BlendMode.MIX : blendMode;
+        this.blendMode = blendMode == null ? AnimationPlaybackController.BlendMode.ADDITIVE : blendMode;
     }
 
     public void setWeight(float weight) {
@@ -58,7 +58,7 @@ public final class GpuProceduralPoseLayer {
         for (BonePose pose : this.bones.values()) {
             pose.reset();
         }
-        this.blendMode = AnimationPlaybackController.BlendMode.MIX;
+        this.blendMode = AnimationPlaybackController.BlendMode.ADDITIVE;
         this.weight = 1.0f;
     }
 
