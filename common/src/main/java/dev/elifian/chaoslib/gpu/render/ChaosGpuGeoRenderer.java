@@ -393,12 +393,27 @@ public final class ChaosGpuGeoRenderer {
             shader.GAME_TIME.set(RenderSystem.getShaderGameTime());
         }
         setupVanillaShaderLights(shader);
+        setupSunDirection(shader);
+    }
+
+    /** Applies the level's interpolated sun direction to the shader's {@code SunDirection} uniform. */
+    static void setupSunDirection(ShaderInstance shader) {
         Uniform sunDirection = shader.getUniform("SunDirection");
         Minecraft client = Minecraft.getInstance();
-        if (sunDirection != null && client.level != null) {
-            Vec3 direction = ChaosSunDirection.fromSunAngle(client.level.getSunAngle(client.getTimer().getGameTimeDeltaPartialTick(false)));
-            sunDirection.set((float) direction.x, (float) direction.y, (float) direction.z);
+        if (sunDirection == null || client.level == null) {
+            return;
         }
+
+        Vec3 direction = ChaosSunDirection.fromSunAngle(client.level.getSunAngle(partialTick(client)));
+        sunDirection.set((float) direction.x, (float) direction.y, (float) direction.z);
+    }
+
+    private static float partialTick(Minecraft client) {
+//#if MC >= 1.21.1
+        return client.getTimer().getGameTimeDeltaPartialTick(false);
+//#else
+        //$$ return client.getFrameTime();
+//#endif
     }
 
     /** Applies the same directional entity lights as Mojang's standard entity render types. */

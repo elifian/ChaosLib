@@ -26,7 +26,16 @@ public final class MolangRuntime {
     }
 
     public static MolangExpression parse(String source) {
-        return new Parser(source).parseProgram();
+        Parser parser = new Parser(source);
+        MolangExpression expression = parser.parseProgram();
+        if (!parser.readsExternalState()) {
+            try {
+                return new ConstantExpression(expression.evaluate(new MutableContext()));
+            } catch (RuntimeException ignored) {
+                return expression;
+            }
+        }
+        return expression;
     }
 
     @FunctionalInterface
@@ -61,6 +70,21 @@ public final class MolangRuntime {
         MolangValue call(String name, List<MolangValue> args);
 
         Context branch(@Nullable MolangValue thisValue);
+
+        /** Reads a path the caller already normalized, so the lookup skips normalization. */
+        default MolangValue getNormalized(String normalizedPath) {
+            return this.get(normalizedPath);
+        }
+
+        /** Assigns to a path the caller already normalized. */
+        default void setNormalized(String normalizedPath, MolangValue value) {
+            this.set(normalizedPath, value);
+        }
+
+        /** Calls a name the caller already normalized. */
+        default MolangValue callNormalized(String normalizedName, List<MolangValue> args) {
+            return this.call(normalizedName, args);
+        }
     }
 
     public static class MutableContext implements Context {
@@ -76,6 +100,7 @@ public final class MolangRuntime {
         private final @Nullable MutableContext parent;
         private final Map<String, MolangValue> queryValueCache = new HashMap<>();
         private final Map<QueryCallKey, MolangValue> queryCallCache = new HashMap<>();
+        private final QueryCallKey lookupKey = new QueryCallKey();
         private MolangQueryResolver queryResolver;
         private MolangValue thisValue = MolangValue.NULL;
 
@@ -160,7 +185,11 @@ public final class MolangRuntime {
 
         @Override
         public MolangValue get(String path) {
-            String normalized = normalizePath(path);
+            return getNormalized(normalizePath(path));
+        }
+
+        @Override
+        public MolangValue getNormalized(String normalized) {
             if ("this".equals(normalized)) {
                 return this.thisValue;
             }
@@ -187,7 +216,7 @@ public final class MolangRuntime {
             }
 
             if (this.parent != null) {
-                return this.parent.get(normalized);
+                return this.parent.getNormalized(normalized);
             }
 
             return MolangValue.NULL;
@@ -195,7 +224,11 @@ public final class MolangRuntime {
 
         @Override
         public void set(String path, MolangValue value) {
-            String normalized = normalizePath(path);
+            setNormalized(normalizePath(path), value);
+        }
+
+        @Override
+        public void setNormalized(String normalized, MolangValue value) {
             if (!isAssignable(normalized)) {
                 return;
             }
@@ -225,20 +258,24 @@ public final class MolangRuntime {
 
         @Override
         public MolangValue call(String name, List<MolangValue> args) {
-            String normalized = normalizePath(name);
+            return callNormalized(normalizePath(name), args);
+        }
+
+        @Override
+        public MolangValue callNormalized(String normalized, List<MolangValue> args) {
             if (normalized.startsWith("query.") && this.queryResolver != null) {
-                QueryCallKey cacheKey = null;
-                if (shouldCacheQueryCall(normalized, args)) {
-                    cacheKey = QueryCallKey.of(normalized, args);
-                    MolangValue cached = this.queryCallCache.get(cacheKey);
+                boolean cacheable = shouldCacheQueryCall(normalized, args);
+                if (cacheable) {
+                    this.lookupKey.reset(normalized, args);
+                    MolangValue cached = this.queryCallCache.get(this.lookupKey);
                     if (cached != null) {
                         return cached;
                     }
                 }
                 MolangValue resolved = this.queryResolver.resolveCall(normalized, args, this);
                 if (resolved != null) {
-                    if (cacheKey != null) {
-                        this.queryCallCache.put(cacheKey, resolved);
+                    if (cacheable) {
+                        this.queryCallCache.put(this.lookupKey.detach(), resolved);
                     }
                     return resolved;
                 }
@@ -296,20 +333,77 @@ public final class MolangRuntime {
             return alias + lower.substring(dot);
         }
 
-        private record QueryCallKey(String normalizedName, List<QueryCallArg> args) {
-            private static QueryCallKey of(String normalizedName, List<MolangValue> args) {
-                ArrayList<QueryCallArg> keyArgs = new ArrayList<>(args.size());
-                for (MolangValue arg : args) {
-                    keyArgs.add(QueryCallArg.of(arg));
-                }
-                return new QueryCallKey(normalizedName, List.copyOf(keyArgs));
-            }
-        }
+        /** Cache key for a resolved query call. {@link #reset} rebinds it for a lookup, {@link #detach} copies it for storage. */
+        private static final class QueryCallKey {
+            private String normalizedName = "";
+            private MolangValue.Type[] types = new MolangValue.Type[0];
+            private double[] numbers = new double[0];
+            private String[] strings = new String[0];
+            private int size;
+            private int hash;
 
-        private record QueryCallArg(MolangValue.Type type, double numberValue, String stringValue) {
-            private static QueryCallArg of(MolangValue value) {
-                MolangValue actual = value == null ? MolangValue.NULL : value;
-                return new QueryCallArg(actual.type(), actual.asNumber(), actual.asString());
+            private void reset(String normalizedName, List<MolangValue> args) {
+                int count = args.size();
+                if (this.types.length < count) {
+                    this.types = new MolangValue.Type[count];
+                    this.numbers = new double[count];
+                    this.strings = new String[count];
+                }
+                this.normalizedName = normalizedName;
+                this.size = count;
+                for (int index = 0; index < count; index++) {
+                    MolangValue arg = args.get(index);
+                    MolangValue actual = arg == null ? MolangValue.NULL : arg;
+                    this.types[index] = actual.type();
+                    this.numbers[index] = actual.asNumber();
+                    this.strings[index] = actual.type() == MolangValue.Type.STRING ? actual.asString() : null;
+                }
+                this.hash = computeHash();
+            }
+
+            private QueryCallKey detach() {
+                QueryCallKey copy = new QueryCallKey();
+                copy.normalizedName = this.normalizedName;
+                copy.types = Arrays.copyOf(this.types, this.size);
+                copy.numbers = Arrays.copyOf(this.numbers, this.size);
+                copy.strings = Arrays.copyOf(this.strings, this.size);
+                copy.size = this.size;
+                copy.hash = this.hash;
+                return copy;
+            }
+
+            private int computeHash() {
+                int result = this.normalizedName.hashCode();
+                for (int index = 0; index < this.size; index++) {
+                    result = result * 31 + this.types[index].hashCode();
+                    result = result * 31 + Double.hashCode(this.numbers[index]);
+                    result = result * 31 + Objects.hashCode(this.strings[index]);
+                }
+                return result;
+            }
+
+            @Override
+            public int hashCode() {
+                return this.hash;
+            }
+
+            @Override
+            public boolean equals(Object other) {
+                if (this == other) {
+                    return true;
+                }
+                if (!(other instanceof QueryCallKey key) || key.size != this.size || key.hash != this.hash
+                        || !key.normalizedName.equals(this.normalizedName)) {
+                    return false;
+                }
+                for (int index = 0; index < this.size; index++) {
+                    if (key.types[index] != this.types[index]
+                            || Double.compare(key.numbers[index], this.numbers[index]) != 0
+                            || !Objects.equals(key.strings[index], this.strings[index])) {
+                        return false;
+                    }
+                }
+                return true;
             }
         }
     }
@@ -594,6 +688,16 @@ public final class MolangRuntime {
 
         private Parser(String source) {
             this.tokens = new Tokenizer(source).tokenize();
+        }
+
+        /** Returns whether the source names anything a context could resolve, so it cannot be folded. */
+        private boolean readsExternalState() {
+            for (Token token : this.tokens) {
+                if (token.type == TokenType.IDENTIFIER || token.type == TokenType.ARROW) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private MolangExpression parseProgram() {
@@ -938,7 +1042,7 @@ public final class MolangRuntime {
                 for (MolangExpression argument : arguments) {
                     values.add(argument.evaluate(context));
                 }
-                return context.call(variableAccess.path, values);
+                return context.callNormalized(variableAccess.path, values);
             };
         }
 
@@ -1031,12 +1135,12 @@ public final class MolangRuntime {
 
         @Override
         public MolangValue evaluate(Context context) {
-            return context.get(this.path);
+            return context.getNormalized(this.path);
         }
 
         @Override
         public void assign(Context context, MolangValue value) {
-            context.set(this.path, value);
+            context.setNormalized(this.path, value);
         }
     }
 
@@ -1051,17 +1155,31 @@ public final class MolangRuntime {
 
         @Override
         public MolangValue get(String path) {
-            String normalized = MutableContext.normalizePath(path);
+            return getNormalized(MutableContext.normalizePath(path));
+        }
+
+        @Override
+        public MolangValue getNormalized(String normalized) {
             if ("this".equals(normalized)) {
                 return this.target;
             }
             MolangValue candidate = resolveInTarget(normalized);
-            return candidate.isNull() ? this.parent.get(normalized) : candidate;
+            return candidate.isNull() ? this.parent.getNormalized(normalized) : candidate;
         }
 
         @Override
         public void set(String path, MolangValue value) {
             this.parent.set(path, value);
+        }
+
+        @Override
+        public void setNormalized(String normalizedPath, MolangValue value) {
+            this.parent.setNormalized(normalizedPath, value);
+        }
+
+        @Override
+        public MolangValue callNormalized(String normalizedName, List<MolangValue> args) {
+            return this.parent.callNormalized(normalizedName, args);
         }
 
         @Override

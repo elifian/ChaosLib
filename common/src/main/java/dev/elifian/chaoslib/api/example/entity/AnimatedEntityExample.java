@@ -35,6 +35,10 @@ public class AnimatedEntityExample extends PathfinderMob implements GeoLivingEnt
 
     private static final EntityDataAccessor<Boolean> ACTIVE =
             SynchedEntityData.defineId(AnimatedEntityExample.class, EntityDataSerializers.BOOLEAN);
+    private static final RawAnimation ACTIVE_ANIMATION =
+            RawAnimation.begin().thenLoop("animation.example_animated_entity.active");
+    private static final RawAnimation IDLE_ANIMATION =
+            RawAnimation.begin().thenLoop("animation.example_animated_entity.idle");
 
     public AnimatedEntityExample(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -59,9 +63,7 @@ public class AnimatedEntityExample extends PathfinderMob implements GeoLivingEnt
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
         controllers.add(new AnimationController<>(this, 5, state -> state.setAndContinue(
-                RawAnimation.begin().thenLoop(this.isActive()
-                        ? "animation.example_animated_entity.active"
-                        : "animation.example_animated_entity.idle"))));
+                this.isActive() ? ACTIVE_ANIMATION : IDLE_ANIMATION)));
     }
 
     @Override

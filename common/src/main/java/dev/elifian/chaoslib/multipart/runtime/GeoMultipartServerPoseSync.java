@@ -51,10 +51,15 @@ public final class GeoMultipartServerPoseSync {
         double thresholdSquared = threshold * threshold;
         float rotationThreshold = multipart.getMultipartSyncRotationThresholdDot();
         int intervalTicks = multipart.getMultipartSyncIntervalTicks();
+        int reducedIntervalTicks = Math.max(intervalTicks, multipart.getMultipartReducedSyncIntervalTicks());
+        double reducedDistanceSquared = multipart.getMultipartReducedUpdateDistanceSquared();
         int forcedIntervalTicks = Math.max(1, multipart.getMultipartForcedSyncIntervalTicks());
 
         for (int index = 0; index < trackingPlayers.size(); index++) {
             ServerPlayer player = trackingPlayers.get(index);
+            int playerIntervalTicks = player.distanceToSqr(entity) > reducedDistanceSquared
+                    ? reducedIntervalTicks
+                    : intervalTicks;
             PlayerState playerState = state.players.computeIfAbsent(player.getUUID(), ignored -> new PlayerState());
             playerState.seenTick = gameTime;
             if (!playerState.knowsDefinition(definitionHash)) {
@@ -63,7 +68,7 @@ public final class GeoMultipartServerPoseSync {
             }
             sendToPlayer(
                     entity, player, playerState, parts, gameTime, definitionHash,
-                    thresholdSquared, rotationThreshold, intervalTicks, forcedIntervalTicks
+                    thresholdSquared, rotationThreshold, playerIntervalTicks, forcedIntervalTicks
             );
         }
         if (state.players.size() != trackingPlayers.size()) {

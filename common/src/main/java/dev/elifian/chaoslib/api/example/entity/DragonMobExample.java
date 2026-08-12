@@ -70,6 +70,10 @@ public class DragonMobExample extends PathfinderMob implements GeoLivingEntity, 
     private static final double TAKEOFF_IMPULSE = 0.62d;
     private static final int FLIGHT_STATE_HYSTERESIS_TICKS = 3;
     private static final double GROUND_MOVE_THRESHOLD = 0.0015d;
+    private static final RawAnimation FLY_ANIMATION = RawAnimation.begin().thenLoop(DragonRig.ANIMATION_FLY);
+    private static final RawAnimation GLIDE_ANIMATION = RawAnimation.begin().thenLoop(DragonRig.ANIMATION_GLIDE);
+    private static final RawAnimation WALK_ANIMATION = RawAnimation.begin().thenLoop(DragonRig.ANIMATION_WALK);
+    private static final RawAnimation IDLE_ANIMATION = RawAnimation.begin().thenLoop(DragonRig.ANIMATION_IDLE);
     private static final double RIDER_SEAT_HEIGHT = 0.42d;
     private static final double RIDER_SEAT_FORWARD = -0.15d;
     private static final double DISMOUNT_CLEARANCE = 0.6d;
@@ -314,15 +318,11 @@ public class DragonMobExample extends PathfinderMob implements GeoLivingEntity, 
 
     private PlayState flightAnimation(AnimationState<DragonMobExample> state) {
         if (this.isAirborne()) {
-            return state.setAndContinue(RawAnimation.begin().thenLoop(this.gliding
-                    ? DragonRig.ANIMATION_GLIDE
-                    : DragonRig.ANIMATION_FLY));
+            return state.setAndContinue(this.gliding ? GLIDE_ANIMATION : FLY_ANIMATION);
         }
 
         boolean walking = this.getDeltaMovement().horizontalDistanceSqr() > GROUND_MOVE_THRESHOLD;
-        return state.setAndContinue(RawAnimation.begin().thenLoop(walking
-                ? DragonRig.ANIMATION_WALK
-                : DragonRig.ANIMATION_IDLE));
+        return state.setAndContinue(walking ? WALK_ANIMATION : IDLE_ANIMATION);
     }
 
     @Override

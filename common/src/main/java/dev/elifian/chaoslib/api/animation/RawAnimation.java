@@ -1,10 +1,11 @@
 package dev.elifian.chaoslib.api.animation;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** Immutable animation clip sequence definition used by controllers and graphs. */
 public final class RawAnimation {
-    private static final Map<Stage, RawAnimation> SINGLE_STAGE_CACHE = new HashMap<>();
+    private static final Map<Stage, RawAnimation> SINGLE_STAGE_CACHE = new ConcurrentHashMap<>();
     private final List<Stage> stages;
     private final int hashCode;
 
@@ -86,9 +87,10 @@ public final class RawAnimation {
 
     private static RawAnimation singleStage(String animationName, PlaybackMode playbackMode) {
         Stage stage = new Stage(animationName, playbackMode);
-        synchronized (SINGLE_STAGE_CACHE) {
-            return SINGLE_STAGE_CACHE.computeIfAbsent(stage, key -> new RawAnimation(List.of(key)));
-        }
+        RawAnimation cached = SINGLE_STAGE_CACHE.get(stage);
+        return cached != null
+                ? cached
+                : SINGLE_STAGE_CACHE.computeIfAbsent(stage, key -> new RawAnimation(List.of(key)));
     }
 
     public static final class Builder {

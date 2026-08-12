@@ -37,6 +37,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 
 public final class GeoAnimationRuntime {
@@ -71,9 +72,24 @@ public final class GeoAnimationRuntime {
             @Nullable AnimationState<T> animationState,
             Function<String, Optional<GeoBone>> boneResolver
     ) {
+        return evaluateBonePoses(animationData, controllers, animationTick, animationState, boneResolver, null);
+    }
+
+    /**
+     * Evaluates the controllers for {@code requiredBones} only, or for every animated bone when the set
+     * is {@code null}.
+     */
+    public static <T extends GeoAnimatable> Map<String, EvaluatedBonePose> evaluateBonePoses(
+            GeoAnimationData animationData,
+            Iterable<? extends AnimationPlaybackController<T>> controllers,
+            double animationTick,
+            @Nullable AnimationState<T> animationState,
+            Function<String, Optional<GeoBone>> boneResolver,
+            @Nullable Set<String> requiredBones
+    ) {
         ArrayList<ControllerBlend<T>> orderedBlends = new ArrayList<>();
         for (AnimationPlaybackController<T> controller : controllers) {
-            ControllerBlend<T> blend = sampleController(animationData, controller, animationTick, animationState, boneResolver);
+            ControllerBlend<T> blend = sampleController(animationData, controller, animationTick, animationState, boneResolver, requiredBones);
             if (blend != null) {
                 orderedBlends.add(blend);
             }
@@ -137,7 +153,7 @@ public final class GeoAnimationRuntime {
     ) {
         ArrayList<ControllerBlend<T>> orderedBlends = new ArrayList<>();
         for (AnimationPlaybackController<T> controller : controllers) {
-            ControllerBlend<T> blend = sampleController(animationData, controller, animationTick, animationState, boneResolver);
+            ControllerBlend<T> blend = sampleController(animationData, controller, animationTick, animationState, boneResolver, null);
             if (blend != null) {
                 orderedBlends.add(blend);
             }
@@ -310,7 +326,8 @@ public final class GeoAnimationRuntime {
                 sample.localTimeSeconds(),
                 sampleTick,
                 null,
-                ignored -> Optional.empty()
+                ignored -> Optional.empty(),
+                null
         );
         if (pose.isEmpty()) {
             return Map.of();
@@ -345,7 +362,8 @@ public final class GeoAnimationRuntime {
             AnimationPlaybackController<T> controller,
             double animationTick,
             @Nullable AnimationState<T> animationState,
-            Function<String, Optional<GeoBone>> boneResolver
+            Function<String, Optional<GeoBone>> boneResolver,
+            @Nullable Set<String> requiredBones
     ) {
         double accumulatedAnimationTick = controller.getAccumulatedAnimationTick();
         Map<String, BoneSample> transitionPose = controller.getTransitionLengthTicks() <= 0
@@ -377,9 +395,11 @@ public final class GeoAnimationRuntime {
 
         Map<String, BoneSample> currentPose = currentSample == null
                 ? Map.of()
-                : sampleClipPose(animationData, currentSample.clipName, currentSample.localTimeSeconds, animationTick, animationState, boneResolver);
+                : sampleClipPose(animationData, currentSample.clipName, currentSample.localTimeSeconds, animationTick, animationState, boneResolver, requiredBones);
         Map<String, BoneSample> previousPose = transitionPose.isEmpty()
-                ? (previousSample == null ? Map.of() : sampleClipPose(animationData, previousSample.clipName, previousSample.localTimeSeconds, animationTick, animationState, boneResolver))
+                ? (previousSample == null
+                        ? Map.of()
+                        : sampleClipPose(animationData, previousSample.clipName, previousSample.localTimeSeconds, animationTick, animationState, boneResolver, requiredBones))
                 : transitionPose;
         if (transitioning) {
             TransitionChannelCoverage stabilized = stabilizeTransitionChannelCoverage(currentPose, currentWeight, previousPose, previousWeight, boneResolver);
@@ -440,19 +460,26 @@ public final class GeoAnimationRuntime {
         return null;
     }
 
-    private static Map<String, BoneSample> sampleClipPose(GeoAnimationData animationData, String clipName, float animTimeSeconds, double animationTick, @Nullable AnimationState<?> animationState, Function<String, Optional<GeoBone>> boneResolver) {
+    private static Map<String, BoneSample> sampleClipPose(GeoAnimationData animationData, String clipName, float animTimeSeconds, double animationTick, @Nullable AnimationState<?> animationState, Function<String, Optional<GeoBone>> boneResolver, @Nullable Set<String> requiredBones) {
         GeoAnimationData.AnimationClip clip = animationData.get(clipName);
         if (clip == null) {
             return Map.of();
         }
 
+        boolean hasNonLocalRelativeTo = false;
+        for (GeoAnimationData.BoneAnimation boneAnimation : clip.bones().values()) {
+            hasNonLocalRelativeTo |= boneAnimation.hasNonLocalRelativeTo();
+        }
+        Set<String> sampledBones = hasNonLocalRelativeTo ? null : requiredBones;
+
         RuntimeContext context = RUNTIME_CONTEXT.get().reset(animTimeSeconds, animationTick / 20.0d, animationState, animationData, boneResolver);
         LinkedHashMap<String, RawBoneSample> rawSamples = new LinkedHashMap<>();
-        boolean hasNonLocalRelativeTo = false;
         for (Map.Entry<String, GeoAnimationData.BoneAnimation> entry : clip.bones().entrySet()) {
+            if (sampledBones != null && !sampledBones.contains(entry.getKey())) {
+                continue;
+            }
             RawBoneSample sample = sampleBone(entry.getKey(), entry.getValue(), animTimeSeconds, context, boneResolver);
             rawSamples.put(entry.getKey(), sample);
-            hasNonLocalRelativeTo |= entry.getValue().hasNonLocalRelativeTo();
         }
 
         LinkedHashMap<String, BoneSample> samples = new LinkedHashMap<>();
@@ -580,6 +607,16 @@ public final class GeoAnimationRuntime {
     }
 
     private static Vector3 evaluateVector(GeoAnimationData.VectorExpression expression, RuntimeContext context) {
+        if (MolangRuntime.isConstant(expression.x())
+                && MolangRuntime.isConstant(expression.y())
+                && MolangRuntime.isConstant(expression.z())) {
+            return new Vector3(
+                    (float) MolangRuntime.constantValue(expression.x()).asNumber(),
+                    (float) MolangRuntime.constantValue(expression.y()).asNumber(),
+                    (float) MolangRuntime.constantValue(expression.z()).asNumber()
+            );
+        }
+
         return new Vector3(
                 (float) expression.x().evaluateNumber(context),
                 (float) expression.y().evaluateNumber(context),

@@ -38,6 +38,12 @@ public class MultipartMobExample extends PathfinderMob implements GeoLivingEntit
     public static final ResourceLocation ANIMATION = ChaosLib.id("animations/example_multipart_entity.animation.json");
 
     private static final int ATTACK_ANIMATION_TICKS = 12;
+    private static final RawAnimation WALK_ANIMATION =
+            RawAnimation.begin().thenLoop("animation.example_multipart_entity.walk");
+    private static final RawAnimation IDLE_ANIMATION =
+            RawAnimation.begin().thenLoop("animation.example_multipart_entity.idle");
+    private static final RawAnimation ATTACK_ANIMATION =
+            RawAnimation.begin().thenPlayAndHold("animation.example_multipart_entity.attack");
     private static final boolean STEP_UP_ENABLED = false;
     private static final GeoMultipartStepHeight STEP_UP_HEIGHT = GeoMultipartStepHeight.voxels(8.0d);
     private static final boolean STEP_UP_DIRECTION_RESTRICTED = false;
@@ -123,9 +129,7 @@ public class MultipartMobExample extends PathfinderMob implements GeoLivingEntit
 
     private PlayState movementAnimation(AnimationState<MultipartMobExample> state) {
         boolean moving = this.getDeltaMovement().horizontalDistanceSqr() > 0.0015d;
-        return state.setAndContinue(RawAnimation.begin().thenLoop(moving
-                ? "animation.example_multipart_entity.walk"
-                : "animation.example_multipart_entity.idle"));
+        return state.setAndContinue(moving ? WALK_ANIMATION : IDLE_ANIMATION);
     }
 
     private PlayState attackAnimation(AnimationState<MultipartMobExample> state) {
@@ -133,7 +137,7 @@ public class MultipartMobExample extends PathfinderMob implements GeoLivingEntit
             return PlayState.STOP;
         }
 
-        return state.setAndContinue(RawAnimation.begin().thenPlayAndHold("animation.example_multipart_entity.attack"));
+        return state.setAndContinue(ATTACK_ANIMATION);
     }
 
     @Override

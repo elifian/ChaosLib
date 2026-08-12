@@ -25,6 +25,7 @@ import org.joml.Vector3f;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.WeakHashMap;
 import java.util.LinkedHashMap;
 import java.util.Set;
@@ -44,6 +45,7 @@ public final class GeoMultipartServerAnimationRuntime {
     private static final ThreadLocal<PoseWorkspace> WORKSPACE = ThreadLocal.withInitial(PoseWorkspace::new);
     private static volatile ResourceManager cachedResourceManager;
     private static volatile Map<ResourceLocation, BakedGeoModel> cachedModels = Map.of();
+    private static volatile Map<PosedBoneKey, Set<String>> posedBoneCache = new ConcurrentHashMap<>();
 
     private GeoMultipartServerAnimationRuntime() {
     }
@@ -81,18 +83,20 @@ public final class GeoMultipartServerAnimationRuntime {
         AnimatableManager manager = animatable.getAnimatableInstanceCache()
                 .getManager(AnimationRuntimeSide.SERVER_AUTHORITATIVE);
         manager.process(animationState);
+        Set<String> trackedBones = multipart.getTrackedBones();
         Map<String, GeoAnimationRuntime.EvaluatedBonePose> evaluated = GeoAnimationRuntime.evaluateBonePoses(
                 animations,
                 manager.getPlaybackControllers(),
                 animationState.getAnimationTick(),
                 animationState,
-                model::getBone
+                model::getBone,
+                posedBones(modelResource, model, trackedBones)
         );
 
         writer.setPoses(buildWorldPoses(
                 model,
                 evaluated,
-                multipart.getTrackedBones(),
+                trackedBones,
                 entity.getX(), entity.getY(), entity.getZ(), resolveBodyYaw(entity),
                 multipart.getMultipartRootPitchDegrees()
         ));
@@ -232,8 +236,44 @@ public final class GeoMultipartServerAnimationRuntime {
             cache = new ConcurrentHashMap<>();
             cachedModels = cache;
             cachedResourceManager = resourceManager;
+            posedBoneCache = new ConcurrentHashMap<>();
         }
         return cache.computeIfAbsent(id, key -> GeoModelLoader.load(key, resourceManager));
+    }
+
+    /** Returns the bones whose local pose reaches a tracked bone: the tracked bones and their ancestors. */
+    static Set<String> posedBones(ResourceLocation modelResource, BakedGeoModel model, Set<String> trackedBones) {
+        if (trackedBones.isEmpty()) {
+            return Set.of();
+        }
+
+        Map<PosedBoneKey, Set<String>> cache = posedBoneCache;
+        Set<String> cached = cache.get(new PosedBoneKey(modelResource, trackedBones));
+        if (cached != null) {
+            return cached;
+        }
+
+        HashSet<String> posed = new HashSet<>();
+        for (GeoBone bone : model.topLevelBones()) {
+            collectPosedBones(bone, trackedBones, posed);
+        }
+        Set<String> resolved = Set.copyOf(posed);
+        cache.put(new PosedBoneKey(modelResource, Set.copyOf(trackedBones)), resolved);
+        return resolved;
+    }
+
+    private static boolean collectPosedBones(GeoBone bone, Set<String> trackedBones, Set<String> posed) {
+        boolean posesTrackedBone = trackedBones.contains(bone.getName());
+        for (GeoBone child : bone.getChildBones()) {
+            posesTrackedBone |= collectPosedBones(child, trackedBones, posed);
+        }
+        if (posesTrackedBone) {
+            posed.add(bone.getName());
+        }
+        return posesTrackedBone;
+    }
+
+    private record PosedBoneKey(ResourceLocation modelResource, Set<String> trackedBones) {
     }
 
     private static void reportOnce(Entity entity, String message) {

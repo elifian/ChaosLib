@@ -77,6 +77,16 @@ final class GeoMultipartHeadlessAnimationTest {
     }
 
     @Test
+    void posedBonesIncludeAncestors() {
+        BakedGeoModel model = loadModel();
+
+        assertEquals(
+                Set.of("root", "shell_bottom", "shell_mid", "shell_top", "head"),
+                GeoMultipartServerAnimationRuntime.posedBones(MODEL, model, Set.of("head"))
+        );
+    }
+
+    @Test
     void rootTransformRotatesWithYaw() {
         Matrix4f root = GeoMultipartServerAnimationRuntime.rootTransform(10.0d, 64.0d, -5.0d, 90.0f);
 

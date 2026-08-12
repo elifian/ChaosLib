@@ -496,6 +496,14 @@ public interface GeoMultipartEntity extends GeoBoneTrackingAnimatable {
     }
 
     /**
+     * Returns the minimum number of ticks between snapshots sent to a player further away than
+     * {@link #getMultipartReducedUpdateDistanceSquared()}.
+     */
+    default int getMultipartReducedSyncIntervalTicks() {
+        return 4;
+    }
+
+    /**
      * Returns the minimum position delta required to trigger multipart sync.
      * <p>
      * Exact position sync is the safe default because a carried entity must receive every translation
@@ -596,6 +604,13 @@ public interface GeoMultipartEntity extends GeoBoneTrackingAnimatable {
     }
 
     /**
+     * Returns whether multipart parts should still be updated while no player tracks the owner.
+     */
+    default boolean shouldTickMultipartServerUntracked() {
+        return false;
+    }
+
+    /**
      * Returns whether multipart parts should be updated on this server tick.
      */
     default boolean shouldTickMultipartServerNow(ServerLevel serverWorld) {
@@ -603,13 +618,9 @@ public interface GeoMultipartEntity extends GeoBoneTrackingAnimatable {
             return false;
         }
 
-        if (this.getMultipartPoseSource() != GeoMultipartPoseSource.CLIENT_VISUAL_ONLY) {
-            return true;
-        }
-
         List<ServerPlayer> trackingPlayers = this.getMultipartTrackingPlayers(serverWorld);
         if (trackingPlayers.isEmpty()) {
-            return false;
+            return this.shouldTickMultipartServerUntracked();
         }
 
         if (this.shouldForceMultipartFullUpdates(serverWorld, trackingPlayers)) {
