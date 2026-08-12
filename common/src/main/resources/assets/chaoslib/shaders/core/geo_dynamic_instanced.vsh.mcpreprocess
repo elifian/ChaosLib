@@ -40,6 +40,13 @@ out vec2 texCoord0;
 out float vertexDistance;
 out vec4 vertexColor;
 out vec4 lightMapColor;
+out vec3 viewPositionValue;
+out vec3 worldPositionValue;
+flat out vec3 flatFaceNormalValue;
+out vec3 worldLight0Value;
+out vec3 worldLight1Value;
+out vec3 worldBlockLightDirValue;
+out float blockLightStrengthValue;
 out vec4 tintColorValue;
 flat out float emissiveStrengthValue;
 flat out int boneIndexValue;
@@ -188,6 +195,8 @@ int packWorldLight(int blockLight, int skyLight) {
 }
 
 const float LIGHT_SAMPLE_EPSILON = 1.0 / 64.0;
+const float BLOCK_LIGHT_GRADIENT_STEP = 1.0;
+const float BLOCK_LIGHT_GRADIENT_EPSILON = 1.0 / 4096.0;
 
 bool readWorldLightCell(ivec3 blockPos, out vec2 lightLevels) {
     ivec3 local = blockPos - LightVolumeBlockOrigin;
@@ -214,17 +223,7 @@ int packWorldLight(vec2 lightLevels) {
     return packWorldLight(blockLight, skyLight);
 }
 
-int sampleWorldLight(vec3 worldPos, vec3 worldNormal, int fallbackPackedLight) {
-    if (UseWorldLightVolume == 0) {
-        return fallbackPackedLight;
-    }
-
-    ivec2 fallbackUv = ivec2(fallbackPackedLight & 0xFFFF, (fallbackPackedLight >> 16) & 0xFFFF);
-    if (fallbackUv.x >= 240 && fallbackUv.y >= 240) {
-        return fallbackPackedLight;
-    }
-
-    vec3 samplePos = worldPos + normalize(worldNormal) * LIGHT_SAMPLE_EPSILON;
+bool sampleWorldLightLevels(vec3 samplePos, out vec2 lightLevels) {
     ivec3 basePos = ivec3(floor(samplePos));
     vec3 frac = fract(samplePos);
 
@@ -245,7 +244,8 @@ int sampleWorldLight(vec3 worldPos, vec3 worldNormal, int fallbackPackedLight) {
             || !readWorldLightCell(basePos + ivec3(1, 0, 1), light101)
             || !readWorldLightCell(basePos + ivec3(0, 1, 1), light011)
             || !readWorldLightCell(basePos + ivec3(1, 1, 1), light111)) {
-        return fallbackPackedLight;
+        lightLevels = vec2(-1.0);
+        return false;
     }
 
     vec2 lightX00 = mix(light000, light100, frac.x);
@@ -254,7 +254,62 @@ int sampleWorldLight(vec3 worldPos, vec3 worldNormal, int fallbackPackedLight) {
     vec2 lightX11 = mix(light011, light111, frac.x);
     vec2 lightY0 = mix(lightX00, lightX10, frac.y);
     vec2 lightY1 = mix(lightX01, lightX11, frac.y);
-    return packWorldLight(mix(lightY0, lightY1, frac.z));
+    lightLevels = mix(lightY0, lightY1, frac.z);
+    return true;
+}
+
+int sampleWorldLight(vec3 worldPos, vec3 worldNormal, int fallbackPackedLight) {
+    if (UseWorldLightVolume == 0) {
+        return fallbackPackedLight;
+    }
+
+    ivec2 fallbackUv = ivec2(fallbackPackedLight & 0xFFFF, (fallbackPackedLight >> 16) & 0xFFFF);
+    if (fallbackUv.x >= 240 && fallbackUv.y >= 240) {
+        return fallbackPackedLight;
+    }
+
+    vec2 lightLevels;
+    if (!sampleWorldLightLevels(worldPos + normalize(worldNormal) * LIGHT_SAMPLE_EPSILON, lightLevels)) {
+        return fallbackPackedLight;
+    }
+
+    return packWorldLight(lightLevels);
+}
+
+vec4 sampleBlockLightShading(vec3 worldPos, vec3 worldNormal, int packedLight) {
+    float blockLightStrength = clamp(float((packedLight >> 4) & 15) / 15.0, 0.0, 1.0);
+    if (UseWorldLightVolume == 0) {
+        return vec4(0.0, 0.0, 0.0, blockLightStrength);
+    }
+
+    vec3 samplePos = worldPos + normalize(worldNormal) * LIGHT_SAMPLE_EPSILON;
+    vec2 lightNegativeX;
+    vec2 lightPositiveX;
+    vec2 lightNegativeY;
+    vec2 lightPositiveY;
+    vec2 lightNegativeZ;
+    vec2 lightPositiveZ;
+
+    if (!sampleWorldLightLevels(samplePos - vec3(BLOCK_LIGHT_GRADIENT_STEP, 0.0, 0.0), lightNegativeX)
+            || !sampleWorldLightLevels(samplePos + vec3(BLOCK_LIGHT_GRADIENT_STEP, 0.0, 0.0), lightPositiveX)
+            || !sampleWorldLightLevels(samplePos - vec3(0.0, BLOCK_LIGHT_GRADIENT_STEP, 0.0), lightNegativeY)
+            || !sampleWorldLightLevels(samplePos + vec3(0.0, BLOCK_LIGHT_GRADIENT_STEP, 0.0), lightPositiveY)
+            || !sampleWorldLightLevels(samplePos - vec3(0.0, 0.0, BLOCK_LIGHT_GRADIENT_STEP), lightNegativeZ)
+            || !sampleWorldLightLevels(samplePos + vec3(0.0, 0.0, BLOCK_LIGHT_GRADIENT_STEP), lightPositiveZ)) {
+        return vec4(0.0, 0.0, 0.0, blockLightStrength);
+    }
+
+    vec3 gradient = vec3(
+        lightPositiveX.x - lightNegativeX.x,
+        lightPositiveY.x - lightNegativeY.x,
+        lightPositiveZ.x - lightNegativeZ.x
+    );
+    float gradientLength = length(gradient);
+    if (gradientLength < BLOCK_LIGHT_GRADIENT_EPSILON) {
+        return vec4(0.0, 0.0, 0.0, blockLightStrength);
+    }
+
+    return vec4(gradient / gradientLength, blockLightStrength);
 }
 
 void main() {
@@ -265,21 +320,30 @@ void main() {
     vec4 viewPosition = modelViewMat * modelPosition;
     vec3 worldPos = CameraWorldPos + IViewRotMat * viewPosition.xyz;
     vec3 modelNormal = normalize(mat3(boneMat) * Normal);
-    vec3 worldNormal = normalize(IViewRotMat * (mat3(modelViewMat) * modelNormal));
+    vec3 viewNormal = normalize(mat3(modelViewMat) * modelNormal);
+    vec3 worldNormal = normalize(IViewRotMat * viewNormal);
     int fallbackPackedLight = resolvePackedLight(gl_InstanceID, BoneIndex);
     int packedLight = sampleWorldLight(worldPos, worldNormal, fallbackPackedLight);
     ivec2 lightUv = ivec2(packedLight & 0xFFFF, (packedLight >> 16) & 0xFFFF);
     vec4 lightmapColor = texelFetch(Sampler2, lightUv / 16, 0);
+    vec4 blockLightShading = sampleBlockLightShading(worldPos, worldNormal, packedLight);
 
     gl_Position = ProjMat * viewPosition;
+    viewPositionValue = viewPosition.xyz;
+    worldPositionValue = worldPos;
+    flatFaceNormalValue = viewNormal;
+    worldLight0Value = IViewRotMat * Light0_Direction;
+    worldLight1Value = IViewRotMat * Light1_Direction;
+    worldBlockLightDirValue = blockLightShading.xyz;
+    blockLightStrengthValue = blockLightShading.w;
     texCoord0 = (TextureMat * vec4(UV0, 0.0, 1.0)).xy;
 //#if MC >= 1.21.1
     vertexDistance = fog_distance(modelPosition.xyz, FogShape);
 //#else
     //$$ vertexDistance = fog_distance(modelViewMat, IViewRotMat * modelPosition.xyz, FogShape);
 //#endif
-    lightMapColor = vec4(1.0);
-    vertexColor = vec4(Color.rgb * lightmapColor.rgb, Color.a);
+    lightMapColor = lightmapColor;
+    vertexColor = Color;
     tintColorValue = readInstanceColor(gl_InstanceID);
     emissiveStrengthValue = UseEmissiveLayer != 0 ? readEmissiveStrength(gl_InstanceID) : 0.0;
     boneIndexValue = BoneIndex;

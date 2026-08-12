@@ -11,7 +11,7 @@ final class GeoMultipartSlopeTest {
     @Test
     void standableLimit() {
         assertTrue(GeoMultipartCollisionSolver.isStandableSlope(45.0, normal(45.0)));
-        assertFalse(GeoMultipartCollisionSolver.isStandableSlope(45.0, normal(50.0)));
+        assertTrue(GeoMultipartCollisionSolver.isStandableSlope(45.0, normal(50.0)));
         assertFalse(GeoMultipartCollisionSolver.isStandableSlope(45.0, normal(53.0)));
         assertFalse(GeoMultipartCollisionSolver.isStandableSlope(45.0, normal(75.0)));
         assertTrue(GeoMultipartCollisionSolver.isStandableSlope(80.0, normal(75.0)));

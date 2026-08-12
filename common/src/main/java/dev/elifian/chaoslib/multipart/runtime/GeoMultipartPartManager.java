@@ -11,6 +11,8 @@ import dev.elifian.chaoslib.api.multipart.GeoMultipartPartState;
 import dev.elifian.chaoslib.api.multipart.GeoMultipartPartRegistrar;
 import dev.elifian.chaoslib.api.multipart.GeoMultipartPositionWriter;
 import dev.elifian.chaoslib.api.multipart.GeoTrackedBonePose;
+import dev.elifian.chaoslib.api.multipart.GeoMultipartDefinition;
+import dev.elifian.chaoslib.multipart.registry.GeoMultipartDefinitionCodec;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
@@ -39,6 +41,9 @@ public final class GeoMultipartPartManager<T extends Entity & GeoMultipartEntity
     private boolean ownerPositionInitialized;
     private boolean serverUpdateActive;
     private boolean serverActivatedThisTick;
+    private long rigHash;
+    private boolean rigHashDirty = true;
+    private GeoMultipartDefinition cachedDefinition;
 
     public GeoMultipartPartManager(T owner) {
         this.owner = owner;
@@ -50,10 +55,16 @@ public final class GeoMultipartPartManager<T extends Entity & GeoMultipartEntity
 
     public <P extends GeoEntityPart<T>> P track(P part) {
         this.partsByBone.put(part.getTrackedBoneName(), part);
+        this.refreshPartCaches();
+        return part;
+    }
+
+    private void refreshPartCaches() {
         this.cachedParts = List.copyOf(this.partsByBone.values());
         this.cachedTrackedBoneNames = Set.copyOf(this.partsByBone.keySet());
+        this.rigHashDirty = true;
+        this.cachedDefinition = null;
         this.invalidateMultipartEnclosingBox();
-        return part;
     }
 
     @Override
@@ -151,6 +162,74 @@ public final class GeoMultipartPartManager<T extends Entity & GeoMultipartEntity
 
     public Optional<GeoEntityPart<T>> getPart(String trackedBoneName) {
         return Optional.ofNullable(this.partsByBone.get(trackedBoneName));
+    }
+
+    public Optional<GeoEntityPart<T>> getPart(int partIndex) {
+        return partIndex >= 0 && partIndex < this.cachedParts.size()
+                ? Optional.of(this.cachedParts.get(partIndex))
+                : Optional.empty();
+    }
+
+    public long getRigHash() {
+        if (!this.rigHashDirty) {
+            return this.rigHash;
+        }
+        this.rigHash = GeoMultipartDefinitionCodec.compactHash(
+                GeoMultipartDefinitionCodec.hash(GeoMultipartDefinitionCodec.encode(this.getDefinition()))
+        );
+        this.rigHashDirty = false;
+        return this.rigHash;
+    }
+
+    public GeoMultipartDefinition getDefinition() {
+        if (this.cachedDefinition != null) {
+            return this.cachedDefinition;
+        }
+        ArrayList<GeoMultipartDefinition.Part> definitions = new ArrayList<>(this.cachedParts.size());
+        for (GeoEntityPart<T> part : this.cachedParts) {
+            List<GeoMultipartLocalBox> boxes = part instanceof GeoCompositeEntityPart<?> composite
+                    ? composite.getLocalBoxes()
+                    : List.of();
+            definitions.add(new GeoMultipartDefinition.Part(
+                    part.getTrackedBoneName(), (float) part.getBoxWidth(), (float) part.getBoxHeight(),
+                    (float) part.getBoxDepth(), (float) part.getLocalOffsetX(), (float) part.getLocalOffsetY(),
+                    (float) part.getLocalOffsetZ(), part.getLocalRotationQx(), part.getLocalRotationQy(),
+                    part.getLocalRotationQz(), part.getLocalRotationQw(), boxes
+            ));
+        }
+        this.cachedDefinition = new GeoMultipartDefinition(this.owner.getMultipartDefinitionId(), 0, definitions);
+        return this.cachedDefinition;
+    }
+
+    /** Replaces client-side fallback parts with a verified server definition. */
+    public void applyDefinition(GeoMultipartDefinition definition) {
+        if (!definition.id().equals(this.owner.getMultipartDefinitionId())) {
+            throw new IllegalArgumentException("Multipart definition id does not match owner");
+        }
+        this.partsByBone.clear();
+        this.refreshPartCaches();
+        for (GeoMultipartDefinition.Part part : definition.parts()) {
+            GeoEntityPart<T> runtimePart;
+            if (part.composite()) {
+                runtimePart = new GeoCompositeEntityPart<>(
+                        this.owner, part.boneName(), part.width(), part.height(), part.depth(),
+                        part.offsetX(), part.offsetY(), part.offsetZ(), part.qx(), part.qy(), part.qz(), part.qw(),
+                        part.boxes()
+                );
+            } else {
+                runtimePart = new GeoEntityPart<>(
+                        this.owner, part.boneName(), part.width(), part.height(), part.depth(),
+                        part.offsetX(), part.offsetY(), part.offsetZ(), part.qx(), part.qy(), part.qz(), part.qw()
+                );
+            }
+            this.track(runtimePart);
+        }
+        this.assignPartIds(this.owner.getId());
+        this.rigHash = GeoMultipartDefinitionCodec.compactHash(
+                GeoMultipartDefinitionCodec.hash(GeoMultipartDefinitionCodec.encode(definition))
+        );
+        this.rigHashDirty = false;
+        this.cachedDefinition = definition;
     }
 
     public GeoMultipartPositionWriter<T> getPositionWriter() {

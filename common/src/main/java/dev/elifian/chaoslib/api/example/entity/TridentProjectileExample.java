@@ -9,6 +9,9 @@ import dev.elifian.chaoslib.api.multipart.GeoMultipartPositionWriter;
 import dev.elifian.chaoslib.api.multipart.GeoMultipartPushBehaviour;
 import dev.elifian.chaoslib.api.multipart.GeoTrackedBonePose;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -28,6 +31,8 @@ import org.joml.Quaternionf;
  * hitbox exists on both sides every tick without a renderer producing bone poses.
  */
 public class TridentProjectileExample extends AbstractArrow implements GeoMultipartEntity {
+    private static final EntityDataAccessor<Boolean> PLANTED =
+            SynchedEntityData.defineId(TridentProjectileExample.class, EntityDataSerializers.BOOLEAN);
     private static final String BONE_SHAFT = "trident_shaft";
     private static final float SHAFT_LENGTH = 31.0f / 16.0f;
     private static final float SHAFT_WIDTH = 8.0f / 16.0f;
@@ -48,6 +53,26 @@ public class TridentProjectileExample extends AbstractArrow implements GeoMultip
         //$$ super(ChaosExampleContent.tridentProjectile(), owner, level);
 //#endif
         this.pickup = Pickup.DISALLOWED;
+    }
+
+    @Override
+//#if MC >= 1.21.1
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(PLANTED, false);
+//#else
+    //$$ protected void defineSynchedData() {
+    //$$ super.defineSynchedData();
+    //$$ this.entityData.define(PLANTED, false);
+//#endif
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (!this.level().isClientSide && this.inGround && !this.entityData.get(PLANTED)) {
+            this.entityData.set(PLANTED, true);
+        }
     }
 
 //#if MC >= 1.21.1
@@ -124,7 +149,7 @@ public class TridentProjectileExample extends AbstractArrow implements GeoMultip
      */
     @Override
     protected void onHitEntity(EntityHitResult result) {
-        if (result.getEntity() instanceof TridentProjectileExample target && target.inGround) {
+        if (result.getEntity() instanceof TridentProjectileExample target && target.isPlanted()) {
             Vec3 movement = this.getDeltaMovement();
             Vec3 embeddedPosition = movement.lengthSqr() > 1.0E-12d
                     ? result.getLocation().subtract(movement.normalize().scale(EMBED_DEPTH))
@@ -132,6 +157,7 @@ public class TridentProjectileExample extends AbstractArrow implements GeoMultip
             this.setPos(embeddedPosition.x, embeddedPosition.y, embeddedPosition.z);
             this.setDeltaMovement(Vec3.ZERO);
             this.inGround = true;
+            this.entityData.set(PLANTED, true);
             this.inGroundTime = 0;
             this.shakeTime = 7;
             return;
@@ -145,7 +171,17 @@ public class TridentProjectileExample extends AbstractArrow implements GeoMultip
      */
     @Override
     public boolean hasMultipartCollisions() {
-        return this.inGround;
+        return this.isPlanted();
+    }
+
+    /** Synced planted state used by client collision and debug rendering. */
+    public boolean isPlanted() {
+        return this.entityData.get(PLANTED);
+    }
+
+    @Override
+    public boolean canMultipartPartBeHitByProjectile(GeoEntityPart<?> part, Entity projectile) {
+        return this.isPlanted() && projectile != this;
     }
 
     @Override

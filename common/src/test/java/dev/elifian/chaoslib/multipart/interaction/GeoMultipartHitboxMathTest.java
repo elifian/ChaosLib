@@ -67,6 +67,15 @@ final class GeoMultipartHitboxMathTest {
     }
 
     @Test
+    void overlapBlocksOnlyInward() {
+        Vec3 center = new Vec3(0.99, 0.0, 0.0);
+
+        assertTrue(sweep(center, new Vec3(-0.1, 0.0, 0.0)).isPresent());
+        assertTrue(sweep(center, new Vec3(0.1, 0.0, 0.0)).isEmpty());
+        assertTrue(sweep(center, new Vec3(0.0, 0.0, 0.1)).isEmpty());
+    }
+
+    @Test
     void touchingBlocksOnlyInward() {
         Vec3 center = new Vec3(1.0, 0.0, 0.0);
 

@@ -1,5 +1,6 @@
 package dev.elifian.chaoslib.api.multipart;
 
+import dev.elifian.chaoslib.ChaosLib;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
@@ -9,13 +10,27 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 final class GeoMultipartEntityDefaultsTest {
     @Test
-    void stepUpDefaults() {
-        Owner owner = new Owner();
+    void ownPosesAreServerPoses() {
+        Owner owner = new Owner(true, null, null);
 
-        assertTrue(owner.hasMultipartStepUp());
-        assertEquals(GeoMultipartStepHeight.vanilla(), owner.getMultipartStepUpHeight(null, null));
-        assertFalse(owner.restrictsMultipartStepUpDirection(null, null));
-        assertFalse(owner.allowsMultipartForcedPlayerPose());
+        assertEquals(GeoMultipartPoseSource.SERVER, owner.getMultipartPoseSource());
+        assertTrue(owner.hasMultipartCollisions());
+    }
+
+    @Test
+    void modelAloneIsVisualOnly() {
+        Owner owner = new Owner(false, ChaosLib.id("model"), null);
+
+        assertEquals(GeoMultipartPoseSource.CLIENT_VISUAL_ONLY, owner.getMultipartPoseSource());
+        assertFalse(owner.hasMultipartCollisions());
+    }
+
+    @Test
+    void modelAndAnimationRunOnServer() {
+        Owner owner = new Owner(false, ChaosLib.id("model"), ChaosLib.id("animation"));
+
+        assertEquals(GeoMultipartPoseSource.SERVER_ANIMATION, owner.getMultipartPoseSource());
+        assertTrue(owner.hasMultipartCollisions());
     }
 
     @Test
@@ -37,14 +52,24 @@ final class GeoMultipartEntityDefaultsTest {
         assertTrue(GeoMultipartRules.allows(GeoMultipartInteractionType.COLLISION, null, null));
     }
 
-    private static final class Owner implements GeoMultipartEntity {
+    private record Owner(boolean ownPoses, ResourceLocation model, ResourceLocation animation) implements GeoMultipartEntity {
         @Override
         public void registerMultipartParts(GeoMultipartPartRegistrar registrar) {
         }
 
         @Override
         public ResourceLocation getMultipartModelResource() {
-            return null;
+            return this.model;
+        }
+
+        @Override
+        public ResourceLocation getMultipartAnimationResource() {
+            return this.animation;
+        }
+
+        @Override
+        public boolean writesOwnMultipartPoses() {
+            return this.ownPoses;
         }
     }
 }

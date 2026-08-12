@@ -4,15 +4,15 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.elifian.chaoslib.molang.MolangRuntime;
-import net.minecraft.client.Minecraft;
+import dev.elifian.chaoslib.loading.FileLoader;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.GsonHelper;
 
-import dev.elifian.chaoslib.platform.ClientOnly;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.InputStreamReader;
+import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -22,26 +22,76 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 
-@ClientOnly
 public final class GeoAnimationLoader {
-    private static final Map<ResourceLocation, GeoAnimationData> CACHE = new ConcurrentHashMap<>();
     private static final Set<ResourceLocation> USED = ConcurrentHashMap.newKeySet();
+    private static volatile ManagerCache primaryCache;
+    private static volatile ManagerCache secondaryCache;
+    private static Supplier<ResourceManager> clientResourceManager = () -> {
+        throw new IllegalStateException("No client resource manager is registered");
+    };
 
     private GeoAnimationLoader() {
     }
 
     public static GeoAnimationData load(ResourceLocation id) {
-        return load(id, Minecraft.getInstance().getResourceManager());
+        return load(id, clientResourceManager.get());
+    }
+
+    public static void setClientResourceManager(Supplier<ResourceManager> supplier) {
+        clientResourceManager = supplier;
     }
 
     public static GeoAnimationData load(ResourceLocation id, ResourceManager resourceManager) {
         USED.add(id);
-        return CACHE.computeIfAbsent(id, key -> read(key, resourceManager));
+        return cacheFor(resourceManager).computeIfAbsent(id, key -> read(key, resourceManager));
     }
 
     public static void clearCache() {
-        CACHE.clear();
+        synchronized (GeoAnimationLoader.class) {
+            primaryCache = null;
+            secondaryCache = null;
+        }
+    }
+
+    private static Map<ResourceLocation, GeoAnimationData> cacheFor(ResourceManager resourceManager) {
+        ManagerCache primary = primaryCache;
+        if (primary != null && primary.owns(resourceManager)) {
+            return primary.entries;
+        }
+        ManagerCache secondary = secondaryCache;
+        if (secondary != null && secondary.owns(resourceManager)) {
+            return secondary.entries;
+        }
+
+        synchronized (GeoAnimationLoader.class) {
+            primary = primaryCache;
+            if (primary != null && primary.owns(resourceManager)) {
+                return primary.entries;
+            }
+            secondary = secondaryCache;
+            if (secondary != null && secondary.owns(resourceManager)) {
+                return secondary.entries;
+            }
+            ManagerCache created = new ManagerCache(resourceManager);
+            secondaryCache = primary;
+            primaryCache = created;
+            return created.entries;
+        }
+    }
+
+    private static final class ManagerCache {
+        private final WeakReference<ResourceManager> manager;
+        private final Map<ResourceLocation, GeoAnimationData> entries = new ConcurrentHashMap<>();
+
+        private ManagerCache(ResourceManager manager) {
+            this.manager = new WeakReference<>(manager);
+        }
+
+        private boolean owns(ResourceManager candidate) {
+            return this.manager.get() == candidate;
+        }
     }
 
     public static void preload(ResourceManager resourceManager) {
@@ -70,8 +120,7 @@ public final class GeoAnimationLoader {
 
     private static GeoAnimationData read(ResourceLocation id, ResourceManager resourceManager) {
         try (InputStreamReader reader = new InputStreamReader(
-                resourceManager.getResource(id).orElseThrow().open(),
-                StandardCharsets.UTF_8)) {
+                FileLoader.openResource(id, resourceManager), StandardCharsets.UTF_8)) {
             return parse(JsonParser.parseReader(reader).getAsJsonObject());
         } catch (Exception exception) {
             throw new IllegalStateException("Failed to load Chaos animation resource " + id, exception);

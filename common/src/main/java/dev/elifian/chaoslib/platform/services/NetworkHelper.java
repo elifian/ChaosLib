@@ -55,4 +55,14 @@ public interface NetworkHelper {
 //#else
     //$$ void sendToTracking(Entity entity, ChaosPacket packet);
 //#endif
+
+//#if MC >= 1.21.1
+    void sendToPlayer(ServerPlayer player, CustomPacketPayload payload);
+//#else
+    //$$ void sendToPlayer(ServerPlayer player, ChaosPacket packet);
+//#endif
+
+    /** Activates physical-client receivers after common packet codecs have been registered. */
+    default void activateClientReceivers() {
+    }
 }

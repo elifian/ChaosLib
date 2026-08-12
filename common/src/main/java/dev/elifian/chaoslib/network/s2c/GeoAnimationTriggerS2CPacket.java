@@ -30,6 +30,8 @@ public record GeoAnimationTriggerS2CPacket(
 //$$ ) implements ChaosPacket {
     //$$ public static final ResourceLocation ID = ChaosLib.id("animation_trigger");
 //#endif
+    private static final int MAX_STAGES = 32;
+    private static final int MAX_ANIMATION_NAME_LENGTH = 256;
 
 //#if MC >= 1.21.1
     private void encode(FriendlyByteBuf buffer) {
@@ -40,7 +42,7 @@ public record GeoAnimationTriggerS2CPacket(
         buffer.writeVarInt(this.entityId);
         buffer.writeEnum(this.blendMode);
         buffer.writeCollection(this.animation.getStages(), (target, stage) -> {
-            target.writeUtf(stage.animationName());
+            target.writeUtf(stage.animationName(), MAX_ANIMATION_NAME_LENGTH);
             target.writeEnum(stage.playbackMode());
         });
     }
@@ -52,10 +54,17 @@ public record GeoAnimationTriggerS2CPacket(
 //#endif
         int entityId = buffer.readVarInt();
         AnimationPlaybackController.BlendMode blendMode = buffer.readEnum(AnimationPlaybackController.BlendMode.class);
-        ArrayList<RawAnimation.Stage> stages = buffer.readCollection(
-                ArrayList::new,
-                source -> new RawAnimation.Stage(source.readUtf(), source.readEnum(RawAnimation.PlaybackMode.class))
-        );
+        int stageCount = buffer.readVarInt();
+        if (stageCount <= 0 || stageCount > MAX_STAGES) {
+            throw new IllegalArgumentException("Invalid triggered animation stage count");
+        }
+        ArrayList<RawAnimation.Stage> stages = new ArrayList<>(stageCount);
+        for (int stageIndex = 0; stageIndex < stageCount; stageIndex++) {
+            stages.add(new RawAnimation.Stage(
+                    buffer.readUtf(MAX_ANIMATION_NAME_LENGTH),
+                    buffer.readEnum(RawAnimation.PlaybackMode.class)
+            ));
+        }
 //#if MC >= 1.21.1
         RawAnimation animation = RawAnimation.fromStages(stages);
         return new GeoAnimationTriggerS2CPacket(entityId, animation, blendMode);

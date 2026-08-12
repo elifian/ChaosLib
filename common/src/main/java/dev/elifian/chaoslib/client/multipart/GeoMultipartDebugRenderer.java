@@ -34,6 +34,7 @@ public final class GeoMultipartDebugRenderer {
             {6, 7}
     };
     private static final float[] CORNER_BUFFER = new float[8 * 3];
+    private static final double NEAR_CAMERA_RADIUS_SQUARED = 16.0d * 16.0d;
 
     private GeoMultipartDebugRenderer() {
     }
@@ -73,7 +74,8 @@ public final class GeoMultipartDebugRenderer {
                 continue;
             }
 
-            if (!frustum.isVisible(multipart.getMultipartBroadPhaseBoundingBox())) {
+            if (entity.distanceToSqr(cameraPos) > NEAR_CAMERA_RADIUS_SQUARED
+                    && !frustum.isVisible(multipart.getMultipartBroadPhaseBoundingBox())) {
                 continue;
             }
 

@@ -1,0 +1,193 @@
+{
+	"format_version": "1.8.0",
+	"animations": {
+		"animation.example_dragon.fly": {
+			"loop": true,
+			"animation_length": 1.2,
+			"bones": {
+				"body": {
+					"rotation": ["2 + 4 * math.sin(query.anim_time * 300)", 0, 0],
+					"position": [0, "1.6 * math.sin(query.anim_time * 300 - 90)", 0]
+				},
+				"neck": {
+					"rotation": ["-5 + 3 * math.sin(query.anim_time * 300)", 0, 0]
+				},
+				"head": {
+					"rotation": ["3 + 3 * math.sin(query.anim_time * 300 + 45)", 0, 0]
+				},
+				"tail_base": {
+					"rotation": [0, "6 * math.sin(query.anim_time * 300)", 0]
+				},
+				"tail_tip": {
+					"rotation": [0, "10 * math.sin(query.anim_time * 300 - 60)", 0]
+				},
+				"wing_left_inner": {
+					"rotation": [0, 0, "-4 + 30 * math.sin(query.anim_time * 300)"]
+				},
+				"wing_left_outer": {
+					"rotation": [0, 0, "4 + 26 * math.sin(query.anim_time * 300 - 36)"]
+				},
+				"wing_left_tip": {
+					"rotation": [0, 0, "12 + 22 * math.sin(query.anim_time * 300 - 72)"]
+				},
+				"wing_right_inner": {
+					"rotation": [0, 0, "4 - 30 * math.sin(query.anim_time * 300)"]
+				},
+				"wing_right_outer": {
+					"rotation": [0, 0, "-4 - 26 * math.sin(query.anim_time * 300 - 36)"]
+				},
+				"wing_right_tip": {
+					"rotation": [0, 0, "-12 - 22 * math.sin(query.anim_time * 300 - 72)"]
+				},
+				"leg_front_left": {
+					"rotation": ["34 + 4 * math.sin(query.anim_time * 300)", 0, 4]
+				},
+				"leg_front_right": {
+					"rotation": ["34 + 4 * math.sin(query.anim_time * 300)", 0, -4]
+				},
+				"leg_back_left": {
+					"rotation": ["34 + 4 * math.sin(query.anim_time * 300)", 0, 4]
+				},
+				"leg_back_right": {
+					"rotation": ["34 + 4 * math.sin(query.anim_time * 300)", 0, -4]
+				}
+			}
+		},
+		"animation.example_dragon.glide": {
+			"loop": true,
+			"animation_length": 6.0,
+			"bones": {
+				"body": {
+					"rotation": ["1 + 1.5 * math.sin(query.anim_time * 60)", 0, 0]
+				},
+				"neck": {
+					"rotation": ["-3 + 1.5 * math.sin(query.anim_time * 60)", 0, 0]
+				},
+				"tail_base": {
+					"rotation": [0, "3 * math.sin(query.anim_time * 60)", 0]
+				},
+				"tail_tip": {
+					"rotation": [0, "5 * math.sin(query.anim_time * 60 - 60)", 0]
+				},
+				"wing_left_inner": {
+					"rotation": [0, 0, "-2 + 4 * math.sin(query.anim_time * 60)"]
+				},
+				"wing_left_outer": {
+					"rotation": [0, 0, "5 + 3.5 * math.sin(query.anim_time * 60 - 30)"]
+				},
+				"wing_left_tip": {
+					"rotation": [0, 0, "8 + 3 * math.sin(query.anim_time * 60 - 60)"]
+				},
+				"wing_right_inner": {
+					"rotation": [0, 0, "2 - 4 * math.sin(query.anim_time * 60)"]
+				},
+				"wing_right_outer": {
+					"rotation": [0, 0, "-5 - 3.5 * math.sin(query.anim_time * 60 - 30)"]
+				},
+				"wing_right_tip": {
+					"rotation": [0, 0, "-8 - 3 * math.sin(query.anim_time * 60 - 60)"]
+				},
+				"leg_front_left": {
+					"rotation": [32, 0, 3]
+				},
+				"leg_front_right": {
+					"rotation": [32, 0, -3]
+				},
+				"leg_back_left": {
+					"rotation": [32, 0, 3]
+				},
+				"leg_back_right": {
+					"rotation": [32, 0, -3]
+				}
+			}
+		},
+		"animation.example_dragon.idle": {
+			"loop": true,
+			"animation_length": 5.0,
+			"bones": {
+				"body": {
+					"position": [0, "0.4 * math.sin(query.anim_time * 72)", 0]
+				},
+				"neck": {
+					"rotation": ["-4 + 2 * math.sin(query.anim_time * 72)", "8 * math.sin(query.anim_time * 72)", 0]
+				},
+				"head": {
+					"rotation": [6, "-6 * math.sin(query.anim_time * 72)", 0]
+				},
+				"tail_base": {
+					"rotation": [0, "10 * math.sin(query.anim_time * 72)", 0]
+				},
+				"tail_tip": {
+					"rotation": [0, "14 * math.sin(query.anim_time * 72 - 60)", 0]
+				},
+				"wing_left_inner": {
+					"rotation": [0, 0, "60 + 2 * math.sin(query.anim_time * 72)"]
+				},
+				"wing_left_outer": {
+					"rotation": [0, 0, "-72 + 2 * math.sin(query.anim_time * 72)"]
+				},
+				"wing_left_tip": {
+					"rotation": [0, 0, "-60 + 1.5 * math.sin(query.anim_time * 72)"]
+				},
+				"wing_right_inner": {
+					"rotation": [0, 0, "-60 - 2 * math.sin(query.anim_time * 72)"]
+				},
+				"wing_right_outer": {
+					"rotation": [0, 0, "72 - 2 * math.sin(query.anim_time * 72)"]
+				},
+				"wing_right_tip": {
+					"rotation": [0, 0, "60 - 1.5 * math.sin(query.anim_time * 72)"]
+				}
+			}
+		},
+		"animation.example_dragon.walk": {
+			"loop": true,
+			"animation_length": 1.0,
+			"bones": {
+				"body": {
+					"rotation": [0, 0, "2 * math.sin(query.anim_time * 360)"],
+					"position": [0, "0.8 * math.abs(math.sin(query.anim_time * 360))", 0]
+				},
+				"neck": {
+					"rotation": [-4, "4 * math.sin(query.anim_time * 360)", 0]
+				},
+				"tail_base": {
+					"rotation": [0, "-8 * math.sin(query.anim_time * 360)", 0]
+				},
+				"tail_tip": {
+					"rotation": [0, "-12 * math.sin(query.anim_time * 360 - 60)", 0]
+				},
+				"wing_left_inner": {
+					"rotation": [0, 0, "60 + 3 * math.sin(query.anim_time * 360)"]
+				},
+				"wing_left_outer": {
+					"rotation": [0, 0, "-72 + 3 * math.sin(query.anim_time * 360)"]
+				},
+				"wing_left_tip": {
+					"rotation": [0, 0, "-60 + 2.5 * math.sin(query.anim_time * 360)"]
+				},
+				"wing_right_inner": {
+					"rotation": [0, 0, "-60 - 3 * math.sin(query.anim_time * 360)"]
+				},
+				"wing_right_outer": {
+					"rotation": [0, 0, "72 - 3 * math.sin(query.anim_time * 360)"]
+				},
+				"wing_right_tip": {
+					"rotation": [0, 0, "60 - 2.5 * math.sin(query.anim_time * 360)"]
+				},
+				"leg_front_left": {
+					"rotation": ["26 * math.sin(query.anim_time * 360)", 0, 0]
+				},
+				"leg_back_right": {
+					"rotation": ["26 * math.sin(query.anim_time * 360)", 0, 0]
+				},
+				"leg_front_right": {
+					"rotation": ["26 * math.sin(query.anim_time * 360 + 180)", 0, 0]
+				},
+				"leg_back_left": {
+					"rotation": ["26 * math.sin(query.anim_time * 360 + 180)", 0, 0]
+				}
+			}
+		}
+	}
+}

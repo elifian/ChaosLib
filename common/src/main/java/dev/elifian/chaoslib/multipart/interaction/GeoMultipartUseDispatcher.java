@@ -32,17 +32,12 @@ public final class GeoMultipartUseDispatcher {
             return Optional.empty();
         }
 
-        Optional<GeoEntityPart<?>> hintedPart = player instanceof ServerPlayer serverPlayer
-                ? GeoMultipartUseHintStore.take(serverPlayer, owner, player.level().getGameTime())
-                : Optional.empty();
         Vec3 worldHitPos = localHitPos.add(owner.getX(), owner.getY(), owner.getZ());
-        Optional<GeoEntityPart<?>> part = hintedPart.isPresent()
-                ? hintedPart
-                : GeoMultipartServerHitHelper.findOwnerCollisionPartAtPoint(
-                        owner,
-                        worldHitPos,
-                        candidate -> candidate.canBeInteractedBy(player, hand)
-                );
+        Optional<GeoEntityPart<?>> part = GeoMultipartServerHitHelper.findOwnerCollisionPartAtPoint(
+                owner,
+                worldHitPos,
+                candidate -> candidate.canBeInteractedBy(player, hand)
+        );
         if (part.isEmpty() || !part.get().canBeInteractedBy(player, hand)) {
             return Optional.empty();
         }
@@ -58,21 +53,6 @@ public final class GeoMultipartUseDispatcher {
     public static <T extends Entity & GeoMultipartEntity> Optional<InteractionResult> dispatch(T owner, Player player, InteractionHand hand) {
         if (isReentrant()) {
             return Optional.empty();
-        }
-
-        if (player instanceof ServerPlayer serverPlayer) {
-            Optional<GeoEntityPart<?>> hintedPart = GeoMultipartUseHintStore.take(serverPlayer, owner, player.level().getGameTime())
-                    .filter(part -> part.canBeInteractedBy(player, hand));
-            if (hintedPart.isPresent()) {
-                Vec3 worldHitPos = hintedPart.get().getTrackedPose().position();
-                Vec3 localHitPos = worldHitPos.subtract(owner.getX(), owner.getY(), owner.getZ());
-                REENTRANT.set(true);
-                try {
-                    return Optional.of(hintedPart.get().interact(player, hand, localHitPos, worldHitPos));
-                } finally {
-                    REENTRANT.set(false);
-                }
-            }
         }
 
         Vec3 from = player.getEyePosition();

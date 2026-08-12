@@ -6,6 +6,7 @@ import dev.elifian.chaoslib.api.animation.RawAnimation;
 import dev.elifian.chaoslib.network.s2c.GeoAnimationTriggerS2CPacket;
 import dev.elifian.chaoslib.platform.Services;
 import net.minecraft.world.entity.Entity;
+import dev.elifian.chaoslib.animatable.cache.AnimationRuntimeSide;
 
 public final class GeoAnimationSync {
     private GeoAnimationSync() {
@@ -23,6 +24,8 @@ public final class GeoAnimationSync {
                 ? AnimationPlaybackController.BlendMode.ADDITIVE
                 : blendMode;
         if (animatable instanceof Entity entity && !entity.level().isClientSide()) {
+            animatable.getAnimatableInstanceCache().getManager(AnimationRuntimeSide.SERVER_AUTHORITATIVE)
+                    .triggerAnimation(animation, resolvedBlendMode);
             Services.NETWORK.sendToTracking(
                     entity,
                     new GeoAnimationTriggerS2CPacket(entity.getId(), animation, resolvedBlendMode)

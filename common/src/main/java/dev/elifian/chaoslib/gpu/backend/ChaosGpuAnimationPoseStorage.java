@@ -766,17 +766,14 @@ public final class ChaosGpuAnimationPoseStorage {
             double accumulatedAnimationTick = controller.getAccumulatedAnimationTick();
             boolean hasTransitionPose = controller.getTransitionLengthTicks() > 0 && !controller.getTransitionBonePoses().isEmpty();
             boolean transitioning = controller.getPreviousAnimation() != null;
-            double currentTick = transitioning
-                    ? controller.getCurrentAnimationFrozenTick()
-                    : accumulatedAnimationTick;
             ControllerSample current = animationData == null
                     ? null
-                    : sampleRawAnimation(animationData, payload, controller.getCurrentAnimation(), controller.getAnimationStartedTick(), currentTick);
+                    : sampleRawAnimation(animationData, payload, controller.getCurrentAnimation(), controller.getAnimationStartedTick(), accumulatedAnimationTick);
             ControllerSample previous = hasTransitionPose
                     ? null
                     : (animationData == null
                        ? null
-                       : sampleRawAnimation(animationData, payload, controller.getPreviousAnimation(), controller.getPreviousAnimationStartedTick(), controller.getPreviousAnimationFrozenTick()));
+                       : sampleRawAnimation(animationData, payload, controller.getPreviousAnimation(), controller.getPreviousAnimationStartedTick(), accumulatedAnimationTick));
             float transition = (float) controller.getTransitionProgress(animationTick);
 
             float currentWeight = transitioning

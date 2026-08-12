@@ -147,6 +147,22 @@ public class GeoEntityPart<T extends Entity & GeoMultipartEntity> {
         return this.localOffsetZ;
     }
 
+    public float getLocalRotationQx() {
+        return this.localRotationQx;
+    }
+
+    public float getLocalRotationQy() {
+        return this.localRotationQy;
+    }
+
+    public float getLocalRotationQz() {
+        return this.localRotationQz;
+    }
+
+    public float getLocalRotationQw() {
+        return this.localRotationQw;
+    }
+
     /**
      * Returns the pose this hitbox had at the end of the previous tick.
      */

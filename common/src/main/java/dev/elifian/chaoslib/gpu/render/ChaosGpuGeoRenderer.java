@@ -20,6 +20,7 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.MultiBufferSource;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.Vec3;
 
 import dev.elifian.chaoslib.platform.ClientOnly;
 import org.joml.Matrix4f;
@@ -336,8 +337,9 @@ public final class ChaosGpuGeoRenderer {
                 packedLight & 0xFFFF,
                 packedLight >>> 16 & 0xFFFF
         );
-        bindings.useBoneLightSampler().set(ChaosGpuLightDataStorage.bindBoneLights(boneLightData) ? 1 : 0);
-        bindings.useWorldLightVolume().set(ChaosGpuWorldLightVolumeStorage.bindCurrentVolume(shader) ? 1 : 0);
+        boolean useBoneLightSampler = ChaosGpuLightDataStorage.bindBoneLights(boneLightData);
+        bindings.useBoneLightSampler().set(useBoneLightSampler ? 1 : 0);
+        bindings.useWorldLightVolume().set(0);
         bindings.boneCount().set(mesh.getIndexedBones().size());
         boolean resolvedBoneBackend = ChaosGpuRenderRuntime.isResolvedBoneBackendActive();
         bindings.boneDataResolved().set(resolvedBoneBackend ? 1 : 0);
@@ -390,6 +392,17 @@ public final class ChaosGpuGeoRenderer {
         if (shader.GAME_TIME != null) {
             shader.GAME_TIME.set(RenderSystem.getShaderGameTime());
         }
+        setupVanillaShaderLights(shader);
+        Uniform sunDirection = shader.getUniform("SunDirection");
+        Minecraft client = Minecraft.getInstance();
+        if (sunDirection != null && client.level != null) {
+            Vec3 direction = ChaosSunDirection.fromSunAngle(client.level.getSunAngle(client.getTimer().getGameTimeDeltaPartialTick(false)));
+            sunDirection.set((float) direction.x, (float) direction.y, (float) direction.z);
+        }
+    }
+
+    /** Applies the same directional entity lights as Mojang's standard entity render types. */
+    static void setupVanillaShaderLights(ShaderInstance shader) {
         RenderSystem.setupShaderLights(shader);
     }
 

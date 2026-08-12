@@ -21,7 +21,7 @@ import java.util.function.Consumer;
 import net.minecraft.world.entity.Entity;
 
 public final class NeoForgeNetworkHelper implements NetworkHelper {
-    private static final String PROTOCOL_VERSION = "1";
+    private static final String PROTOCOL_VERSION = "2";
     private static final List<Consumer<PayloadRegistrar>> REGISTRATIONS = new ArrayList<>();
 
     public static void bind(IEventBus modEventBus) {
@@ -73,6 +73,13 @@ public final class NeoForgeNetworkHelper implements NetworkHelper {
                     && NetworkRegistry.hasChannel(player.connection, payload.type().id())) {
                 PacketDistributor.sendToPlayer(player, payload);
             }
+        }
+    }
+
+    @Override
+    public void sendToPlayer(ServerPlayer player, CustomPacketPayload payload) {
+        if (NetworkRegistry.hasChannel(player.connection, payload.type().id())) {
+            PacketDistributor.sendToPlayer(player, payload);
         }
     }
 }

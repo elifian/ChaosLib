@@ -18,6 +18,7 @@ import java.util.Optional;
 public final class GeoMultipartHitboxMath {
     private static final double SAT_EPSILON = 1.0E-6d;
     private static final double SWEEP_EPSILON = 1.0E-9d;
+    private static final double MIN_SUPPORT_FOOTPRINT = 1.0E-3d;
     private static final int MAX_AXES = 15;
     private static final ThreadLocal<double[]> AXIS_BUFFER = ThreadLocal.withInitial(() -> new double[MAX_AXES * 3]);
     private static final ThreadLocal<double[]> MATRIX_BUFFER = ThreadLocal.withInitial(() -> new double[9]);
@@ -133,11 +134,12 @@ public final class GeoMultipartHitboxMath {
         if (enterTime <= 0.0d) {
             Vec3 contactAxis = orientedAxis(axes, enterAxis, enterDistance);
             Vec3 penetration = penetrationVector(pose, width, height, depth, aabbCenter, halfExtentX, halfExtentY, halfExtentZ);
-            if (penetration.lengthSqr() <= SAT_EPSILON * SAT_EPSILON
-                    && movement.dot(contactAxis) >= -SWEEP_EPSILON) {
+            Vec3 normal = penetration.lengthSqr() > SAT_EPSILON * SAT_EPSILON
+                    ? penetration.normalize()
+                    : contactAxis;
+            if (movement.dot(normal) >= -SWEEP_EPSILON) {
                 return Optional.empty();
             }
-            Vec3 normal = penetration.lengthSqr() > 0.0d ? penetration.normalize() : contactAxis;
             return Optional.of(new GeoMultipartSweepResult(0.0d, normal));
         }
 
@@ -160,7 +162,7 @@ public final class GeoMultipartHitboxMath {
     ) {
         double[] matrix = rotationMatrix(pose);
         double[] axes = AXIS_BUFFER.get();
-        fillFaceAxes(axes, matrix);
+        int axisCount = fillSeparatingAxes(axes, matrix);
 
         double offsetX = pose.x() - aabbCenter.x;
         double offsetY = pose.y() - aabbCenter.y;
@@ -170,7 +172,7 @@ public final class GeoMultipartHitboxMath {
         int smallestAxis = -1;
         double smallestDistance = 0.0d;
 
-        for (int axis = 0; axis < 6; axis++) {
+        for (int axis = 0; axis < axisCount; axis++) {
             int index = axis * 3;
             double axisX = axes[index];
             double axisY = axes[index + 1];
@@ -333,7 +335,7 @@ public final class GeoMultipartHitboxMath {
                 double allowedDistance = obbHalfExtents[tangentAxis] + projectAabbRadius(
                         tangentX, tangentY, tangentZ, halfExtentX, halfExtentY, halfExtentZ
                 );
-                if (centerDistance > allowedDistance + SAT_EPSILON) {
+                if (centerDistance > allowedDistance - MIN_SUPPORT_FOOTPRINT) {
                     overlapsFace = false;
                     break;
                 }

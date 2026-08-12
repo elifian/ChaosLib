@@ -152,6 +152,11 @@ public class MultipartMobExample extends PathfinderMob implements GeoLivingEntit
     }
 
     @Override
+    public ResourceLocation getMultipartAnimationResource() {
+        return ANIMATION;
+    }
+
+    @Override
     public GeoMultipartPushBehaviour getMultipartPushBehaviour(GeoEntityPart<?> part, Entity entity) {
         return GeoMultipartPushBehaviour.NONE;
     }

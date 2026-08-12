@@ -1,34 +1,122 @@
 package dev.elifian.chaoslib.client.multipart;
 
 import dev.elifian.chaoslib.api.multipart.GeoTrackedBonePose;
+import dev.elifian.chaoslib.api.multipart.GeoEntityPart;
+import dev.elifian.chaoslib.api.multipart.GeoMultipartEntity;
+import dev.elifian.chaoslib.network.s2c.GeoMultipartPoseSnapshotS2CPacket;
 import net.minecraft.world.entity.Entity;
 
 import dev.elifian.chaoslib.platform.ClientOnly;
+import dev.elifian.chaoslib.multipart.registry.GeoMultipartDefinitionRegistry;
 
 import java.util.Map;
 import java.util.Optional;
 import java.util.WeakHashMap;
+import java.util.LinkedHashMap;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import net.minecraft.resources.ResourceLocation;
 
 @ClientOnly
 public final class GeoMultipartClientPoseStore {
-    private static final Map<Entity, EntityPoseFrame> POSES = new WeakHashMap<>();
+    private static final int MAX_SERVER_FRAMES = 8;
+    private static final Map<Entity, EntityPoseFrame> SERVER_POSES = new WeakHashMap<>();
+    private static final Map<Entity, EntityPoseFrame> VISUAL_POSES = new WeakHashMap<>();
+    private static final Map<Entity, GeoMultipartPoseSnapshotS2CPacket> PENDING_SNAPSHOTS = new WeakHashMap<>();
 
     private GeoMultipartClientPoseStore() {
     }
 
     public static void update(Entity entity, Map<String, GeoTrackedBonePose> poses) {
+        updateVisual(entity, poses);
+    }
+
+    public static void updateVisual(Entity entity, Map<String, GeoTrackedBonePose> poses) {
         if (poses.isEmpty()) {
-            POSES.remove(entity);
+            VISUAL_POSES.remove(entity);
             return;
         }
 
-        EntityPoseFrame frame = POSES.computeIfAbsent(entity, ignored -> new EntityPoseFrame());
-        frame.update(entity.tickCount, poses);
+        EntityPoseFrame frame = VISUAL_POSES.computeIfAbsent(entity, ignored -> new EntityPoseFrame());
+        frame.update(entity.tickCount, entity.level().getGameTime(), poses, false);
+    }
+
+    public static void receiveServerSnapshot(
+            Entity entity,
+            GeoMultipartEntity multipart,
+            GeoMultipartPoseSnapshotS2CPacket packet
+    ) {
+        if (packet.rigHash() != multipart.getMultipartPartManager().getRigHash()) {
+            GeoMultipartDefinitionRegistry.Entry definition = GeoMultipartDefinitionRegistry
+                    .getClient(multipart.getMultipartDefinitionId(), packet.rigHash()).orElse(null);
+            if (definition != null) {
+                multipart.getMultipartPartManager().applyDefinition(definition.definition());
+                SERVER_POSES.remove(entity);
+            } else {
+                if (packet.full()) {
+                    PENDING_SNAPSHOTS.put(entity, packet);
+                }
+                return;
+            }
+        }
+        if (packet.partCount() != multipart.getMultipartParts().size()) {
+            SERVER_POSES.remove(entity);
+            return;
+        }
+        EntityPoseFrame frame = SERVER_POSES.computeIfAbsent(entity, ignored -> new EntityPoseFrame());
+        if (packet.stopped()) {
+            frame.stop(packet.serverTick());
+            return;
+        }
+
+        Map<String, GeoTrackedBonePose> poses = packet.full()
+                ? new LinkedHashMap<>()
+                : new LinkedHashMap<>(frame.latestReceived);
+        for (GeoMultipartPoseSnapshotS2CPacket.Entry entry : packet.entries()) {
+            GeoEntityPart<?> part = multipart.getMultipartPartManager().getPart(entry.partId()).orElse(null);
+            if (part != null) {
+                poses.put(part.getTrackedBoneName(), entry.pose());
+            }
+        }
+        frame.receiveAuthoritative(entity.tickCount, packet.serverTick(), poses);
+        PENDING_SNAPSHOTS.remove(entity);
+    }
+
+    public static void onDefinitionAvailable(ResourceLocation definitionId, long compactHash) {
+        ArrayList<Entity> owners = new ArrayList<>(PENDING_SNAPSHOTS.keySet());
+        for (Entity owner : owners) {
+            if (!(owner instanceof GeoMultipartEntity multipart)
+                    || !multipart.getMultipartDefinitionId().equals(definitionId)) {
+                continue;
+            }
+            GeoMultipartPoseSnapshotS2CPacket packet = PENDING_SNAPSHOTS.get(owner);
+            if (packet == null || packet.rigHash() != compactHash) {
+                continue;
+            }
+            PENDING_SNAPSHOTS.remove(owner);
+            receiveServerSnapshot(owner, multipart, packet);
+        }
+    }
+
+    public static void clearAuthoritative() {
+        SERVER_POSES.clear();
+        PENDING_SNAPSHOTS.clear();
     }
 
     public static PoseSnapshot snapshot(Entity entity) {
-        EntityPoseFrame frame = POSES.get(entity);
-        return frame == null ? null : frame.snapshot();
+        EntityPoseFrame frame = SERVER_POSES.get(entity);
+        if (frame == null || !frame.hasReceivedPoses()) {
+            frame = VISUAL_POSES.get(entity);
+        }
+        if (frame == null) {
+            return null;
+        }
+        double interpolationDelay = entity instanceof GeoMultipartEntity multipart
+                ? Math.max(0.0d, multipart.getMultipartInterpolationDelayTicks())
+                : 2.0d;
+        frame.sample(entity.tickCount, entity.level().getGameTime(), interpolationDelay);
+        return frame.snapshot();
     }
 
     public static Optional<GeoTrackedBonePose> getPose(Entity entity, String boneName, float partialTick) {
@@ -58,13 +146,21 @@ public final class GeoMultipartClientPoseStore {
         private Map<String, GeoTrackedBonePose> previous = Map.of();
         private Map<String, GeoTrackedBonePose> current = Map.of();
         private int lastAge = Integer.MIN_VALUE;
+        private long lastServerTick = Long.MIN_VALUE;
+        private boolean authoritative;
+        private boolean stopped;
+        private Map<String, GeoTrackedBonePose> latestReceived = Map.of();
+        private final Deque<ServerFrame> serverFrames = new ArrayDeque<>();
         private PoseSnapshot snapshot = PoseSnapshot.EMPTY;
+        private long sampledGameTime = Long.MIN_VALUE;
+        private long sampledServerTick = Long.MIN_VALUE;
 
-        private void update(int age, Map<String, GeoTrackedBonePose> poses) {
+        private void update(int age, long serverTick, Map<String, GeoTrackedBonePose> poses, boolean authoritative) {
             Map<String, GeoTrackedBonePose> immutablePoses = Map.copyOf(poses);
-            if (this.lastAge != age) {
+            if (this.lastAge != age || this.lastServerTick != serverTick) {
                 this.previous = this.current;
                 this.lastAge = age;
+                this.lastServerTick = serverTick;
             }
 
             this.current = immutablePoses;
@@ -73,25 +169,125 @@ public final class GeoMultipartClientPoseStore {
                 this.previous = immutablePoses;
             }
 
-            this.snapshot = new PoseSnapshot(this.previous, this.current, this.lastAge);
+            this.authoritative = authoritative;
+            this.stopped = false;
+            this.snapshot = new PoseSnapshot(
+                    this.previous, this.current, this.lastAge, this.lastServerTick, this.authoritative, this.stopped
+            );
+        }
+
+        private void receiveAuthoritative(int age, long serverTick, Map<String, GeoTrackedBonePose> poses) {
+            if (serverTick <= this.lastServerTick) {
+                return;
+            }
+            this.latestReceived = Map.copyOf(poses);
+            this.serverFrames.addLast(new ServerFrame(serverTick, this.latestReceived));
+            while (this.serverFrames.size() > MAX_SERVER_FRAMES) {
+                this.serverFrames.removeFirst();
+            }
+            this.lastServerTick = serverTick;
+            this.lastAge = age;
+            this.authoritative = true;
+            this.stopped = false;
+        }
+
+        private void sample(int age, long clientGameTime, double interpolationDelay) {
+            if (!this.authoritative || this.serverFrames.isEmpty()) {
+                return;
+            }
+            if (this.sampledGameTime == clientGameTime && this.sampledServerTick == this.lastServerTick) {
+                return;
+            }
+            this.sampledGameTime = clientGameTime;
+            this.sampledServerTick = this.lastServerTick;
+            double targetTick = clientGameTime - interpolationDelay;
+            ServerFrame before = null;
+            ServerFrame after = null;
+            for (ServerFrame serverFrame : this.serverFrames) {
+                if (serverFrame.tick <= targetTick) {
+                    before = serverFrame;
+                } else {
+                    after = serverFrame;
+                    break;
+                }
+            }
+            if (before == null) {
+                before = this.serverFrames.peekFirst();
+            }
+            if (after == null) {
+                after = before;
+            }
+            float delta = before == after
+                    ? 1.0f
+                    : (float) ((targetTick - before.tick) / (double) (after.tick - before.tick));
+            delta = Math.max(0.0f, Math.min(1.0f, delta));
+            if (before == after) {
+                this.previous = this.current.isEmpty() ? after.poses : this.current;
+                this.current = after.poses;
+            } else {
+                LinkedHashMap<String, GeoTrackedBonePose> sampled = new LinkedHashMap<>(after.poses.size());
+                for (Map.Entry<String, GeoTrackedBonePose> entry : after.poses.entrySet()) {
+                    GeoTrackedBonePose beforePose = before.poses.get(entry.getKey());
+                    sampled.put(entry.getKey(), beforePose == null
+                            ? entry.getValue()
+                            : beforePose.lerp(entry.getValue(), delta));
+                }
+                this.previous = this.current.isEmpty() ? sampled : this.current;
+                this.current = sampled;
+            }
+            this.lastAge = age;
+            this.snapshot = new PoseSnapshot(
+                    this.previous, this.current, this.lastAge, this.lastServerTick, true, this.stopped
+            );
+        }
+
+        private void stop(long serverTick) {
+            this.lastServerTick = serverTick;
+            this.previous = this.current;
+            this.stopped = true;
+            this.snapshot = new PoseSnapshot(
+                    this.previous, this.current, this.lastAge, this.lastServerTick, this.authoritative, true
+            );
         }
 
         private PoseSnapshot snapshot() {
             return this.snapshot;
         }
+
+        private boolean hasReceivedPoses() {
+            return !this.latestReceived.isEmpty() || !this.current.isEmpty();
+        }
+
+        private record ServerFrame(long tick, Map<String, GeoTrackedBonePose> poses) {
+        }
     }
 
     public static final class PoseSnapshot {
-        private static final PoseSnapshot EMPTY = new PoseSnapshot(Map.of(), Map.of(), Integer.MIN_VALUE);
+        private static final PoseSnapshot EMPTY = new PoseSnapshot(
+                Map.of(), Map.of(), Integer.MIN_VALUE, Long.MIN_VALUE, false, true
+        );
 
         private final Map<String, GeoTrackedBonePose> previous;
         private final Map<String, GeoTrackedBonePose> current;
         private final int age;
+        private final long serverTick;
+        private final boolean authoritative;
+        private final boolean stopped;
 
-        private PoseSnapshot(Map<String, GeoTrackedBonePose> previous, Map<String, GeoTrackedBonePose> current, int age) {
+        private PoseSnapshot(
+                Map<String, GeoTrackedBonePose> previous,
+                Map<String, GeoTrackedBonePose> current,
+                int age,
+                long serverTick,
+                boolean authoritative,
+                boolean stopped
+        ) {
             this.previous = previous;
             this.current = current;
             this.age = age;
+            this.serverTick = serverTick;
+            this.authoritative = authoritative;
+            this.stopped = stopped;
         }
 
         public Optional<GeoTrackedBonePose> getPose(String boneName, float partialTick) {
@@ -130,6 +326,18 @@ public final class GeoMultipartClientPoseStore {
 
         public int age() {
             return this.age;
+        }
+
+        public long serverTick() {
+            return this.serverTick;
+        }
+
+        public boolean authoritative() {
+            return this.authoritative;
+        }
+
+        public boolean stopped() {
+            return this.stopped;
         }
 
         public boolean hasPoses() {

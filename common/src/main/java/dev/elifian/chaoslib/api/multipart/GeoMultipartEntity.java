@@ -5,6 +5,7 @@ import dev.elifian.chaoslib.multipart.runtime.GeoMultipartPartManager;
 import dev.elifian.chaoslib.multipart.runtime.GeoMultipartRuntimeCoordinator;
 import dev.elifian.chaoslib.util.TrackingPlayerUtil;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -46,17 +47,44 @@ public interface GeoMultipartEntity extends GeoBoneTrackingAnimatable {
      */
     ResourceLocation getMultipartModelResource();
 
+    /** Stable id used by the authoritative definition registry and network cache. */
+    default ResourceLocation getMultipartDefinitionId() {
+        ResourceLocation model = this.getMultipartModelResource();
+        if (model != null) {
+            return model;
+        }
+        if ((Object) this instanceof Entity entity) {
+            return BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
+        }
+        throw new IllegalStateException("Multipart definition owner is not an entity");
+    }
+
+    /** Returns the animation JSON evaluated by the headless server runtime. */
+    default ResourceLocation getMultipartAnimationResource() {
+        return null;
+    }
+
     /**
-     * Returns whether this owner writes its own part poses in {@link #writeMultipartPositions} instead of
-     * having them captured from the rendered model.
-     * <p>
-     * Bone-driven poses only exist while the owner renders, which is right for animated models but wrong
-     * for something whose hitbox follows plain entity state - a projectile aligned with its flight, for
-     * instance. An owner that writes its own poses updates them on both sides every tick and needs no
-     * model at all, so {@link #getMultipartModelResource} may return {@code null}.
+     * Returns whether this owner writes deterministic part poses in {@link #writeMultipartPositions}.
+     * Such owners are server-authoritative by default and need no model resource.
      */
     default boolean writesOwnMultipartPoses() {
         return false;
+    }
+
+    /** Returns the authority that produces collision poses. */
+    default GeoMultipartPoseSource getMultipartPoseSource() {
+        if (this.writesOwnMultipartPoses()) {
+            return GeoMultipartPoseSource.SERVER;
+        }
+        return this.getMultipartModelResource() != null && this.getMultipartAnimationResource() != null
+                ? GeoMultipartPoseSource.SERVER_ANIMATION
+                : GeoMultipartPoseSource.CLIENT_VISUAL_ONLY;
+    }
+
+    /** Returns an optional headless evaluator for server poses. */
+    default GeoMultipartPoseProvider<?> getMultipartPoseProvider() {
+        return null;
     }
 
     /**
@@ -190,7 +218,7 @@ public interface GeoMultipartEntity extends GeoBoneTrackingAnimatable {
      * Returns whether virtual multipart parts should contribute collision shapes.
      */
     default boolean hasMultipartCollisions() {
-        return true;
+        return this.getMultipartPoseSource() != GeoMultipartPoseSource.CLIENT_VISUAL_ONLY;
     }
 
 
@@ -395,13 +423,8 @@ public interface GeoMultipartEntity extends GeoBoneTrackingAnimatable {
     }
 
     /**
-     * Returns the distance within which this owner keeps being rendered even when it is outside the
-     * camera frustum.
-     * <p>
-     * Bone poses are produced by the renderer, so a culled owner stops updating its hitboxes and leaves
-     * them frozen where they last were - an invisible obstacle an entity walks into. Owners with
-     * collisions therefore keep rendering while anything can touch them, which is what vanilla does for
-     * an entity carrying the camera player.
+     * Returns the distance within which a visual-only owner keeps being rendered outside the frustum.
+     * Authoritative collision poses do not depend on this setting.
      */
     default double getMultipartForcedRenderDistance() {
         return 16.0d;
@@ -464,17 +487,23 @@ public interface GeoMultipartEntity extends GeoBoneTrackingAnimatable {
     }
 
     /**
-     * Returns the minimum number of ticks between client multipart sync packets.
+     * Returns the minimum number of ticks between server multipart snapshots. Every tick by default:
+     * the client predicts collisions against these poses, and a coarser interval leaves the collision
+     * rig visibly behind the drawn model.
      */
     default int getMultipartSyncIntervalTicks() {
-        return 4;
+        return 1;
     }
 
     /**
      * Returns the minimum position delta required to trigger multipart sync.
+     * <p>
+     * Exact position sync is the safe default because a carried entity must receive every translation
+     * of its supporting part. Owners whose parts are never used as moving support may override this
+     * with a small positive threshold to reduce network traffic.
      */
     default double getMultipartSyncPositionThreshold() {
-        return 0.0625d;
+        return 0.0d;
     }
 
     /**
@@ -492,10 +521,32 @@ public interface GeoMultipartEntity extends GeoBoneTrackingAnimatable {
     }
 
     /**
-     * Returns whether multipart sync packets from the given player should be accepted.
+     * Returns the client interpolation delay for authoritative pose snapshots, in ticks. The delay buys
+     * a frame to interpolate towards; every tick of it is a tick the collision rig lags the model.
      */
-    default boolean acceptsMultipartSync(ServerPlayer sender) {
-        return true;
+    default double getMultipartInterpolationDelayTicks() {
+        return 1.0d;
+    }
+
+    /**
+     * Returns how many ticks an entity keeps riding a part after the support check stops finding it.
+     * <p>
+     * A part that swings faster than the entity can follow loses the support probe for a tick or two.
+     * Without this grace the entity is dropped mid-swing and falls through the part it stood on.
+     */
+    default int getMultipartCarryGraceTicks() {
+        return 5;
+    }
+
+    /**
+     * Returns the pitch, in degrees, that the whole rig is tilted by around its body axis.
+     * <p>
+     * The headless pose runtime applies it to the model root, so an owner that also pitches its rendered
+     * model - by overriding {@code GeoEntityRenderer#rotateEntity} - keeps hitboxes and model together.
+     * Positive values point the nose down, matching vanilla entity pitch.
+     */
+    default float getMultipartRootPitchDegrees() {
+        return 0.0f;
     }
 
     /**
@@ -550,6 +601,10 @@ public interface GeoMultipartEntity extends GeoBoneTrackingAnimatable {
     default boolean shouldTickMultipartServerNow(ServerLevel serverWorld) {
         if (!((Object) this instanceof Entity entity)) {
             return false;
+        }
+
+        if (this.getMultipartPoseSource() != GeoMultipartPoseSource.CLIENT_VISUAL_ONLY) {
+            return true;
         }
 
         List<ServerPlayer> trackingPlayers = this.getMultipartTrackingPlayers(serverWorld);

@@ -1,11 +1,13 @@
 package dev.elifian.chaoslib.init;
 
-import dev.elifian.chaoslib.network.c2s.GeoMultipartBoneSyncC2SPacket;
-import dev.elifian.chaoslib.network.c2s.GeoMultipartMeleeHitHintC2SPacket;
-import dev.elifian.chaoslib.network.c2s.GeoMultipartUseHintC2SPacket;
 import dev.elifian.chaoslib.platform.Services;
-import dev.elifian.chaoslib.client.animation.GeoAnimationClientHandler;
+import dev.elifian.chaoslib.network.GeoClientPacketDispatcher;
 import dev.elifian.chaoslib.network.s2c.GeoAnimationTriggerS2CPacket;
+import dev.elifian.chaoslib.network.s2c.GeoMultipartPoseSnapshotS2CPacket;
+import dev.elifian.chaoslib.network.s2c.GeoMultipartDefinitionManifestS2CPacket;
+import dev.elifian.chaoslib.network.s2c.GeoMultipartDefinitionChunkS2CPacket;
+import dev.elifian.chaoslib.network.c2s.GeoMultipartDefinitionRequestC2SPacket;
+import dev.elifian.chaoslib.multipart.registry.GeoMultipartDefinitionServerSync;
 
 /** Every packet ChaosLib speaks, in one place. */
 public final class ChaosNetworkRegistrations {
@@ -15,37 +17,47 @@ public final class ChaosNetworkRegistrations {
     public static void register() {
         Services.NETWORK.registerServerbound(
 //#if MC >= 1.21.1
-                GeoMultipartBoneSyncC2SPacket.TYPE,
-                GeoMultipartBoneSyncC2SPacket.STREAM_CODEC,
+                GeoMultipartDefinitionRequestC2SPacket.TYPE,
+                GeoMultipartDefinitionRequestC2SPacket.STREAM_CODEC,
 //#else
-                //$$ GeoMultipartBoneSyncC2SPacket.ID,
-                //$$ GeoMultipartBoneSyncC2SPacket::decode,
+                //$$ GeoMultipartDefinitionRequestC2SPacket.ID,
+                //$$ GeoMultipartDefinitionRequestC2SPacket::decode,
 //#endif
-                GeoMultipartBoneSyncC2SPacket::handle
-        );
-        Services.NETWORK.registerServerbound(
-//#if MC >= 1.21.1
-                GeoMultipartMeleeHitHintC2SPacket.TYPE,
-                GeoMultipartMeleeHitHintC2SPacket.STREAM_CODEC,
-//#else
-                //$$ GeoMultipartMeleeHitHintC2SPacket.ID,
-                //$$ GeoMultipartMeleeHitHintC2SPacket::decode,
-//#endif
-                GeoMultipartMeleeHitHintC2SPacket::handle
-        );
-        Services.NETWORK.registerServerbound(
-//#if MC >= 1.21.1
-                GeoMultipartUseHintC2SPacket.TYPE,
-                GeoMultipartUseHintC2SPacket.STREAM_CODEC,
-//#else
-                //$$ GeoMultipartUseHintC2SPacket.ID,
-                //$$ GeoMultipartUseHintC2SPacket::decode,
-//#endif
-                GeoMultipartUseHintC2SPacket::handle
+                GeoMultipartDefinitionServerSync::handleRequest
         );
     }
 
     public static void registerClientbound() {
+        Services.NETWORK.registerClientbound(
+//#if MC >= 1.21.1
+                GeoMultipartDefinitionManifestS2CPacket.TYPE,
+                GeoMultipartDefinitionManifestS2CPacket.STREAM_CODEC,
+//#else
+                //$$ GeoMultipartDefinitionManifestS2CPacket.ID,
+                //$$ GeoMultipartDefinitionManifestS2CPacket::decode,
+//#endif
+                GeoClientPacketDispatcher::handleManifest
+        );
+        Services.NETWORK.registerClientbound(
+//#if MC >= 1.21.1
+                GeoMultipartDefinitionChunkS2CPacket.TYPE,
+                GeoMultipartDefinitionChunkS2CPacket.STREAM_CODEC,
+//#else
+                //$$ GeoMultipartDefinitionChunkS2CPacket.ID,
+                //$$ GeoMultipartDefinitionChunkS2CPacket::decode,
+//#endif
+                GeoClientPacketDispatcher::handleChunk
+        );
+        Services.NETWORK.registerClientbound(
+//#if MC >= 1.21.1
+                GeoMultipartPoseSnapshotS2CPacket.TYPE,
+                GeoMultipartPoseSnapshotS2CPacket.STREAM_CODEC,
+//#else
+                //$$ GeoMultipartPoseSnapshotS2CPacket.ID,
+                //$$ GeoMultipartPoseSnapshotS2CPacket::decode,
+//#endif
+                GeoClientPacketDispatcher::handlePose
+        );
         Services.NETWORK.registerClientbound(
 //#if MC >= 1.21.1
                 GeoAnimationTriggerS2CPacket.TYPE,
@@ -54,7 +66,7 @@ public final class ChaosNetworkRegistrations {
                 //$$ GeoAnimationTriggerS2CPacket.ID,
                 //$$ GeoAnimationTriggerS2CPacket::decode,
 //#endif
-                GeoAnimationClientHandler::handle
+                GeoClientPacketDispatcher::handleAnimation
         );
     }
 }

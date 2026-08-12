@@ -27,9 +27,13 @@ import java.util.function.BiConsumer;
 //#endif
 import java.util.function.Consumer;
 import java.util.LinkedHashSet;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.world.entity.Entity;
 
 public final class FabricNetworkHelper implements NetworkHelper {
+    private static final List<PendingReceiver<?>> PENDING_CLIENT_RECEIVERS = new ArrayList<>();
+
     @Override
 //#if MC >= 1.21.1
     public <T extends CustomPacketPayload> void registerServerbound(
@@ -80,14 +84,19 @@ public final class FabricNetworkHelper implements NetworkHelper {
             Consumer<T> handler) {
 //#if MC >= 1.21.1
         PayloadTypeRegistry.playS2C().register(type, codec);
-        ClientPlayNetworking.registerGlobalReceiver(type, (payload, context) ->
-                context.client().execute(() -> handler.accept(payload)));
+        PENDING_CLIENT_RECEIVERS.add(new PendingReceiver<>(type, handler));
 //#else
-        //$$ ClientPlayNetworking.registerGlobalReceiver(id, (client, listener, buf, responseSender) -> {
-            //$$ T packet = decoder.apply(buf);
-            //$$ client.execute(() -> handler.accept(packet));
-        //$$ });
+        //$$ PENDING_CLIENT_RECEIVERS.add(new PendingReceiver<>(id, decoder, handler));
 //#endif
+    }
+
+    @Override
+    public void activateClientReceivers() {
+        List<PendingReceiver<?>> pending = List.copyOf(PENDING_CLIENT_RECEIVERS);
+        PENDING_CLIENT_RECEIVERS.clear();
+        for (PendingReceiver<?> receiver : pending) {
+            ClientReceivers.register(receiver);
+        }
     }
 
     @Override
@@ -113,6 +122,56 @@ public final class FabricNetworkHelper implements NetworkHelper {
             //$$ FriendlyByteBuf buf = PacketByteBufs.create();
             //$$ packet.encode(buf);
             //$$ ServerPlayNetworking.send(player, packet.id(), buf);
+//#endif
+        }
+    }
+
+    @Override
+//#if MC >= 1.21.1
+    public void sendToPlayer(ServerPlayer player, CustomPacketPayload payload) {
+        if (ServerPlayNetworking.canSend(player, payload.type())) {
+            ServerPlayNetworking.send(player, payload);
+        }
+//#else
+    //$$ public void sendToPlayer(ServerPlayer player, ChaosPacket packet) {
+        //$$ if (!ServerPlayNetworking.canSend(player, packet.id())) {
+            //$$ return;
+        //$$ }
+        //$$ FriendlyByteBuf buf = PacketByteBufs.create();
+        //$$ packet.encode(buf);
+        //$$ ServerPlayNetworking.send(player, packet.id(), buf);
+//#endif
+    }
+
+//#if MC >= 1.21.1
+    private record PendingReceiver<T extends CustomPacketPayload>(
+            CustomPacketPayload.Type<T> type,
+            Consumer<T> handler
+    ) {
+//#else
+    //$$ private record PendingReceiver<T extends ChaosPacket>(
+            //$$ ResourceLocation id,
+            //$$ Function<FriendlyByteBuf, T> decoder,
+            //$$ Consumer<T> handler
+    //$$ ) {
+//#endif
+    }
+
+    /** Holds every reference to client-only networking, so it is loaded on a physical client only. */
+    private static final class ClientReceivers {
+        private ClientReceivers() {
+        }
+
+//#if MC >= 1.21.1
+        private static <T extends CustomPacketPayload> void register(PendingReceiver<T> receiver) {
+            ClientPlayNetworking.registerGlobalReceiver(receiver.type(), (payload, context) ->
+                    context.client().execute(() -> receiver.handler().accept(payload)));
+//#else
+        //$$ private static <T extends ChaosPacket> void register(PendingReceiver<T> receiver) {
+            //$$ ClientPlayNetworking.registerGlobalReceiver(receiver.id(), (client, listener, buf, responseSender) -> {
+                //$$ T packet = receiver.decoder().apply(buf);
+                //$$ client.execute(() -> receiver.handler().accept(packet));
+            //$$ });
 //#endif
         }
     }

@@ -4,7 +4,9 @@ import dev.elifian.chaoslib.ChaosLib;
 import dev.elifian.chaoslib.api.example.entity.AnimatedEntityExample;
 import dev.elifian.chaoslib.api.example.renderer.AnimatedEntityRendererExample;
 import dev.elifian.chaoslib.api.example.ChaosExampleContent;
+import dev.elifian.chaoslib.api.example.entity.DragonMobExample;
 import dev.elifian.chaoslib.api.example.entity.MultipartMobExample;
+import dev.elifian.chaoslib.api.example.renderer.DragonMobRendererExample;
 import dev.elifian.chaoslib.api.example.renderer.MultipartMobRendererExample;
 import dev.elifian.chaoslib.api.example.block.ProceduralBlockEntityExample;
 import dev.elifian.chaoslib.api.example.block.ProceduralBlockExample;
@@ -30,6 +32,7 @@ import java.util.function.Supplier;
 /** The bundled examples: what they are and how they are built, in one place. */
 public final class ChaosExampleRegistrations {
     private static Supplier<EntityType<MultipartMobExample>> multipartEntity;
+    private static Supplier<EntityType<DragonMobExample>> dragonEntity;
     private static Supplier<EntityType<TridentProjectileExample>> tridentProjectile;
     private static Supplier<TridentItemExample> tridentItem;
     private static Supplier<EntityType<AnimatedEntityExample>> animatedEntity;
@@ -46,6 +49,14 @@ public final class ChaosExampleRegistrations {
                         .sized(0.9f, 1.9f)
                         .clientTrackingRange(10)
                         .build(ChaosExampleContent.MULTIPART_ENTITY_ID)
+        );
+
+        dragonEntity = Services.REGISTRATION.registerEntityType(
+                ChaosLib.id(ChaosExampleContent.DRAGON_ENTITY_ID),
+                () -> EntityType.Builder.of(DragonMobExample::new, MobCategory.CREATURE)
+                        .sized(1.6f, 1.4f)
+                        .clientTrackingRange(12)
+                        .build(ChaosExampleContent.DRAGON_ENTITY_ID)
         );
 
         animatedEntity = Services.REGISTRATION.registerEntityType(
@@ -91,6 +102,7 @@ public final class ChaosExampleRegistrations {
         );
 
         Services.REGISTRATION.registerAttributes(multipartEntity, () -> MultipartMobExample.createAttributes().build());
+        Services.REGISTRATION.registerAttributes(dragonEntity, () -> DragonMobExample.createAttributes().build());
         Services.REGISTRATION.registerAttributes(animatedEntity, () -> AnimatedEntityExample.createAttributes().build());
     }
 
@@ -102,6 +114,7 @@ public final class ChaosExampleRegistrations {
             return;
         }
         ChaosExampleContent.setMultipartEntity(multipartEntity.get());
+        ChaosExampleContent.setDragonEntity(dragonEntity.get());
         ChaosExampleContent.setAnimatedEntity(animatedEntity.get());
         ChaosExampleContent.setProceduralBlock(proceduralBlock.get());
         ChaosExampleContent.setProceduralBlockEntity(proceduralBlockEntity.get());
@@ -112,6 +125,7 @@ public final class ChaosExampleRegistrations {
     @ClientOnly
     public static void registerRenderers() {
         Services.REGISTRATION.registerEntityRenderer(multipartEntity, MultipartMobRendererExample::new);
+        Services.REGISTRATION.registerEntityRenderer(dragonEntity, DragonMobRendererExample::new);
         Services.REGISTRATION.registerEntityRenderer(animatedEntity, AnimatedEntityRendererExample::new);
         Services.REGISTRATION.registerEntityRenderer(tridentProjectile, TridentProjectileRendererExample::new);
         Services.REGISTRATION.registerBlockEntityRenderer(proceduralBlockEntity, ProceduralBlockRendererExample::new);

@@ -24,7 +24,7 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.server.level.ServerLevel;
 
 public final class ForgeNetworkHelper implements NetworkHelper {
-    private static final String PROTOCOL_VERSION = "1";
+    private static final String PROTOCOL_VERSION = "2";
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(ChaosLib.MOD_ID, "main"),
             () -> PROTOCOL_VERSION,
@@ -95,6 +95,14 @@ public final class ForgeNetworkHelper implements NetworkHelper {
                     && CHANNEL.isRemotePresent(player.connection.connection)) {
                 CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new Envelope(packet));
             }
+        }
+    }
+
+    @Override
+    public void sendToPlayer(ServerPlayer player, ChaosPacket packet) {
+        ensureChannel();
+        if (CHANNEL.isRemotePresent(player.connection.connection)) {
+            CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new Envelope(packet));
         }
     }
 

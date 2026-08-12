@@ -4,10 +4,7 @@ import dev.elifian.chaoslib.api.multipart.GeoMultipartEntity;
 import dev.elifian.chaoslib.client.multipart.GeoMultipartRaycastHelper;
 import dev.elifian.chaoslib.mixin.multipart.client.MinecraftClientAccessor;
 import dev.elifian.chaoslib.multipart.interaction.GeoMultipartHitResult;
-import dev.elifian.chaoslib.network.c2s.GeoMultipartMeleeHitHintC2SPacket;
-import dev.elifian.chaoslib.network.c2s.GeoMultipartUseHintC2SPacket;
 import dev.elifian.chaoslib.platform.ClientOnly;
-import dev.elifian.chaoslib.platform.Services;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
@@ -39,7 +36,7 @@ public final class GeoMultipartClientHooks {
     }
 
     /**
-     * Tells the server which multipart hitbox the player swung at.
+     * Applies only the vanilla local attack delay. The server resolves the hit part itself.
      */
     public static void sendAttackHint(Minecraft client) {
         findTargetedPart(client).ifPresent(hit -> {
@@ -48,7 +45,6 @@ public final class GeoMultipartClientHooks {
                 return;
             }
 
-            Services.NETWORK.sendToServer(new GeoMultipartMeleeHitHintC2SPacket(owner.getId(), hit.part().getTrackedBoneName()));
             if (client.gameMode != null && client.gameMode.hasMissTime()) {
                 ((MinecraftClientAccessor) client).setAttackCooldown(10);
             }
@@ -56,24 +52,19 @@ public final class GeoMultipartClientHooks {
     }
 
     /**
-     * Tells the server which multipart hitbox the player used.
+     * Kept as a no-op call site for mixins compiled against earlier versions. The server resolves use
+     * targets itself, so nothing is raycast or sent here.
+     *
+     * @deprecated the client no longer hints multipart use targets; remove the call.
      */
+    @Deprecated
     public static void sendUseHint(Minecraft client) {
-        findTargetedPart(client).ifPresent(hit -> {
-            Entity owner = hit.part().getOwner();
-            if (!(owner instanceof GeoMultipartEntity)) {
-                return;
-            }
-
-            Services.NETWORK.sendToServer(new GeoMultipartUseHintC2SPacket(owner.getId(), hit.part().getTrackedBoneName()));
-        });
     }
 
     /**
      * Returns whether the given entity must keep rendering even though the frustum test failed.
      * <p>
-     * Multipart hitbox poses only exist while the owner renders, so culling a nearby owner freezes its
-     * hitboxes where they last were and turns them into invisible obstacles.
+     * Visual-only owners may still need rendering to keep non-authoritative bone queries fresh.
      */
     public static boolean shouldForceRender(Entity entity, double cameraX, double cameraY, double cameraZ) {
         if (!(entity instanceof GeoMultipartEntity multipart) || !multipart.hasMultipartCollisions()) {

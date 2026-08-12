@@ -36,7 +36,7 @@ public final class GeoMultipartCollisionSolver {
     private static final double SLOPE_CONTACT_TOLERANCE = 0.08d;
     private static final int VERTICAL_SEPARATION_STEPS = 6;
     private static final int SLOPE_ASCENT_STEPS = 8;
-    private static final double MIN_UPWARD_NORMAL_Y = 1.0E-4d;
+    private static final double MIN_UPWARD_NORMAL_Y = 0.0872d;
     private static final double MIN_SUPPORT_AXIS_OVERLAP = 1.0E-4d;
 
     private GeoMultipartCollisionSolver() {

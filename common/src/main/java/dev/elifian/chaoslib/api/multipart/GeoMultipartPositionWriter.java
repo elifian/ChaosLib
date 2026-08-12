@@ -5,6 +5,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
+import java.util.Map;
 
 /**
  * Helper used by multipart entities to write part positions and full poses.
@@ -51,6 +52,11 @@ public final class GeoMultipartPositionWriter<T extends Entity & GeoMultipartEnt
      */
     public void setPose(String trackedBoneName, Vec3 position, Quaternionf rotation) {
         this.setPose(trackedBoneName, new GeoTrackedBonePose(position, rotation));
+    }
+
+    /** Applies a complete evaluated pose map without exposing the manager to animation runtimes. */
+    public void setPoses(Map<String, GeoTrackedBonePose> poses) {
+        this.manager.applyTrackedBonePoses(poses);
     }
 
     /**

@@ -7,6 +7,9 @@ import dev.elifian.chaoslib.client.multipart.GeoMultipartHitboxHelper;
 import dev.elifian.chaoslib.api.multipart.GeoEntityPart;
 import dev.elifian.chaoslib.api.multipart.GeoMultipartEntity;
 import dev.elifian.chaoslib.api.multipart.GeoMultipartPositionWriter;
+import dev.elifian.chaoslib.api.multipart.GeoMultipartPoseProvider;
+import dev.elifian.chaoslib.api.multipart.GeoMultipartPoseSource;
+import dev.elifian.chaoslib.multipart.registry.GeoMultipartDefinitionRegistry;
 import dev.elifian.chaoslib.api.multipart.GeoTrackedBonePose;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -156,6 +159,11 @@ public final class GeoMultipartRuntimeCoordinator {
         }
 
         GeoMultipartPartManager<?> manager = multipart.getMultipartPartManager();
+        GeoMultipartPoseSource poseSource = multipart.getMultipartPoseSource();
+        if (poseSource == GeoMultipartPoseSource.CLIENT_VISUAL_ONLY) {
+            manager.finishServerUpdate();
+            return;
+        }
         if (!manager.isServerUpdateActive()) {
             manager.finishServerUpdate();
             return;
@@ -163,12 +171,39 @@ public final class GeoMultipartRuntimeCoordinator {
         if (!manager.didServerUpdateActivateThisTick()) {
             manager.followOwnerMovement();
         }
-        multipart.writeMultipartPositions(manager.getPositionWriter());
+        if (GeoMultipartDefinitionRegistry.hasServerOverrides()) {
+            GeoMultipartDefinitionRegistry.Entry override = GeoMultipartDefinitionRegistry
+                    .getServerOverride(multipart.getMultipartDefinitionId()).orElse(null);
+            if (override != null && override.compactHash() != manager.getRigHash()) {
+                manager.applyDefinition(override.definition());
+            }
+        }
+        writeAuthoritativePoses(multipart, entity, manager, poseSource);
         if (manager.didServerUpdateActivateThisTick()) {
             resetPreviousPartPositions(multipart);
         }
         manager.tickParts();
         manager.finishServerUpdate();
         GeoMultipartPhysics.tick(multipart);
+        GeoMultipartServerPoseSync.tick(entity, multipart);
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static void writeAuthoritativePoses(
+            GeoMultipartEntity multipart,
+            Entity entity,
+            GeoMultipartPartManager<?> manager,
+            GeoMultipartPoseSource poseSource
+    ) {
+        if (poseSource == GeoMultipartPoseSource.SERVER_ANIMATION
+                && GeoMultipartServerAnimationRuntime.write(entity, multipart, manager.getPositionWriter())) {
+            return;
+        }
+        GeoMultipartPoseProvider provider = multipart.getMultipartPoseProvider();
+        if (provider != null) {
+            provider.writePoses(entity, manager.getPositionWriter(), entity.level().getGameTime());
+            return;
+        }
+        multipart.writeMultipartPositions(manager.getPositionWriter());
     }
 }

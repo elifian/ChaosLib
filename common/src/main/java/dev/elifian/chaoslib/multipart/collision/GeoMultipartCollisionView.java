@@ -3,6 +3,7 @@ package dev.elifian.chaoslib.multipart.collision;
 import dev.elifian.chaoslib.api.multipart.GeoEntityPart;
 import dev.elifian.chaoslib.api.multipart.GeoMultipartEntity;
 import dev.elifian.chaoslib.api.multipart.GeoMultipartPartState;
+import dev.elifian.chaoslib.api.multipart.GeoMultipartPoseSource;
 import dev.elifian.chaoslib.api.multipart.GeoTrackedBonePose;
 import dev.elifian.chaoslib.client.multipart.GeoMultipartClientPoseStore;
 import net.minecraft.world.entity.Entity;
@@ -39,7 +40,7 @@ public final class GeoMultipartCollisionView {
     public static List<? extends GeoMultipartPartState> statesOf(GeoMultipartEntity multipart) {
         if ((Object) multipart instanceof Entity entity
                 && entity.level().isClientSide
-                && !multipart.writesOwnMultipartPoses()) {
+                && multipart.getMultipartPoseSource() != GeoMultipartPoseSource.SERVER) {
             return clientStates(multipart, entity);
         }
 
@@ -52,7 +53,7 @@ public final class GeoMultipartCollisionView {
             return List.of();
         }
 
-        if (entity.tickCount - snapshot.age() > MAX_POSE_AGE_TICKS) {
+        if (!snapshot.stopped() && entity.tickCount - snapshot.age() > MAX_POSE_AGE_TICKS) {
             return List.of();
         }
 

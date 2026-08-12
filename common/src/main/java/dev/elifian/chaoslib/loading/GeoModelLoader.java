@@ -5,19 +5,24 @@ import dev.elifian.chaoslib.loading.json.FormatVersion;
 import dev.elifian.chaoslib.loading.json.raw.Model;
 import dev.elifian.chaoslib.loading.object.BakedModelFactory;
 import dev.elifian.chaoslib.loading.object.GeometryTree;
-import net.minecraft.client.Minecraft;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.resources.ResourceLocation;
+import java.util.function.Supplier;
 
-import dev.elifian.chaoslib.platform.ClientOnly;
 
-@ClientOnly
 public final class GeoModelLoader {
+    private static Supplier<ResourceManager> clientResourceManager = () -> {
+        throw new IllegalStateException("No client resource manager is registered");
+    };
     private GeoModelLoader() {
     }
 
     public static BakedGeoModel load(ResourceLocation id) {
-        return load(id, Minecraft.getInstance().getResourceManager());
+        return load(id, clientResourceManager.get());
+    }
+
+    public static void setClientResourceManager(Supplier<ResourceManager> supplier) {
+        clientResourceManager = supplier;
     }
 
     public static BakedGeoModel load(ResourceLocation id, ResourceManager resourceManager) {

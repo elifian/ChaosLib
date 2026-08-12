@@ -2,7 +2,6 @@ package dev.elifian.chaoslib.cache.object;
 
 import dev.elifian.chaoslib.api.model.GeoBoneHandle;
 
-import dev.elifian.chaoslib.platform.ClientOnly;
 import org.joml.Matrix4f;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
@@ -11,7 +10,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-@ClientOnly
 public final class GeoBone implements GeoBoneHandle {
     private final GeoBone parent;
     private final String name;

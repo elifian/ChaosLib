@@ -13,6 +13,7 @@ import com.mojang.blaze3d.shaders.Uniform;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.Vec3;
 
 import dev.elifian.chaoslib.platform.ClientOnly;
 import org.joml.Matrix4f;
@@ -163,9 +164,9 @@ public final class ChaosGpuInstancedBatchRenderer {
             boolean useEmissiveLayer = emissiveTexture != null;
             bindings.useEmissiveLayer().set(useEmissiveLayer ? 1 : 0);
             setupCommonShaderUniforms(shader, projectionMatrix);
-            boolean useWorldLightVolume = ChaosGpuWorldLightVolumeStorage.bindCurrentVolume(shader);
-            boolean useBoneLightSampler = !useWorldLightVolume && hasCompleteBoneLightData(boneLightChunks, instanceCount);
-            bindings.useWorldLightVolume().set(useWorldLightVolume ? 1 : 0);
+            boolean useWorldLightVolume = false;
+            boolean useBoneLightSampler = hasCompleteBoneLightData(boneLightChunks, instanceCount);
+            bindings.useWorldLightVolume().set(0);
             bindings.useBoneLightSampler().set(useBoneLightSampler ? 1 : 0);
             shader.apply();
             mesh.bindInstancedGeometry();
@@ -225,6 +226,13 @@ public final class ChaosGpuInstancedBatchRenderer {
         if (shader.SCREEN_SIZE != null) {
             Minecraft client = Minecraft.getInstance();
             shader.SCREEN_SIZE.set(client.getWindow().getWidth(), client.getWindow().getHeight());
+        }
+        ChaosGpuGeoRenderer.setupVanillaShaderLights(shader);
+        Uniform sunDirection = shader.getUniform("SunDirection");
+        Minecraft client = Minecraft.getInstance();
+        if (sunDirection != null && client.level != null) {
+            Vec3 direction = ChaosSunDirection.fromSunAngle(client.level.getSunAngle(client.getTimer().getGameTimeDeltaPartialTick(false)));
+            sunDirection.set((float) direction.x, (float) direction.y, (float) direction.z);
         }
     }
 

@@ -47,7 +47,9 @@ public final class GeoMultipartDamageDispatcher {
     private static <T extends Entity & GeoMultipartEntity> Optional<GeoEntityPart<T>> resolveHitPart(T owner, DamageSource source) {
         Entity directSource = source.getDirectEntity();
         if (directSource instanceof Projectile projectile) {
-            Optional<GeoEntityPart<?>> hintedPart = GeoMultipartProjectileHitHintStore.take(projectile, owner, projectile.level().getGameTime());
+            Optional<GeoEntityPart<?>> hintedPart = GeoMultipartProjectileHitHintStore.take(
+                    projectile, owner, projectile.level().getGameTime()
+            );
             if (hintedPart.isPresent()) {
                 return hintedPart.map(part -> (GeoEntityPart<T>) part);
             }
@@ -66,13 +68,6 @@ public final class GeoMultipartDamageDispatcher {
         }
 
         Entity attacker = source.getEntity();
-        if (attacker instanceof ServerPlayer serverPlayer) {
-            Optional<GeoEntityPart<?>> hintedPart = GeoMultipartMeleeHitHintStore.take(serverPlayer, owner, serverPlayer.level().getGameTime());
-            if (hintedPart.isPresent()) {
-                return hintedPart.map(part -> (GeoEntityPart<T>) part);
-            }
-        }
-
         if (attacker instanceof LivingEntity livingAttacker) {
             double range = owner.getMultipartMeleeSearchRange(livingAttacker);
             Vec3 from = livingAttacker.getEyePosition();

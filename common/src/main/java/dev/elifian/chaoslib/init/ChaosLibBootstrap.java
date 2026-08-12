@@ -19,6 +19,15 @@ import dev.elifian.chaoslib.gpu.shader.ChaosGuiShaderManager;
 import dev.elifian.chaoslib.model.baked.StaticGeoModelAutoDiscovery;
 import dev.elifian.chaoslib.platform.ClientOnly;
 import dev.elifian.chaoslib.platform.Services;
+import dev.elifian.chaoslib.client.animation.GeoAnimationLoader;
+import dev.elifian.chaoslib.client.animation.GeoAnimationRuntime;
+import dev.elifian.chaoslib.loading.GeoModelLoader;
+import dev.elifian.chaoslib.molang.query.render.MolangRenderQueryProvider;
+import net.minecraft.client.Minecraft;
+import dev.elifian.chaoslib.network.GeoClientPacketDispatcher;
+import dev.elifian.chaoslib.multipart.registry.GeoMultipartDefinitionClientSync;
+import dev.elifian.chaoslib.client.multipart.GeoMultipartPoseClientHandler;
+import dev.elifian.chaoslib.client.animation.GeoAnimationClientHandler;
 
 /** Everything ChaosLib sets up, in the order it must happen. */
 public final class ChaosLibBootstrap {
@@ -28,6 +37,7 @@ public final class ChaosLibBootstrap {
     public static void init() {
         ChaosLibCommonConfig.load();
         ChaosNetworkRegistrations.register();
+        ChaosNetworkRegistrations.registerClientbound();
         if (ChaosLibCommonConfig.examplesEnabled()) {
             ChaosExampleRegistrations.register();
         }
@@ -35,7 +45,16 @@ public final class ChaosLibBootstrap {
 
     @ClientOnly
     public static void initClient() {
-        ChaosNetworkRegistrations.registerClientbound();
+        GeoClientPacketDispatcher.bind(
+                GeoMultipartDefinitionClientSync::handleManifest,
+                GeoMultipartDefinitionClientSync::handleChunk,
+                GeoMultipartPoseClientHandler::handle,
+                GeoAnimationClientHandler::handle
+        );
+        GeoModelLoader.setClientResourceManager(() -> Minecraft.getInstance().getResourceManager());
+        GeoAnimationLoader.setClientResourceManager(() -> Minecraft.getInstance().getResourceManager());
+        GeoAnimationRuntime.setRenderQueryProviderFactory(MolangRenderQueryProvider::new);
+        Services.NETWORK.activateClientReceivers();
         ChaosLibClientConfig.load();
         StaticGeoModelAutoDiscovery.ensureDiscovered();
 

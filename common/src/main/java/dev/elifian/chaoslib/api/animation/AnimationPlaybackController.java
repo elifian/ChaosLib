@@ -26,10 +26,6 @@ public interface AnimationPlaybackController<T extends GeoAnimatable> {
 
     double getPreviousAnimationStartedTick();
 
-    double getPreviousAnimationFrozenTick();
-
-    double getCurrentAnimationFrozenTick();
-
     double getTransitionStartedTick();
 
     double getTransitionProgress(double currentTick);

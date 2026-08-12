@@ -20,9 +20,7 @@ public class AnimationController<T extends GeoAnimatable> implements AnimationPl
     private PlayState lastPlayState = PlayState.STOP;
     private double animationStartedTick;
     private double previousAnimationStartedTick;
-    private double previousAnimationFrozenTick;
     private double transitionStartedTick;
-    private double currentAnimationFrozenTick;
     private double animationSpeed = 1.0d;
     private double scaledAnimationTick;
     private double lastAnimationTick = Double.NaN;
@@ -178,13 +176,6 @@ public class AnimationController<T extends GeoAnimatable> implements AnimationPl
         return this.scaledAnimationTick;
     }
 
-    /**
-     * Returns the accumulated animation tick captured when the current animation became a transition target.
-     */
-    public double getCurrentAnimationFrozenTick() {
-        return this.currentAnimationFrozenTick;
-    }
-
     @Override
     public double getTransitionStartedTick() {
         return this.transitionStartedTick;
@@ -195,13 +186,6 @@ public class AnimationController<T extends GeoAnimatable> implements AnimationPl
      */
     public double getPreviousAnimationStartedTick() {
         return this.previousAnimationStartedTick;
-    }
-
-    /**
-     * Returns the accumulated animation tick captured when the previous animation became a transition source.
-     */
-    public double getPreviousAnimationFrozenTick() {
-        return this.previousAnimationFrozenTick;
     }
 
     public boolean didStartTransitionThisTick() {
@@ -224,7 +208,7 @@ public class AnimationController<T extends GeoAnimatable> implements AnimationPl
         if (getPreviousAnimation() == null || transitionLengthTicks <= 0) {
             return 1.0d;
         }
-        return Math.max(0.0d, Math.min(1.0d, (currentTick - this.transitionStartedTick) / transitionLengthTicks));
+        return Math.max(0.0d, Math.min(1.0d, transitionElapsed(currentTick) / transitionLengthTicks));
     }
 
     public double getAnimationSpeed() {
@@ -248,9 +232,7 @@ public class AnimationController<T extends GeoAnimatable> implements AnimationPl
         this.lastPlayState = PlayState.STOP;
         this.animationStartedTick = 0.0d;
         this.previousAnimationStartedTick = 0.0d;
-        this.previousAnimationFrozenTick = 0.0d;
         this.transitionStartedTick = 0.0d;
-        this.currentAnimationFrozenTick = 0.0d;
         this.scaledAnimationTick = 0.0d;
         this.lastAnimationTick = Double.NaN;
         this.startedTransitionThisTick = false;
@@ -287,8 +269,7 @@ public class AnimationController<T extends GeoAnimatable> implements AnimationPl
             if (this.currentAnimation != null) {
                 this.previousAnimation = this.currentAnimation;
                 this.previousAnimationStartedTick = this.animationStartedTick;
-                this.previousAnimationFrozenTick = scaledAnimationTick;
-                this.transitionStartedTick = animationTick;
+                this.transitionStartedTick = monotonicAnimationTick(animationTick);
                 this.startedTransitionThisTick = true;
             }
             this.currentAnimation = null;
@@ -296,21 +277,14 @@ public class AnimationController<T extends GeoAnimatable> implements AnimationPl
         } else if (desiredAnimation != null && (forceRestart || !desiredAnimation.equals(this.currentAnimation))) {
             this.previousAnimation = this.currentAnimation;
             this.previousAnimationStartedTick = this.animationStartedTick;
-            this.previousAnimationFrozenTick = scaledAnimationTick;
             this.currentAnimation = desiredAnimation;
             this.animationStartedTick = scaledAnimationTick;
-            this.currentAnimationFrozenTick = scaledAnimationTick;
-            this.transitionStartedTick = animationTick;
+            this.transitionStartedTick = monotonicAnimationTick(animationTick);
             this.startedTransitionThisTick = true;
         }
 
         if (this.previousAnimation != null && transitionElapsed(animationTick) > this.transitionLengthTicks) {
-            if (this.currentAnimation != null) {
-                this.animationStartedTick = scaledAnimationTick;
-                this.currentAnimationFrozenTick = scaledAnimationTick;
-            }
             this.previousAnimation = null;
-            this.previousAnimationFrozenTick = 0.0d;
             this.transitionBonePoses = Map.of();
         }
         this.lastPlayState = playState;
@@ -360,21 +334,16 @@ public class AnimationController<T extends GeoAnimatable> implements AnimationPl
 
             graphMode.previousStateIndex = graphMode.currentStateIndex;
             this.previousAnimationStartedTick = this.animationStartedTick;
-            this.previousAnimationFrozenTick = scaledAnimationTick;
             graphMode.currentStateIndex = nextStateIndex;
             this.animationStartedTick = scaledAnimationTick;
-            this.currentAnimationFrozenTick = scaledAnimationTick;
-            this.transitionStartedTick = animationTick;
+            this.transitionStartedTick = monotonicAnimationTick(animationTick);
             this.startedTransitionThisTick = true;
             break;
         }
 
         if (graphMode.previousStateIndex >= 0 && transitionElapsed(animationTick) > getTransitionLengthTicks()) {
-            this.animationStartedTick = scaledAnimationTick;
-            this.currentAnimationFrozenTick = scaledAnimationTick;
             graphMode.previousStateIndex = -1;
             this.previousAnimationStartedTick = 0.0d;
-            this.previousAnimationFrozenTick = 0.0d;
             this.transitionBonePoses = Map.of();
         }
 
@@ -389,14 +358,24 @@ public class AnimationController<T extends GeoAnimatable> implements AnimationPl
             return this.scaledAnimationTick;
         }
 
-        double delta = Math.max(0.0d, animationTick - this.lastAnimationTick);
+        if (animationTick <= this.lastAnimationTick) {
+            return this.scaledAnimationTick;
+        }
+
+        double delta = animationTick - this.lastAnimationTick;
         this.lastAnimationTick = animationTick;
         this.scaledAnimationTick += delta * this.animationSpeed;
         return this.scaledAnimationTick;
     }
 
     private double transitionElapsed(double animationTick) {
-        return animationTick - this.transitionStartedTick;
+        return monotonicAnimationTick(animationTick) - this.transitionStartedTick;
+    }
+
+    private double monotonicAnimationTick(double animationTick) {
+        return Double.isNaN(this.lastAnimationTick)
+                ? animationTick
+                : Math.max(animationTick, this.lastAnimationTick);
     }
 
     void setCurrentAnimation(@Nullable RawAnimation currentAnimation) {
@@ -436,7 +415,6 @@ public class AnimationController<T extends GeoAnimatable> implements AnimationPl
         }
         graphMode.currentStateIndex = graphMode.graph.initialStateIndex();
         this.animationStartedTick = animationTick;
-        this.currentAnimationFrozenTick = animationTick;
         this.scaledAnimationTick = animationTick;
         this.lastAnimationTick = animationTick;
     }

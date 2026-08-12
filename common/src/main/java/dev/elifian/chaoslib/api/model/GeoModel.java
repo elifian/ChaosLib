@@ -87,6 +87,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     private boolean staticModelIdResolved;
     private final Map<BakedGeoModel, Set<String>> autoDynamicBoneCache = new WeakHashMap<>();
     private final Map<BakedGeoModel, Set<String>> dynamicStaticSplitBoneCache = new WeakHashMap<>();
+    private final Map<T, LastAnimatedPose> lastAnimatedPoses = new WeakHashMap<>();
     private final ThreadLocal<GpuProceduralCaptureContext> reusableGpuProceduralContext =
             ThreadLocal.withInitial(GpuProceduralCaptureContext::new);
     private GpuProceduralCaptureContext activeProceduralContext;
@@ -889,6 +890,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
             applyControllerAnimations(animatable, animationState, false);
             applyCpuPose(animatable, instanceId, animationState);
             applyTrackedBoneFlags(animatable);
+            rememberAnimatedPose(animatable, model);
             return;
         }
 
@@ -903,6 +905,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
             PoseSnapshot cachedPose = (PoseSnapshot) modelPoseCache.get(cacheKey);
             if (cachedPose != null) {
                 cachedPose.apply(model);
+                this.lastAnimatedPoses.put(animatable, new LastAnimatedPose(model, cachedPose));
                 return;
             }
         }
@@ -911,7 +914,9 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         applyControllerAnimations(animatable, animationState, false);
         applyCpuPose(animatable, instanceId, animationState);
         applyTrackedBoneFlags(animatable);
-        getOrCreatePoseCache(model).put(cacheKey, PoseSnapshot.capture(model));
+        PoseSnapshot resolvedPose = PoseSnapshot.capture(model);
+        getOrCreatePoseCache(model).put(cacheKey, resolvedPose);
+        this.lastAnimatedPoses.put(animatable, new LastAnimatedPose(model, resolvedPose));
     }
 
     /**
@@ -1337,7 +1342,10 @@ public abstract class GeoModel<T extends GeoAnimatable> {
 
     private void applyControllerAnimations(T animatable, AnimationState<T> animationState, boolean processOnly) {
         AnimatableManager<T> manager = getAnimatableManager(animatable);
-        PoseSnapshot preProcessPose = this.currentModel == null ? null : PoseSnapshot.capture(this.currentModel);
+        LastAnimatedPose rememberedPose = this.lastAnimatedPoses.get(animatable);
+        PoseSnapshot preProcessPose = rememberedPose != null && rememberedPose.model == this.currentModel
+                ? rememberedPose.pose
+                : null;
         manager.process(animationState);
         captureTransitionBonePoses(animatable, manager, preProcessPose);
         if (processOnly) {
@@ -1351,6 +1359,10 @@ public abstract class GeoModel<T extends GeoAnimatable> {
 
         this.currentModel.resetPose();
         GeoAnimationRuntime.applyAnimations(animationData, manager.getPlaybackControllers(), animationState, this::getBone);
+    }
+
+    private void rememberAnimatedPose(T animatable, BakedGeoModel model) {
+        this.lastAnimatedPoses.put(animatable, new LastAnimatedPose(model, PoseSnapshot.capture(model)));
     }
 
     private void captureTransitionBonePoses(T animatable, AnimatableManager<T> manager, @Nullable PoseSnapshot preProcessPose) {
@@ -2222,6 +2234,9 @@ public abstract class GeoModel<T extends GeoAnimatable> {
                 || Math.abs(bone.getScaleZ() - 1.0f) > 1.0e-4f
                 || bone.isHidden()
                 || bone.isHidingChildren();
+    }
+
+    private record LastAnimatedPose(BakedGeoModel model, PoseSnapshot pose) {
     }
 
     private static final class PoseSnapshot implements PoseCacheEntry {
