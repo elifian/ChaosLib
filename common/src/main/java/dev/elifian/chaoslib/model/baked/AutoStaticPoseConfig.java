@@ -4,6 +4,7 @@ import dev.elifian.chaoslib.cache.object.BakedGeoModel;
 import dev.elifian.chaoslib.cache.object.GeoBone;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.minecraft.world.level.block.state.properties.Property;
 
 import dev.elifian.chaoslib.platform.ClientOnly;
 import org.jetbrains.annotations.Nullable;
@@ -124,13 +125,20 @@ public final class AutoStaticPoseConfig {
     }
 
     private IntegerProperty resolveProperty(BlockState templateState, Rule rule) {
-        return templateState.getProperties().stream()
-                .filter(IntegerProperty.class::isInstance)
-                .map(IntegerProperty.class::cast)
-                .filter(property -> matchesSteps(property, rule.steps()))
-                .max(Comparator.comparingInt(property -> scorePropertyMatch(rule.groupKey(), property.getName())))
-                .filter(property -> scorePropertyMatch(rule.groupKey(), property.getName()) > 0)
-                .orElse(null);
+        IntegerProperty bestProperty = null;
+        int bestScore = 0;
+        for (Property<?> property : templateState.getProperties()) {
+            if (!(property instanceof IntegerProperty integerProperty)
+                    || !matchesSteps(integerProperty, rule.steps())) {
+                continue;
+            }
+            int score = scorePropertyMatch(rule.groupKey(), integerProperty.getName());
+            if (score > bestScore) {
+                bestScore = score;
+                bestProperty = integerProperty;
+            }
+        }
+        return bestProperty;
     }
 
     private boolean matchesSteps(IntegerProperty property, int steps) {

@@ -1,4 +1,4 @@
-package dev.elifian.chaoslib.api.example;
+package dev.elifian.chaoslib.api.example.entity;
 
 import dev.elifian.chaoslib.ChaosLib;
 import dev.elifian.chaoslib.api.animatable.GeoLivingEntity;
@@ -6,6 +6,8 @@ import dev.elifian.chaoslib.api.animation.*;
 import dev.elifian.chaoslib.api.multipart.GeoEntityPart;
 import dev.elifian.chaoslib.api.multipart.GeoMultipartEntity;
 import dev.elifian.chaoslib.api.multipart.GeoMultipartPartRegistrar;
+import dev.elifian.chaoslib.api.multipart.GeoMultipartPushBehaviour;
+import dev.elifian.chaoslib.api.multipart.GeoMultipartStepHeight;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -31,11 +33,19 @@ public class MultipartMobExample extends PathfinderMob implements GeoLivingEntit
     public static final String BONE_ARM_LEFT = "arm_left";
     public static final String BONE_ARM_RIGHT = "arm_right";
 
-    static final ResourceLocation MODEL = ChaosLib.id("geo/example_multipart_entity.geo.json");
-    static final ResourceLocation TEXTURE = ChaosLib.id("textures/entity/example_multipart_entity.png");
-    static final ResourceLocation ANIMATION = ChaosLib.id("animations/example_multipart_entity.animation.json");
+    public static final ResourceLocation MODEL = ChaosLib.id("geo/example_multipart_entity.geo.json");
+    public static final ResourceLocation TEXTURE = ChaosLib.id("textures/entity/example_multipart_entity.png");
+    public static final ResourceLocation ANIMATION = ChaosLib.id("animations/example_multipart_entity.animation.json");
 
     private static final int ATTACK_ANIMATION_TICKS = 12;
+    private static final boolean STEP_UP_ENABLED = false;
+    private static final GeoMultipartStepHeight STEP_UP_HEIGHT = GeoMultipartStepHeight.voxels(8.0d);
+    private static final boolean STEP_UP_DIRECTION_RESTRICTED = false;
+    private static final boolean FORCED_PLAYER_POSE_ENABLED = false;
+    private static final boolean SLOPE_SLIDING_ENABLED = true;
+    private static final double MAX_STANDABLE_SLOPE_DEGREES = 45.0d;
+    private static final double SLOPE_SLIDE_ACCELERATION = 0.08d;
+    private static final double MAX_SLOPE_SLIDE_SPEED = 0.35d;
 
     private static final EntityDataAccessor<Integer> ATTACK_TICKS =
             SynchedEntityData.defineId(MultipartMobExample.class, EntityDataSerializers.INT);
@@ -139,6 +149,56 @@ public class MultipartMobExample extends PathfinderMob implements GeoLivingEntit
     @Override
     public ResourceLocation getMultipartModelResource() {
         return MODEL;
+    }
+
+    @Override
+    public GeoMultipartPushBehaviour getMultipartPushBehaviour(GeoEntityPart<?> part, Entity entity) {
+        return GeoMultipartPushBehaviour.NONE;
+    }
+
+    @Override
+    public boolean hasMultipartStepUp() {
+        return STEP_UP_ENABLED;
+    }
+
+    @Override
+    public GeoMultipartStepHeight getMultipartStepUpHeight(GeoEntityPart<?> part, Entity entity) {
+        return STEP_UP_HEIGHT;
+    }
+
+    @Override
+    public boolean restrictsMultipartStepUpDirection(GeoEntityPart<?> part, Entity entity) {
+        return STEP_UP_DIRECTION_RESTRICTED;
+    }
+
+    @Override
+    public boolean allowsMultipartForcedPlayerPose() {
+        return FORCED_PLAYER_POSE_ENABLED;
+    }
+
+    @Override
+    public boolean hasMultipartSlopeSliding() {
+        return SLOPE_SLIDING_ENABLED;
+    }
+
+    @Override
+    public double getMultipartMaxStandableSlope() {
+        return MAX_STANDABLE_SLOPE_DEGREES;
+    }
+
+    @Override
+    public double getMultipartSlopeSlideAcceleration() {
+        return SLOPE_SLIDE_ACCELERATION;
+    }
+
+    @Override
+    public double getMultipartMaxSlopeSlideSpeed() {
+        return MAX_SLOPE_SLIDE_SPEED;
+    }
+
+    @Override
+    public boolean isPushable() {
+        return false;
     }
 
     @Override

@@ -10,7 +10,11 @@ import net.minecraft.world.entity.Entity;
 
 import dev.elifian.chaoslib.platform.ClientOnly;
 
-import java.util.*;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 
 @ClientOnly

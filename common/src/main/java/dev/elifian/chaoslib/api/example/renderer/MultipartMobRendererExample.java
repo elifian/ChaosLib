@@ -1,4 +1,7 @@
-package dev.elifian.chaoslib.api.example;
+package dev.elifian.chaoslib.api.example.renderer;
+
+import dev.elifian.chaoslib.api.example.entity.MultipartMobExample;
+import dev.elifian.chaoslib.api.example.model.MultipartMobModelExample;
 
 import dev.elifian.chaoslib.api.renderer.GeoEntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;

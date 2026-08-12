@@ -1,4 +1,4 @@
-package dev.elifian.chaoslib.api.example;
+package dev.elifian.chaoslib.api.example.entity;
 
 import dev.elifian.chaoslib.ChaosLib;
 import dev.elifian.chaoslib.api.animatable.GeoLivingEntity;
@@ -29,9 +29,9 @@ import net.minecraft.world.level.Level;
  * chaoslib:example_animated_entity}.
  */
 public class AnimatedEntityExample extends PathfinderMob implements GeoLivingEntity {
-    static final ResourceLocation MODEL = ChaosLib.id("geo/example_animated_entity.geo.json");
-    static final ResourceLocation TEXTURE = ChaosLib.id("textures/entity/example_animated_entity.png");
-    static final ResourceLocation ANIMATION = ChaosLib.id("animations/example_animated_entity.animation.json");
+    public static final ResourceLocation MODEL = ChaosLib.id("geo/example_animated_entity.geo.json");
+    public static final ResourceLocation TEXTURE = ChaosLib.id("textures/entity/example_animated_entity.png");
+    public static final ResourceLocation ANIMATION = ChaosLib.id("animations/example_animated_entity.animation.json");
 
     private static final EntityDataAccessor<Boolean> ACTIVE =
             SynchedEntityData.defineId(AnimatedEntityExample.class, EntityDataSerializers.BOOLEAN);

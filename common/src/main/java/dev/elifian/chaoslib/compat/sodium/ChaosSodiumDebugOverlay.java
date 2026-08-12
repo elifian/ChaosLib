@@ -30,6 +30,7 @@ import net.minecraft.world.phys.*;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 @ClientOnly
@@ -155,7 +156,7 @@ public final class ChaosSodiumDebugOverlay {
         for (Entity entity : client.level.getEntities(cameraEntity, searchBox,
                 candidate -> candidate instanceof GeoAnimatable && !candidate.isSpectator())) {
             AABB hitbox = entity.getBoundingBox().inflate(0.25d);
-            var hit = hitbox.clip(start, end);
+            Optional<Vec3> hit = hitbox.clip(start, end);
             if (hit.isEmpty()) {
                 continue;
             }

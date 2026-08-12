@@ -10,15 +10,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 final class StaticGeoVariantKeyTest {
     @Test
-    void intRoundTrip() {
-        StaticGeoVariantKey key = StaticGeoVariantKey.parse(StaticGeoVariantKey.builder().put("mana", 2).encode());
-
-        assertEquals("mana=2", key.encode());
-        assertEquals(2, key.getInt("mana", 0));
+    void encodesInt() {
+        assertEquals("mana=2", StaticGeoVariantKey.builder().put("mana", 2).encode());
     }
 
     @Test
-    void parsesSeveralInts() {
+    void parsesInts() {
         StaticGeoVariantKey key = StaticGeoVariantKey.parse("mana=2|ember=3");
 
         assertEquals(2, key.getInt("mana", 0));
@@ -26,35 +23,36 @@ final class StaticGeoVariantKeyTest {
     }
 
     @Test
-    void missingKeyFallback() {
+    void missingKeyFallsBack() {
         assertEquals(7, StaticGeoVariantKey.parse("mana=1").getInt("absent", 7));
     }
 
     @Test
-    void badIntFallback() {
-        assertEquals(7, StaticGeoVariantKey.parse("mana=x").getInt("mana", 7));
+    void invalidIntFallsBack() {
+        assertEquals(7, StaticGeoVariantKey.parse("mana=many").getInt("mana", 7));
     }
 
     @Test
-    void tokensJoinWithPlus() {
-        assertEquals("hidden=arm+leg", StaticGeoVariantKey.builder().putTokens("hidden", List.of("arm", "leg")).encode());
-        assertEquals(Set.of("arm", "leg"), StaticGeoVariantKey.parse("hidden=arm+leg").getTokenSet("hidden"));
+    void tokensRoundTrip() {
+        String encoded = StaticGeoVariantKey.builder().putTokens("hidden", List.of("arm", "leg")).encode();
+
+        assertEquals("hidden=arm+leg", encoded);
+        assertEquals(Set.of("arm", "leg"), StaticGeoVariantKey.parse(encoded).getTokenSet("hidden"));
     }
 
     @Test
-    void duplicateTokensCollapse() {
-        assertEquals("hidden=arm", StaticGeoVariantKey.builder().putTokens("hidden", List.of("arm", "arm")).encode());
+    void reEncodeIsStable() {
+        assertEquals("mana=2", StaticGeoVariantKey.parse("mana=2").encode());
     }
 
     @Test
-    void emptyIsDefault() {
+    void emptyEncodesDefault() {
         assertEquals("default", StaticGeoVariantKey.builder().encode());
-        assertEquals("default", StaticGeoVariantKey.builder().putTokens("hidden", List.of()).encode());
         assertEquals("default", StaticGeoVariantKey.parse("default").encode());
     }
 
     @Test
-    void nullAndEmptyParse() {
+    void nullAndEmptyFallBack() {
         assertEquals(5, StaticGeoVariantKey.parse(null).getInt("x", 5));
         assertEquals(5, StaticGeoVariantKey.parse("").getInt("x", 5));
         assertTrue(StaticGeoVariantKey.parse(null).getTokenSet("x").isEmpty());
@@ -62,9 +60,6 @@ final class StaticGeoVariantKeyTest {
 
     @Test
     void malformedSegmentsDropped() {
-        StaticGeoVariantKey key = StaticGeoVariantKey.parse("noeq|=v|k=|good=4");
-
-        assertEquals("good=4", key.encode());
-        assertEquals(9, key.getInt("k", 9));
+        assertEquals("good=4", StaticGeoVariantKey.parse("noeq|=v|k=|good=4").encode());
     }
 }

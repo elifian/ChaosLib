@@ -1,5 +1,6 @@
 package dev.elifian.chaoslib.api.multipart;
 
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -10,7 +11,7 @@ import java.util.Optional;
 /**
  * Multipart part that resolves to multiple local cube hitboxes instead of a single oriented box.
  */
-public class GeoCompositeEntityPart<T extends LivingEntity & GeoMultipartEntity> extends GeoEntityPart<T> {
+public class GeoCompositeEntityPart<T extends Entity & GeoMultipartEntity> extends GeoEntityPart<T> {
     private final List<GeoMultipartLocalBox> localBoxes;
 
     public GeoCompositeEntityPart(
@@ -90,6 +91,43 @@ public class GeoCompositeEntityPart<T extends LivingEntity & GeoMultipartEntity>
             }
         }
         return bestHit;
+    }
+
+    @Override
+    public Optional<GeoMultipartSweepResult> sweepAgainst(
+            GeoTrackedBonePose pose,
+            Vec3 center,
+            double halfExtentX,
+            double halfExtentY,
+            double halfExtentZ,
+            Vec3 relativeMovement
+    ) {
+        Optional<GeoMultipartSweepResult> earliest = Optional.empty();
+        for (GeoMultipartLocalBox localBox : this.localBoxes) {
+            Optional<GeoMultipartSweepResult> hit = localBox.sweepAgainst(pose, center, halfExtentX, halfExtentY, halfExtentZ, relativeMovement);
+            if (hit.isEmpty()) {
+                continue;
+            }
+            if (earliest.isEmpty() || hit.get().time() < earliest.get().time()) {
+                earliest = hit;
+            }
+        }
+        return earliest;
+    }
+
+    @Override
+    public Vec3 computePenetration(GeoTrackedBonePose pose, Vec3 center, double halfExtentX, double halfExtentY, double halfExtentZ) {
+        Vec3 deepest = Vec3.ZERO;
+        double deepestLength = 0.0d;
+        for (GeoMultipartLocalBox localBox : this.localBoxes) {
+            Vec3 penetration = localBox.computePenetration(pose, center, halfExtentX, halfExtentY, halfExtentZ);
+            double length = penetration.lengthSqr();
+            if (length > deepestLength) {
+                deepestLength = length;
+                deepest = penetration;
+            }
+        }
+        return deepest;
     }
 
     @Override

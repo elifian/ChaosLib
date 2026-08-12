@@ -1,6 +1,7 @@
 package dev.elifian.chaoslib.api.multipart;
 
 import dev.elifian.chaoslib.multipart.runtime.GeoMultipartPartManager;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
@@ -8,7 +9,7 @@ import org.joml.Quaternionf;
 /**
  * Helper used by multipart entities to write part positions and full poses.
  */
-public final class GeoMultipartPositionWriter<T extends LivingEntity & GeoMultipartEntity> {
+public final class GeoMultipartPositionWriter<T extends Entity & GeoMultipartEntity> {
     private final GeoMultipartPartManager<T> manager;
 
     public GeoMultipartPositionWriter(GeoMultipartPartManager<T> manager) {
@@ -34,7 +35,7 @@ public final class GeoMultipartPositionWriter<T extends LivingEntity & GeoMultip
      */
     public void setYawOffset(String trackedBoneName, double x, double y, double z) {
         Vec3 position = this.manager.resolveYawOffset(x, y, z);
-        Quaternionf rotation = new Quaternionf().rotateY((float) Math.toRadians(-this.getOwner().yBodyRot));
+        Quaternionf rotation = new Quaternionf().rotateY((float) Math.toRadians(-this.manager.getOwnerBodyYaw()));
         this.setPose(trackedBoneName, new GeoTrackedBonePose(position, rotation));
     }
 

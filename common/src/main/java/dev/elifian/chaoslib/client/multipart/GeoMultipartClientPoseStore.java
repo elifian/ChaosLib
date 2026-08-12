@@ -119,6 +119,11 @@ public final class GeoMultipartClientPoseStore {
             return this.current.get(boneName);
         }
 
+        public GeoTrackedBonePose getPreviousPoseOrNull(String boneName) {
+            GeoTrackedBonePose previousPose = this.previous.get(boneName);
+            return previousPose != null ? previousPose : this.current.get(boneName);
+        }
+
         public Object cacheToken() {
             return this.current;
         }

@@ -27,6 +27,7 @@
 //$$ import net.minecraft.world.phys.Vec3;
 //$$
 //$$ import java.util.Map;
+//$$ import java.util.Optional;
 //$$ import java.util.concurrent.ConcurrentHashMap;
 //$$
 //$$ /** Loader-neutral GPU diagnostics and overlay. */
@@ -132,7 +133,7 @@
 //$$
         //$$ for (Entity entity : client.level.getEntities(camera, searchBox,
                 //$$ candidate -> candidate instanceof GeoAnimatable && !candidate.isSpectator())) {
-            //$$ var hit = entity.getBoundingBox().inflate(0.25d).clip(start, end);
+            //$$ Optional<Vec3> hit = entity.getBoundingBox().inflate(0.25d).clip(start, end);
             //$$ if (hit.isPresent()) {
                 //$$ double distanceSquared = start.distanceToSqr(hit.get());
                 //$$ if (distanceSquared < bestDistanceSquared) {

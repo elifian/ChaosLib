@@ -56,8 +56,8 @@ public final class GeoMultipartRaycastHelper {
                 continue;
             }
 
-            for (var part : multipart.getMultipartPartManager().getTrackedParts()) {
-                if (!part.hasCollision()) {
+            for (GeoEntityPart<?> part : multipart.getMultipartPartManager().getTrackedParts()) {
+                if (!part.canBeTargetedBy(cameraEntity)) {
                     continue;
                 }
 

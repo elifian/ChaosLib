@@ -3,6 +3,8 @@
   "entity.chaoslib.example_animated_entity": "Пример: анимированная сущность",
   "block.chaoslib.example_procedural_block": "Пример: процедурный блок",
   "entity.chaoslib.example_multipart_entity": "Пример: составная сущность",
+  "item.chaoslib.example_trident": "Пример: трезубец",
+  "entity.chaoslib.example_trident_projectile": "Пример: трезубец",
   "chaoslib.sodium.page.block_entity_rendering": "Основные настройки",
   "chaoslib.sodium.page.block_entity_rendering_individual": "Объекты Block Entity",
   "chaoslib.sodium.option.enable_forced_block_entity_distances": "Принудительная дистанция",

@@ -1,4 +1,6 @@
-package dev.elifian.chaoslib.api.example;
+package dev.elifian.chaoslib.api.example.model;
+
+import dev.elifian.chaoslib.api.example.entity.AnimatedEntityExample;
 
 import dev.elifian.chaoslib.api.model.GeoModel;
 import dev.elifian.chaoslib.model.AnimatedBoneSelection;

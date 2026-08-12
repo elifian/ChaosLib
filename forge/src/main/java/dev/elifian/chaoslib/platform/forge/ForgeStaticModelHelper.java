@@ -12,6 +12,7 @@ import dev.elifian.chaoslib.renderer.block.GeoBlockFrozenRenderHelper;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.block.ModelBlockRenderer;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -44,7 +45,7 @@ public final class ForgeStaticModelHelper implements StaticModelHelper {
     @Override
     public void renderStaticModel(PoseStack poseStack, MultiBufferSource bufferSource, BlockState state,
                                   BakedModel model, RandomSource random, int packedLight, int packedOverlay) {
-        var modelRenderer = Minecraft.getInstance().getBlockRenderer().getModelRenderer();
+        ModelBlockRenderer modelRenderer = Minecraft.getInstance().getBlockRenderer().getModelRenderer();
         for (RenderType layer : model.getRenderTypes(state, random, ModelData.EMPTY)) {
             VertexConsumer consumer = bufferSource.getBuffer(layer);
             modelRenderer.renderModel(poseStack.last(), consumer, state, model, 1.0f, 1.0f, 1.0f,

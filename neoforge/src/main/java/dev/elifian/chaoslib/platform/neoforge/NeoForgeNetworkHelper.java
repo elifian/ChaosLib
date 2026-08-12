@@ -11,6 +11,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.server.level.ServerLevel;
 
 import java.util.ArrayList;
@@ -45,7 +46,7 @@ public final class NeoForgeNetworkHelper implements NetworkHelper {
 
     @Override
     public void sendToServer(CustomPacketPayload payload) {
-        var listener = Minecraft.getInstance().getConnection();
+        ClientPacketListener listener = Minecraft.getInstance().getConnection();
         if (listener != null && NetworkRegistry.hasChannel(listener, payload.type().id())) {
             PacketDistributor.sendToServer(payload);
         }

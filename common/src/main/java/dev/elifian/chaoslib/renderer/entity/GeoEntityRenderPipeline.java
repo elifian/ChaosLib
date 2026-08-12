@@ -5,6 +5,7 @@ import dev.elifian.chaoslib.api.renderer.GeoEntityRenderer;
 import dev.elifian.chaoslib.cache.object.BakedGeoModel;
 import dev.elifian.chaoslib.model.GeoRenderPolicy;
 import dev.elifian.chaoslib.model.GeoResourceSet;
+import dev.elifian.chaoslib.model.AnimatedBoneSelection;
 import net.minecraft.client.renderer.MultiBufferSource;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.world.entity.Entity;
@@ -18,7 +19,7 @@ public final class GeoEntityRenderPipeline<T extends Entity & GeoAnimatable> {
         GeoRenderPolicy<T> renderPolicy = renderer.getGeoModel().getRenderPolicy();
         BakedGeoModel model = renderer.getGeoModel().getBakedModel(resources.getModelResource(entity));
         ResourceLocation texture = resources.getTextureResource(entity);
-        var dynamicSelection = renderPolicy.getLiveRenderBones(entity);
+        AnimatedBoneSelection dynamicSelection = renderPolicy.getLiveRenderBones(entity);
         Set<String> dynamicRenderBones;
         if (dynamicSelection.isAll() || dynamicSelection.isNone()) {
             dynamicRenderBones = null;

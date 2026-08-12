@@ -50,6 +50,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockAndTintGetter;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -306,7 +307,7 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
         if (!ChaosGpuRuntimePolicy.shouldUseAmdSafeBackend()) {
             return false;
         }
-        net.minecraft.world.level.Level world = animatable.getLevel();
+        Level world = animatable.getLevel();
         return world != null && world != Minecraft.getInstance().level;
     }
 
@@ -1338,7 +1339,7 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
             ResourceLocation texture,
             @Nullable ResourceLocation emissiveTexture,
             float emissiveStrength,
-            net.minecraft.world.level.BlockAndTintGetter world,
+            BlockAndTintGetter world,
             Vec3 worldOrigin,
             int packedLight,
             int packedOverlay,

@@ -41,6 +41,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
@@ -484,7 +485,8 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
                             poseStack.last().pose(),
                             this.entityRenderTranslations,
                             this.modelRenderTranslations,
-                            animatable
+                            animatable,
+                            animationState.getPartialTick()
                     )
             );
             return;
@@ -530,7 +532,8 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
                 poseStack.last().pose(),
                 this.entityRenderTranslations,
                 this.modelRenderTranslations,
-                animatable
+                animatable,
+                animationState.getPartialTick()
         );
         if (poses.isEmpty()) {
             return false;
@@ -666,7 +669,7 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
             ResourceLocation texture,
             @Nullable ResourceLocation emissiveTexture,
             float emissiveStrength,
-            net.minecraft.world.level.BlockAndTintGetter world,
+            BlockAndTintGetter world,
             Vec3 worldOrigin,
             int packedLight,
             int packedOverlay,

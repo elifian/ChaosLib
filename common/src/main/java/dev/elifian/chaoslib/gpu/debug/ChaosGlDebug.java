@@ -9,6 +9,9 @@ import org.lwjgl.opengl.GL30;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
@@ -284,10 +287,10 @@ public final class ChaosGlDebug {
             if (method.getReturnType() != returnType) {
                 continue;
             }
-            if (!java.lang.reflect.Modifier.isStatic(method.getModifiers())) {
+            if (!Modifier.isStatic(method.getModifiers())) {
                 continue;
             }
-            if (!java.util.Arrays.equals(method.getParameterTypes(), parameterTypes)) {
+            if (!Arrays.equals(method.getParameterTypes(), parameterTypes)) {
                 continue;
             }
             method.setAccessible(true);
@@ -301,7 +304,7 @@ public final class ChaosGlDebug {
         for (String candidate : candidates) {
             try {
                 Field field = owner.getDeclaredField(candidate);
-                if (field.getType() != type || !java.lang.reflect.Modifier.isStatic(field.getModifiers())) {
+                if (field.getType() != type || !Modifier.isStatic(field.getModifiers())) {
                     continue;
                 }
                 field.setAccessible(true);
@@ -311,7 +314,7 @@ public final class ChaosGlDebug {
         }
 
         for (Field field : owner.getDeclaredFields()) {
-            if (field.getType() != type || !java.lang.reflect.Modifier.isStatic(field.getModifiers())) {
+            if (field.getType() != type || !Modifier.isStatic(field.getModifiers())) {
                 continue;
             }
             field.setAccessible(true);
@@ -325,7 +328,7 @@ public final class ChaosGlDebug {
         for (String candidate : new String[]{"lastEntry", "d"}) {
             try {
                 Field field = owner.getDeclaredField(candidate);
-                if (!java.lang.reflect.Modifier.isStatic(field.getModifiers())) {
+                if (!Modifier.isStatic(field.getModifiers())) {
                     continue;
                 }
                 field.setAccessible(true);
@@ -335,7 +338,7 @@ public final class ChaosGlDebug {
         }
 
         for (Field field : owner.getDeclaredFields()) {
-            if (!java.lang.reflect.Modifier.isStatic(field.getModifiers())) {
+            if (!Modifier.isStatic(field.getModifiers())) {
                 continue;
             }
             if (!field.getType().getSimpleName().contains("LogEntry")) {
@@ -374,9 +377,12 @@ public final class ChaosGlDebug {
 
         if (callbackIdField == null || callbackSourceField == null || callbackTypeField == null
                 || callbackSeverityField == null || callbackMessageField == null || callbackCountField == null) {
-            List<Field> instanceFields = java.util.Arrays.stream(entryClass.getDeclaredFields())
-                    .filter(field -> !java.lang.reflect.Modifier.isStatic(field.getModifiers()))
-                    .toList();
+            List<Field> instanceFields = new ArrayList<>();
+            for (Field field : entryClass.getDeclaredFields()) {
+                if (!Modifier.isStatic(field.getModifiers())) {
+                    instanceFields.add(field);
+                }
+            }
             if (callbackIdField == null && instanceFields.size() > 0 && instanceFields.get(0).getType() == int.class) {
                 callbackIdField = makeAccessible(instanceFields.get(0));
             }

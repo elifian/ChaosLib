@@ -3,12 +3,14 @@ package dev.elifian.chaoslib.gpu.render;
 import dev.elifian.chaoslib.cache.object.GeoBone;
 import dev.elifian.chaoslib.gpu.backend.ChaosGpuBoneResolveDispatcher;
 import dev.elifian.chaoslib.gpu.mesh.ChaosGpuGeoMesh;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.world.phys.Vec3;
 
 import dev.elifian.chaoslib.platform.ClientOnly;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
+import java.util.Arrays;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -32,7 +34,7 @@ public final class ChaosGpuBoneLightSampler {
 
         return FULL_BRIGHT_CACHE.computeIfAbsent(boneCount, ignored -> {
             int[] fullBright = new int[boneCount];
-            java.util.Arrays.fill(fullBright, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT);
+            Arrays.fill(fullBright, LightTexture.FULL_BRIGHT);
             return fullBright;
         });
     }

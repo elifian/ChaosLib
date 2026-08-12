@@ -5,6 +5,7 @@ import dev.elifian.chaoslib.molang.MolangQueryResolvers;
 import dev.elifian.chaoslib.molang.MolangRuntime;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 
 final class MolangAdapters {
@@ -20,7 +21,11 @@ final class MolangAdapters {
     }
 
     static List<MolangRuntime.MolangValue> unwrapList(List<MolangValue> values) {
-        return values.stream().map(MolangAdapters::unwrap).toList();
+        List<MolangRuntime.MolangValue> unwrapped = new ArrayList<>(values.size());
+        for (MolangValue value : values) {
+            unwrapped.add(unwrap(value));
+        }
+        return List.copyOf(unwrapped);
     }
 
     static MolangRuntime.Context unwrap(MolangContext context) {
@@ -45,7 +50,10 @@ final class MolangAdapters {
 
             @Override
             public MolangRuntime.MolangValue resolveCall(String normalizedName, List<MolangRuntime.MolangValue> args, MolangRuntime.Context context) {
-                List<MolangValue> wrappedArgs = args.stream().map(MolangAdapters::wrap).toList();
+                List<MolangValue> wrappedArgs = new ArrayList<>(args.size());
+                for (MolangRuntime.MolangValue arg : args) {
+                    wrappedArgs.add(wrap(arg));
+                }
                 return unwrap(resolver.resolveCall(normalizedName, wrappedArgs, new WrappedMolangContext(context)));
             }
         };

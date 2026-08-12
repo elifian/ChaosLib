@@ -20,6 +20,7 @@ import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.state.BlockState;
@@ -77,7 +78,7 @@ public final class FabricStaticGeoBakedModel implements BakedModel, FabricBakedM
     }
 
     @Override
-    public void emitItemQuads(net.minecraft.world.item.ItemStack stack, Supplier<RandomSource> randomSupplier,
+    public void emitItemQuads(ItemStack stack, Supplier<RandomSource> randomSupplier,
                               RenderContext context) {
         RenderMaterial material = materialFor(RenderType.cutout());
         emitQuads(context, this.model.getQuads(null, null, null, null), material, null);

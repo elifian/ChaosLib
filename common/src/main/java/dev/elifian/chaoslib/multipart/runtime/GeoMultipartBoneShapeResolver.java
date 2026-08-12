@@ -10,6 +10,7 @@ import dev.elifian.chaoslib.loading.json.raw.Model;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.resources.ResourceLocation;
 import org.joml.Matrix4f;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import java.io.InputStream;
@@ -119,7 +120,7 @@ final class GeoMultipartBoneShapeResolver {
                 new Vector3f()
         );
 
-        var quaternion = GeoMultipartBoneBoundsResolver.cubeRotation(rotation);
+        Quaternionf quaternion = GeoMultipartBoneBoundsResolver.cubeRotation(rotation);
         return new GeoMultipartLocalBox(
                 maxX - minX,
                 maxY - minY,

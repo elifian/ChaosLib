@@ -31,7 +31,7 @@ public interface GeoMultipartEntity extends GeoBoneTrackingAnimatable {
      * Returns the multipart manager that owns all registered parts for this entity.
      */
     @SuppressWarnings("unchecked")
-    default <T extends LivingEntity & GeoMultipartEntity> GeoMultipartPartManager<T> getMultipartPartManager() {
+    default <T extends Entity & GeoMultipartEntity> GeoMultipartPartManager<T> getMultipartPartManager() {
         return GeoMultipartRuntimeCoordinator.getManager((T) this);
     }
 
@@ -45,6 +45,19 @@ public interface GeoMultipartEntity extends GeoBoneTrackingAnimatable {
      * Returns the geo model resource used to resolve automatic multipart voxel bounds.
      */
     ResourceLocation getMultipartModelResource();
+
+    /**
+     * Returns whether this owner writes its own part poses in {@link #writeMultipartPositions} instead of
+     * having them captured from the rendered model.
+     * <p>
+     * Bone-driven poses only exist while the owner renders, which is right for animated models but wrong
+     * for something whose hitbox follows plain entity state - a projectile aligned with its flight, for
+     * instance. An owner that writes its own poses updates them on both sides every tick and needs no
+     * model at all, so {@link #getMultipartModelResource} may return {@code null}.
+     */
+    default boolean writesOwnMultipartPoses() {
+        return false;
+    }
 
     /**
      * Returns the current virtual multipart hitboxes for this owner.
@@ -180,11 +193,239 @@ public interface GeoMultipartEntity extends GeoBoneTrackingAnimatable {
         return true;
     }
 
+
     /**
      * Returns whether the given multipart part should contribute a collision shape.
      */
     default boolean hasMultipartCollision(GeoEntityPart<?> part) {
         return this.hasMultipartCollisions();
+    }
+
+    /**
+     * Returns whether the given multipart hitbox participates in any query at all.
+     * <p>
+     * A disabled part is invisible to collisions, targeting, projectiles and interactions, which makes
+     * this the cheapest switch for hitboxes that only exist during certain animations or phases.
+     */
+    default boolean isMultipartHitboxEnabled(GeoEntityPart<?> part) {
+        return true;
+    }
+
+    /**
+     * Returns whether multipart hitboxes may block the given entity at all.
+     */
+    default boolean canMultipartCollideWith(Entity other) {
+        return this.hasMultipartCollisions();
+    }
+
+    /**
+     * Returns whether the given multipart hitbox may block the given entity.
+     */
+    default boolean canMultipartPartCollideWith(GeoEntityPart<?> part, Entity other) {
+        return this.hasMultipartCollision(part) && this.canMultipartCollideWith(other);
+    }
+
+    /**
+     * Returns whether the given entity may stand on the given multipart hitbox, which also drives sneak
+     * ledge protection on top of multipart parts.
+     */
+    default boolean canMultipartPartSupport(GeoEntityPart<?> part, Entity other) {
+        return this.canMultipartPartCollideWith(part, other);
+    }
+
+    /**
+     * Returns whether the given multipart hitbox can be picked by the given entity's crosshair or melee
+     * reach. Independent of collisions, so non-solid parts stay clickable.
+     */
+    default boolean canMultipartPartBeTargetedBy(GeoEntityPart<?> part, Entity picker) {
+        return true;
+    }
+
+    /**
+     * Returns whether the given multipart hitbox can be hit by the given projectile.
+     */
+    default boolean canMultipartPartBeHitByProjectile(GeoEntityPart<?> part, Entity projectile) {
+        return this.canMultipartPartCollideWith(part, projectile);
+    }
+
+    /**
+     * Returns whether damage resolved onto the given multipart hitbox may be forwarded to the owner.
+     */
+    default boolean canMultipartPartBeDamagedBy(GeoEntityPart<?> part, DamageSource source, float amount) {
+        return true;
+    }
+
+    /**
+     * Returns whether the given player may use the given multipart hitbox.
+     */
+    default boolean canMultipartPartBeInteractedBy(GeoEntityPart<?> part, Player player, InteractionHand hand) {
+        return true;
+    }
+
+    /**
+     * Returns whether an entity standing on the given multipart hitbox is carried along when the bone moves.
+     */
+    default boolean canMultipartCarry(GeoEntityPart<?> part, Entity rider) {
+        return this.canMultipartPartSupport(part, rider);
+    }
+
+    /**
+     * Returns whether entities may automatically step onto multipart hitboxes using their vanilla
+     * {@link Entity#maxUpStep()} height. Disable this when multipart parts must behave as hard ledges;
+     * smooth movement along already occupied standable slopes is controlled separately.
+     */
+    default boolean hasMultipartStepUp() {
+        return true;
+    }
+
+    /**
+     * Returns the maximum height the given entity may step onto this part. The default preserves
+     * {@link Entity#maxUpStep()}; alternatives can use a percentage of the entity hitbox or an exact
+     * voxel count.
+     */
+    default GeoMultipartStepHeight getMultipartStepUpHeight(GeoEntityPart<?> part, Entity entity) {
+        return GeoMultipartStepHeight.vanilla();
+    }
+
+    /**
+     * Returns whether obstacle step-up is allowed only against the horizontal component of the top
+     * surface normal. Disabled by default, allowing the same standable surface to be entered from every
+     * horizontal side. Enable it for one-way sloped geometry.
+     */
+    default boolean restrictsMultipartStepUpDirection(GeoEntityPart<?> part, Entity entity) {
+        return false;
+    }
+
+    /**
+     * Returns whether this owner's multipart hitboxes may force a player into crouching or swimming
+     * pose when there is not enough standing room. Disabled by default: angled virtual geometry should
+     * block movement without unexpectedly shrinking the player's collision box.
+     */
+    default boolean allowsMultipartForcedPlayerPose() {
+        return false;
+    }
+
+    /**
+     * Returns whether entities slide off multipart hitbox surfaces that are steeper than
+     * {@link #getMultipartMaxStandableSlope}.
+     * <p>
+     * Without this an entity can stand on a nearly vertical face - a rotated bone offers footing a block
+     * never would, which both looks wrong and lets players climb geometry that was never meant to be
+     * climbed.
+     */
+    default boolean hasMultipartSlopeSliding() {
+        return true;
+    }
+
+    /**
+     * Returns the steepest surface tilt, in degrees, an entity can still stand on. 0 means only perfectly
+     * flat faces hold, 90 disables sliding as surely as {@link #hasMultipartSlopeSliding} does.
+     */
+    default double getMultipartMaxStandableSlope() {
+        return 45.0d;
+    }
+
+    /**
+     * Returns the velocity added per tick to an entity sliding down a steep hitbox.
+     */
+    default double getMultipartSlopeSlideAcceleration() {
+        return 0.08d;
+    }
+
+    /**
+     * Returns the terminal speed along a steep multipart surface.
+     */
+    default double getMultipartMaxSlopeSlideSpeed() {
+        return 0.35d;
+    }
+
+    /**
+     * Returns whether an entity that ended up deep inside a multipart hitbox is freed from it.
+     * <p>
+     * This is independent of {@link #getMultipartPushBehaviour}: an owner that never shoves anything
+     * still frees entities a bone closed around, the way vanilla always frees an entity a block appeared
+     * around. Turning it off means a trapped entity waits for the hitbox to move away.
+     */
+    default boolean freesStuckMultipartEntities(Entity entity) {
+        return true;
+    }
+
+    /**
+     * Returns whether the owner's own vanilla hitbox may shove the given entity around.
+     * <p>
+     * Entities resting on one of this owner's parts are never shoved by it, the same way a boat does not
+     * shove its passenger. Owners whose parts declare {@link GeoMultipartPushBehaviour#NONE} do not shove
+     * anything at all, so an entity can stand on them like it stands on a block.
+     */
+    default boolean canMultipartRootPushEntities(Entity other) {
+        return this.getMultipartPushBehaviour(null, other) != GeoMultipartPushBehaviour.NONE;
+    }
+
+    /**
+     * Returns how the given multipart hitbox reacts to an entity that ended up overlapping it.
+     * <p>
+     * Defaults to vanilla entity behaviour: a horizontal impulse and nothing else. Standing on a part is
+     * never affected by this - an entity resting on a hitbox is placed on its surface regardless, so it
+     * can walk and jump on parts.
+     *
+     * @param part hitbox being resolved, or {@code null} when the question is about the owner's own
+     *             vanilla hitbox rather than a single part
+     */
+    default GeoMultipartPushBehaviour getMultipartPushBehaviour(GeoEntityPart<?> part, Entity entity) {
+        return GeoMultipartPushBehaviour.VANILLA;
+    }
+
+    /**
+     * Returns how far an entity may be pushed out of an overlapping multipart hitbox per tick.
+     * <p>
+     * Vanilla resolves the same situation for blocks at 0.1-0.3 per tick in
+     * {@code Entity#moveTowardsClosestSpace}; a hitbox that animates faster than this pushes the entity
+     * out over several ticks instead of teleporting it.
+     */
+    default double getMultipartMaxPushOutPerTick(Entity entity) {
+        return 0.1d;
+    }
+
+    /**
+     * Returns the velocity added to an entity pushed out of a multipart hitbox, on vanilla's
+     * {@code Entity#push} scale of 0.05.
+     */
+    default double getMultipartPushImpulse(Entity entity) {
+        return 0.05d;
+    }
+
+    /**
+     * Returns the distance within which this owner keeps being rendered even when it is outside the
+     * camera frustum.
+     * <p>
+     * Bone poses are produced by the renderer, so a culled owner stops updating its hitboxes and leaves
+     * them frozen where they last were - an invisible obstacle an entity walks into. Owners with
+     * collisions therefore keep rendering while anything can touch them, which is what vanilla does for
+     * an entity carrying the camera player.
+     */
+    default double getMultipartForcedRenderDistance() {
+        return 16.0d;
+    }
+
+    /**
+     * Returns whether the given multipart hitbox blocks mob pathfinding.
+     */
+    default boolean blocksMultipartNavigation(GeoEntityPart<?> part) {
+        return this.hasMultipartCollision(part);
+    }
+
+    /**
+     * Returns the reach used when resolving which multipart hitbox a melee attacker hit.
+     */
+    default double getMultipartMeleeSearchRange(LivingEntity attacker) {
+        return attacker instanceof Player ? 6.0d : 4.0d;
+    }
+
+    /**
+     * Returns the reach used when resolving which multipart hitbox a player interacted with.
+     */
+    default double getMultipartUseSearchRange(Player player) {
+        return 6.0d;
     }
 
     /**

@@ -1,4 +1,6 @@
-package dev.elifian.chaoslib.api.example;
+package dev.elifian.chaoslib.api.example.block;
+
+import dev.elifian.chaoslib.api.example.ChaosExampleContent;
 
 //#if MC >= 1.21.1
 import com.mojang.serialization.MapCodec;

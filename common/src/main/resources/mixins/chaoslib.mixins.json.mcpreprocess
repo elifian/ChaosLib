@@ -25,6 +25,8 @@
     "render.client.EntityRenderDispatcherCullingMixin",
     "render.client.JsonUnbakedModelAccessor",
     "render.client.LightingProviderMixin",
+    "render.client.TridentBuiltinRendererMixin",
+    "render.client.TridentItemRendererMixin",
     "render.client.WorldRendererAccessor",
     "render.client.WorldRendererMixin"
   ],
@@ -35,7 +37,8 @@
     "multipart.server.PersistentProjectileEntityMixin",
     "multipart.server.PlayerEntityMixin",
     "multipart.server.ProjectileEntityAccessor",
-    "multipart.server.ProjectileUtilMixin"
+    "multipart.server.ProjectileUtilMixin",
+    "multipart.server.WalkNodeEvaluatorMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -1,6 +1,7 @@
 package dev.elifian.chaoslib.multipart.runtime;
 
 import dev.elifian.chaoslib.api.multipart.GeoMultipartEntity;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 
 import java.util.Collections;
@@ -18,7 +19,7 @@ public final class GeoMultipartManagerStore {
     }
 
     @SuppressWarnings("unchecked")
-    public static <T extends LivingEntity & GeoMultipartEntity> GeoMultipartPartManager<T> get(T entity) {
+    public static <T extends Entity & GeoMultipartEntity> GeoMultipartPartManager<T> get(T entity) {
         GeoMultipartPartManager<?> existing = MANAGERS.get(entity);
         if (existing != null) {
             return (GeoMultipartPartManager<T>) existing;

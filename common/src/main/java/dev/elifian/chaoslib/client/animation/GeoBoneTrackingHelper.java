@@ -128,15 +128,16 @@ public final class GeoBoneTrackingHelper {
             Matrix4f rootTransform,
             Matrix4f entityRenderTranslations,
             Matrix4f modelRenderTranslations,
-            Entity entity
+            Entity entity,
+            float partialTick
     ) {
         if (trackedBoneNames.isEmpty()) {
             return Map.of();
         }
         Set<String> trackedBones = trackedBoneNames instanceof HashSet<?> ? trackedBoneNames : new HashSet<>(trackedBoneNames);
-        float entityX = (float) entity.getX();
-        float entityY = (float) entity.getY();
-        float entityZ = (float) entity.getZ();
+        float entityX = (float) (entity.xo + (entity.getX() - entity.xo) * partialTick);
+        float entityY = (float) (entity.yo + (entity.getY() - entity.yo) * partialTick);
+        float entityZ = (float) (entity.zo + (entity.getZ() - entity.zo) * partialTick);
 
         PoseStack trackingStack = new PoseStack();
         trackingStack.last().pose().set(rootTransform);

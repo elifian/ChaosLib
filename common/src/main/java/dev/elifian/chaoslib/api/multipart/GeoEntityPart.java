@@ -4,6 +4,7 @@ import dev.elifian.chaoslib.multipart.interaction.GeoMultipartHitboxMath;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
@@ -15,7 +16,7 @@ import java.util.List;
 import java.util.Optional;
 
 /** Runtime representation of a single virtual multipart hitbox bound to a tracked bone. */
-public class GeoEntityPart<T extends LivingEntity & GeoMultipartEntity> {
+public class GeoEntityPart<T extends Entity & GeoMultipartEntity> {
     protected final T owner;
     private final String trackedBoneName;
     private final double boxWidth;
@@ -146,6 +147,25 @@ public class GeoEntityPart<T extends LivingEntity & GeoMultipartEntity> {
         return this.localOffsetZ;
     }
 
+    /**
+     * Returns the pose this hitbox had at the end of the previous tick.
+     */
+    public GeoTrackedBonePose getPreviousTrackedPose() {
+        return this.previousPose;
+    }
+
+    /**
+     * Returns how far this hitbox travelled since the previous tick, used to make collisions account for
+     * a hitbox moving into a standing entity.
+     */
+    public Vec3 getPoseDelta() {
+        return new Vec3(
+                this.pose.x() - this.previousPose.x(),
+                this.pose.y() - this.previousPose.y(),
+                this.pose.z() - this.previousPose.z()
+        );
+    }
+
     public GeoTrackedBonePose getInterpolatedPose(float partialTick) {
         if (this.poseAlreadyInterpolated) {
             return this.pose;
@@ -161,8 +181,69 @@ public class GeoEntityPart<T extends LivingEntity & GeoMultipartEntity> {
         return this.owner.interactMultipartPart(this, player, hand, localHitPos);
     }
 
+    /**
+     * Returns whether this hitbox takes part in any multipart query.
+     */
+    public boolean isHitboxEnabled() {
+        return this.owner.isMultipartHitboxEnabled(this);
+    }
+
     public boolean hasCollision() {
-        return this.owner.hasMultipartCollision(this);
+        return this.isHitboxEnabled() && this.owner.hasMultipartCollision(this);
+    }
+
+    /**
+     * Returns whether this hitbox blocks the movement of the given entity.
+     */
+    public boolean canCollideWith(Entity other) {
+        return this.isHitboxEnabled()
+                && this.owner.canMultipartPartCollideWith(this, other)
+                && GeoMultipartRules.allows(GeoMultipartInteractionType.COLLISION, this, other);
+    }
+
+    /**
+     * Returns whether the given entity can stand on this hitbox.
+     */
+    public boolean canSupport(Entity other) {
+        return this.isHitboxEnabled()
+                && this.owner.canMultipartPartSupport(this, other)
+                && GeoMultipartRules.allows(GeoMultipartInteractionType.SUPPORT, this, other);
+    }
+
+    /**
+     * Returns whether this hitbox can be picked by the given entity.
+     */
+    public boolean canBeTargetedBy(Entity picker) {
+        return this.isHitboxEnabled()
+                && this.owner.canMultipartPartBeTargetedBy(this, picker)
+                && GeoMultipartRules.allows(GeoMultipartInteractionType.TARGETING, this, picker);
+    }
+
+    /**
+     * Returns whether this hitbox can be hit by the given projectile.
+     */
+    public boolean canBeHitByProjectile(Entity projectile) {
+        return this.isHitboxEnabled()
+                && this.owner.canMultipartPartBeHitByProjectile(this, projectile)
+                && GeoMultipartRules.allows(GeoMultipartInteractionType.PROJECTILE, this, projectile);
+    }
+
+    /**
+     * Returns whether damage resolved onto this hitbox may reach the owner.
+     */
+    public boolean canBeDamagedBy(DamageSource source, float amount) {
+        return this.isHitboxEnabled()
+                && this.owner.canMultipartPartBeDamagedBy(this, source, amount)
+                && GeoMultipartRules.allows(GeoMultipartInteractionType.DAMAGE, this, source.getEntity());
+    }
+
+    /**
+     * Returns whether the given player may use this hitbox.
+     */
+    public boolean canBeInteractedBy(Player player, InteractionHand hand) {
+        return this.isHitboxEnabled()
+                && this.owner.canMultipartPartBeInteractedBy(this, player, hand)
+                && GeoMultipartRules.allows(GeoMultipartInteractionType.INTERACTION, this, player);
     }
 
     public void tick() {
@@ -253,6 +334,46 @@ public class GeoEntityPart<T extends LivingEntity & GeoMultipartEntity> {
         );
     }
 
+    /**
+     * Sweeps an axis-aligned box against this hitbox along movement given relative to the hitbox.
+     */
+    public Optional<GeoMultipartSweepResult> sweepAgainst(
+            GeoTrackedBonePose pose,
+            Vec3 center,
+            double halfExtentX,
+            double halfExtentY,
+            double halfExtentZ,
+            Vec3 relativeMovement
+    ) {
+        return GeoMultipartHitboxMath.sweepAabbAgainstOrientedBox(
+                pose,
+                this.boxWidth,
+                this.boxHeight,
+                this.boxDepth,
+                center,
+                halfExtentX,
+                halfExtentY,
+                halfExtentZ,
+                relativeMovement
+        );
+    }
+
+    /**
+     * Returns the shortest translation that pushes an overlapping axis-aligned box out of this hitbox.
+     */
+    public Vec3 computePenetration(GeoTrackedBonePose pose, Vec3 center, double halfExtentX, double halfExtentY, double halfExtentZ) {
+        return GeoMultipartHitboxMath.penetrationVector(
+                pose,
+                this.boxWidth,
+                this.boxHeight,
+                this.boxDepth,
+                center,
+                halfExtentX,
+                halfExtentY,
+                halfExtentZ
+        );
+    }
+
     public boolean intersectsAabb(GeoTrackedBonePose pose, Vec3 center, double halfExtentX, double halfExtentY, double halfExtentZ) {
         return GeoMultipartHitboxMath.intersectsAabbAndOrientedBox(
                 pose,
@@ -263,6 +384,72 @@ public class GeoEntityPart<T extends LivingEntity & GeoMultipartEntity> {
                 halfExtentX,
                 halfExtentY,
                 halfExtentZ
+        );
+    }
+
+    public Optional<GeoMultipartHitboxMath.SupportSurface> findSupportSurface(
+            GeoTrackedBonePose pose,
+            Vec3 center,
+            double halfExtentX,
+            double halfExtentY,
+            double halfExtentZ,
+            double probeDepth,
+            double minimumNormalY
+    ) {
+        return GeoMultipartHitboxMath.findSupportSurface(
+                pose,
+                this.boxWidth,
+                this.boxHeight,
+                this.boxDepth,
+                center,
+                halfExtentX,
+                halfExtentY,
+                halfExtentZ,
+                probeDepth,
+                minimumNormalY
+        );
+    }
+
+    /**
+     * Returns the movement of this part's surface at the point touching an entity.
+     */
+    public Vec3 surfaceDeltaAt(
+            GeoTrackedBonePose previousPose,
+            GeoTrackedBonePose currentPose,
+            Vec3 worldPoint
+    ) {
+        return GeoMultipartHitboxMath.surfaceDeltaAtWorldPoint(
+                previousPose,
+                currentPose,
+                this.boxWidth,
+                this.boxHeight,
+                this.boxDepth,
+                worldPoint
+        );
+    }
+
+    public Optional<GeoMultipartHitboxMath.SupportSurface> findSupportSurface(
+            GeoTrackedBonePose pose,
+            Vec3 center,
+            double halfExtentX,
+            double halfExtentY,
+            double halfExtentZ,
+            double probeDepth,
+            double minimumNormalY,
+            double maximumPenetration
+    ) {
+        return GeoMultipartHitboxMath.findSupportSurface(
+                pose,
+                this.boxWidth,
+                this.boxHeight,
+                this.boxDepth,
+                center,
+                halfExtentX,
+                halfExtentY,
+                halfExtentZ,
+                probeDepth,
+                minimumNormalY,
+                maximumPenetration
         );
     }
 

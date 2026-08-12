@@ -17,6 +17,7 @@ import dev.elifian.chaoslib.platform.ClientOnly;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.util.HashMap;
 import java.util.Map;
@@ -138,7 +139,7 @@ public final class AnimatedTextureSupport {
         ResourceLocation metadataId = resolveTextureMetadataId(texture);
 
         Optional<JsonObject> metadata = resourceManager.getResource(metadataId).map(resource -> {
-            try (var inputStream = resource.open();
+            try (InputStream inputStream = resource.open();
                  InputStreamReader reader = new InputStreamReader(inputStream)) {
                 JsonElement parsed = JsonParser.parseReader(reader);
                 return parsed.isJsonObject() ? parsed.getAsJsonObject() : null;
@@ -160,7 +161,7 @@ public final class AnimatedTextureSupport {
         NativeImage image;
         int width;
         int height;
-        try (var inputStream = resourceManager.getResource(textureId).orElseThrow().open()) {
+        try (InputStream inputStream = resourceManager.getResource(textureId).orElseThrow().open()) {
             image = NativeImage.read(inputStream);
             if (image == null) {
                 return Optional.empty();

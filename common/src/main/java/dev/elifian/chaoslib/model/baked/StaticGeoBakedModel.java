@@ -9,10 +9,14 @@ import dev.elifian.chaoslib.api.model.GeoModel;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.client.resources.model.ModelBaker;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.block.model.ItemOverrides;
 import net.minecraft.client.renderer.block.model.ItemTransforms;
 import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.resources.ResourceLocation;
@@ -245,8 +249,7 @@ public class StaticGeoBakedModel implements BakedModel, StaticGeoItemPostTransfo
     private Predicate<String> customItemRendererSelector = variantKey -> false;
     private final Map<String, BakedModel> itemVariantViews = new ConcurrentHashMap<>();
 
-    public void setItemVariantOverrides(net.minecraft.client.resources.model.ModelBaker baker,
-                                        java.util.function.Function<net.minecraft.world.item.ItemStack, String> resolver) {
+    public void setItemVariantOverrides(ModelBaker baker, Function<ItemStack, String> resolver) {
         this.variantItemOverrides = new VariantItemOverrides(baker, resolver);
     }
 
@@ -260,18 +263,16 @@ public class StaticGeoBakedModel implements BakedModel, StaticGeoItemPostTransfo
     }
 
     private final class VariantItemOverrides extends ItemOverrides {
-        private final java.util.function.Function<net.minecraft.world.item.ItemStack, String> resolver;
+        private final Function<ItemStack, String> resolver;
 
-        private VariantItemOverrides(net.minecraft.client.resources.model.ModelBaker baker,
-                                     java.util.function.Function<net.minecraft.world.item.ItemStack, String> resolver) {
-            super(baker, null, java.util.List.of());
+        private VariantItemOverrides(ModelBaker baker, Function<ItemStack, String> resolver) {
+            super(baker, null, List.of());
             this.resolver = resolver;
         }
 
         @Override
-        public BakedModel resolve(BakedModel model, net.minecraft.world.item.ItemStack stack,
-                                  net.minecraft.client.multiplayer.ClientLevel level,
-                                  net.minecraft.world.entity.LivingEntity entity, int seed) {
+        public BakedModel resolve(BakedModel model, ItemStack stack,
+                                  ClientLevel level, LivingEntity entity, int seed) {
             BakedModel resolved = StaticGeoBakedModel.this.overrides.resolve(model, stack, level, entity, seed);
             if (resolved != null && resolved != model) {
                 return resolved;
@@ -336,8 +337,8 @@ public class StaticGeoBakedModel implements BakedModel, StaticGeoItemPostTransfo
             return ItemOverrides.EMPTY;
         }
 
-        public BakedModel applyTransform(net.minecraft.world.item.ItemDisplayContext transformType,
-                                         com.mojang.blaze3d.vertex.PoseStack poseStack, boolean applyLeftHandTransform) {
+        public BakedModel applyTransform(ItemDisplayContext transformType,
+                                         PoseStack poseStack, boolean applyLeftHandTransform) {
             StaticGeoBakedModel.this.applyTransform(transformType, poseStack, applyLeftHandTransform);
             return this;
         }

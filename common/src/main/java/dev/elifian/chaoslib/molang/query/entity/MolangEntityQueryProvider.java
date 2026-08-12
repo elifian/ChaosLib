@@ -179,7 +179,7 @@ public final class MolangEntityQueryProvider<T extends Entity> implements Molang
             case MolangQueryNames.HAS_COLLISION -> bool(this.entity.canBeCollidedWith());
             case MolangQueryNames.IS_RIDING -> bool(this.entity.isPassenger());
             case MolangQueryNames.HAS_RIDER -> bool(this.entity.isVehicle());
-            case MolangQueryNames.HAS_PLAYER_RIDER -> bool(this.entity.getPassengers().stream().anyMatch(Player.class::isInstance));
+            case MolangQueryNames.HAS_PLAYER_RIDER -> bool(hasPlayerRider());
             case MolangQueryNames.HAS_TARGET -> mob == null ? null : bool(mob.getTarget() != null);
             case MolangQueryNames.IS_USING_ITEM, MolangQueryNames.BLOCKING -> living == null ? null : bool(living.isUsingItem() || living.isBlocking());
 //#if MC >= 1.21.1
@@ -257,6 +257,15 @@ public final class MolangEntityQueryProvider<T extends Entity> implements Molang
             case MolangQueryNames.HAS_HEAD_GEAR -> living == null ? null : bool(!living.getItemBySlot(EquipmentSlot.HEAD).isEmpty());
             default -> null;
         };
+    }
+
+    private boolean hasPlayerRider() {
+        for (Entity passenger : this.entity.getPassengers()) {
+            if (passenger instanceof Player) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override

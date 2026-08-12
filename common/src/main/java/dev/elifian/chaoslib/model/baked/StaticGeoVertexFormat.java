@@ -4,6 +4,8 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormatElement;
 import dev.elifian.chaoslib.platform.ClientOnly;
 
+import java.util.List;
+
 /**
  * Offsets into the packed vertex data of a {@code BakedQuad}, in ints, derived from the vanilla block
  * format.
@@ -50,7 +52,7 @@ public final class StaticGeoVertexFormat {
         int offset = DefaultVertexFormat.BLOCK.getOffset(element);
         return offset < 0 ? -1 : offset / Integer.BYTES;
 //#else
-        //$$ var elements = DefaultVertexFormat.BLOCK.getElements();
+        //$$ List<VertexFormatElement> elements = DefaultVertexFormat.BLOCK.getElements();
         //$$ int index = elements.indexOf(element);
         //$$ if (index < 0) {
             //$$ return -1;

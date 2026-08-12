@@ -20,6 +20,7 @@ import java.util.function.Supplier;
 import java.util.function.Consumer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.server.level.ServerLevel;
 
 public final class ForgeNetworkHelper implements NetworkHelper {
@@ -63,7 +64,7 @@ public final class ForgeNetworkHelper implements NetworkHelper {
     @Override
     public void sendToServer(ChaosPacket packet) {
         ensureChannel();
-        var listener = Minecraft.getInstance().getConnection();
+        ClientPacketListener listener = Minecraft.getInstance().getConnection();
         if (listener != null && CHANNEL.isRemotePresent(listener.getConnection())) {
             CHANNEL.sendToServer(new Envelope(packet));
         }

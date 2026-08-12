@@ -1,4 +1,6 @@
-package dev.elifian.chaoslib.api.example;
+package dev.elifian.chaoslib.api.example.block;
+
+import dev.elifian.chaoslib.api.example.ChaosExampleContent;
 
 import dev.elifian.chaoslib.api.animatable.GeoBlockEntity;
 import dev.elifian.chaoslib.api.animation.AnimatableManager;

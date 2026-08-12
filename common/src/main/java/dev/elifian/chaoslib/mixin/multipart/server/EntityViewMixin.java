@@ -1,18 +1,17 @@
 package dev.elifian.chaoslib.mixin.multipart.server;
 
-import dev.elifian.chaoslib.multipart.interaction.GeoMultipartServerHitHelper;
+import dev.elifian.chaoslib.multipart.hook.GeoMultipartEntityHooks;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.shapes.VoxelShape;
-import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.level.CollisionGetter;
-import net.minecraft.world.level.border.WorldBorder;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 
 /**
  * Extends vanilla space checks with exact multipart OBB collisions.
+ * <p>
+ * The Mixin annotation processor rejects injectors in interfaces on older loaders, so this stays an
+ * overwrite that immediately delegates to {@link GeoMultipartEntityHooks#noCollision}.
  */
 @Mixin(CollisionGetter.class)
 public interface EntityViewMixin {
@@ -22,29 +21,6 @@ public interface EntityViewMixin {
      */
     @Overwrite
     default boolean noCollision(Entity entity, AABB box) {
-        for (VoxelShape shape : ((CollisionGetter) this).getBlockCollisions(entity, box)) {
-            if (!shape.isEmpty()) {
-                return false;
-            }
-        }
-
-        if (!((CollisionGetter) this).getEntityCollisions(entity, box).isEmpty()) {
-            return false;
-        }
-
-        if (GeoMultipartServerHitHelper.hasMultipartCollision((CollisionGetter) this, entity, box)) {
-            return false;
-        }
-
-        if (entity == null) {
-            return true;
-        }
-
-        WorldBorder worldBorder = ((CollisionGetter) this).getWorldBorder();
-        if (!worldBorder.isInsideCloseToBorder(entity, box)) {
-            return true;
-        }
-
-        return !Shapes.joinIsNotEmpty(worldBorder.getCollisionShape(), Shapes.create(box), BooleanOp.AND);
+        return GeoMultipartEntityHooks.noCollision((CollisionGetter) this, entity, box);
     }
 }

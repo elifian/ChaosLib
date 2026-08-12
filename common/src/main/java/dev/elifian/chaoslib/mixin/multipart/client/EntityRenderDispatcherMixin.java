@@ -4,7 +4,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import dev.elifian.chaoslib.api.multipart.GeoMultipartEntity;
+import dev.elifian.chaoslib.multipart.hook.GeoMultipartClientHooks;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
@@ -32,7 +32,7 @@ abstract class EntityRenderDispatcherMixin {
 //#endif
             CallbackInfo ci
     ) {
-        if (entity instanceof GeoMultipartEntity multipart && !multipart.shouldRenderRootDebugHitbox() && !entity.isPickable()) {
+        if (GeoMultipartClientHooks.shouldHideRootDebugHitbox(entity)) {
             ci.cancel();
         }
     }
@@ -42,9 +42,6 @@ abstract class EntityRenderDispatcherMixin {
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;getBoundingBox()Lnet/minecraft/world/phys/AABB;")
     )
     private static AABB optionallyHideRootDebugHitbox(Entity entity, Operation<AABB> original) {
-        if (entity instanceof GeoMultipartEntity multipart && !multipart.shouldRenderRootDebugHitbox() && !entity.isPickable()) {
-            return new AABB(entity.getX(), entity.getY(), entity.getZ(), entity.getX(), entity.getY(), entity.getZ());
-        }
-        return original.call(entity);
+        return GeoMultipartClientHooks.resolveRootDebugHitbox(entity, original.call(entity));
     }
 }

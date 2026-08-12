@@ -1,5 +1,6 @@
 package dev.elifian.chaoslib.multipart.runtime;
 
+import dev.elifian.chaoslib.multipart.collision.GeoMultipartPhysics;
 import dev.elifian.chaoslib.client.multipart.GeoMultipartClientBroadPhaseCache;
 import dev.elifian.chaoslib.client.multipart.GeoMultipartClientPoseStore;
 import dev.elifian.chaoslib.client.multipart.GeoMultipartHitboxHelper;
@@ -23,7 +24,7 @@ public final class GeoMultipartRuntimeCoordinator {
     }
 
     @SuppressWarnings("unchecked")
-    public static <T extends LivingEntity & GeoMultipartEntity> GeoMultipartPartManager<T> getManager(T entity) {
+    public static <T extends Entity & GeoMultipartEntity> GeoMultipartPartManager<T> getManager(T entity) {
         return GeoMultipartManagerStore.get(entity);
     }
 
@@ -138,7 +139,19 @@ public final class GeoMultipartRuntimeCoordinator {
     }
 
     public static void onTickEnd(GeoMultipartEntity multipart) {
-        if (!((Object) multipart instanceof Entity entity) || entity.level().isClientSide) {
+        if (!((Object) multipart instanceof Entity entity)) {
+            return;
+        }
+
+        if (entity.level().isClientSide) {
+            if (multipart.writesOwnMultipartPoses()) {
+                GeoMultipartPartManager<?> clientManager = multipart.getMultipartPartManager();
+                clientManager.syncPreviousPartPositions();
+                multipart.writeMultipartPositions(clientManager.getPositionWriter());
+                clientManager.invalidateMultipartEnclosingBox();
+            }
+
+            GeoMultipartPhysics.tick(multipart);
             return;
         }
 
@@ -156,5 +169,6 @@ public final class GeoMultipartRuntimeCoordinator {
         }
         manager.tickParts();
         manager.finishServerUpdate();
+        GeoMultipartPhysics.tick(multipart);
     }
 }

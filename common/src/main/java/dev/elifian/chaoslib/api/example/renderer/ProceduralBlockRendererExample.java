@@ -1,4 +1,7 @@
-package dev.elifian.chaoslib.api.example;
+package dev.elifian.chaoslib.api.example.renderer;
+
+import dev.elifian.chaoslib.api.example.block.ProceduralBlockEntityExample;
+import dev.elifian.chaoslib.api.example.model.ProceduralBlockModelExample;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;

@@ -2,6 +2,7 @@ package dev.elifian.chaoslib.api.molang;
 
 import dev.elifian.chaoslib.molang.MolangRuntime;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -40,9 +41,11 @@ public final class MolangValue {
     }
 
     public static MolangValue array(List<MolangValue> values) {
-        return new MolangValue(MolangRuntime.MolangValue.array(
-                values.stream().map(MolangValue::delegate).toList()
-        ));
+        List<MolangRuntime.MolangValue> delegates = new ArrayList<>(values.size());
+        for (MolangValue value : values) {
+            delegates.add(value.delegate());
+        }
+        return new MolangValue(MolangRuntime.MolangValue.array(delegates));
     }
 
     public static MolangValue object(Map<String, MolangValue> values) {
@@ -76,7 +79,12 @@ public final class MolangValue {
     }
 
     public List<MolangValue> asArray() {
-        return this.delegate.asArray().stream().map(MolangValue::new).toList();
+        List<MolangRuntime.MolangValue> delegates = this.delegate.asArray();
+        List<MolangValue> values = new ArrayList<>(delegates.size());
+        for (MolangRuntime.MolangValue delegate : delegates) {
+            values.add(new MolangValue(delegate));
+        }
+        return List.copyOf(values);
     }
 
     public Map<String, MolangValue> asObjectMap() {

@@ -84,7 +84,7 @@ final class GeoMultipartBoneBoundsResolver {
         float pivotY = bonePivot[1] / 16.0f;
         float pivotZ = bonePivot[2] / 16.0f;
         BoundsAccumulator bounds = new BoundsAccumulator(pivotX, pivotY, pivotZ);
-        for (var cube : bone.cubes()) {
+        for (Cube cube : bone.cubes()) {
             includeCube(bounds, cube);
         }
         if (!bounds.valid) {

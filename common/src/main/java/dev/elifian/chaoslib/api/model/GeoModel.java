@@ -32,6 +32,8 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -40,6 +42,7 @@ import org.joml.Matrix4f;
 import org.joml.Vector3d;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.IntToDoubleFunction;
@@ -698,7 +701,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     }
 
     @Nullable
-    public String getStaticItemVariantKey(net.minecraft.world.item.ItemStack stack) {
+    public String getStaticItemVariantKey(ItemStack stack) {
         return null;
     }
 
@@ -2410,12 +2413,12 @@ public abstract class GeoModel<T extends GeoAnimatable> {
 
         private static TextureTransparencyProfile load(ResourceLocation textureId) {
             try {
-                var resource = Minecraft.getInstance().getResourceManager().getResource(textureId);
+                Optional<Resource> resource = Minecraft.getInstance().getResourceManager().getResource(textureId);
                 if (resource.isEmpty()) {
                     return EMPTY;
                 }
 
-                try (var stream = resource.get().open()) {
+                try (InputStream stream = resource.get().open()) {
                     return from(NativeImage.read(stream));
                 }
             } catch (IOException exception) {

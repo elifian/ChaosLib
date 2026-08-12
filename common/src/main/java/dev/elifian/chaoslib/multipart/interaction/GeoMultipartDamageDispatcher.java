@@ -22,7 +22,7 @@ public final class GeoMultipartDamageDispatcher {
         return REENTRANT.get();
     }
 
-    public static <T extends LivingEntity & GeoMultipartEntity> Optional<Boolean> dispatch(T owner, DamageSource source, float amount) {
+    public static <T extends Entity & GeoMultipartEntity> Optional<Boolean> dispatch(T owner, DamageSource source, float amount) {
         if (isReentrant()) {
             return Optional.empty();
         }
@@ -31,7 +31,7 @@ public final class GeoMultipartDamageDispatcher {
         if (part.isEmpty()) {
             return Optional.empty();
         }
-        if (!canApplyMultipartDamage(owner, source)) {
+        if (!canApplyMultipartDamage(owner, source) || !part.get().canBeDamagedBy(source, amount)) {
             return Optional.of(false);
         }
 
@@ -44,7 +44,7 @@ public final class GeoMultipartDamageDispatcher {
     }
 
     @SuppressWarnings("unchecked")
-    private static <T extends LivingEntity & GeoMultipartEntity> Optional<GeoEntityPart<T>> resolveHitPart(T owner, DamageSource source) {
+    private static <T extends Entity & GeoMultipartEntity> Optional<GeoEntityPart<T>> resolveHitPart(T owner, DamageSource source) {
         Entity directSource = source.getDirectEntity();
         if (directSource instanceof Projectile projectile) {
             Optional<GeoEntityPart<?>> hintedPart = GeoMultipartProjectileHitHintStore.take(projectile, owner, projectile.level().getGameTime());
@@ -55,7 +55,13 @@ public final class GeoMultipartDamageDispatcher {
             Vec3 from = projectile.xo == projectile.getX() && projectile.yo == projectile.getY() && projectile.zo == projectile.getZ()
                     ? projectile.position().subtract(projectile.getDeltaMovement())
                     : new Vec3(projectile.xo, projectile.yo, projectile.zo);
-            return GeoMultipartServerHitHelper.findOwnerCollisionHit(owner, from, projectile.position())
+            return GeoMultipartServerHitHelper.findOwnerCollisionHit(
+                            owner,
+                            from,
+                            projectile.position(),
+                            0.0d,
+                            part -> part.canBeHitByProjectile(projectile)
+                    )
                     .map(hit -> (GeoEntityPart<T>) hit.part());
         }
 
@@ -68,17 +74,23 @@ public final class GeoMultipartDamageDispatcher {
         }
 
         if (attacker instanceof LivingEntity livingAttacker) {
-            double range = attacker instanceof Player ? 6.0d : 4.0d;
+            double range = owner.getMultipartMeleeSearchRange(livingAttacker);
             Vec3 from = livingAttacker.getEyePosition();
             Vec3 to = from.add(livingAttacker.getViewVector(1.0f).scale(range));
-            return GeoMultipartServerHitHelper.findOwnerCollisionHit(owner, from, to)
+            return GeoMultipartServerHitHelper.findOwnerCollisionHit(
+                            owner,
+                            from,
+                            to,
+                            0.0d,
+                            part -> part.canBeTargetedBy(livingAttacker)
+                    )
                     .map(hit -> (GeoEntityPart<T>) hit.part());
         }
 
         return Optional.empty();
     }
 
-    private static <T extends LivingEntity & GeoMultipartEntity> boolean canApplyMultipartDamage(T owner, DamageSource source) {
+    private static <T extends Entity & GeoMultipartEntity> boolean canApplyMultipartDamage(T owner, DamageSource source) {
         if (!(source.getEntity() instanceof Player playerAttacker)) {
             return true;
         }

@@ -5,7 +5,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
 @Mixin(Projectile.class)
-interface ProjectileEntityAccessor {
+public interface ProjectileEntityAccessor {
     @Accessor("leftOwner")
     boolean isLeftOwner();
 }

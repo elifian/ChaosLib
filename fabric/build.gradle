@@ -32,6 +32,17 @@ configurations {
     compatMods
 }
 
+if (legacy) {
+    configurations.configureEach {
+        resolutionStrategy.eachDependency { details ->
+            if (details.requested.group == 'org.lwjgl') {
+                details.useVersion '3.3.1'
+                details.because 'Minecraft 1.20.1 and Sodium 0.5.11 require the bundled LWJGL 3.3.1 runtime'
+            }
+        }
+    }
+}
+
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     mappings loom.layered {

@@ -11,6 +11,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.ArrayList;
 
 public final class MolangPlayerQueryProvider implements MolangQueryProvider {
     public interface Access {
@@ -98,7 +99,12 @@ public final class MolangPlayerQueryProvider implements MolangQueryProvider {
                     return true;
                 }
                 String actual = BuiltInRegistries.ITEM.getKey(player.getMainHandItem().getItem()).toString();
-                return itemIds.stream().anyMatch(actual::equalsIgnoreCase);
+                for (String itemId : itemIds) {
+                    if (actual.equalsIgnoreCase(itemId)) {
+                        return true;
+                    }
+                }
+                return false;
             }
         };
     }
@@ -164,7 +170,10 @@ public final class MolangPlayerQueryProvider implements MolangQueryProvider {
         if (this.access == null) {
             return MolangRuntime.MolangValue.FALSE;
         }
-        List<String> ids = args.stream().map(MolangRuntime.MolangValue::asString).toList();
+        List<String> ids = new ArrayList<>(args.size());
+        for (MolangRuntime.MolangValue arg : args) {
+            ids.add(arg.asString());
+        }
         return bool(this.access.isSelectedItem(ids));
     }
 

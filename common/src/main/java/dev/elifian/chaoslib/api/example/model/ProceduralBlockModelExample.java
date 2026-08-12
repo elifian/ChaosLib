@@ -1,4 +1,6 @@
-package dev.elifian.chaoslib.api.example;
+package dev.elifian.chaoslib.api.example.model;
+
+import dev.elifian.chaoslib.api.example.block.ProceduralBlockEntityExample;
 
 import dev.elifian.chaoslib.ChaosLib;
 import dev.elifian.chaoslib.api.animation.AnimationState;
@@ -16,7 +18,7 @@ public final class ProceduralBlockModelExample extends GeoModel<ProceduralBlockE
 
     static final String PLATFORM_BONE = "platform";
     static final String ITEM_ANCHOR_BONE = "item_anchor";
-    static final float PLATFORM_TRAVEL = 6.0f;
+    public static final float PLATFORM_TRAVEL = 6.0f;
 
     private static final ResourceLocation MODEL = ChaosLib.id("geo/example_procedural_block.geo.json");
     private static final ResourceLocation TEXTURE = ChaosLib.id("textures/block/example_procedural_block.png");

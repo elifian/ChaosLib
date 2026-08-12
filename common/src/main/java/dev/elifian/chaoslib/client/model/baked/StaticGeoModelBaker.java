@@ -296,7 +296,14 @@ public final class StaticGeoModelBaker {
                     StaticGeoRenderMode.ALL_BONES, entry.geoModelDefinition().resolveStaticRenderPassBones(pass, geoModel, variantKey, StaticGeoRenderMode.ALL_BONES, itemModel),
                     StaticGeoRenderMode.STATIC_ONLY, entry.geoModelDefinition().resolveStaticRenderPassBones(pass, geoModel, variantKey, StaticGeoRenderMode.STATIC_ONLY, itemModel)
             );
-            if (includedBonesByMode.values().stream().allMatch(Set::isEmpty)) {
+            boolean hasIncludedBones = false;
+            for (Set<String> includedBones : includedBonesByMode.values()) {
+                if (!includedBones.isEmpty()) {
+                    hasIncludedBones = true;
+                    break;
+                }
+            }
+            if (!hasIncludedBones) {
                 continue;
             }
 

@@ -7,9 +7,11 @@ import dev.elifian.chaoslib.api.multipart.GeoEntityPart;
 import dev.elifian.chaoslib.api.multipart.GeoMultipartEntity;
 import dev.elifian.chaoslib.api.multipart.GeoMultipartLocalBox;
 import dev.elifian.chaoslib.api.multipart.GeoMultipartOffset;
+import dev.elifian.chaoslib.api.multipart.GeoMultipartPartState;
 import dev.elifian.chaoslib.api.multipart.GeoMultipartPartRegistrar;
 import dev.elifian.chaoslib.api.multipart.GeoMultipartPositionWriter;
 import dev.elifian.chaoslib.api.multipart.GeoTrackedBonePose;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -21,7 +23,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-public final class GeoMultipartPartManager<T extends LivingEntity & GeoMultipartEntity> implements GeoMultipartPartRegistrar {
+public final class GeoMultipartPartManager<T extends Entity & GeoMultipartEntity> implements GeoMultipartPartRegistrar {
     private final T owner;
     private final LinkedHashMap<String, GeoEntityPart<T>> partsByBone = new LinkedHashMap<>();
     private final GeoMultipartPositionWriter<T> positionWriter = new GeoMultipartPositionWriter<>(this);
@@ -309,8 +311,16 @@ public final class GeoMultipartPartManager<T extends LivingEntity & GeoMultipart
         this.serverActivatedThisTick = false;
     }
 
+    /**
+     * Returns the yaw multipart offsets are measured from: body yaw for living owners, plain yaw for
+     * everything else.
+     */
+    public float getOwnerBodyYaw() {
+        return this.owner instanceof LivingEntity livingOwner ? livingOwner.yBodyRot : this.owner.getYRot();
+    }
+
     public Vec3 resolveYawOffset(double x, double y, double z) {
-        double radians = Math.toRadians(-this.owner.yBodyRot);
+        double radians = Math.toRadians(-this.getOwnerBodyYaw());
         double cos = Math.cos(radians);
         double sin = Math.sin(radians);
         double rotatedX = x * cos - z * sin;
@@ -340,7 +350,7 @@ public final class GeoMultipartPartManager<T extends LivingEntity & GeoMultipart
         for (GeoEntityPart<T> part : this.partsByBone.values()) {
             GeoTrackedBonePose pose = part.getTrackedPose();
             AABB enclosingBox = part.computeEnclosingBox(pose);
-            snapshots.add(new PartSnapshot(part, pose, enclosingBox));
+            snapshots.add(new PartSnapshot(part, pose, part.getPreviousTrackedPose(), enclosingBox));
             union = union == null ? enclosingBox : union.minmax(enclosingBox);
         }
 
@@ -350,6 +360,7 @@ public final class GeoMultipartPartManager<T extends LivingEntity & GeoMultipart
         this.partSnapshotsDirty = false;
     }
 
-    public record PartSnapshot(GeoEntityPart<?> part, GeoTrackedBonePose pose, AABB enclosingBox) {
+    public record PartSnapshot(GeoEntityPart<?> part, GeoTrackedBonePose pose, GeoTrackedBonePose previousPose, AABB enclosingBox)
+            implements GeoMultipartPartState {
     }
 }
