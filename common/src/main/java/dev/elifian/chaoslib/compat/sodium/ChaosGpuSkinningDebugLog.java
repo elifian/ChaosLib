@@ -29,6 +29,7 @@
 //$$ import java.util.Map;
 //$$ import java.util.Optional;
 //$$ import java.util.concurrent.ConcurrentHashMap;
+//$$ import java.util.function.IntSupplier;
 //$$
 //$$ /** Loader-neutral GPU diagnostics and overlay. */
 //$$ @ClientOnly
@@ -39,7 +40,36 @@
     //$$ private static final int BACKGROUND_COLOR = 0x66000000;
     //$$ private static final int BACKGROUND_COLOR_NO_BLUR = 0x90000000;
 //$$
+    //$$ private static IntSupplier topOffsetProvider = () -> 0;
+//$$
     //$$ private ChaosGpuSkinningDebugLog() {
+    //$$ }
+//$$
+    //$$ /** Lets a loader module reserve room for HUDs drawn above the overlay. */
+    //$$ public static void setTopOffsetProvider(IntSupplier provider) {
+        //$$ topOffsetProvider = provider == null ? () -> 0 : provider;
+    //$$ }
+//$$
+    //$$ public static int resolveTopLeftReservedOffset(float partialTick) {
+        //$$ if (!ChaosLibClientConfig.sodium().showDebugOverlay) {
+            //$$ return 0;
+        //$$ }
+//$$
+        //$$ Minecraft client = Minecraft.getInstance();
+        //$$ if (client.level == null || client.player == null || client.options.hideGui) {
+            //$$ return 0;
+        //$$ }
+//$$
+        //$$ OverlayState state = resolveOverlayState(client, partialTick);
+        //$$ if (state == null) {
+            //$$ return 0;
+        //$$ }
+//$$
+        //$$ return topOffset() + state.lines().length * 10 + 5;
+    //$$ }
+//$$
+    //$$ private static int topOffset() {
+        //$$ return 8 + Math.max(0, topOffsetProvider.getAsInt());
     //$$ }
 //$$
     //$$ public static void recordBlockEntityDecision(BlockEntity blockEntity, ChaosSodiumGpuSkinningMode mode,
@@ -69,7 +99,7 @@
 //$$
         //$$ OverlayState state = resolveOverlayState(client, partialTick);
         //$$ if (state != null) {
-            //$$ drawPanel(client, graphics, 8, 8, state.lines());
+            //$$ drawPanel(client, graphics, 8, topOffset(), state.lines());
         //$$ }
     //$$ }
 //$$

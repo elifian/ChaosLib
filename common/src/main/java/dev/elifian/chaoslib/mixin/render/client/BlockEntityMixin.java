@@ -1,10 +1,13 @@
 package dev.elifian.chaoslib.mixin.render.client;
 
 import dev.elifian.chaoslib.animatable.state.GeoRenderStateAccess;
+import dev.elifian.chaoslib.api.animatable.GeoBlockEntity;
 import dev.elifian.chaoslib.model.baked.GeoStaticModelData;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.entity.BlockEntity;
+import dev.elifian.chaoslib.renderer.block.ChaosBlockModelDataProvider;
+import dev.elifian.chaoslib.renderer.block.StaticGeoRenderStateResolver;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -13,7 +16,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @SuppressWarnings("AddedMixinMembersNamePattern")
 @Mixin(BlockEntity.class)
-abstract class BlockEntityMixin implements GeoRenderStateAccess {
+abstract class BlockEntityMixin
+        implements GeoRenderStateAccess, ChaosBlockModelDataProvider {
+
+    @Unique
+    private static final StaticGeoRenderStateResolver CHAOS_STATIC_RENDER_STATE_RESOLVER =
+            new StaticGeoRenderStateResolver();
+
     @Unique
     private long geoRenderStateLastWorldTime = Long.MIN_VALUE;
 
@@ -73,10 +82,23 @@ abstract class BlockEntityMixin implements GeoRenderStateAccess {
 
     @Inject(method = "setBlockState", at = @At("HEAD"))
     private void invalidateGeoRenderCaches(BlockState state, CallbackInfo info) {
+        if (!(this instanceof GeoBlockEntity)) {
+            return;
+        }
+
         this.geoEnclosedCullPos = null;
         this.geoEnclosedCullState = null;
         this.geoCachedFacingState = null;
         this.invalidateGeoModelDataCache();
+    }
+
+    @Override
+    public GeoStaticModelData.State getStaticModelData() {
+        if (!((Object) this instanceof GeoBlockEntity geoBlockEntity)) {
+            return null;
+        }
+
+        return CHAOS_STATIC_RENDER_STATE_RESOLVER.resolveState(geoBlockEntity);
     }
 
     @Override
@@ -265,7 +287,9 @@ abstract class BlockEntityMixin implements GeoRenderStateAccess {
     }
 
     @Override
-    public void setGeoCachedStaticModelDataState(GeoStaticModelData.State state) {
+    public void setGeoCachedStaticModelDataState(
+            GeoStaticModelData.State state
+    ) {
         this.geoCachedStaticModelDataState = state;
     }
 

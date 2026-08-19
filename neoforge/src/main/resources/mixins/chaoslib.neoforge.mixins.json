@@ -4,7 +4,7 @@
   "compatibilityLevel": "JAVA_21",
   "minVersion": "0.8",
   "client": [
-    "render.client.BlockEntityModelDataMixin"
+    "render.client.IBlockEntityExtensionMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -3,6 +3,7 @@ package dev.elifian.chaoslib.platform.forge;
 import dev.elifian.chaoslib.ChaosLib;
 import dev.elifian.chaoslib.init.ChaosExampleRegistrations;
 import dev.elifian.chaoslib.init.ChaosLibBootstrap;
+import dev.elifian.chaoslib.compat.embeddium.ChaosEmbeddiumDebugOverlay;
 import dev.elifian.chaoslib.compat.embeddium.ChaosEmbeddiumOptions;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.eventbus.api.IEventBus;
@@ -25,6 +26,7 @@ public final class ChaosLibForge {
         ChaosLibBootstrap.init();
         if (FMLEnvironment.dist == Dist.CLIENT) {
             ChaosLibBootstrap.initClient();
+            ChaosEmbeddiumDebugOverlay.install();
             if (ModList.get().isLoaded("embeddium")) {
                 ChaosEmbeddiumOptions.register();
             }
