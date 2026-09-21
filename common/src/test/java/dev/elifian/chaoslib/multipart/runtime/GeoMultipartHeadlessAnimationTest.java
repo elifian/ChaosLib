@@ -82,7 +82,7 @@ final class GeoMultipartHeadlessAnimationTest {
 
         assertEquals(
                 Set.of("root", "shell_bottom", "shell_mid", "shell_top", "head"),
-                GeoMultipartServerAnimationRuntime.posedBones(MODEL, model, Set.of("head"))
+                new GeoMultipartModelCache().posedBones(MODEL, model, Set.of("head"))
         );
     }
 

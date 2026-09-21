@@ -13,7 +13,6 @@ import dev.elifian.chaoslib.cache.object.GeoBone;
 import dev.elifian.chaoslib.client.animation.GeoAnimationData;
 import dev.elifian.chaoslib.client.animation.GeoAnimationLoader;
 import dev.elifian.chaoslib.client.animation.GeoAnimationRuntime;
-import dev.elifian.chaoslib.loading.GeoModelLoader;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -25,12 +24,10 @@ import org.joml.Vector3f;
 
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.WeakHashMap;
 import java.util.LinkedHashMap;
 import java.util.Set;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Evaluates model assets and animation controllers without a renderer.
@@ -43,9 +40,7 @@ public final class GeoMultipartServerAnimationRuntime {
     private static final float MOTION_ANIM_THRESHOLD = 0.015f;
     private static final Set<Entity> FAILED = Collections.newSetFromMap(new WeakHashMap<>());
     private static final ThreadLocal<PoseWorkspace> WORKSPACE = ThreadLocal.withInitial(PoseWorkspace::new);
-    private static volatile ResourceManager cachedResourceManager;
-    private static volatile Map<ResourceLocation, BakedGeoModel> cachedModels = Map.of();
-    private static volatile Map<PosedBoneKey, Set<String>> posedBoneCache = new ConcurrentHashMap<>();
+    private static final GeoMultipartModelCache CACHE = new GeoMultipartModelCache();
 
     private GeoMultipartServerAnimationRuntime() {
     }
@@ -72,7 +67,7 @@ public final class GeoMultipartServerAnimationRuntime {
         BakedGeoModel model;
         GeoAnimationData animations;
         try {
-            model = loadModel(modelResource, resourceManager);
+            model = CACHE.loadModel(modelResource, resourceManager);
             animations = GeoAnimationLoader.load(animationResource, resourceManager);
         } catch (RuntimeException exception) {
             reportOnce(entity, "Failed to load headless multipart assets " + modelResource + " / " + animationResource);
@@ -90,7 +85,7 @@ public final class GeoMultipartServerAnimationRuntime {
                 animationState.getAnimationTick(),
                 animationState,
                 model::getBone,
-                posedBones(modelResource, model, trackedBones)
+                CACHE.posedBones(modelResource, model, trackedBones)
         );
 
         writer.setPoses(buildWorldPoses(
@@ -126,8 +121,26 @@ public final class GeoMultipartServerAnimationRuntime {
             float pitchDegrees
     ) {
         LinkedHashMap<String, GeoTrackedBonePose> result = new LinkedHashMap<>(trackedBones.size());
+        buildWorldPosesInto(
+                model, evaluated, trackedBones, worldX, worldY, worldZ, bodyYaw, pitchDegrees, result
+        );
+        return result;
+    }
+
+    static void buildWorldPosesInto(
+            BakedGeoModel model,
+            Map<String, GeoAnimationRuntime.EvaluatedBonePose> evaluated,
+            Set<String> trackedBones,
+            double worldX,
+            double worldY,
+            double worldZ,
+            float bodyYaw,
+            float pitchDegrees,
+            Map<String, GeoTrackedBonePose> result
+    ) {
+        result.clear();
         if (trackedBones.isEmpty()) {
-            return result;
+            return;
         }
 
         PoseWorkspace workspace = WORKSPACE.get();
@@ -140,7 +153,6 @@ public final class GeoMultipartServerAnimationRuntime {
                 break;
             }
         }
-        return result;
     }
 
     /** Applies evaluated local channels to a model exactly as the CPU renderer does. */
@@ -207,7 +219,7 @@ public final class GeoMultipartServerAnimationRuntime {
      * pick the same animations and phase the client draws.
      */
     @SuppressWarnings({"rawtypes", "unchecked"})
-    private static AnimationState createAnimationState(GeoAnimatable animatable, Entity entity) {
+    static AnimationState createAnimationState(GeoAnimatable animatable, Entity entity) {
         if (!(entity instanceof LivingEntity living)) {
             return new AnimationState(animatable, 0.0f);
         }
@@ -228,52 +240,6 @@ public final class GeoMultipartServerAnimationRuntime {
         return Math.abs(limbSwingAmount) > MOTION_ANIM_THRESHOLD
                 || displacementX * displacementX + displacementZ * displacementZ >= thresholdSquared
                 || velocityX * velocityX + velocityZ * velocityZ >= thresholdSquared;
-    }
-
-    private static BakedGeoModel loadModel(ResourceLocation id, ResourceManager resourceManager) {
-        Map<ResourceLocation, BakedGeoModel> cache = cachedModels;
-        if (cachedResourceManager != resourceManager) {
-            cache = new ConcurrentHashMap<>();
-            cachedModels = cache;
-            cachedResourceManager = resourceManager;
-            posedBoneCache = new ConcurrentHashMap<>();
-        }
-        return cache.computeIfAbsent(id, key -> GeoModelLoader.load(key, resourceManager));
-    }
-
-    /** Returns the bones whose local pose reaches a tracked bone: the tracked bones and their ancestors. */
-    static Set<String> posedBones(ResourceLocation modelResource, BakedGeoModel model, Set<String> trackedBones) {
-        if (trackedBones.isEmpty()) {
-            return Set.of();
-        }
-
-        Map<PosedBoneKey, Set<String>> cache = posedBoneCache;
-        Set<String> cached = cache.get(new PosedBoneKey(modelResource, trackedBones));
-        if (cached != null) {
-            return cached;
-        }
-
-        HashSet<String> posed = new HashSet<>();
-        for (GeoBone bone : model.topLevelBones()) {
-            collectPosedBones(bone, trackedBones, posed);
-        }
-        Set<String> resolved = Set.copyOf(posed);
-        cache.put(new PosedBoneKey(modelResource, Set.copyOf(trackedBones)), resolved);
-        return resolved;
-    }
-
-    private static boolean collectPosedBones(GeoBone bone, Set<String> trackedBones, Set<String> posed) {
-        boolean posesTrackedBone = trackedBones.contains(bone.getName());
-        for (GeoBone child : bone.getChildBones()) {
-            posesTrackedBone |= collectPosedBones(child, trackedBones, posed);
-        }
-        if (posesTrackedBone) {
-            posed.add(bone.getName());
-        }
-        return posesTrackedBone;
-    }
-
-    private record PosedBoneKey(ResourceLocation modelResource, Set<String> trackedBones) {
     }
 
     private static void reportOnce(Entity entity, String message) {
@@ -379,7 +345,14 @@ public final class GeoMultipartServerAnimationRuntime {
         }
     }
 
-    private static float resolveBodyYaw(Entity entity) {
+    /**
+     * Resolves the body-facing yaw used to orient a multipart entity's root transform. {@link LivingEntity}
+     * uses the damped {@code yBodyRot} (matching vanilla's own body-orientation convention) rather than the
+     * instantaneous look/movement yaw, so any caller that renders or poses this entity's model must resolve
+     * yaw through this method too - a caller using {@link Entity#getYRot()} directly will visibly diverge
+     * from this class's hitbox placement during turns.
+     */
+    public static float resolveBodyYaw(Entity entity) {
         return entity instanceof LivingEntity living ? living.yBodyRot : entity.getYRot();
     }
 }

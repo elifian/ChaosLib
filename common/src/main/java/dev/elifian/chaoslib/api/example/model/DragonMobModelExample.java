@@ -1,48 +1,22 @@
 package dev.elifian.chaoslib.api.example.model;
 
+import dev.elifian.chaoslib.ChaosLib;
 import dev.elifian.chaoslib.api.example.entity.DragonMobExample;
-import dev.elifian.chaoslib.api.example.entity.DragonRig;
-
-import dev.elifian.chaoslib.api.model.GeoModel;
-import dev.elifian.chaoslib.model.AnimatedBoneSelection;
+import dev.elifian.chaoslib.engine.render.ChaosRetainedModel;
 import net.minecraft.resources.ResourceLocation;
 
-import java.util.Set;
-
-/** Client model for {@link DragonMobExample}. */
-public final class DragonMobModelExample extends GeoModel<DragonMobExample> {
+/** Shared immutable assets for {@link DragonMobExample}; pose selection belongs to its renderer. */
+public final class DragonMobModelExample implements ChaosRetainedModel {
     public static final DragonMobModelExample INSTANCE = new DragonMobModelExample();
+    public static final ResourceLocation MODEL = ChaosLib.id("geo/example_dragon.geo.json");
+    public static final ResourceLocation TEXTURE = ChaosLib.id("textures/entity/example_dragon.png");
+    public static final ResourceLocation ANIMATION = ChaosLib.id("animations/example_dragon.animation.json");
 
     private DragonMobModelExample() {
     }
 
-    @Override
-    public ResourceLocation getModelResource(DragonMobExample animatable) {
-        return DragonRig.MODEL;
-    }
-
-    @Override
-    public ResourceLocation getTextureResource(DragonMobExample animatable) {
-        return DragonRig.TEXTURE;
-    }
-
-    @Override
-    public ResourceLocation getAnimationResource(DragonMobExample animatable) {
-        return DragonRig.ANIMATION;
-    }
-
-    @Override
-    public AnimatedBoneSelection getLiveRenderBones(DragonMobExample animatable) {
-        return AnimatedBoneSelection.all();
-    }
-
-    @Override
-    public Set<String> getTrackedBones(DragonMobExample animatable) {
-        return animatable.getTrackedBones();
-    }
-
-    @Override
-    public boolean usePoseCache(DragonMobExample animatable) {
-        return false;
-    }
+    @Override public ResourceLocation model() { return MODEL; }
+    @Override public ResourceLocation texture() { return TEXTURE; }
+    @Override public ResourceLocation animation() { return ANIMATION; }
+    @Override public float boundingRadius() { return 5.0f; }
 }

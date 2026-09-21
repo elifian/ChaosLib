@@ -77,8 +77,11 @@ public final class GeoOrientedVoxelShape extends ArrayVoxelShape {
             return desiredOffset;
         }
 
-        if (hit.get().time() <= 0.0d && this.isInsideBeyondSkin(center, halfExtents)) {
-            return desiredOffset;
+        if (hit.get().time() <= 0.0d) {
+            Double stuckOffset = this.escapeOffsetIfStuck(axis, center, halfExtents, desiredOffset);
+            if (stuckOffset != null) {
+                return stuckOffset;
+            }
         }
 
         double contactTime = Math.max(0.0d, hit.get().time() - CONTACT_BACKOFF / Math.max(Math.abs(desiredOffset), 1.0E-9d));
@@ -95,12 +98,16 @@ public final class GeoOrientedVoxelShape extends ArrayVoxelShape {
     }
 
     /**
-     * Returns whether the box already sits inside the oriented hitbox deeper than the contact skin.
+     * Returns the offset to use if the box is already embedded past the anti-stuck skin, or {@code
+     * null} if it is not embedded and the caller should fall through to the normal sweep result.
      * <p>
-     * Vanilla ignores shapes an entity already overlaps, otherwise an entity that ended up inside one
-     * could never move out of it.
+     * A part that walks into a standing entity can embed it well past the skin in a single tick.
+     * Disabling collision outright once that happens - the previous behaviour - let the entity then
+     * be pushed, or walk, clean through solid geometry for as long as the part kept advancing through
+     * it. Only the direction that reduces the overlap (leaving the hitbox) is left unclipped here;
+     * continuing further into the hitbox is blocked exactly like any other solid contact.
      */
-    private boolean isInsideBeyondSkin(Vec3 center, Vec3 halfExtents) {
+    private Double escapeOffsetIfStuck(Direction.Axis axis, Vec3 center, Vec3 halfExtents, double desiredOffset) {
         Vec3 penetration = this.state.part().computePenetration(
                 this.state.pose(),
                 center,
@@ -108,7 +115,19 @@ public final class GeoOrientedVoxelShape extends ArrayVoxelShape {
                 halfExtents.y,
                 halfExtents.z
         );
-        return penetration.lengthSqr() > CONTACT_SKIN * CONTACT_SKIN;
+        if (penetration.lengthSqr() <= CONTACT_SKIN * CONTACT_SKIN) {
+            return null;
+        }
+
+        double penetrationOnAxis = switch (axis) {
+            case X -> penetration.x;
+            case Y -> penetration.y;
+            case Z -> penetration.z;
+        };
+        if (penetrationOnAxis == 0.0d || Math.signum(penetrationOnAxis) == Math.signum(desiredOffset)) {
+            return desiredOffset;
+        }
+        return 0.0d;
     }
 
     private static BitSetDiscreteVoxelShape fullCell() {

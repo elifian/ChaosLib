@@ -1,0 +1,10 @@
+{
+  "model": "geo/example_animated_entity.geo.json",
+  "texture": "textures/entity/example_animated_entity.png",
+  "animation": "animations/example_animated_entity.animation.json",
+  "clip": "animation.example_animated_entity.idle",
+  "animation_speed": 1.0,
+  "bounding_radius": 1.5,
+  "tint": "#FFFFFFFF",
+  "phase_by_position": true
+}

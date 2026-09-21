@@ -96,4 +96,9 @@ public final class NeoForgeRegistrationHelper implements RegistrationHelper {
     public <T extends BlockEntity> void registerBlockEntityRenderer(Supplier<BlockEntityType<T>> type, BlockEntityRendererProvider<T> renderer) {
         RENDERER_REGISTRATIONS.add(() -> rendererEvent.registerBlockEntityRenderer(type.get(), renderer));
     }
+
+    @Override
+    public void onRegisterRenderers(Runnable task) {
+        RENDERER_REGISTRATIONS.add(task);
+    }
 }

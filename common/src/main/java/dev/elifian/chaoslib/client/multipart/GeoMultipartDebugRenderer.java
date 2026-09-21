@@ -94,9 +94,12 @@ public final class GeoMultipartDebugRenderer {
                     continue;
                 }
 
-                // Entity rendering captured both the animated bone and the owner's interpolated
-                // world position for this exact partial frame before AFTER_ENTITIES.
-                GeoTrackedBonePose trackedPose = snapshot.getCurrentPoseOrNull(part.getTrackedBoneName());
+                // Blend between the last two buffered server frames at this exact render frame's partial
+                // tick, matching how the self-posed path below and the retained-engine visual mesh both
+                // interpolate; sampling the current tick-boundary frame alone would only update once per
+                // game tick (20 Hz) and visibly stutter and lag behind the per-frame-interpolated mesh.
+                GeoTrackedBonePose trackedPose =
+                        snapshot.getPoseOrNull(part.getTrackedBoneName(), context.partialTick());
                 if (trackedPose == null) {
                     continue;
                 }

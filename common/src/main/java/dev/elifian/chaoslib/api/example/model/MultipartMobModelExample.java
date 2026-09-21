@@ -1,47 +1,22 @@
 package dev.elifian.chaoslib.api.example.model;
 
-import dev.elifian.chaoslib.api.example.entity.MultipartMobExample;
-
-import dev.elifian.chaoslib.api.model.GeoModel;
-import dev.elifian.chaoslib.model.AnimatedBoneSelection;
+import dev.elifian.chaoslib.ChaosLib;
+import dev.elifian.chaoslib.engine.render.ChaosRetainedModel;
 import net.minecraft.resources.ResourceLocation;
 
-import java.util.Set;
-
-/** Client model for {@link MultipartMobExample}. */
-public final class MultipartMobModelExample extends GeoModel<MultipartMobExample> {
+/** Shared immutable assets for {@link dev.elifian.chaoslib.api.example.entity.MultipartMobExample}. */
+public final class MultipartMobModelExample implements ChaosRetainedModel {
     public static final MultipartMobModelExample INSTANCE = new MultipartMobModelExample();
+    public static final ResourceLocation MODEL = ChaosLib.id("geo/example_multipart_entity.geo.json");
+    public static final ResourceLocation TEXTURE = ChaosLib.id("textures/entity/example_multipart_entity.png");
+    public static final ResourceLocation ANIMATION =
+            ChaosLib.id("animations/example_multipart_entity.animation.json");
 
     private MultipartMobModelExample() {
     }
 
-    @Override
-    public ResourceLocation getModelResource(MultipartMobExample animatable) {
-        return MultipartMobExample.MODEL;
-    }
-
-    @Override
-    public ResourceLocation getTextureResource(MultipartMobExample animatable) {
-        return MultipartMobExample.TEXTURE;
-    }
-
-    @Override
-    public ResourceLocation getAnimationResource(MultipartMobExample animatable) {
-        return MultipartMobExample.ANIMATION;
-    }
-
-    @Override
-    public AnimatedBoneSelection getLiveRenderBones(MultipartMobExample animatable) {
-        return AnimatedBoneSelection.all();
-    }
-
-    @Override
-    public Set<String> getTrackedBones(MultipartMobExample animatable) {
-        return animatable.getTrackedBones();
-    }
-
-    @Override
-    public boolean usePoseCache(MultipartMobExample animatable) {
-        return false;
-    }
+    @Override public ResourceLocation model() { return MODEL; }
+    @Override public ResourceLocation texture() { return TEXTURE; }
+    @Override public ResourceLocation animation() { return ANIMATION; }
+    @Override public float boundingRadius() { return 2.5f; }
 }

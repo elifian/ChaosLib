@@ -67,8 +67,23 @@ public record GeoTrackedBonePose(double x, double y, double z, float qx, float q
      * Returns a copy of this pose offset by a local-space vector rotated by this pose.
      */
     public GeoTrackedBonePose withLocalOffset(double localX, double localY, double localZ) {
-        Vector3f rotated = this.rotation().transform(new Vector3f((float) localX, (float) localY, (float) localZ));
-        return this.withOffset(rotated.x, rotated.y, rotated.z);
+        // Quaternion-vector rotation expanded inline. JOML's convenient form allocates both a Quaternionf
+        // and a Vector3f for every part, twice per client tick (current and previous poses).
+        double tx = 2.0d * (this.qy * localZ - this.qz * localY);
+        double ty = 2.0d * (this.qz * localX - this.qx * localZ);
+        double tz = 2.0d * (this.qx * localY - this.qy * localX);
+        double rotatedX = localX + this.qw * tx + this.qy * tz - this.qz * ty;
+        double rotatedY = localY + this.qw * ty + this.qz * tx - this.qx * tz;
+        double rotatedZ = localZ + this.qw * tz + this.qx * ty - this.qy * tx;
+        return new GeoTrackedBonePose(
+                this.x + rotatedX,
+                this.y + rotatedY,
+                this.z + rotatedZ,
+                this.qx,
+                this.qy,
+                this.qz,
+                this.qw
+        );
     }
 
     /**

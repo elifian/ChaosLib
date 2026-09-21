@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "chaoslib:block/example_volume_block" },
+    "facing=east":  { "model": "chaoslib:block/example_volume_block" },
+    "facing=south": { "model": "chaoslib:block/example_volume_block" },
+    "facing=west":  { "model": "chaoslib:block/example_volume_block" }
+  }
+}

@@ -475,6 +475,7 @@ public final class ChaosGpuGeoMesh implements AutoCloseable {
         }
     }
 
+
     private static void emitTriangle(
             GeometryBufferBuilder builder,
             Vector4f[] transformedPositions,

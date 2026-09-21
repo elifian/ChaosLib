@@ -3,7 +3,6 @@ package dev.elifian.chaoslib.gpu.render;
 import dev.elifian.chaoslib.cache.object.BakedGeoModel;
 import dev.elifian.chaoslib.cache.object.GeoBone;
 import dev.elifian.chaoslib.gpu.mesh.ChaosGpuGeoMesh;
-import dev.elifian.chaoslib.model.baked.StaticGeoBonePose;
 
 import dev.elifian.chaoslib.platform.ClientOnly;
 
@@ -14,18 +13,13 @@ public final class ChaosGpuPoseDataCache {
     private static final int MAX_POSE_CACHE_ENTRIES_PER_MODEL = 256;
     private static final int MAX_EMISSIVE_MASK_ENTRIES_PER_MESH = 64;
     private static final int MAX_TOTAL_POSE_CACHE_ENTRIES = 1024;
-    private static final int MAX_TOTAL_STATIC_POSE_CACHE_ENTRIES = 1024;
     private static final int MAX_TOTAL_EMISSIVE_MASK_CACHE_ENTRIES = 512;
     private static final ThreadLocal<float[]> EMISSIVE_MASK_BUFFER = ThreadLocal.withInitial(() -> new float[16]);
     private static final Map<BakedGeoModel, Map<Object, float[]>> POSE_CACHE = new WeakHashMap<>();
-    private static final Map<ChaosGpuGeoMesh, Map<Object, float[]>> STATIC_POSE_CACHE = new WeakHashMap<>();
     private static final Map<ChaosGpuGeoMesh, Map<Object, float[]>> EMISSIVE_MASK_CACHE = new WeakHashMap<>();
     private static BakedGeoModel lastPoseModel;
     private static Object lastPoseKey;
     private static float[] lastPoseData;
-    private static ChaosGpuGeoMesh lastStaticPoseMesh;
-    private static Object lastStaticPoseKey;
-    private static float[] lastStaticPoseData;
     private static ChaosGpuGeoMesh lastEmissiveMesh;
     private static Object lastEmissiveKey;
     private static float[] lastEmissiveData;
@@ -65,31 +59,6 @@ public final class ChaosGpuPoseDataCache {
         return poseData;
     }
 
-    public static float[] prepareStaticBonePoseData(ChaosGpuGeoMesh mesh, Map<String, StaticGeoBonePose> staticBonePoses, Object poseCacheKey) {
-        if (mesh == lastStaticPoseMesh && poseCacheKey.equals(lastStaticPoseKey) && lastStaticPoseData != null) {
-            return lastStaticPoseData;
-        }
-
-        Map<Object, float[]> meshPoseCache = STATIC_POSE_CACHE.get(mesh);
-        if (meshPoseCache != null) {
-            float[] cached = meshPoseCache.get(poseCacheKey);
-            if (cached != null) {
-                lastStaticPoseMesh = mesh;
-                lastStaticPoseKey = poseCacheKey;
-                lastStaticPoseData = cached;
-                return cached;
-            }
-        }
-
-        float[] cachedCopy = createIdentityBonePoseData(mesh.getIndexedBones().size());
-        writeStaticBonePoseData(mesh, staticBonePoses, cachedCopy);
-        STATIC_POSE_CACHE.computeIfAbsent(mesh, ignored -> newPoseCache(MAX_POSE_CACHE_ENTRIES_PER_MODEL)).put(poseCacheKey, cachedCopy);
-        trimCachesIfNeeded();
-        lastStaticPoseMesh = mesh;
-        lastStaticPoseKey = poseCacheKey;
-        lastStaticPoseData = cachedCopy;
-        return cachedCopy;
-    }
 
     public static float[] prepareEmissiveMaskData(ChaosGpuGeoMesh mesh, Set<String> emissiveBones) {
         int boneCount = mesh.getIndexedBones().size();
@@ -136,14 +105,10 @@ public final class ChaosGpuPoseDataCache {
 
     public static void clear() {
         POSE_CACHE.clear();
-        STATIC_POSE_CACHE.clear();
         EMISSIVE_MASK_CACHE.clear();
         lastPoseModel = null;
         lastPoseKey = null;
         lastPoseData = null;
-        lastStaticPoseMesh = null;
-        lastStaticPoseKey = null;
-        lastStaticPoseData = null;
         lastEmissiveMesh = null;
         lastEmissiveKey = null;
         lastEmissiveData = null;
@@ -152,9 +117,6 @@ public final class ChaosGpuPoseDataCache {
     public static int totalEntries() {
         int total = 0;
         for (Map<Object, float[]> cache : POSE_CACHE.values()) {
-            total += cache.size();
-        }
-        for (Map<Object, float[]> cache : STATIC_POSE_CACHE.values()) {
             total += cache.size();
         }
         for (Map<Object, float[]> cache : EMISSIVE_MASK_CACHE.values()) {
@@ -223,39 +185,6 @@ public final class ChaosGpuPoseDataCache {
         }
     }
 
-    private static void writeStaticBonePoseData(ChaosGpuGeoMesh mesh, Map<String, StaticGeoBonePose> staticBonePoses, float[] poseData) {
-        for (int boneIndex = 0; boneIndex < mesh.getIndexedBones().size(); boneIndex++) {
-            GeoBone bone = mesh.getIndexedBones().get(boneIndex);
-            StaticGeoBonePose pose = staticBonePoses.getOrDefault(bone.getName(), StaticGeoBonePose.IDENTITY);
-            int offset = boneIndex * 16;
-            poseData[offset] = bone.getPosX() + pose.posX();
-            poseData[offset + 1] = bone.getPosY() + pose.posY();
-            poseData[offset + 2] = bone.getPosZ() + pose.posZ();
-            poseData[offset + 3] = mesh.getParentIndex(boneIndex);
-            poseData[offset + 4] = bone.getPivotX();
-            poseData[offset + 5] = bone.getPivotY();
-            poseData[offset + 6] = bone.getPivotZ();
-            poseData[offset + 7] = 0.0f;
-            poseData[offset + 8] = bone.getRotX() + pose.rotX();
-            poseData[offset + 9] = bone.getRotY() + pose.rotY();
-            poseData[offset + 10] = bone.getRotZ() + pose.rotZ();
-            poseData[offset + 11] = 0.0f;
-
-            float scaleX = bone.getScaleX() * pose.scaleX();
-            float scaleY = bone.getScaleY() * pose.scaleY();
-            float scaleZ = bone.getScaleZ() * pose.scaleZ();
-            if (pose.hidden()) {
-                scaleX = 0.0f;
-                scaleY = 0.0f;
-                scaleZ = 0.0f;
-            }
-
-            poseData[offset + 12] = scaleX;
-            poseData[offset + 13] = scaleY;
-            poseData[offset + 14] = scaleZ;
-            poseData[offset + 15] = 0.0f;
-        }
-    }
 
     private static Map<Object, float[]> newPoseCache(int maxEntries) {
         return new LinkedHashMap<>(64, 0.75f, true) {
@@ -268,7 +197,6 @@ public final class ChaosGpuPoseDataCache {
 
     private static void trimCachesIfNeeded() {
         trimOuterCache(POSE_CACHE, MAX_TOTAL_POSE_CACHE_ENTRIES);
-        trimOuterCache(STATIC_POSE_CACHE, MAX_TOTAL_STATIC_POSE_CACHE_ENTRIES);
         trimOuterCache(EMISSIVE_MASK_CACHE, MAX_TOTAL_EMISSIVE_MASK_CACHE_ENTRIES);
     }
 

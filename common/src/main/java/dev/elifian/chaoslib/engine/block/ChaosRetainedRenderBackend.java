@@ -1,0 +1,55 @@
+package dev.elifian.chaoslib.engine.block;
+
+import dev.elifian.chaoslib.cache.object.BakedGeoModel;
+import dev.elifian.chaoslib.client.animation.GeoAnimationData;
+import dev.elifian.chaoslib.platform.render.ChaosWorldRenderContext;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.resources.ResourceLocation;
+import org.jetbrains.annotations.Nullable;
+
+/** Storage and drawing contract shared by the retained GL 4.3 and legacy TF/CPU volume paths. */
+public interface ChaosRetainedRenderBackend extends AutoCloseable {
+    int registerDraw(
+            BakedGeoModel model,
+            @Nullable GeoAnimationData animationData,
+            @Nullable String clipName,
+            ResourceLocation texture,
+            RenderType renderType,
+            float boundingRadius);
+
+    /**
+     * @param packedLight flat vanilla packed lightmap coordinate for the block's own position; used as-is
+     *                     by backends without per-face lighting, and as the fallback for non-axis-aligned
+     *                     geometry on backends that support it
+     * @param faceLight    six vanilla packed lightmap coordinates, one per world face
+     *                     (order: +X,-X,+Y,-Y,+Z,-Z), sampled one block into each neighbour; ignored by
+     *                     backends without per-face lighting support
+     * @param cullMask     bit i (matching the {@code faceLight} order) set means that face is fully
+     *                     hidden behind an occluding neighbour voxel and never needs to be drawn; ignored
+     *                     by backends without per-face occlusion support
+     */
+    int addInstance(
+            int drawSlot,
+            int blockX,
+            int blockY,
+            int blockZ,
+            float offsetX,
+            float offsetY,
+            float offsetZ,
+            float phaseSeconds,
+            float animationSpeed,
+            int tint,
+            int packedLight,
+            int yawSteps,
+            int[] faceLight,
+            int cullMask);
+
+    void removeInstance(int drawSlot, int instanceSlot);
+
+    void clear();
+
+    void render(ChaosWorldRenderContext context);
+
+    @Override
+    void close();
+}

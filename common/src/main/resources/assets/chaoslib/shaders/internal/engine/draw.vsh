@@ -1,0 +1,78 @@
+#version 430 core
+
+#include "shared.glsl"
+
+layout(location = 0) in vec3 Position;
+layout(location = 1) in vec4 Color;
+layout(location = 2) in vec2 UV0;
+layout(location = 3) in int BoneIndex;
+layout(location = 4) in vec4 Normal;
+layout(location = 5) in vec2 MidTexCoord;
+layout(location = 6) in vec4 Tangent;
+layout(location = 7) in uint InstanceId;
+
+layout(std430, binding = 0) readonly buffer ChaosEngineInstances {
+    ChaosEngineInstance instances[];
+};
+
+layout(std430, binding = 4) readonly buffer ChaosEnginePoseBank {
+    mat4 poses[];
+};
+
+uniform mat4 ProjMat;
+uniform mat4 ModelViewMat;
+uniform ivec3 CameraBlock;
+uniform vec3 CameraFrac;
+uniform float EngineTime;
+
+out vec2 vTexCoord;
+out vec4 vColor;
+flat out ivec2 vLightCoord;
+out float vFogDistance;
+out vec3 vNormal;
+flat out int vFaceVisible;
+
+void main() {
+    ChaosEngineInstance instance = instances[InstanceId];
+
+    float phase = uintBitsToFloat(instance.pose.w);
+    float speed = uintBitsToFloat(instance.misc.w);
+    uint bucketCount = max(instance.pose.y, 1u);
+    float cycle = fract(EngineTime * speed + phase);
+    uint bucket = min(uint(cycle * float(bucketCount)), bucketCount - 1u);
+    uint matrixIndex = instance.pose.x + bucket * instance.pose.z + uint(max(BoneIndex, 0));
+
+    mat4 boneMatrix = poses[matrixIndex];
+    vec3 local = (boneMatrix * vec4(Position, 1.0)).xyz;
+    vec3 localNormal = mat3(boneMatrix) * Normal.xyz;
+
+    uint yawSteps = (instance.misc.z >> 1) & 3u;
+    float angle = float(yawSteps) * 1.57079632679;
+    float sinAngle = sin(angle);
+    float cosAngle = cos(angle);
+    local = vec3(cosAngle * local.x + sinAngle * local.z, local.y, -sinAngle * local.x + cosAngle * local.z);
+    localNormal = vec3(
+        cosAngle * localNormal.x + sinAngle * localNormal.z,
+        localNormal.y,
+        -sinAngle * localNormal.x + cosAngle * localNormal.z);
+
+    vec3 relative = chaosEngineRelativeCentre(instance, CameraBlock, CameraFrac) + local;
+    vec4 viewPosition = ModelViewMat * vec4(relative, 1.0);
+
+    gl_Position = ProjMat * viewPosition;
+    vFogDistance = length(viewPosition.xyz);
+    vTexCoord = UV0;
+    vNormal = normalize(localNormal);
+
+    int faceBit = chaosEngineFaceBit(vNormal);
+    vFaceVisible = chaosEngineFaceOccluded(instance, faceBit) ? 0 : 1;
+
+    vec4 tint = vec4(
+        float((instance.misc.x >> 24) & 0xFFu),
+        float((instance.misc.x >> 16) & 0xFFu),
+        float((instance.misc.x >> 8) & 0xFFu),
+        float(instance.misc.x & 0xFFu)) / 255.0;
+    vColor = Color * tint;
+
+    vLightCoord = chaosEngineFaceLightCoord(instance, faceBit);
+}

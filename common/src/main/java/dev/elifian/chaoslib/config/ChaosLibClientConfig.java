@@ -3,7 +3,6 @@ package dev.elifian.chaoslib.config;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import dev.elifian.chaoslib.ChaosLib;
-import dev.elifian.chaoslib.client.render.StaticOnlyBlockEntityRenderCache;
 import dev.elifian.chaoslib.compat.sodium.ChaosSodiumBlockEntitySettings;
 import dev.elifian.chaoslib.compat.sodium.ChaosSodiumGpuSkinningMode;
 import dev.elifian.chaoslib.gpu.backend.ChaosGpuBoneResolveDispatcher;
@@ -13,7 +12,6 @@ import net.minecraft.client.Minecraft;
 
 import dev.elifian.chaoslib.platform.ClientOnly;
 import dev.elifian.chaoslib.platform.Services;
-
 import java.io.IOException;
 import java.io.Reader;
 import java.io.Writer;
@@ -113,15 +111,11 @@ public final class ChaosLibClientConfig {
     }
 
     private static void sanitizeSodium(ChaosLibSodiumOptions value) {
-        value.forcedFreezeRadius = Math.max(0, Math.min(256, value.forcedFreezeRadius));
-        value.forcedModelDataRadius = Math.max(0, Math.min(256, value.forcedModelDataRadius));
         if (value.objectOverrides == null) {
             value.objectOverrides = new LinkedHashMap<>();
         } else {
             value.objectOverrides.values().removeIf(Objects::isNull);
             value.objectOverrides.values().forEach(override -> {
-                override.freezeRadius = Math.max(0, Math.min(256, override.freezeRadius));
-                override.modelDataRadius = Math.max(0, Math.min(256, override.modelDataRadius));
                 if (override.gpuSkinningMode == null) {
                     override.gpuSkinningMode = ChaosSodiumGpuSkinningMode.AUTO;
                 }
@@ -132,8 +126,6 @@ public final class ChaosLibClientConfig {
     private static void invalidateRuntimeState() {
         ChaosBlockEntityRenderDispatch.setDiagnosticsEnabled(options.sodium.showDebugOverlay);
         ChaosSodiumBlockEntitySettings.clearRuntimeCache();
-        StaticOnlyBlockEntityRenderCache.clear();
-        Services.STATIC_MODELS.clearStaticRenderCaches();
         ChaosGpuShaderPackRenderer.invalidateAll();
         // Drop GPU buffers of both resolve backends so a live amdRenderingSafetyMode switch
         // (COMPUTE <-> TRANSFORM_FEEDBACK) does not leak the previous backend's allocations.

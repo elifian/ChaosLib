@@ -1,17 +1,12 @@
 package dev.elifian.chaoslib.api.example.entity;
 
 import dev.elifian.chaoslib.api.example.ChaosExampleContent;
-
-import dev.elifian.chaoslib.api.multipart.GeoEntityPart;
-import dev.elifian.chaoslib.api.multipart.GeoMultipartEntity;
-import dev.elifian.chaoslib.api.multipart.GeoMultipartPartRegistrar;
-import dev.elifian.chaoslib.api.multipart.GeoMultipartPositionWriter;
-import dev.elifian.chaoslib.api.multipart.GeoMultipartPushBehaviour;
-import dev.elifian.chaoslib.api.multipart.GeoTrackedBonePose;
-import net.minecraft.resources.ResourceLocation;
+import dev.elifian.chaoslib.api.multipart.*;
+import dev.elifian.chaoslib.engine.entity.ChaosRetainedEntity;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -23,14 +18,8 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 
-/**
- * A thrown trident whose hitbox is an oriented box aligned with its flight, not an axis-aligned block.
- * <p>
- * It is also the example of a multipart owner that is not a living entity and has no animated model:
- * its parts are posed directly in {@link #writeMultipartPositions} from the entity's own state, so the
- * hitbox exists on both sides every tick without a renderer producing bone poses.
- */
-public class TridentProjectileExample extends AbstractArrow implements GeoMultipartEntity {
+/** Reference thrown-trident projectile with an oriented multipart hitbox, spawned by {@link dev.elifian.chaoslib.api.example.item.TridentItemExample}. */
+public class TridentProjectileExample extends AbstractArrow implements GeoMultipartEntity, ChaosRetainedEntity {
     private static final EntityDataAccessor<Boolean> PLANTED =
             SynchedEntityData.defineId(TridentProjectileExample.class, EntityDataSerializers.BOOLEAN);
     private static final String BONE_SHAFT = "trident_shaft";
@@ -61,9 +50,9 @@ public class TridentProjectileExample extends AbstractArrow implements GeoMultip
         super.defineSynchedData(builder);
         builder.define(PLANTED, false);
 //#else
-    //$$ protected void defineSynchedData() {
-    //$$ super.defineSynchedData();
-    //$$ this.entityData.define(PLANTED, false);
+        //$$ protected void defineSynchedData() {
+        //$$ super.defineSynchedData();
+        //$$ this.entityData.define(PLANTED, false);
 //#endif
     }
 
@@ -75,7 +64,7 @@ public class TridentProjectileExample extends AbstractArrow implements GeoMultip
         }
     }
 
-//#if MC >= 1.21.1
+    //#if MC >= 1.21.1
     @Override
     protected ItemStack getDefaultPickupItem() {
         return new ItemStack(Items.TRIDENT);
@@ -87,12 +76,6 @@ public class TridentProjectileExample extends AbstractArrow implements GeoMultip
     //$$ }
 //#endif
 
-    /**
-     * Matches vanilla's {@code TridentModel}: its spikes reach 4 pixels ahead of the entity position and
-     * the pole ends 27 pixels behind it, so the box is 31 pixels long and sits mostly behind the entity.
-     * The model origin sits near the fork, not at the middle, which is why a centred box looks displaced.
-     * Its cross-section is deliberately wider than the visual shaft to make collision tests convenient.
-     */
     @Override
     public void registerMultipartParts(GeoMultipartPartRegistrar registrar) {
         registrar.trackPart(new GeoEntityPart<>(
@@ -117,17 +100,13 @@ public class TridentProjectileExample extends AbstractArrow implements GeoMultip
         return true;
     }
 
+
+
     @Override
     public void writeMultipartPositions(GeoMultipartPositionWriter<?> writer) {
         writer.setPose(BONE_SHAFT, new GeoTrackedBonePose(this.position(), this.shaftRotation()));
     }
 
-    /**
-     * Returns the same model-space rotation used by {@code TridentProjectileRendererExample}.
-     * <p>
-     * The hitbox keeps the model's local Y axis and origin, so its rotation and offset stay identical to
-     * the rendered trident after it becomes planted.
-     */
     private Quaternionf shaftRotation() {
         return new Quaternionf()
                 .rotateY((float) Math.toRadians(this.getYRot() - 90.0f))
@@ -135,18 +114,10 @@ public class TridentProjectileExample extends AbstractArrow implements GeoMultip
                 .rotateY((float) Math.toRadians(this.getFlightRoll(0.0f)));
     }
 
-    /**
-     * Rolls around the shaft while flying and freezes that roll on the impact tick.
-     */
     public float getFlightRoll(float partialTick) {
         return TridentFlightMath.rollDegrees(this.tickCount, this.inGroundTime, this.inGround, partialTick);
     }
 
-    /**
-     * Demonstrates projectile-on-multipart-projectile attachment. The normal arrow implementation
-     * treats a non-living entity as a failed damage target and reverses the velocity; this example
-     * instead plants the incoming trident just inside the hit surface, exactly like a block impact.
-     */
     @Override
     protected void onHitEntity(EntityHitResult result) {
         if (result.getEntity() instanceof TridentProjectileExample target && target.isPlanted()) {
@@ -165,16 +136,11 @@ public class TridentProjectileExample extends AbstractArrow implements GeoMultip
         super.onHitEntity(result);
     }
 
-    /**
-     * A planted trident is solid enough to stand on; one still in flight must not block whatever it is
-     * flying at, or it would stop dead in the air the moment it reached its target.
-     */
     @Override
     public boolean hasMultipartCollisions() {
         return this.isPlanted();
     }
 
-    /** Synced planted state used by client collision and debug rendering. */
     public boolean isPlanted() {
         return this.entityData.get(PLANTED);
     }

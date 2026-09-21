@@ -1,23 +1,23 @@
 package dev.elifian.chaoslib.mixin.render.client;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import dev.elifian.chaoslib.api.animatable.GeoBlockEntity;
 import dev.elifian.chaoslib.api.renderer.GeoBlockRenderer;
 import dev.elifian.chaoslib.compat.iris.IrisCompatInternal;
 import dev.elifian.chaoslib.renderer.block.ChaosBlockEntityRenderBackend;
 import dev.elifian.chaoslib.renderer.block.ChaosBlockEntityRenderDispatch;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.entity.BlockEntityType;
-import net.minecraft.client.Camera;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
-import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.ReportedException;
 import net.minecraft.CrashReport;
 import net.minecraft.CrashReportCategory;
+import net.minecraft.ReportedException;
+import net.minecraft.client.Camera;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -59,14 +59,9 @@ abstract class BlockEntityRenderDispatcherMixin {
         }
 
         BlockEntityRenderer<E> renderer = getRenderer(blockEntity);
-        if (renderer instanceof GeoBlockRenderer<?> geoRenderer) {
-            if (geoRenderer.shouldSkipBlockEntityDispatch(blockEntity)) {
-                ChaosBlockEntityRenderDispatch.record(blockEntity, ChaosBlockEntityRenderBackend.STATIC_ONLY, "static_only");
-                info.cancel();
-                return;
-            }
-        } else {
-            ChaosBlockEntityRenderDispatch.record(blockEntity, ChaosBlockEntityRenderBackend.MINECRAFT, "renderer_not_geo");
+        if (!(renderer instanceof GeoBlockRenderer<?>)) {
+            ChaosBlockEntityRenderDispatch.record(
+                    blockEntity, ChaosBlockEntityRenderBackend.MINECRAFT, "renderer_not_geo");
         }
 
         if (renderer == null || renderer.shouldRenderOffScreen(blockEntity)) {
@@ -132,11 +127,6 @@ abstract class BlockEntityRenderDispatcherMixin {
             return;
         }
 
-        if (geoRenderer.shouldSkipBlockEntityDispatch(blockEntity)) {
-            ChaosBlockEntityRenderDispatch.record(blockEntity, ChaosBlockEntityRenderBackend.STATIC_ONLY, "static_only");
-            info.setReturnValue(true);
-            return;
-        }
 
         if (IrisCompatInternal.isShadowPassActive()) {
             ChaosBlockEntityRenderDispatch.record(blockEntity, ChaosBlockEntityRenderBackend.MINECRAFT, "shadow_pass");

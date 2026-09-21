@@ -1,29 +1,28 @@
 package dev.elifian.chaoslib.init;
 
 import dev.elifian.chaoslib.ChaosLib;
-import dev.elifian.chaoslib.api.example.entity.AnimatedEntityExample;
-import dev.elifian.chaoslib.api.example.renderer.AnimatedEntityRendererExample;
 import dev.elifian.chaoslib.api.example.ChaosExampleContent;
+import dev.elifian.chaoslib.api.example.block.RetainedBlockExample;
+import dev.elifian.chaoslib.api.example.entity.AnimatedEntityExample;
 import dev.elifian.chaoslib.api.example.entity.DragonMobExample;
 import dev.elifian.chaoslib.api.example.entity.MultipartMobExample;
-import dev.elifian.chaoslib.api.example.renderer.DragonMobRendererExample;
-import dev.elifian.chaoslib.api.example.renderer.MultipartMobRendererExample;
-import dev.elifian.chaoslib.api.example.block.ProceduralBlockEntityExample;
-import dev.elifian.chaoslib.api.example.block.ProceduralBlockExample;
-import dev.elifian.chaoslib.api.example.renderer.ProceduralBlockRendererExample;
-import dev.elifian.chaoslib.api.example.item.TridentItemExample;
 import dev.elifian.chaoslib.api.example.entity.TridentProjectileExample;
-import dev.elifian.chaoslib.api.example.renderer.TridentProjectileRendererExample;
+import dev.elifian.chaoslib.api.example.item.TridentItemExample;
+import dev.elifian.chaoslib.api.example.renderer.AnimatedEntityRetainedRenderer;
+import dev.elifian.chaoslib.api.example.renderer.DragonMobRetainedRenderer;
+import dev.elifian.chaoslib.api.example.renderer.MultipartMobRetainedRenderer;
+import dev.elifian.chaoslib.api.example.renderer.TridentProjectileRetainedRenderer;
+import dev.elifian.chaoslib.engine.entity.ChaosRetainedEntityRenderers;
+import dev.elifian.chaoslib.engine.entity.ChaosRetainedEntityDispatcher;
+import dev.elifian.chaoslib.config.ChaosLibCommonConfig;
 import dev.elifian.chaoslib.platform.ClientOnly;
 import dev.elifian.chaoslib.platform.Services;
-import dev.elifian.chaoslib.config.ChaosLibCommonConfig;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
-import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 
@@ -36,8 +35,7 @@ public final class ChaosExampleRegistrations {
     private static Supplier<EntityType<TridentProjectileExample>> tridentProjectile;
     private static Supplier<TridentItemExample> tridentItem;
     private static Supplier<EntityType<AnimatedEntityExample>> animatedEntity;
-    private static Supplier<Block> proceduralBlock;
-    private static Supplier<BlockEntityType<ProceduralBlockEntityExample>> proceduralBlockEntity;
+    private static Supplier<Block> volumeBlock;
 
     private ChaosExampleRegistrations() {
     }
@@ -67,9 +65,9 @@ public final class ChaosExampleRegistrations {
                         .build(ChaosExampleContent.ANIMATED_ENTITY_ID)
         );
 
-        proceduralBlock = Services.REGISTRATION.registerBlock(
-                ChaosLib.id(ChaosExampleContent.PROCEDURAL_BLOCK_ID),
-                () -> new ProceduralBlockExample(BlockBehaviour.Properties.of()
+        volumeBlock = Services.REGISTRATION.registerBlock(
+                ChaosLib.id(ChaosExampleContent.VOLUME_BLOCK_ID),
+                () -> new RetainedBlockExample(BlockBehaviour.Properties.of()
                         .mapColor(MapColor.STONE)
                         .strength(3.0f)
                         .sound(SoundType.STONE)
@@ -77,15 +75,10 @@ public final class ChaosExampleRegistrations {
         );
 
         Services.REGISTRATION.registerItem(
-                ChaosLib.id(ChaosExampleContent.PROCEDURAL_BLOCK_ID),
-                () -> new BlockItem(proceduralBlock.get(), new Item.Properties())
+                ChaosLib.id(ChaosExampleContent.VOLUME_BLOCK_ID),
+                () -> new BlockItem(volumeBlock.get(), new Item.Properties())
         );
 
-        proceduralBlockEntity = Services.REGISTRATION.registerBlockEntityType(
-                ChaosLib.id(ChaosExampleContent.PROCEDURAL_BLOCK_ID),
-                ProceduralBlockEntityExample::new,
-                proceduralBlock
-        );
 
         tridentProjectile = Services.REGISTRATION.registerEntityType(
                 ChaosLib.id(ChaosExampleContent.TRIDENT_PROJECTILE_ID),
@@ -116,18 +109,22 @@ public final class ChaosExampleRegistrations {
         ChaosExampleContent.setMultipartEntity(multipartEntity.get());
         ChaosExampleContent.setDragonEntity(dragonEntity.get());
         ChaosExampleContent.setAnimatedEntity(animatedEntity.get());
-        ChaosExampleContent.setProceduralBlock(proceduralBlock.get());
-        ChaosExampleContent.setProceduralBlockEntity(proceduralBlockEntity.get());
+        ChaosExampleContent.setVolumeBlock(volumeBlock.get());
         ChaosExampleContent.setTridentProjectile(tridentProjectile.get());
         ChaosExampleContent.setTridentItem(tridentItem.get());
     }
 
     @ClientOnly
     public static void registerRenderers() {
-        Services.REGISTRATION.registerEntityRenderer(multipartEntity, MultipartMobRendererExample::new);
-        Services.REGISTRATION.registerEntityRenderer(dragonEntity, DragonMobRendererExample::new);
-        Services.REGISTRATION.registerEntityRenderer(animatedEntity, AnimatedEntityRendererExample::new);
-        Services.REGISTRATION.registerEntityRenderer(tridentProjectile, TridentProjectileRendererExample::new);
-        Services.REGISTRATION.registerBlockEntityRenderer(proceduralBlockEntity, ProceduralBlockRendererExample::new);
+        Services.REGISTRATION.onRegisterRenderers(() -> {
+            ChaosRetainedEntityRenderers.register(multipartEntity.get(), new MultipartMobRetainedRenderer());
+            ChaosRetainedEntityRenderers.register(dragonEntity.get(), new DragonMobRetainedRenderer());
+            ChaosRetainedEntityRenderers.register(animatedEntity.get(), new AnimatedEntityRetainedRenderer());
+            ChaosRetainedEntityRenderers.register(tridentProjectile.get(), new TridentProjectileRetainedRenderer());
+        });
+        Services.REGISTRATION.registerEntityRenderer(multipartEntity, ChaosRetainedEntityDispatcher::new);
+        Services.REGISTRATION.registerEntityRenderer(dragonEntity, ChaosRetainedEntityDispatcher::new);
+        Services.REGISTRATION.registerEntityRenderer(animatedEntity, ChaosRetainedEntityDispatcher::new);
+        Services.REGISTRATION.registerEntityRenderer(tridentProjectile, ChaosRetainedEntityDispatcher::new);
     }
 }

@@ -24,7 +24,9 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.function.Function;
 
-/** Complete custom entity-shader example with Iris shadow compatibility. */
+/**
+ * Complete custom entity-shader example with Iris shadow compatibility.
+ */
 @ClientOnly
 public final class IrisCustomShaderExample {
     private static final ResourceLocation SHADER_ID = ChaosLib.id("example_iris_effect");
@@ -40,15 +42,10 @@ public final class IrisCustomShaderExample {
     private IrisCustomShaderExample() {
     }
 
-    /** Registers the shader described by {@code assets/chaoslib/shaders/core/example_iris_effect.json}. */
     public static void registerShader(ChaosShaderRegistry registry) {
         registry.register(SHADER_ID, DefaultVertexFormat.NEW_ENTITY, loadedShader -> shader = loadedShader);
     }
 
-    /**
-     * Renders a model through the custom shader in the normal pass and a cutout layer in the Iris
-     * shadow pass.
-     */
     public static void renderModel(
             Model model,
             PoseStack poseStack,
@@ -74,7 +71,6 @@ public final class IrisCustomShaderExample {
 //#endif
     }
 
-    /** Builds the normal-pass layer around the registered custom shader. */
     private static RenderType createEffectLayer(ResourceLocation texture) {
 //#if MC >= 1.21.1
         return new EffectRenderType(texture);
@@ -94,9 +90,7 @@ public final class IrisCustomShaderExample {
     //$$ });
 //#endif
 
-//#if MC >= 1.21.1
-
-    /** Keeps Mojang's protected render-state implementation details inside a real RenderType subclass. */
+    //#if MC >= 1.21.1
     private static final class EffectRenderType extends RenderType {
         private EffectRenderType(ResourceLocation texture) {
             this(createStates(texture));
@@ -111,7 +105,7 @@ public final class IrisCustomShaderExample {
         //$$ .setOverlayState(new RenderStateShard.OverlayStateShard(true))
         //$$ .createCompositeState(true);
 //#endif
-
+    
         //#if MC >= 1.21.1
         private EffectRenderType(RenderStateShard[] states) {
             super("chaoslib_example_iris_effect", DefaultVertexFormat.NEW_ENTITY,

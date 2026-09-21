@@ -1,7 +1,6 @@
 package dev.elifian.chaoslib.platform.forge;
 
 import dev.elifian.chaoslib.ChaosLib;
-import dev.elifian.chaoslib.platform.forge.model.ForgeStaticGeoGeometryLoader;
 import dev.elifian.chaoslib.platform.render.ChaosShaderRegistry;
 import dev.elifian.chaoslib.platform.services.ClientLifecycleHelper;
 import net.minecraft.client.gui.GuiGraphics;
@@ -41,8 +40,6 @@ public final class ForgeClientLifecycleHelper implements ClientLifecycleHelper {
             SHADER_CALLBACKS.forEach(callback -> callback.accept(registry));
         });
 
-        modEventBus.addListener((ModelEvent.RegisterGeometryLoaders event) ->
-                event.register("geo_model", ForgeStaticGeoGeometryLoader.INSTANCE));
 
         modEventBus.addListener((RegisterClientReloadListenersEvent event) ->
                 event.registerReloadListener((ResourceManagerReloadListener) resourceManager ->

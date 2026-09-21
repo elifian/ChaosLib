@@ -1,5 +1,6 @@
 package dev.elifian.chaoslib.mixin.compat.iris;
 
+import dev.elifian.chaoslib.compat.iris.IrisCompatInternal;
 import dev.elifian.chaoslib.gpu.render.ChaosGpuWorldRenderDispatcher;
 import net.irisshaders.iris.pipeline.IrisRenderingPipeline;
 import org.spongepowered.asm.mixin.Mixin;
@@ -16,5 +17,6 @@ public abstract class IrisRenderingPipelineMixin {
     @Inject(method = "beginTranslucents()V", at = @At("RETURN"))
     private void flushQueuedTranslucents(CallbackInfo ci) {
         ChaosGpuWorldRenderDispatcher.flushShaderPackTranslucent();
+        IrisCompatInternal.warmEngineShaders();
     }
 }

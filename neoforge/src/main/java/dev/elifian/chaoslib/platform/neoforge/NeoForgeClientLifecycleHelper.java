@@ -1,7 +1,6 @@
 package dev.elifian.chaoslib.platform.neoforge;
 
 import dev.elifian.chaoslib.ChaosLib;
-import dev.elifian.chaoslib.platform.neoforge.model.NeoForgeStaticGeoGeometryLoader;
 import dev.elifian.chaoslib.platform.render.ChaosShaderRegistry;
 import dev.elifian.chaoslib.platform.services.ClientLifecycleHelper;
 import net.minecraft.client.DeltaTracker;
@@ -40,8 +39,6 @@ public final class NeoForgeClientLifecycleHelper implements ClientLifecycleHelpe
             SHADER_CALLBACKS.forEach(callback -> callback.accept(registry));
         });
 
-        modEventBus.addListener(ModelEvent.RegisterGeometryLoaders.class, event ->
-                event.register(ChaosLib.id("geo_model"), NeoForgeStaticGeoGeometryLoader.INSTANCE));
 
         modEventBus.addListener(RegisterClientReloadListenersEvent.class, event ->
                 event.registerReloadListener((ResourceManagerReloadListener) resourceManager ->

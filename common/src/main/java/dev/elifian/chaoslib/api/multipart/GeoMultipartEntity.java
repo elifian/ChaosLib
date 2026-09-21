@@ -529,11 +529,19 @@ public interface GeoMultipartEntity extends GeoBoneTrackingAnimatable {
     }
 
     /**
-     * Returns the client interpolation delay for authoritative pose snapshots, in ticks. The delay buys
-     * a frame to interpolate towards; every tick of it is a tick the collision rig lags the model.
+     * Returns the client interpolation delay for authoritative pose snapshots, in ticks. Every tick of it is
+     * a tick the collision rig lags the model, but the buffered sampler in {@code GeoMultipartClientPoseStore}
+     * only finds a real {@code before}/{@code after} pair to interpolate between - smooth motion - when this
+     * delay exceeds the actual end-to-end latency (network plus scheduling jitter) between a snapshot being
+     * sent and the client being able to use it. Set it any lower and every sample degrades to holding the
+     * newest received frame outright: a single delayed or coalesced packet freezes the pose for a full tick,
+     * then the next packet(s) snap it forward by more than one tick's worth of motion to catch up - visibly
+     * jerky, and lagging the model by the real latency instead of by this configured delay. The default
+     * budgets 4 ticks (200 ms), comfortably inside the 8-frame (400 ms) snapshot buffer this store retains,
+     * to absorb typical latency and jitter without that failure mode.
      */
     default double getMultipartInterpolationDelayTicks() {
-        return 1.0d;
+        return 4.0d;
     }
 
     /**

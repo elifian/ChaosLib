@@ -47,6 +47,25 @@ public final class MolangRuntime {
         }
     }
 
+    @FunctionalInterface
+    private interface NumericEvaluator {
+        double evaluate(Context context);
+    }
+
+    private static MolangExpression numeric(NumericEvaluator evaluator) {
+        return new MolangExpression() {
+            @Override
+            public MolangValue evaluate(Context context) {
+                return MolangValue.number(evaluator.evaluate(context));
+            }
+
+            @Override
+            public double evaluateNumber(Context context) {
+                return evaluator.evaluate(context);
+            }
+        };
+    }
+
     private static final class ConstantExpression implements MolangExpression {
         private final MolangValue value;
 
@@ -57,6 +76,39 @@ public final class MolangRuntime {
         @Override
         public MolangValue evaluate(Context context) {
             return this.value;
+        }
+
+        @Override
+        public double evaluateNumber(Context context) {
+            return this.value.asNumber();
+        }
+    }
+
+    private static final class NumericCallExpression implements MolangExpression {
+        private final String name;
+        private final MolangExpression[] arguments;
+        private final ThreadLocal<double[]> values;
+
+        private NumericCallExpression(String name, List<MolangExpression> arguments) {
+            this.name = name;
+            this.arguments = arguments.toArray(MolangExpression[]::new);
+            this.values = ThreadLocal.withInitial(() -> new double[this.arguments.length]);
+        }
+
+        @Override
+        public MolangValue evaluate(Context context) {
+            double value = evaluateNumber(context);
+            return Double.isNaN(value) ? MolangValue.NULL : MolangValue.number(value);
+        }
+
+        @Override
+        public double evaluateNumber(Context context) {
+            double[] resolved = this.values.get();
+            for (int index = 0; index < this.arguments.length; index++) {
+                resolved[index] = this.arguments[index].evaluateNumber(context);
+            }
+            double value = MolangBuiltins.callNumeric(this.name, resolved, this.arguments.length);
+            return Double.isNaN(value) ? 0.0d : value;
         }
     }
 
@@ -685,6 +737,10 @@ public final class MolangRuntime {
     private static final class Parser {
         private final List<Token> tokens;
         private int index;
+        private int expressionDepth;
+
+        private static final int MAX_EXPRESSION_DEPTH = 200;
+        private static final int MAX_LOOP_ITERATIONS = 10_000;
 
         private Parser(String source) {
             this.tokens = new Tokenizer(source).tokenize();
@@ -747,7 +803,14 @@ public final class MolangRuntime {
         }
 
         private MolangExpression parseExpression() {
-            return parseAssignment();
+            if (++this.expressionDepth > MAX_EXPRESSION_DEPTH) {
+                throw error("expression nested too deeply (max " + MAX_EXPRESSION_DEPTH + ")");
+            }
+            try {
+                return parseAssignment();
+            } finally {
+                this.expressionDepth--;
+            }
         }
 
         private MolangExpression parseAssignment() {
@@ -836,19 +899,19 @@ public final class MolangRuntime {
                 if (match(TokenType.LESS)) {
                     MolangExpression left = expression;
                     MolangExpression right = parseAdditive();
-                    expression = context -> MolangValue.number(left.evaluate(context).asNumber() < right.evaluate(context).asNumber() ? 1.0d : 0.0d);
+                    expression = numeric(context -> left.evaluateNumber(context) < right.evaluateNumber(context) ? 1.0d : 0.0d);
                 } else if (match(TokenType.LESS_EQUAL)) {
                     MolangExpression left = expression;
                     MolangExpression right = parseAdditive();
-                    expression = context -> MolangValue.number(left.evaluate(context).asNumber() <= right.evaluate(context).asNumber() ? 1.0d : 0.0d);
+                    expression = numeric(context -> left.evaluateNumber(context) <= right.evaluateNumber(context) ? 1.0d : 0.0d);
                 } else if (match(TokenType.GREATER)) {
                     MolangExpression left = expression;
                     MolangExpression right = parseAdditive();
-                    expression = context -> MolangValue.number(left.evaluate(context).asNumber() > right.evaluate(context).asNumber() ? 1.0d : 0.0d);
+                    expression = numeric(context -> left.evaluateNumber(context) > right.evaluateNumber(context) ? 1.0d : 0.0d);
                 } else if (match(TokenType.GREATER_EQUAL)) {
                     MolangExpression left = expression;
                     MolangExpression right = parseAdditive();
-                    expression = context -> MolangValue.number(left.evaluate(context).asNumber() >= right.evaluate(context).asNumber() ? 1.0d : 0.0d);
+                    expression = numeric(context -> left.evaluateNumber(context) >= right.evaluateNumber(context) ? 1.0d : 0.0d);
                 } else {
                     return expression;
                 }
@@ -865,7 +928,7 @@ public final class MolangRuntime {
                 } else if (match(TokenType.MINUS)) {
                     MolangExpression left = expression;
                     MolangExpression right = parseMultiplicative();
-                    expression = context -> MolangValue.number(left.evaluate(context).asNumber() - right.evaluate(context).asNumber());
+                    expression = numeric(context -> left.evaluateNumber(context) - right.evaluateNumber(context));
                 } else {
                     return expression;
                 }
@@ -878,21 +941,21 @@ public final class MolangRuntime {
                 if (match(TokenType.STAR)) {
                     MolangExpression left = expression;
                     MolangExpression right = parseUnary();
-                    expression = context -> MolangValue.number(left.evaluate(context).asNumber() * right.evaluate(context).asNumber());
+                    expression = numeric(context -> left.evaluateNumber(context) * right.evaluateNumber(context));
                 } else if (match(TokenType.SLASH)) {
                     MolangExpression left = expression;
                     MolangExpression right = parseUnary();
-                    expression = context -> {
-                        double denominator = right.evaluate(context).asNumber();
-                        return MolangValue.number(denominator == 0.0d ? 0.0d : left.evaluate(context).asNumber() / denominator);
-                    };
+                    expression = numeric(context -> {
+                        double denominator = right.evaluateNumber(context);
+                        return denominator == 0.0d ? 0.0d : left.evaluateNumber(context) / denominator;
+                    });
                 } else if (match(TokenType.PERCENT)) {
                     MolangExpression left = expression;
                     MolangExpression right = parseUnary();
-                    expression = context -> {
-                        double denominator = right.evaluate(context).asNumber();
-                        return MolangValue.number(denominator == 0.0d ? 0.0d : left.evaluate(context).asNumber() % denominator);
-                    };
+                    expression = numeric(context -> {
+                        double denominator = right.evaluateNumber(context);
+                        return denominator == 0.0d ? 0.0d : left.evaluateNumber(context) % denominator;
+                    });
                 } else {
                     return expression;
                 }
@@ -906,7 +969,7 @@ public final class MolangRuntime {
             }
             if (match(TokenType.MINUS)) {
                 MolangExpression expression = parseUnary();
-                return context -> MolangValue.number(-expression.evaluate(context).asNumber());
+                return numeric(context -> -expression.evaluateNumber(context));
             }
             if (match(TokenType.PLUS)) {
                 return parseUnary();
@@ -957,7 +1020,7 @@ public final class MolangRuntime {
             MolangExpression body = parseBlock();
             expect(TokenType.RIGHT_PAREN);
             return context -> {
-                int count = Math.max(0, (int) countExpression.evaluate(context).asNumber());
+                int count = Math.min(MAX_LOOP_ITERATIONS, Math.max(0, (int) countExpression.evaluate(context).asNumber()));
                 MolangValue last = MolangValue.NULL;
                 for (int i = 0; i < count; i++) {
                     try {
@@ -1035,6 +1098,10 @@ public final class MolangRuntime {
 
             if (!(callee instanceof VariableAccess variableAccess)) {
                 return context -> MolangValue.NULL;
+            }
+
+            if (MolangBuiltins.supportsNumeric(variableAccess.path)) {
+                return new NumericCallExpression(variableAccess.path, arguments);
             }
 
             return context -> {

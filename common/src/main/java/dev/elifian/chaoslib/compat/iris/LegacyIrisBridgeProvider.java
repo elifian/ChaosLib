@@ -193,6 +193,17 @@
     //$$ }
 //$$
     //$$ @Override
+    //$$ public net.minecraft.client.renderer.ShaderInstance getEngineShader(
+            //$$ ChaosShaderRenderPhase phase, RenderType renderLayer) {
+        //$$ return ChaosIrisShaderPackProgramCompiler.getEngineShader(phase, renderLayer);
+    //$$ }
+//$$
+    //$$ @Override
+    //$$ public void warmEngineShaders() {
+        //$$ ChaosIrisShaderPackProgramCompiler.warmEngineShaders();
+    //$$ }
+//$$
+    //$$ @Override
     //$$ public net.minecraft.client.renderer.ShaderInstance getShadowShader(
             //$$ ChaosShaderRenderPhase phase) {
         //$$ return ChaosIrisShaderPackProgramCompiler.getShadowShader(phase);

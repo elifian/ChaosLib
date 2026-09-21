@@ -2,19 +2,12 @@ package dev.elifian.chaoslib.compat.sodium;
 
 import dev.elifian.chaoslib.api.animatable.GeoBlockEntity;
 import dev.elifian.chaoslib.api.model.GeoModel;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
-
+import dev.elifian.chaoslib.loading.GeoModelScanner;
 import dev.elifian.chaoslib.platform.ClientOnly;
-import dev.elifian.chaoslib.model.baked.StaticGeoModelScanner;
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.world.level.block.entity.BlockEntity;
 
-import java.lang.reflect.Constructor;
-import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
@@ -23,11 +16,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.Supplier;
 
 @ClientOnly
 public final class ChaosSodiumBlockEntityOptionRegistry {
-    private static final AtomicBoolean DISCOVERED = new AtomicBoolean(false);
+    private static final AtomicBoolean DISCOVERED = new AtomicBoolean();
     private static final Map<String, Entry> ENTRIES = new LinkedHashMap<>();
 
     private ChaosSodiumBlockEntityOptionRegistry() {
@@ -47,12 +39,9 @@ public final class ChaosSodiumBlockEntityOptionRegistry {
         if (!DISCOVERED.compareAndSet(false, true)) {
             return;
         }
-
-        StaticGeoModelScanner.findGeoModelClassNames()
-                .forEach(ChaosSodiumBlockEntityOptionRegistry::registerModel);
+        GeoModelScanner.findGeoModelClassNames().forEach(ChaosSodiumBlockEntityOptionRegistry::registerModel);
     }
 
-    @SuppressWarnings("unchecked")
     private static void registerModel(String className) {
         try {
             Class<?> rawClass = Class.forName(className);
@@ -65,52 +54,15 @@ public final class ChaosSodiumBlockEntityOptionRegistry {
                 return;
             }
 
-            GeoModel<? extends GeoBlockEntity> model = (GeoModel<? extends GeoBlockEntity>) instantiateModel(rawClass);
-            if (model == null) {
-                return;
-            }
-
-            ResourceLocation staticModelId = safeResolve(model::getStaticModelId);
-            Block block = resolveRegisteredBlock(staticModelId);
-            if (block == null) {
-                return;
-            }
-
             String key = blockEntityClass.getName();
             ENTRIES.putIfAbsent(key, new Entry(
                     key,
                     blockEntityClass,
-                    Component.translatable(block.getDescriptionId()),
-                    resolveOptionPath(staticModelId, blockEntityClass),
-                    model.getFrozenBlockEntityRenderRadius(),
-                    64.0d
+                    Component.literal(blockEntityClass.getSimpleName()),
+                    sanitizePath(blockEntityClass.getName())
             ));
         } catch (ReflectiveOperationException exception) {
             throw new IllegalStateException("Failed to discover ChaosLib block entity model " + className, exception);
-        }
-    }
-
-    private static GeoModel<?> instantiateModel(Class<?> rawClass) throws ReflectiveOperationException {
-        Field instanceField = findInstanceField(rawClass);
-        if (instanceField != null) {
-            instanceField.setAccessible(true);
-            return (GeoModel<?>) instanceField.get(null);
-        }
-
-        Constructor<?> constructor = rawClass.getDeclaredConstructor();
-        constructor.setAccessible(true);
-        return (GeoModel<?>) constructor.newInstance();
-    }
-
-    private static Field findInstanceField(Class<?> rawClass) {
-        try {
-            Field field = rawClass.getDeclaredField("INSTANCE");
-            if (!GeoModel.class.isAssignableFrom(field.getType())) {
-                return null;
-            }
-            return field;
-        } catch (NoSuchFieldException ignored) {
-            return null;
         }
     }
 
@@ -122,51 +74,11 @@ public final class ChaosSodiumBlockEntityOptionRegistry {
         }
 
         Type[] typeArguments = parameterizedType.getActualTypeArguments();
-        if (typeArguments.length != 1 || !(typeArguments[0] instanceof Class<?> typeClass)) {
+        if (typeArguments.length != 1 || !(typeArguments[0] instanceof Class<?> typeClass)
+                || !BlockEntity.class.isAssignableFrom(typeClass)) {
             return null;
         }
-
-        if (!BlockEntity.class.isAssignableFrom(typeClass)) {
-            return null;
-        }
-
         return (Class<? extends BlockEntity>) typeClass;
-    }
-
-    private static Block resolveRegisteredBlock(ResourceLocation staticModelId) {
-        ResourceLocation blockId = resolveBlockId(staticModelId);
-        if (blockId == null || !BuiltInRegistries.BLOCK.containsKey(blockId)) {
-            return null;
-        }
-
-        Block block = BuiltInRegistries.BLOCK.get(blockId);
-        return block == Blocks.AIR ? null : block;
-    }
-
-    private static String resolveOptionPath(ResourceLocation staticModelId, Class<? extends BlockEntity> blockEntityClass) {
-        ResourceLocation blockId = resolveBlockId(staticModelId);
-        if (blockId != null) {
-            return sanitizePath(blockId.getNamespace() + "_" + blockId.getPath());
-        }
-
-        return sanitizePath(blockEntityClass.getSimpleName());
-    }
-
-    private static ResourceLocation resolveBlockId(ResourceLocation staticModelId) {
-        if (staticModelId == null) {
-            return null;
-        }
-
-        String path = staticModelId.getPath();
-        if (!path.startsWith("block/")) {
-            return null;
-        }
-
-//#if MC >= 1.21.1
-        return ResourceLocation.fromNamespaceAndPath(staticModelId.getNamespace(), path.substring("block/".length()));
-//#else
-        //$$ return new ResourceLocation(staticModelId.getNamespace(), path.substring("block/".length()));
-//#endif
     }
 
     private static String sanitizePath(String value) {
@@ -174,21 +86,11 @@ public final class ChaosSodiumBlockEntityOptionRegistry {
         return normalized.isBlank() ? "unknown" : normalized;
     }
 
-    private static ResourceLocation safeResolve(Supplier<ResourceLocation> supplier) {
-        try {
-            return supplier.get();
-        } catch (RuntimeException ignored) {
-            return null;
-        }
-    }
-
     public record Entry(
             String key,
             Class<? extends BlockEntity> blockEntityClass,
             MutableComponent displayName,
-            String optionPath,
-            double defaultFreezeRadius,
-            double defaultModelDataRadius
+            String optionPath
     ) {
     }
 }

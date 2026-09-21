@@ -1,6 +1,6 @@
 package dev.elifian.chaoslib.api.example.entity;
 
-import dev.elifian.chaoslib.ChaosLib;
+import dev.elifian.chaoslib.api.example.model.MultipartMobModelExample;
 import dev.elifian.chaoslib.api.animatable.GeoLivingEntity;
 import dev.elifian.chaoslib.api.animation.*;
 import dev.elifian.chaoslib.api.multipart.GeoEntityPart;
@@ -8,6 +8,9 @@ import dev.elifian.chaoslib.api.multipart.GeoMultipartEntity;
 import dev.elifian.chaoslib.api.multipart.GeoMultipartPartRegistrar;
 import dev.elifian.chaoslib.api.multipart.GeoMultipartPushBehaviour;
 import dev.elifian.chaoslib.api.multipart.GeoMultipartStepHeight;
+import dev.elifian.chaoslib.engine.entity.ChaosPosedRetainedEntity;
+import dev.elifian.chaoslib.engine.entity.ChaosRetainedEntityPose;
+import dev.elifian.chaoslib.engine.entity.SimpleChaosRetainedEntityPose;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -25,7 +28,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 
 /** Reference multipart mob, spawnable with {@code /summon chaoslib:example_multipart_entity}. */
-public class MultipartMobExample extends PathfinderMob implements GeoLivingEntity, GeoMultipartEntity {
+public class MultipartMobExample extends PathfinderMob
+        implements GeoLivingEntity, GeoMultipartEntity, ChaosPosedRetainedEntity {
     public static final String BONE_SHELL_BOTTOM = "shell_bottom";
     public static final String BONE_SHELL_MID = "shell_mid";
     public static final String BONE_SHELL_TOP = "shell_top";
@@ -33,17 +37,18 @@ public class MultipartMobExample extends PathfinderMob implements GeoLivingEntit
     public static final String BONE_ARM_LEFT = "arm_left";
     public static final String BONE_ARM_RIGHT = "arm_right";
 
-    public static final ResourceLocation MODEL = ChaosLib.id("geo/example_multipart_entity.geo.json");
-    public static final ResourceLocation TEXTURE = ChaosLib.id("textures/entity/example_multipart_entity.png");
-    public static final ResourceLocation ANIMATION = ChaosLib.id("animations/example_multipart_entity.animation.json");
 
     private static final int ATTACK_ANIMATION_TICKS = 12;
-    private static final RawAnimation WALK_ANIMATION =
-            RawAnimation.begin().thenLoop("animation.example_multipart_entity.walk");
-    private static final RawAnimation IDLE_ANIMATION =
-            RawAnimation.begin().thenLoop("animation.example_multipart_entity.idle");
-    private static final RawAnimation ATTACK_ANIMATION =
-            RawAnimation.begin().thenPlayAndHold("animation.example_multipart_entity.attack");
+    private static final double MOVE_THRESHOLD_SQ = 0.0015d;
+    private static final ChaosRetainedEntityPose WALK = new SimpleChaosRetainedEntityPose(
+            RawAnimation.begin().thenLoop("animation.example_multipart_entity.walk"),
+            "animation.example_multipart_entity.walk");
+    private static final ChaosRetainedEntityPose IDLE = new SimpleChaosRetainedEntityPose(
+            RawAnimation.begin().thenLoop("animation.example_multipart_entity.idle"),
+            "animation.example_multipart_entity.idle");
+    private static final ChaosRetainedEntityPose ATTACK = new SimpleChaosRetainedEntityPose(
+            RawAnimation.begin().thenPlayAndHold("animation.example_multipart_entity.attack"),
+            "animation.example_multipart_entity.attack");
     private static final boolean STEP_UP_ENABLED = false;
     private static final GeoMultipartStepHeight STEP_UP_HEIGHT = GeoMultipartStepHeight.voxels(8.0d);
     private static final boolean STEP_UP_DIRECTION_RESTRICTED = false;
@@ -117,27 +122,24 @@ public class MultipartMobExample extends PathfinderMob implements GeoLivingEntit
         return this.entityData.get(ATTACK_TICKS) > 0;
     }
 
+    /** Single source of truth for animation state - read by both the GPU mesh and the hitbox controller. */
+    @Override
+    public ChaosRetainedEntityPose currentPose() {
+        if (this.isAttackAnimationActive()) {
+            return ATTACK;
+        }
+        return this.getDeltaMovement().horizontalDistanceSqr() > MOVE_THRESHOLD_SQ ? WALK : IDLE;
+    }
+
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-        controllers.add(new AnimationController<>(this, 5, this::movementAnimation)
+        controllers.add(new AnimationController<>(this, 5, this::poseAnimation)
                 .priority(0)
                 .blendMode(AnimationPlaybackController.BlendMode.AVERAGE));
-        controllers.add(new AnimationController<>(this, 0, this::attackAnimation)
-                .priority(10)
-                .blendMode(AnimationPlaybackController.BlendMode.OVERRIDE));
     }
 
-    private PlayState movementAnimation(AnimationState<MultipartMobExample> state) {
-        boolean moving = this.getDeltaMovement().horizontalDistanceSqr() > 0.0015d;
-        return state.setAndContinue(moving ? WALK_ANIMATION : IDLE_ANIMATION);
-    }
-
-    private PlayState attackAnimation(AnimationState<MultipartMobExample> state) {
-        if (!this.isAttackAnimationActive()) {
-            return PlayState.STOP;
-        }
-
-        return state.setAndContinue(ATTACK_ANIMATION);
+    private PlayState poseAnimation(AnimationState<MultipartMobExample> state) {
+        return state.setAndContinue(this.currentPose().clip());
     }
 
     @Override
@@ -152,12 +154,12 @@ public class MultipartMobExample extends PathfinderMob implements GeoLivingEntit
 
     @Override
     public ResourceLocation getMultipartModelResource() {
-        return MODEL;
+        return MultipartMobModelExample.MODEL;
     }
 
     @Override
     public ResourceLocation getMultipartAnimationResource() {
-        return ANIMATION;
+        return MultipartMobModelExample.ANIMATION;
     }
 
     @Override

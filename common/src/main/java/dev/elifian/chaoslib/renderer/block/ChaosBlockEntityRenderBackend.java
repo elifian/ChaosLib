@@ -9,7 +9,6 @@ public enum ChaosBlockEntityRenderBackend {
     CHAOS_EARLY("chaos_early"),
     CHAOS("chaos"),
     MINECRAFT("minecraft"),
-    STATIC_ONLY("static_only"),
     CULLED("culled"),
     UNKNOWN("unknown");
 

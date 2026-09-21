@@ -4,13 +4,17 @@ import dev.elifian.chaoslib.ChaosLib;
 import dev.elifian.chaoslib.gpu.shader.ChaosGpuShaderSources;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public final class ChaosShaderPackSkinningInjector {
-    private static final String SKINNING_MODULE =
-            ChaosGpuShaderSources.load("assets/chaoslib/shaders/internal/shaderpack_inject/skinning.glsl");
+    private static final String SKINNING_MODULE_PATH =
+            "assets/chaoslib/shaders/internal/shaderpack_inject/skinning.glsl";
+    private static final String ENGINE_MODULE_PATH =
+            "assets/chaoslib/shaders/internal/shaderpack_inject/engine.glsl";
 
     private static final Pattern DIRECTIVE_PREFIX = Pattern.compile(
             "(?s)\\A(\\s*(?:#version[^\\n]*\\n|#extension[^\\n]*\\n|//[^\\n]*\\n|/\\*.*?\\*/|\\s)*)"
@@ -18,7 +22,10 @@ public final class ChaosShaderPackSkinningInjector {
 
     private static final Pattern FTRANSFORM_CALL = Pattern.compile("\\bftransform\\s*\\(\\s*\\)");
     private static final String FTRANSFORM_PLACEHOLDER = "CHAOS_FTRANSFORM_PLACEHOLDER";
-    private static boolean loggedRewrite;
+    private static final Set<String> LOGGED_FLAVOURS = new HashSet<>();
+
+    private static @Nullable String skinningModule;
+    private static @Nullable String engineModule;
 
     private static final AttributeNames COMPATIBILITY_NAMES = new AttributeNames(
             "gl_Vertex", "gl_Normal", "at_tangent", List.of("gl_MultiTexCoord1", "gl_MultiTexCoord2"), true
@@ -30,7 +37,43 @@ public final class ChaosShaderPackSkinningInjector {
     private ChaosShaderPackSkinningInjector() {
     }
 
+    /**
+     * Rewrites a shader pack vertex stage so its attribute reads flow through the ChaosLib skinning module.
+     *
+     * @return the rewritten vertex source, or {@code null} when the stage cannot host the module
+     */
     public static @Nullable String inject(@Nullable String vertexSource) {
+        return inject(vertexSource, skinningModule(), "skinning");
+    }
+
+    /**
+     * Rewrites a shader pack vertex stage so its attribute reads flow through the retained engine module.
+     *
+     * @return the rewritten vertex source, or {@code null} when the stage cannot host the module
+     */
+    public static @Nullable String injectEngine(@Nullable String vertexSource) {
+        return inject(vertexSource, engineModule(), "engine");
+    }
+
+    private static String skinningModule() {
+        String module = skinningModule;
+        if (module == null) {
+            module = ChaosGpuShaderSources.load(SKINNING_MODULE_PATH);
+            skinningModule = module;
+        }
+        return module;
+    }
+
+    private static String engineModule() {
+        String module = engineModule;
+        if (module == null) {
+            module = ChaosGpuShaderSources.load(ENGINE_MODULE_PATH);
+            engineModule = module;
+        }
+        return module;
+    }
+
+    private static @Nullable String inject(@Nullable String vertexSource, String module, String flavourName) {
         if (vertexSource == null || vertexSource.isBlank() || vertexSource.contains("chaos_skinPosition")) {
             return null;
         }
@@ -65,18 +108,19 @@ public final class ChaosShaderPackSkinningInjector {
             return null;
         }
 
-        logRewriteOnce(names, positionCount, ftransformCount);
-        return insertAfterDirectives(rewritten, SKINNING_MODULE);
+        logRewriteOnce(flavourName, names, positionCount, ftransformCount);
+        return insertAfterDirectives(rewritten, module);
     }
 
-    private static void logRewriteOnce(AttributeNames names, int positionCount, int ftransformCount) {
-        if (loggedRewrite) {
+    private static void logRewriteOnce(
+            String flavourName, AttributeNames names, int positionCount, int ftransformCount) {
+        if (!LOGGED_FLAVOURS.add(flavourName)) {
             return;
         }
 
-        loggedRewrite = true;
         ChaosLib.LOGGER.info(
-                "ChaosLib: skinning injected into shader pack vertex stage ({} profile, {} position reads, {} ftransform calls)",
+                "ChaosLib: {} injected into shader pack vertex stage ({} profile, {} position reads, {} ftransform calls)",
+                flavourName,
                 names.compatibilityProfile() ? "compatibility" : "core",
                 positionCount,
                 ftransformCount

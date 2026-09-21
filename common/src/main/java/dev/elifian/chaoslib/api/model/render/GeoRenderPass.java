@@ -27,14 +27,6 @@ public final class GeoRenderPass<T extends GeoAnimatable> {
     private final boolean liveEmissiveUsesLiveTexture;
     private final ToDoubleFunction<T> liveEmissiveStrengthResolver;
     private final LightMode lightMode;
-    private final boolean bakeIntoBlockModel;
-    private final boolean bakeIntoItemModel;
-    private final Function<String, AnimatedBoneSelection> staticBlockBoneSelectionResolver;
-    private final Function<String, AnimatedBoneSelection> staticItemBoneSelectionResolver;
-    private final Supplier<@Nullable ResourceLocation> staticTextureResolver;
-    private final Function<ResourceLocation, @Nullable RenderType> staticRenderLayerResolver;
-    private final boolean staticEmissive;
-    private final int staticBakePassCount;
 
     private GeoRenderPass(Builder<T> builder) {
         this.name = builder.name;
@@ -50,14 +42,6 @@ public final class GeoRenderPass<T extends GeoAnimatable> {
         this.liveEmissiveUsesLiveTexture = builder.liveEmissiveUsesLiveTexture;
         this.liveEmissiveStrengthResolver = builder.liveEmissiveStrengthResolver;
         this.lightMode = builder.lightMode;
-        this.bakeIntoBlockModel = builder.bakeIntoBlockModel;
-        this.bakeIntoItemModel = builder.bakeIntoItemModel;
-        this.staticBlockBoneSelectionResolver = builder.staticBlockBoneSelectionResolver;
-        this.staticItemBoneSelectionResolver = builder.staticItemBoneSelectionResolver;
-        this.staticTextureResolver = builder.staticTextureResolver;
-        this.staticRenderLayerResolver = builder.staticRenderLayerResolver;
-        this.staticEmissive = builder.staticEmissive;
-        this.staticBakePassCount = builder.staticBakePassCount;
     }
 
     public static <T extends GeoAnimatable> Builder<T> builder(String name) {
@@ -115,37 +99,6 @@ public final class GeoRenderPass<T extends GeoAnimatable> {
         return this.lightMode == LightMode.FULL_BRIGHT ? LightTexture.FULL_BRIGHT : packedLight;
     }
 
-    public boolean shouldBakeIntoBlockModel() {
-        return this.bakeIntoBlockModel;
-    }
-
-    public boolean shouldBakeIntoItemModel() {
-        return this.bakeIntoItemModel;
-    }
-
-    public AnimatedBoneSelection getStaticBlockBoneSelection(String variantKey) {
-        return this.staticBlockBoneSelectionResolver.apply(variantKey);
-    }
-
-    public AnimatedBoneSelection getStaticItemBoneSelection(String variantKey) {
-        return this.staticItemBoneSelectionResolver.apply(variantKey);
-    }
-
-    public @Nullable ResourceLocation getStaticTexture() {
-        return this.staticTextureResolver.get();
-    }
-
-    public @Nullable RenderType getStaticRenderLayer(ResourceLocation texture) {
-        return this.staticRenderLayerResolver.apply(texture);
-    }
-
-    public boolean isStaticEmissive() {
-        return this.staticEmissive;
-    }
-
-    public int getStaticBakePassCount() {
-        return this.staticBakePassCount;
-    }
 
     public enum LiveBoneScope {
         SELECTED_BONES,
@@ -171,14 +124,6 @@ public final class GeoRenderPass<T extends GeoAnimatable> {
         private boolean liveEmissiveUsesLiveTexture;
         private ToDoubleFunction<T> liveEmissiveStrengthResolver = animatable -> 0.0d;
         private LightMode lightMode = LightMode.WORLD;
-        private boolean bakeIntoBlockModel = true;
-        private boolean bakeIntoItemModel = true;
-        private Function<String, AnimatedBoneSelection> staticBlockBoneSelectionResolver = variantKey -> AnimatedBoneSelection.all();
-        private Function<String, AnimatedBoneSelection> staticItemBoneSelectionResolver = variantKey -> AnimatedBoneSelection.all();
-        private Supplier<@Nullable ResourceLocation> staticTextureResolver = () -> null;
-        private Function<ResourceLocation, @Nullable RenderType> staticRenderLayerResolver = texture -> null;
-        private boolean staticEmissive;
-        private int staticBakePassCount = 1;
 
         private Builder(String name) {
             this.name = Objects.requireNonNull(name, "name");
@@ -327,71 +272,6 @@ public final class GeoRenderPass<T extends GeoAnimatable> {
             return this;
         }
 
-        public Builder<T> excludeFromBlockBake() {
-            this.bakeIntoBlockModel = false;
-            return this;
-        }
-
-        public Builder<T> excludeFromItemBake() {
-            this.bakeIntoItemModel = false;
-            return this;
-        }
-
-        public Builder<T> staticBlockBones(AnimatedBoneSelection selection) {
-            Objects.requireNonNull(selection, "selection");
-            this.staticBlockBoneSelectionResolver = variantKey -> selection;
-            return this;
-        }
-
-        public Builder<T> staticBlockBones(Function<String, AnimatedBoneSelection> resolver) {
-            this.staticBlockBoneSelectionResolver = Objects.requireNonNull(resolver, "resolver");
-            return this;
-        }
-
-        public Builder<T> staticItemBones(AnimatedBoneSelection selection) {
-            Objects.requireNonNull(selection, "selection");
-            this.staticItemBoneSelectionResolver = variantKey -> selection;
-            return this;
-        }
-
-        public Builder<T> staticItemBones(Function<String, AnimatedBoneSelection> resolver) {
-            this.staticItemBoneSelectionResolver = Objects.requireNonNull(resolver, "resolver");
-            return this;
-        }
-
-        public Builder<T> staticTexture(ResourceLocation texture) {
-            this.staticTextureResolver = () -> texture;
-            return this;
-        }
-
-        public Builder<T> staticTexture(Supplier<@Nullable ResourceLocation> supplier) {
-            this.staticTextureResolver = Objects.requireNonNull(supplier, "supplier");
-            return this;
-        }
-
-        public Builder<T> staticRenderLayer(RenderType layer) {
-            this.staticRenderLayerResolver = texture -> layer;
-            return this;
-        }
-
-        public Builder<T> staticRenderLayer(Function<ResourceLocation, @Nullable RenderType> resolver) {
-            this.staticRenderLayerResolver = Objects.requireNonNull(resolver, "resolver");
-            return this;
-        }
-
-        public Builder<T> staticEmissive() {
-            this.staticEmissive = true;
-            return this;
-        }
-
-        public Builder<T> staticBakePassCount(int count) {
-            if (count < 1) {
-                throw new IllegalArgumentException("static bake pass count must be at least 1");
-            }
-
-            this.staticBakePassCount = count;
-            return this;
-        }
 
         public GeoRenderPass<T> build() {
             return new GeoRenderPass<>(this);

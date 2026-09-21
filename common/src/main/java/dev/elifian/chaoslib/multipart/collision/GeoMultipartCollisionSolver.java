@@ -134,7 +134,7 @@ public final class GeoMultipartCollisionSolver {
                 continue;
             }
 
-            if (hit.get().time() <= 0.0d && isDeeplyInside(state, center, halfExtents)) {
+            if (hit.get().time() <= 0.0d && shouldBypassEmbeddedContact(state, center, halfExtents, axis, desiredOffset)) {
                 continue;
             }
 
@@ -841,13 +841,24 @@ public final class GeoMultipartCollisionSolver {
     }
 
     /**
-     * Returns whether the box is already inside the hitbox by more than the contact skin.
+     * Returns whether a movement of {@code desiredOffset} along {@code axis} should skip this part's
+     * clip entirely because the box is already embedded in it past the contact skin.
      * <p>
      * Vanilla's own clip ignores shapes an entity already overlaps ({@code VoxelShape#collideX} only
      * looks at slices past the leading face), because an entity that cannot move inside a shape it is
-     * stuck in can never get out. Freeing it is the push-out step's job, not the clip's.
+     * stuck in can never get out. Freeing it is the push-out step's job, not the clip's - but only for
+     * movement that continues toward the shortest way out. Movement that instead deepens the
+     * embedding (e.g. gravity pulling a rider down through a part whose own motion embedded them from
+     * above) must still be clipped, or the entity free-falls through the part with no resistance for as
+     * long as the embedding persists.
      */
-    private static boolean isDeeplyInside(GeoMultipartPartState state, Vec3 center, Vec3 halfExtents) {
+    private static boolean shouldBypassEmbeddedContact(
+            GeoMultipartPartState state,
+            Vec3 center,
+            Vec3 halfExtents,
+            Direction.Axis axis,
+            double desiredOffset
+    ) {
         Vec3 penetration = state.part().computePenetration(
                 state.pose(),
                 center,
@@ -855,7 +866,16 @@ public final class GeoMultipartCollisionSolver {
                 halfExtents.y,
                 halfExtents.z
         );
-        return penetration.lengthSqr() > CONTACT_SKIN * CONTACT_SKIN;
+        if (penetration.lengthSqr() <= CONTACT_SKIN * CONTACT_SKIN) {
+            return false;
+        }
+
+        double penetrationOnAxis = switch (axis) {
+            case X -> penetration.x;
+            case Y -> penetration.y;
+            case Z -> penetration.z;
+        };
+        return penetrationOnAxis == 0.0d || Math.signum(penetrationOnAxis) == Math.signum(desiredOffset);
     }
 
 }

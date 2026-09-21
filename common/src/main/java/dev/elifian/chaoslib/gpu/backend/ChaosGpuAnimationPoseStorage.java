@@ -13,7 +13,6 @@ import dev.elifian.chaoslib.gpu.animation.ChaosGpuAnimationPayload;
 import dev.elifian.chaoslib.gpu.debug.ChaosGlDebug;
 import dev.elifian.chaoslib.gpu.mesh.ChaosGpuGeoMesh;
 import dev.elifian.chaoslib.gpu.shader.ChaosGpuShaderSources;
-import dev.elifian.chaoslib.model.baked.StaticGeoBonePose;
 import dev.elifian.chaoslib.renderer.block.ChaosBlockEntityRenderFrameClock;
 
 import dev.elifian.chaoslib.platform.ClientOnly;
@@ -129,26 +128,21 @@ public final class ChaosGpuAnimationPoseStorage {
         return cachedPose.handle();
     }
 
-    public static @Nullable LocalPoseHandle prepareStaticPoseToken(ChaosGpuGeoMesh mesh, Map<String, StaticGeoBonePose> staticBonePoses, Object poseCacheKey) {
+    public static @Nullable LocalPoseHandle prepareRestPoseToken(ChaosGpuGeoMesh mesh) {
         if (!ChaosGpuRuntimePolicy.isTextureBufferSupported()) {
             return null;
         }
 
         MeshState meshState = getOrCreateMeshState(mesh);
-        Object cacheKey = List.of("static", poseCacheKey);
-        CachedPose cachedPose = meshState.cachedPose(cacheKey);
+        CachedPose cachedPose = meshState.cachedPose(RestPoseCacheKey.INSTANCE);
         if (cachedPose != null) {
             return cachedPose.handle();
         }
 
-        cachedPose = meshState.acquirePose(cacheKey, mesh.getIndexedBones().size());
-        uploadStaticPoseData(mesh, staticBonePoses, cachedPose.bufferId());
+        cachedPose = meshState.acquirePose(RestPoseCacheKey.INSTANCE, mesh.getIndexedBones().size());
+        uploadRestPoseData(mesh, cachedPose.bufferId());
         ChaosGpuBoneResolveDispatcher.invalidateLocalPose(cachedPose.handle(), cachedPose.textureId());
         return cachedPose.handle();
-    }
-
-    public static @Nullable LocalPoseHandle prepareRestPoseToken(ChaosGpuGeoMesh mesh) {
-        return prepareStaticPoseToken(mesh, Collections.emptyMap(), RestPoseCacheKey.INSTANCE);
     }
 
     public static void invalidateAll() {
@@ -1990,40 +1984,25 @@ public final class ChaosGpuAnimationPoseStorage {
         ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.uploadLocalPoseData");
     }
 
-    private static void uploadStaticPoseData(ChaosGpuGeoMesh mesh, Map<String, StaticGeoBonePose> staticBonePoses, int bufferId) {
+    private static void uploadRestPoseData(ChaosGpuGeoMesh mesh, int bufferId) {
         float[] poseData = new float[mesh.getIndexedBones().size() * 16];
         for (int boneIndex = 0; boneIndex < mesh.getIndexedBones().size(); boneIndex++) {
             GeoBone bone = mesh.getIndexedBones().get(boneIndex);
-            StaticGeoBonePose pose = staticBonePoses.getOrDefault(bone.getName(), StaticGeoBonePose.IDENTITY);
             int offset = boneIndex * 16;
-            poseData[offset] = bone.getPosX() + pose.posX();
-            poseData[offset + 1] = bone.getPosY() + pose.posY();
-            poseData[offset + 2] = bone.getPosZ() + pose.posZ();
+            poseData[offset] = bone.getPosX();
+            poseData[offset + 1] = bone.getPosY();
+            poseData[offset + 2] = bone.getPosZ();
             poseData[offset + 3] = mesh.getParentIndex(boneIndex);
             poseData[offset + 4] = bone.getPivotX();
             poseData[offset + 5] = bone.getPivotY();
             poseData[offset + 6] = bone.getPivotZ();
-            poseData[offset + 7] = 0.0f;
-            poseData[offset + 8] = bone.getRotX() + pose.rotX();
-            poseData[offset + 9] = bone.getRotY() + pose.rotY();
-            poseData[offset + 10] = bone.getRotZ() + pose.rotZ();
-            poseData[offset + 11] = 0.0f;
-
-            float scaleX = bone.getScaleX() * pose.scaleX();
-            float scaleY = bone.getScaleY() * pose.scaleY();
-            float scaleZ = bone.getScaleZ() * pose.scaleZ();
-            if (pose.hidden()) {
-                scaleX = 0.0f;
-                scaleY = 0.0f;
-                scaleZ = 0.0f;
-            }
-
-            poseData[offset + 12] = scaleX;
-            poseData[offset + 13] = scaleY;
-            poseData[offset + 14] = scaleZ;
-            poseData[offset + 15] = 0.0f;
+            poseData[offset + 8] = bone.getRotX();
+            poseData[offset + 9] = bone.getRotY();
+            poseData[offset + 10] = bone.getRotZ();
+            poseData[offset + 12] = bone.getScaleX();
+            poseData[offset + 13] = bone.getScaleY();
+            poseData[offset + 14] = bone.getScaleZ();
         }
-
         uploadLocalPoseData(bufferId, poseData);
     }
 

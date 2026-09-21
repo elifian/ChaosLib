@@ -31,8 +31,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -49,7 +49,12 @@ import java.util.function.IntToDoubleFunction;
 
 @ClientOnly
 /**
- * Base client-side geo model definition for a {@link GeoAnimatable}.
+ * Stable immediate-tier geo model for a {@link GeoAnimatable}.
+ *
+ * <p>Resource, render-pass and bone-selection hooks may depend on the current animatable. Use this API
+ * when visuals require per-instance textures, runtime skins, custom bone materials or renderer additions.
+ * Mass populations with compact dirty state should use {@code ChaosRetainedModel}; the two tiers are
+ * independent and neither is an automatic fallback for the other.
  *
  * @param <T> animatable type rendered by this model
  */
@@ -68,25 +73,18 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     // thread only; cleared every frame by clearPoseCache().
     private static final Map<ProceduralFramePoseDedupKey, Object> PROCEDURAL_FRAME_POSE_DEDUP = new HashMap<>();
     private BakedGeoModel currentModel;
-    private StaticGeoStatePoseProfile autoStaticStatePoseProfile;
     // Tracks the content pose the shared (singleton) CPU model is currently posed to, scoped to a render
     // frame. When the next block entity in the same frame needs the identical content pose, the model's
-    // bone matrices are already correct (read downstream for tracked bones, item anchors and frozen
-    // rendering), so the redundant CPU re-pose is skipped. Frame-scoped via the render frame id so a stale
+    // bone matrices are already correct (read downstream for tracked bones and item anchors), so the
+    // redundant CPU re-pose is skipped. Frame-scoped via the render frame id so a stale
     // pose from a previous frame never causes a wrong skip.
     private int liveCpuPoseFrameId;
     private Object liveCpuPoseKey;
     private GeoResourceSet<T> resourceSet;
     private GeoTrackingPolicy<T> trackingPolicy;
     private GeoRenderPolicy<T> renderPolicy;
-    private GeoStaticModelPolicy<T> staticModelPolicy;
     private List<GeoRenderPass<T>> renderPasses;
-    private ResourceLocation cachedDefaultStaticModelBaseId;
-    private boolean defaultStaticModelBaseIdResolved;
-    private ResourceLocation cachedStaticModelId;
-    private boolean staticModelIdResolved;
     private final Map<BakedGeoModel, Set<String>> autoDynamicBoneCache = new WeakHashMap<>();
-    private final Map<BakedGeoModel, Set<String>> dynamicStaticSplitBoneCache = new WeakHashMap<>();
     private final Map<T, LastAnimatedPose> lastAnimatedPoses = new WeakHashMap<>();
     private final ThreadLocal<GpuProceduralCaptureContext> reusableGpuProceduralContext =
             ThreadLocal.withInitial(GpuProceduralCaptureContext::new);
@@ -105,18 +103,6 @@ public abstract class GeoModel<T extends GeoAnimatable> {
      */
     public abstract ResourceLocation getTextureResource(T animatable);
 
-    /**
-     * Returns the texture resource used when baking or rendering the static representation of this
-     * model.
-     */
-    public ResourceLocation getStaticTextureResource() {
-        ResourceLocation texture = this.resolveStaticTextureResource();
-        if (texture != null) {
-            return texture;
-        }
-
-        throw new IllegalStateException("Static texture resource is not defined for " + this.getClass().getName());
-    }
 
     /**
      * Returns the animation resource containing controller clips for the given animatable.
@@ -144,12 +130,6 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         return this.renderPolicy;
     }
 
-    public GeoStaticModelPolicy<T> getStaticModelPolicy() {
-        if (this.staticModelPolicy == null) {
-            this.staticModelPolicy = this.createStaticModelPolicy();
-        }
-        return this.staticModelPolicy;
-    }
 
     public final List<GeoRenderPass<T>> getRenderPasses() {
         if (this.renderPasses == null) {
@@ -177,9 +157,6 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         return new LegacyGeoRenderPolicy<>(this);
     }
 
-    protected GeoStaticModelPolicy<T> createStaticModelPolicy() {
-        return new LegacyGeoStaticModelPolicy<>(this);
-    }
 
     protected List<GeoRenderPass<T>> createRenderPasses() {
         return List.of();
@@ -189,10 +166,6 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         return List.of();
     }
 
-    /** Returns the block render mode for the current animatable. */
-    public GeoBlockRenderMode getBlockRenderMode(T animatable) {
-        return GeoBlockRenderMode.AUTO;
-    }
 
     private List<GeoRenderPass<T>> createBoneMaterialRenderPasses() {
         List<GeoBoneMaterialLayer> layers = this.createBoneMaterialLayers();
@@ -202,7 +175,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
 
         ArrayList<GeoRenderPass<T>> passes = new ArrayList<>(layers.size());
         for (GeoBoneMaterialLayer layer : layers) {
-            GeoRenderPass.Builder<T> builder = GeoRenderPass.<T>builder(layer.getName())
+            passes.add(GeoRenderPass.<T>builder(layer.getName())
                     .liveBones(layer.getLiveBones())
                     .liveTexture(animatable -> {
                         ResourceLocation texture = layer.getLiveTexture();
@@ -211,123 +184,16 @@ public abstract class GeoModel<T extends GeoAnimatable> {
                     .liveRenderLayer((animatable, texture) -> layer.getLiveRenderLayer(texture))
                     .liveColor(layer::getLiveColor)
                     .liveColorTransition(layer.getLiveColorTransitionRate())
-                    .staticBlockBones(layer.getStaticBlockBones())
-                    .staticItemBones(layer.getStaticItemBones());
-
-            if (!layer.shouldRenderLive()) {
-                builder.disableLiveRender();
-            }
-
-            if (!layer.shouldBakeIntoBlockModel()) {
-                builder.excludeFromBlockBake();
-            }
-
-            if (!layer.shouldBakeIntoItemModel()) {
-                builder.excludeFromItemBake();
-            }
-
-            if (layer.shouldBakeIntoBlockModel() || layer.shouldBakeIntoItemModel()) {
-                ResourceLocation staticTexture = layer.getStaticTexture();
-                if (staticTexture == null) {
-                    staticTexture = this.resolveStaticTextureResource();
-                }
-
-                if (staticTexture != null) {
-                    ResourceLocation resolvedStaticTexture = staticTexture;
-                    builder.staticTexture(resolvedStaticTexture)
-                            .staticRenderLayer(texture -> layer.getMaterial().getStaticRenderLayer(texture));
-                }
-            }
-
-            if (layer.isStaticEmissive()) {
-                builder.staticEmissive();
-            }
-
-            passes.add(builder.build());
+                    .build());
         }
-
         return List.copyOf(passes);
-    }
-
-    /**
-     * Returns the generated static block-model id used for baked world rendering, or {@code null}
-     * when this model does not expose a static block form.
-     */
-    public ResourceLocation getStaticModelId() {
-        if (!this.staticModelIdResolved) {
-            ResourceLocation baseId = this.resolveDefaultStaticModelBaseId();
-//#if MC >= 1.21.1
-            this.cachedStaticModelId = baseId == null ? null : ResourceLocation.fromNamespaceAndPath(baseId.getNamespace(), "block/" + baseId.getPath());
-//#else
-            //$$ this.cachedStaticModelId = baseId == null ? null : new ResourceLocation(baseId.getNamespace(), "block/" + baseId.getPath());
-//#endif
-            this.staticModelIdResolved = true;
-        }
-
-        return this.cachedStaticModelId;
-    }
-
-    /**
-     * Returns the geo model resource used when baking a static block representation.
-     */
-    public ResourceLocation getStaticGeoModelResource() {
-        ResourceLocation model = this.resolveStaticModelResource();
-        if (model != null) {
-            return model;
-        }
-
-        throw new IllegalStateException("Static geo model resource is not defined for " + this.getClass().getName());
-    }
-
-    /**
-     * Returns the generated item-model id used for baked inventory and handheld rendering, or
-     * {@code null} when this model does not expose a static item form.
-     */
-    public ResourceLocation getStaticItemModelId() {
-        return this.resolveDefaultStaticModelBaseId();
-    }
-
-    /**
-     * Returns the geo model resource used when baking a static item representation.
-     */
-    public ResourceLocation getStaticItemGeoModelResource() {
-        return this.getStaticGeoModelResource();
-    }
-
-    /**
-     * Returns the root transform applied to the baked static item representation.
-     */
-    public Matrix4f getStaticItemRootTransform() {
-        return new Matrix4f();
-    }
-
-    /**
-     * Returns the render-mode selector used when baking a static item representation.
-     */
-    public StaticGeoRenderModeSelector getStaticItemRenderModeSelector() {
-        return state -> StaticGeoRenderMode.ALL_BONES;
-    }
-
-    /**
-     * Returns the root transform applied to the baked static block representation.
-     */
-    public Matrix4f getStaticRootTransform() {
-        return new Matrix4f();
-    }
-
-    /**
-     * Returns the root transform applied to the baked static block representation for a specific
-     * block state.
-     */
-    public Matrix4f getStaticRootTransform(@Nullable BlockState state) {
-        return new Matrix4f(this.getStaticRootTransform());
     }
 
     /**
      * Returns the root transform applied before rendering a live block entity instance.
      */
     public Matrix4f getBlockEntityRootTransform(T animatable) {
-        return new Matrix4f(this.getStaticRootTransform());
+        return new Matrix4f();
     }
 
     /**
@@ -337,26 +203,12 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         return new Matrix4f();
     }
 
-    /**
-     * Returns the render-mode selector used when baking static block geometry.
-     */
-    public StaticGeoRenderModeSelector getStaticRenderModeSelector() {
-        return state -> StaticGeoRenderMode.ALL_BONES;
-    }
-
-    /**
-     * Returns the bones that should remain live instead of being folded into the static baked
-     * portion of the model.
-     */
-    public AnimatedBoneSelection getBakeExcludedBones() {
-        return AnimatedBoneSelection.none();
-    }
 
     /**
      * Returns the bones rendered by the live pass for the current animatable.
      */
     public AnimatedBoneSelection getLiveRenderBones(T animatable) {
-        return this.getBakeExcludedBones();
+        return AnimatedBoneSelection.all();
     }
 
     /**
@@ -411,26 +263,6 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         return AnimatedBoneSelection.all();
     }
 
-    /**
-     * Returns whether static baked rendering should emit an emissive pass for the given state.
-     */
-    public boolean shouldRenderStaticEmissive(@Nullable BlockState state) {
-        return this.useEmissiveLayer();
-    }
-
-    /**
-     * Returns the bone-selection policy used for static emissive baking of the given variant.
-     */
-    public AnimatedBoneSelection getStaticEmissiveBoneSelection(String variantKey) {
-        return this.useEmissiveLayer() ? AnimatedBoneSelection.all() : AnimatedBoneSelection.none();
-    }
-
-    /**
-     * Returns the number of emissive passes emitted for baked static geometry.
-     */
-    public int getStaticEmissivePassCount() {
-        return 1;
-    }
 
     /**
      * Returns the emissive texture resource used for the current live animatable.
@@ -439,17 +271,6 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         return IdentifierUtil.deriveEmissiveTexture(this.getTextureResource(animatable));
     }
 
-    /**
-     * Returns the emissive texture resource used for static baked rendering.
-     */
-    public ResourceLocation getStaticEmissiveTextureResource() {
-        ResourceLocation emissiveTexture = this.resolveStaticResource(this::getEmissiveTextureResource);
-        if (emissiveTexture != null) {
-            return emissiveTexture;
-        }
-
-        return IdentifierUtil.deriveEmissiveTexture(this.getStaticTextureResource());
-    }
 
     /**
      * Returns the render layer used for the emissive pass.
@@ -520,19 +341,6 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         return true;
     }
 
-    /**
-     * Returns the render layer used for baked static world geometry.
-     */
-    public RenderType getStaticRenderLayer(@Nullable BlockState state) {
-        return RenderType.cutout();
-    }
-
-    /**
-     * Returns the quad-culling policy used when baking static world geometry.
-     */
-    public StaticGeoQuadCullingMode getStaticQuadCullingMode(@Nullable BlockState state) {
-        return StaticGeoQuadCullingMode.AUTO;
-    }
 
     /**
      * Returns whether fully enclosed block entities may be skipped during rendering.
@@ -586,24 +394,6 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         this.getBone(boneName).ifPresent(bone -> bone.setRotY(rotation));
     }
 
-    /**
-     * Returns the maximum radius used to keep frozen block-entity renders active.
-     */
-    public double getFrozenBlockEntityRenderRadius() {
-        return 32.0d;
-    }
-
-    /** Returns the maximum radius at which a frozen block-entity render may remain visible. */
-    public double getFrozenBlockEntityVisibilityRadius() {
-        return Double.POSITIVE_INFINITY;
-    }
-
-    /**
-     * Returns the bones that stay live when frozen BER handoff is active.
-     */
-    public AnimatedBoneSelection getFrozenRenderBones(T animatable) {
-        return this.getBakeExcludedBones();
-    }
 
     /**
      * Returns whether this model explicitly opts into rendering an invisible block through BER.
@@ -612,116 +402,12 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         return false;
     }
 
-    /**
-     * Returns the thaw duration used when transitioning a frozen block entity back to live render.
-     */
-    public float getFrozenBlockEntityThawDurationTicks() {
-        return 8.0f;
-    }
 
     /**
      * Returns whether a client resource is currently present in the active resource manager.
      */
     public final boolean hasClientResource(ResourceLocation resourceId) {
         return CACHE_REGISTRY.clientResourceCache().hasClientResource(resourceId);
-    }
-
-    /**
-     * Returns whether baked static geometry should participate in ambient occlusion shading.
-     */
-    public boolean useStaticAmbientOcclusion() {
-        return false;
-    }
-
-    /**
-     * Returns the default rest-pose overrides used for static baking.
-     */
-    public Map<String, StaticGeoBonePose> getBoneRestPoses() {
-        return Map.of();
-    }
-
-    /**
-     * Returns the automatic static-pose configuration used to derive baked variants.
-     */
-    public AutoStaticPoseConfig getAutoStaticPoseConfig() {
-        return AutoStaticPoseConfig.empty();
-    }
-
-    /**
-     * Creates the cache key used for frozen-pose reuse.
-     */
-    public Object createFrozenPoseCacheKey(T animatable, BakedGeoModel model, Map<String, StaticGeoBonePose> frozenBonePoses) {
-        AutoStaticPoseConfig config = this.getAutoStaticPoseConfig();
-        if (!config.isEmpty()) {
-            return config.createCurrentPoseCacheKey(model);
-        }
-
-        return null;
-    }
-
-    /**
-     * Returns the resolved static-state pose profile for this model.
-     */
-    public StaticGeoStatePoseProfile getStaticStatePoseProfile() {
-        if (this.autoStaticStatePoseProfile != null) {
-            return this.autoStaticStatePoseProfile;
-        }
-
-        AutoStaticPoseConfig config = this.getAutoStaticPoseConfig();
-        if (config.isEmpty()) {
-            this.autoStaticStatePoseProfile = StaticGeoStatePoseProfile.empty();
-            return this.autoStaticStatePoseProfile;
-        }
-
-        this.autoStaticStatePoseProfile = config.createStatePoseProfile(resolveStaticBlockStateTemplate());
-        return this.autoStaticStatePoseProfile;
-    }
-
-    /**
-     * Returns the known static pose variant keys supported by this model.
-     */
-    public Set<String> getStaticPoseVariantKeys() {
-        StaticGeoStatePoseProfile profile = this.getStaticStatePoseProfile();
-        return profile.isEmpty() ? Set.of("default") : profile.getVariantKeys();
-    }
-
-    /**
-     * Resolves the static pose variant key for the given block state.
-     */
-    public String getStaticPoseVariantKey(@Nullable BlockState state) {
-        StaticGeoStatePoseProfile profile = this.getStaticStatePoseProfile();
-        return profile.isEmpty() ? "default" : profile.getVariantKey(state);
-    }
-
-    /**
-     * Returns the block-atlas texture to bake the static variant with, or {@code null} to keep the
-     * model's single static texture.
-     */
-    public ResourceLocation getStaticVariantTexture(String variantKey) {
-        return null;
-    }
-
-    @Nullable
-    public String getStaticItemVariantKey(ItemStack stack) {
-        return null;
-    }
-
-    /**
-     * Whether the given static item variant must be drawn by the item's custom renderer //#if MC >=
-     * 1.21.1 (a {@code BlockEntityWithoutLevelRenderer} on NeoForge, a builtin item renderer on
-     * Fabric) //#else //$$ * (a {@code BlockEntityWithoutLevelRenderer} on Forge, a builtin item
-     * renderer on Fabric) //#endif instead of the baked quads.
-     */
-    public boolean usesCustomItemRenderer(String variantKey) {
-        return false;
-    }
-
-    /**
-     * Returns the rest-pose overrides for the given static variant.
-     */
-    public Map<String, StaticGeoBonePose> getBoneRestPoses(String variantKey) {
-        StaticGeoStatePoseProfile profile = this.getStaticStatePoseProfile();
-        return profile.isEmpty() ? this.getBoneRestPoses() : profile.getBoneRestPoses(variantKey);
     }
 
     /**
@@ -768,45 +454,6 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         return this.getLocator(boneName, locatorName);
     }
 
-    /**
-     * Returns the set of bones included in the static baked pass for the given render mode.
-     */
-    public Set<String> getStaticBoneNames(BakedGeoModel model, StaticGeoRenderMode renderMode) {
-        return switch (renderMode) {
-            case NONE -> Set.of();
-            case ALL_BONES -> model.boneNames();
-            case STATIC_ONLY -> {
-                Set<String> staticBones = new LinkedHashSet<>(model.boneNames());
-                staticBones.removeAll(this.getDynamicStaticSplitSelection(model).resolve(model));
-                yield Set.copyOf(staticBones);
-            }
-        };
-    }
-
-    /**
-     * Returns the set of bones included in the static emissive pass for the given variant and
-     * render mode.
-     */
-    public Set<String> getStaticEmissiveBoneNames(BakedGeoModel model, String variantKey, StaticGeoRenderMode renderMode) {
-        AnimatedBoneSelection selection = this.getStaticEmissiveBoneSelection(variantKey);
-        if (selection.isNone()) {
-            return Set.of();
-        }
-
-        if (renderMode == StaticGeoRenderMode.NONE) {
-            return Set.of();
-        }
-
-        Set<String> candidates = selection.resolve(model);
-        if (renderMode == StaticGeoRenderMode.ALL_BONES || candidates.isEmpty()) {
-            return candidates;
-        }
-
-        Set<String> staticBones = this.getStaticBoneNames(model, renderMode);
-        LinkedHashSet<String> included = new LinkedHashSet<>(candidates);
-        included.retainAll(staticBones);
-        return Set.copyOf(included);
-    }
 
     public Set<String> resolveLiveRenderPassBones(GeoRenderPass<T> pass, BakedGeoModel model, T animatable, @Nullable Set<String> dynamicRenderBones) {
         AnimatedBoneSelection selection = pass.getLiveBoneSelection(animatable);
@@ -816,66 +463,6 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         };
     }
 
-    public Set<String> resolveStaticRenderPassBones(GeoRenderPass<?> pass, BakedGeoModel model, String variantKey, StaticGeoRenderMode renderMode, boolean itemModel) {
-        if (renderMode == StaticGeoRenderMode.NONE) {
-            return Set.of();
-        }
-
-        AnimatedBoneSelection selection = itemModel
-                ? pass.getStaticItemBoneSelection(variantKey)
-                : pass.getStaticBlockBoneSelection(variantKey);
-        if (selection.isNone()) {
-            return Set.of();
-        }
-
-        Set<String> selectedBones;
-        if (selection.isAll() || selection.isAuto()) {
-            selectedBones = renderMode == StaticGeoRenderMode.ALL_BONES ? model.boneNames() : this.getStaticBoneNames(model, renderMode);
-        } else {
-            selectedBones = selection.resolve(model);
-            if (renderMode != StaticGeoRenderMode.ALL_BONES) {
-                LinkedHashSet<String> filtered = new LinkedHashSet<>(selectedBones);
-                filtered.retainAll(this.getStaticBoneNames(model, renderMode));
-                selectedBones = filtered.isEmpty() ? Set.of() : Set.copyOf(filtered);
-            }
-        }
-
-        return selectedBones;
-    }
-
-    /**
-     * Resolves the selection used to split live dynamic bones from static baked bones.
-     */
-    protected AnimatedBoneSelection getDynamicStaticSplitSelection(BakedGeoModel model) {
-        AnimatedBoneSelection selection = this.getBakeExcludedBones();
-        if (selection.isAuto()) {
-            StaticGeoStatePoseProfile profile = this.getStaticStatePoseProfile();
-            if (!profile.isEmpty()) {
-                Set<String> affectedBones = profile.getAffectedBoneNames();
-                if (!affectedBones.isEmpty()) {
-                    return AnimatedBoneSelection.of(affectedBones);
-                }
-            }
-
-            return AnimatedBoneSelection.of(autoDetectDynamicBones(model));
-        }
-
-        return selection;
-    }
-
-    /**
-     * Returns the resolved bone names excluded from static baked rendering.
-     */
-    public Set<String> getDynamicStaticSplitBones(BakedGeoModel model) {
-        Set<String> cached = this.dynamicStaticSplitBoneCache.get(model);
-        if (cached != null) {
-            return cached;
-        }
-
-        Set<String> resolved = this.getDynamicStaticSplitSelection(model).resolve(model);
-        this.dynamicStaticSplitBoneCache.put(model, resolved);
-        return resolved;
-    }
 
     /**
      * Applies controller-driven and custom animations to the current baked model.
@@ -919,42 +506,6 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         this.lastAnimatedPoses.put(animatable, new LastAnimatedPose(model, resolvedPose));
     }
 
-    /**
-     * Captures the current animated pose as a map of static bone poses.
-     */
-    public Map<String, StaticGeoBonePose> captureCurrentStaticBonePoses(T animatable, long instanceId, float partialTick) {
-        BakedGeoModel model = this.currentModel;
-        if (model == null) {
-            model = getBakedModel(getModelResource(animatable));
-        }
-
-        handleAnimations(animatable, instanceId, new AnimationState<>(animatable, partialTick));
-
-        LinkedHashMap<String, StaticGeoBonePose> poses = new LinkedHashMap<>();
-        for (GeoBone bone : model.topLevelBones()) {
-            captureCurrentStaticBonePoses(bone, false, poses);
-        }
-        return Map.copyOf(poses);
-    }
-
-    /**
-     * Blends the current live pose towards a previously captured static pose map.
-     */
-    public void blendCurrentPoseWithCaptured(Map<String, StaticGeoBonePose> capturedPoses, float blend) {
-        BakedGeoModel model = this.currentModel;
-        if (model == null || capturedPoses.isEmpty()) {
-            return;
-        }
-
-        float clampedBlend = Math.max(0.0f, Math.min(1.0f, blend));
-        if (clampedBlend >= 0.9999f) {
-            return;
-        }
-
-        for (GeoBone bone : model.topLevelBones()) {
-            blendCurrentPoseWithCaptured(bone, capturedPoses, clampedBlend, false);
-        }
-    }
 
     /**
      * Applies CPU-side pose changes for fallback render paths.
@@ -1215,104 +766,6 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         return CACHE_REGISTRY.poseCache().totalEntries();
     }
 
-    /**
-     * Registers static baked block and item model definitions exposed by this geo model.
-     */
-    public final void registerStaticModelDefinition() {
-        GeoStaticModelPolicy<T> policy = this.getStaticModelPolicy();
-
-        ResourceLocation staticModelId = policy.getStaticModelId();
-        ResourceLocation staticGeoModelId = policy.getStaticGeoModelResource();
-        if (staticModelId != null && staticGeoModelId != null) {
-            StaticGeoModelRegistry.register(
-                    staticModelId,
-                    staticGeoModelId,
-                    this.getRenderPolicy().getStaticRootTransform(null),
-                    this,
-                    policy.getStaticRenderModeSelector()
-            );
-        }
-
-        ResourceLocation staticItemModelId = policy.getStaticItemModelId();
-        ResourceLocation staticItemGeoModelId = policy.getStaticItemGeoModelResource();
-        if (staticItemModelId != null && staticItemGeoModelId != null) {
-            StaticGeoModelRegistry.register(
-                    staticItemModelId,
-                    staticItemGeoModelId,
-                    policy.getStaticItemRootTransform(),
-                    this,
-                    policy.getStaticItemRenderModeSelector()
-            );
-        }
-    }
-
-    private BlockState resolveStaticBlockStateTemplate() {
-        ResourceLocation staticModelId = this.getStaticModelId();
-        if (staticModelId == null) {
-            return null;
-        }
-
-        String path = staticModelId.getPath();
-        if (!path.startsWith("block/")) {
-            return null;
-        }
-
-//#if MC >= 1.21.1
-        ResourceLocation blockId = ResourceLocation.fromNamespaceAndPath(staticModelId.getNamespace(), path.substring("block/".length()));
-//#else
-        //$$ ResourceLocation blockId = new ResourceLocation(staticModelId.getNamespace(), path.substring("block/".length()));
-//#endif
-        Block block = BuiltInRegistries.BLOCK.get(blockId);
-        return block == null ? null : block.defaultBlockState();
-    }
-
-    private ResourceLocation resolveDefaultStaticModelBaseId() {
-        if (this.defaultStaticModelBaseIdResolved) {
-            return this.cachedDefaultStaticModelBaseId;
-        }
-
-        ResourceLocation staticGeoModelId = this.getStaticGeoModelResource();
-        if (staticGeoModelId == null) {
-            this.defaultStaticModelBaseIdResolved = true;
-            return null;
-        }
-
-        String path = staticGeoModelId.getPath();
-        if (!path.startsWith("geo/") || !path.endsWith(".geo.json")) {
-            this.defaultStaticModelBaseIdResolved = true;
-            return null;
-        }
-
-        String basePath = path.substring("geo/".length(), path.length() - ".geo.json".length());
-        if (basePath.isBlank()) {
-            this.defaultStaticModelBaseIdResolved = true;
-            return null;
-        }
-
-//#if MC >= 1.21.1
-        this.cachedDefaultStaticModelBaseId = ResourceLocation.fromNamespaceAndPath(staticGeoModelId.getNamespace(), basePath);
-//#else
-        //$$ this.cachedDefaultStaticModelBaseId = new ResourceLocation(staticGeoModelId.getNamespace(), basePath);
-//#endif
-        this.defaultStaticModelBaseIdResolved = true;
-        return this.cachedDefaultStaticModelBaseId;
-    }
-
-    private @Nullable ResourceLocation resolveStaticModelResource() {
-        return this.resolveStaticResource(this::getModelResource);
-    }
-
-    private @Nullable ResourceLocation resolveStaticTextureResource() {
-        return this.resolveStaticResource(this::getTextureResource);
-    }
-
-    private @Nullable ResourceLocation resolveStaticResource(StaticResourceResolver<T> resolver) {
-        try {
-            return resolver.resolve(null);
-        } catch (RuntimeException exception) {
-            return null;
-        }
-    }
 
     private Set<String> resolveSelectedPassBones(AnimatedBoneSelection selection, BakedGeoModel model) {
         if (selection.isNone()) {
@@ -1841,15 +1294,6 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     }
 
     private record LegacyGeoRenderPolicy<T extends GeoAnimatable>(GeoModel<T> model) implements GeoRenderPolicy<T> {
-        @Override
-        public Matrix4f getStaticRootTransform() {
-            return this.model.getStaticRootTransform();
-        }
-
-        @Override
-        public Matrix4f getStaticRootTransform(@Nullable BlockState state) {
-            return this.model.getStaticRootTransform(state);
-        }
 
         @Override
         public Matrix4f getBlockEntityRootTransform(T animatable) {
@@ -1876,20 +1320,12 @@ public abstract class GeoModel<T extends GeoAnimatable> {
             return this.model.shouldRenderEmissive(animatable);
         }
 
-        @Override
-        public AnimatedBoneSelection getBakeExcludedBones() {
-            return this.model.getBakeExcludedBones();
-        }
 
         @Override
         public AnimatedBoneSelection getLiveRenderBones(T animatable) {
             return this.model.getLiveRenderBones(animatable);
         }
 
-        @Override
-        public AnimatedBoneSelection getFrozenRenderBones(T animatable) {
-            return this.model.getFrozenRenderBones(animatable);
-        }
 
         @Override
         public AnimatedBoneSelection getEmissiveBoneSelection(T animatable) {
@@ -1906,10 +1342,6 @@ public abstract class GeoModel<T extends GeoAnimatable> {
             return this.model.getEmissiveTextureResource(animatable);
         }
 
-        @Override
-        public ResourceLocation getStaticEmissiveTextureResource() {
-            return this.model.getStaticEmissiveTextureResource();
-        }
 
         @Override
         public RenderType getEmissiveRenderType(T animatable, ResourceLocation texture) {
@@ -1941,143 +1373,6 @@ public abstract class GeoModel<T extends GeoAnimatable> {
             return this.model.useEnclosedVisibilityCulling();
         }
 
-        @Override
-        public double getFrozenBlockEntityRenderRadius() {
-            return this.model.getFrozenBlockEntityRenderRadius();
-        }
-
-        @Override
-        public double getFrozenBlockEntityVisibilityRadius() {
-            return this.model.getFrozenBlockEntityVisibilityRadius();
-        }
-
-        @Override
-        public float getFrozenBlockEntityThawDurationTicks() {
-            return this.model.getFrozenBlockEntityThawDurationTicks();
-        }
-
-        @Override
-        public boolean useStaticAmbientOcclusion() {
-            return this.model.useStaticAmbientOcclusion();
-        }
-    }
-
-    private record LegacyGeoStaticModelPolicy<T extends GeoAnimatable>(
-            GeoModel<T> model) implements GeoStaticModelPolicy<T> {
-        @Override
-        public ResourceLocation getStaticModelId() {
-            return this.model.getStaticModelId();
-        }
-
-        @Override
-        public ResourceLocation getStaticGeoModelResource() {
-            return this.model.getStaticGeoModelResource();
-        }
-
-        @Override
-        public ResourceLocation getStaticItemModelId() {
-            return this.model.getStaticItemModelId();
-        }
-
-        @Override
-        public ResourceLocation getStaticItemGeoModelResource() {
-            return this.model.getStaticItemGeoModelResource();
-        }
-
-        @Override
-        public ResourceLocation getStaticTextureResource() {
-            return this.model.getStaticTextureResource();
-        }
-
-        @Override
-        public Matrix4f getStaticItemRootTransform() {
-            return this.model.getStaticItemRootTransform();
-        }
-
-        @Override
-        public StaticGeoRenderModeSelector getStaticItemRenderModeSelector() {
-            return this.model.getStaticItemRenderModeSelector();
-        }
-
-        @Override
-        public StaticGeoRenderModeSelector getStaticRenderModeSelector() {
-            return this.model.getStaticRenderModeSelector();
-        }
-
-        @Override
-        public boolean shouldRenderStaticEmissive(@Nullable BlockState state) {
-            return this.model.shouldRenderStaticEmissive(state);
-        }
-
-        @Override
-        public AnimatedBoneSelection getStaticEmissiveBoneSelection(String variantKey) {
-            return this.model.getStaticEmissiveBoneSelection(variantKey);
-        }
-
-        @Override
-        public int getStaticEmissivePassCount() {
-            return this.model.getStaticEmissivePassCount();
-        }
-
-        @Override
-        public RenderType getStaticRenderLayer(@Nullable BlockState state) {
-            return this.model.getStaticRenderLayer(state);
-        }
-
-        @Override
-        public StaticGeoQuadCullingMode getStaticQuadCullingMode(@Nullable BlockState state) {
-            return this.model.getStaticQuadCullingMode(state);
-        }
-
-        @Override
-        public Map<String, StaticGeoBonePose> getBoneRestPoses() {
-            return this.model.getBoneRestPoses();
-        }
-
-        @Override
-        public AutoStaticPoseConfig getAutoStaticPoseConfig() {
-            return this.model.getAutoStaticPoseConfig();
-        }
-
-        @Override
-        public Object createFrozenPoseCacheKey(T animatable, BakedGeoModel model, Map<String, StaticGeoBonePose> frozenBonePoses) {
-            return this.model.createFrozenPoseCacheKey(animatable, model, frozenBonePoses);
-        }
-
-        @Override
-        public StaticGeoStatePoseProfile getStaticStatePoseProfile() {
-            return this.model.getStaticStatePoseProfile();
-        }
-
-        @Override
-        public Set<String> getStaticPoseVariantKeys() {
-            return this.model.getStaticPoseVariantKeys();
-        }
-
-        @Override
-        public String getStaticPoseVariantKey(@Nullable BlockState state) {
-            return this.model.getStaticPoseVariantKey(state);
-        }
-
-        @Override
-        public Map<String, StaticGeoBonePose> getBoneRestPoses(String variantKey) {
-            return this.model.getBoneRestPoses(variantKey);
-        }
-
-        @Override
-        public Set<String> getStaticBoneNames(BakedGeoModel model, StaticGeoRenderMode renderMode) {
-            return this.model.getStaticBoneNames(model, renderMode);
-        }
-
-        @Override
-        public Set<String> getStaticEmissiveBoneNames(BakedGeoModel model, String variantKey, StaticGeoRenderMode renderMode) {
-            return this.model.getStaticEmissiveBoneNames(model, variantKey, renderMode);
-        }
-    }
-
-    @FunctionalInterface
-    private interface StaticResourceResolver<T extends GeoAnimatable> {
-        @Nullable ResourceLocation resolve(@Nullable T animatable);
     }
 
     private static final class PoseCacheKey {
@@ -2131,78 +1426,6 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         return cache;
     }
 
-    private void captureCurrentStaticBonePoses(GeoBone bone, boolean hiddenByParent, Map<String, StaticGeoBonePose> poses) {
-        boolean effectiveHidden = hiddenByParent || bone.isHidden();
-        StaticGeoBonePose pose = new StaticGeoBonePose(
-                bone.getPosX(),
-                bone.getPosY(),
-                bone.getPosZ(),
-                bone.getRotX() - bone.getInitialRotX(),
-                bone.getRotY() - bone.getInitialRotY(),
-                bone.getRotZ() - bone.getInitialRotZ(),
-                bone.getScaleX(),
-                bone.getScaleY(),
-                bone.getScaleZ(),
-                effectiveHidden
-        );
-        if (!isIdentityStaticPose(pose)) {
-            poses.put(bone.getName(), pose);
-        }
-
-        boolean hideChildren = effectiveHidden || bone.isHidingChildren();
-        for (GeoBone child : bone.getChildBones()) {
-            captureCurrentStaticBonePoses(child, hideChildren, poses);
-        }
-    }
-
-    private boolean isIdentityStaticPose(StaticGeoBonePose pose) {
-        return Math.abs(pose.posX()) <= 1.0e-4f
-                && Math.abs(pose.posY()) <= 1.0e-4f
-                && Math.abs(pose.posZ()) <= 1.0e-4f
-                && Math.abs(pose.rotX()) <= 1.0e-4f
-                && Math.abs(pose.rotY()) <= 1.0e-4f
-                && Math.abs(pose.rotZ()) <= 1.0e-4f
-                && Math.abs(pose.scaleX() - 1.0f) <= 1.0e-4f
-                && Math.abs(pose.scaleY() - 1.0f) <= 1.0e-4f
-                && Math.abs(pose.scaleZ() - 1.0f) <= 1.0e-4f
-                && !pose.hidden();
-    }
-
-    private void blendCurrentPoseWithCaptured(GeoBone bone, Map<String, StaticGeoBonePose> capturedPoses, float blend, boolean hiddenByParent) {
-        StaticGeoBonePose captured = capturedPoses.getOrDefault(bone.getName(), StaticGeoBonePose.IDENTITY);
-
-        float livePosX = bone.getPosX();
-        float livePosY = bone.getPosY();
-        float livePosZ = bone.getPosZ();
-        float liveRotX = bone.getRotX() - bone.getInitialRotX();
-        float liveRotY = bone.getRotY() - bone.getInitialRotY();
-        float liveRotZ = bone.getRotZ() - bone.getInitialRotZ();
-        float liveScaleX = bone.getScaleX();
-        float liveScaleY = bone.getScaleY();
-        float liveScaleZ = bone.getScaleZ();
-
-        bone.setPosX(lerp(captured.posX(), livePosX, blend));
-        bone.setPosY(lerp(captured.posY(), livePosY, blend));
-        bone.setPosZ(lerp(captured.posZ(), livePosZ, blend));
-        bone.setRotX(bone.getInitialRotX() + lerp(captured.rotX(), liveRotX, blend));
-        bone.setRotY(bone.getInitialRotY() + lerp(captured.rotY(), liveRotY, blend));
-        bone.setRotZ(bone.getInitialRotZ() + lerp(captured.rotZ(), liveRotZ, blend));
-        bone.setScaleX(lerp(captured.scaleX(), liveScaleX, blend));
-        bone.setScaleY(lerp(captured.scaleY(), liveScaleY, blend));
-        bone.setScaleZ(lerp(captured.scaleZ(), liveScaleZ, blend));
-
-        boolean blendedHidden = hiddenByParent || (blend < 0.5f ? captured.hidden() : bone.isHidden());
-        bone.setHidden(blendedHidden);
-
-        boolean childHidden = hiddenByParent || bone.isHidingChildren();
-        for (GeoBone child : bone.getChildBones()) {
-            blendCurrentPoseWithCaptured(child, capturedPoses, blend, childHidden);
-        }
-    }
-
-    private float lerp(float from, float to, float blend) {
-        return from + (to - from) * blend;
-    }
 
     private Set<String> autoDetectDynamicBones(BakedGeoModel model) {
         Set<String> cached = this.autoDynamicBoneCache.get(model);

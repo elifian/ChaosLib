@@ -31,4 +31,12 @@ public interface RegistrationHelper {
     <T extends Entity> void registerEntityRenderer(Supplier<EntityType<T>> type, EntityRendererProvider<T> renderer);
 
     <T extends BlockEntity> void registerBlockEntityRenderer(Supplier<BlockEntityType<T>> type, BlockEntityRendererProvider<T> renderer);
+
+    /**
+     * Runs {@code task} once entity/block-entity registries are guaranteed bound (the same point
+     * at which {@link #registerEntityRenderer} and {@link #registerBlockEntityRenderer} resolve
+     * their {@code Supplier}s). Use this to register population renderers keyed by the resolved
+     * type instead of a deferred {@code Supplier}.
+     */
+    void onRegisterRenderers(Runnable task);
 }

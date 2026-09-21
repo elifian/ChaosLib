@@ -12,6 +12,9 @@
     "particle.client.ParticleEngineMixin",
     "particle.client.TerrainParticleProviderMixin",
 //#endif
+    "engine.client.LevelRendererSectionMixin",
+    "engine.client.ClientLevelBlockUpdateMixin",
+    "engine.client.ClientChunkCacheMixin",
     "multipart.client.ClientPlayerInteractionManagerMixin",
     "multipart.client.EntityRenderDispatcherMixin",
     "multipart.client.GameRendererMixin",
@@ -22,6 +25,9 @@
 //#endif
     "render.client.BlockEntityMixin",
     "render.client.BlockEntityRenderDispatcherMixin",
+    "render.client.ChaosRetainedItemRendererMixin",
+    "render.client.EntityLifecycleMixin",
+    "render.client.EntityRemovalLifecycleMixin",
     "render.client.EntityRenderDispatcherCullingMixin",
     "render.client.JsonUnbakedModelAccessor",
     "render.client.LightingProviderMixin",

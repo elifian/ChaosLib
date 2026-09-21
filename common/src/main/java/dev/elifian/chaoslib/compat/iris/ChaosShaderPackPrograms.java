@@ -14,6 +14,10 @@
 //$$
         //$$ ShaderInstance getShader(ChaosShaderRenderPhase phase, RenderType renderLayer, boolean skinned);
 //$$
+        //$$ ShaderInstance getEngineShader(ChaosShaderRenderPhase phase, RenderType renderLayer);
+//$$
+        //$$ void warmEngineShaders();
+//$$
         //$$ ShaderInstance getShadowShader(ChaosShaderRenderPhase phase);
     //$$ }
 //$$
@@ -41,6 +45,18 @@
     //$$ public static ShaderInstance getShader(ChaosShaderRenderPhase phase, RenderType renderLayer, boolean skinned) {
         //$$ Provider current = provider;
         //$$ return current == null ? null : current.getShader(phase, renderLayer, skinned);
+    //$$ }
+//$$
+    //$$ public static ShaderInstance getEngineShader(ChaosShaderRenderPhase phase, RenderType renderLayer) {
+        //$$ Provider current = provider;
+        //$$ return current == null ? null : current.getEngineShader(phase, renderLayer);
+    //$$ }
+//$$
+    //$$ public static void warmEngineShaders() {
+        //$$ Provider current = provider;
+        //$$ if (current != null) {
+            //$$ current.warmEngineShaders();
+        //$$ }
     //$$ }
 //$$
     //$$ public static ShaderInstance getShadowShader(ChaosShaderRenderPhase phase) {

@@ -15,6 +15,14 @@ public final class IdentifierUtil {
 //#endif
     }
 
+    public static ResourceLocation parse(String raw) {
+//#if MC >= 1.21.1
+        return ResourceLocation.parse(raw);
+//#else
+        //$$ return new ResourceLocation(raw);
+//#endif
+    }
+
     public static @Nullable ResourceLocation deriveEmissiveTexture(@Nullable ResourceLocation baseTextureId) {
         if (baseTextureId == null) {
             return null;

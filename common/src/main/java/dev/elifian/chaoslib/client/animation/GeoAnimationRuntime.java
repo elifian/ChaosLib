@@ -1,11 +1,11 @@
 package dev.elifian.chaoslib.client.animation;
 
-import dev.elifian.chaoslib.api.animation.AnimationController;
-import dev.elifian.chaoslib.cache.object.GeoBone;
 import dev.elifian.chaoslib.api.animatable.GeoAnimatable;
+import dev.elifian.chaoslib.api.animation.AnimationController;
 import dev.elifian.chaoslib.api.animation.AnimationPlaybackController;
 import dev.elifian.chaoslib.api.animation.AnimationState;
 import dev.elifian.chaoslib.api.animation.RawAnimation;
+import dev.elifian.chaoslib.cache.object.GeoBone;
 import dev.elifian.chaoslib.molang.MolangQueryNames;
 import dev.elifian.chaoslib.molang.MolangQueryProvider;
 import dev.elifian.chaoslib.molang.MolangQueryProviders;
@@ -13,27 +13,29 @@ import dev.elifian.chaoslib.molang.MolangQueryResolvers;
 import dev.elifian.chaoslib.molang.MolangRuntime;
 import dev.elifian.chaoslib.molang.query.animation.MolangAnimationQueryProvider;
 import dev.elifian.chaoslib.molang.query.animation.MolangAnimationQuerySource;
-import dev.elifian.chaoslib.molang.query.bone.MolangBoneQueryProvider;
 import dev.elifian.chaoslib.molang.query.block.MolangBlockQueryProvider;
 import dev.elifian.chaoslib.molang.query.block.MolangPropertyAccess;
+import dev.elifian.chaoslib.molang.query.bone.MolangBoneQueryProvider;
 import dev.elifian.chaoslib.molang.query.entity.MolangEntityQueryProvider;
 import dev.elifian.chaoslib.molang.query.item.MolangItemQueryProvider;
 import dev.elifian.chaoslib.molang.query.player.MolangPlayerQueryProvider;
 import dev.elifian.chaoslib.molang.query.scoreboard.MolangScoreboardQueryProvider;
 import dev.elifian.chaoslib.molang.query.world.MolangWorldQueryProvider;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import org.jetbrains.annotations.Nullable;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-import java.util.LinkedHashMap;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -43,6 +45,9 @@ import java.util.function.Function;
 public final class GeoAnimationRuntime {
     private static final double POSE_TIME_QUANTIZATION = 16.0d;
     private static final ThreadLocal<RuntimeContext> RUNTIME_CONTEXT = ThreadLocal.withInitial(RuntimeContext::new);
+    private static final ThreadLocal<BlendWorkspace> BLEND_WORKSPACE = ThreadLocal.withInitial(BlendWorkspace::new);
+    private static final ThreadLocal<Object2ObjectOpenHashMap<String, EvaluatedBonePose>> EVALUATED_POSES =
+            ThreadLocal.withInitial(Object2ObjectOpenHashMap::new);
     private static Function<Entity, MolangQueryProvider> renderQueryProviderFactory = ignored -> null;
 
     private GeoAnimationRuntime() {
@@ -87,7 +92,44 @@ public final class GeoAnimationRuntime {
             Function<String, Optional<GeoBone>> boneResolver,
             @Nullable Set<String> requiredBones
     ) {
-        ArrayList<ControllerBlend<T>> orderedBlends = new ArrayList<>();
+        return evaluateBonePosesInto(
+                animationData, controllers, animationTick, animationState, boneResolver, requiredBones,
+                new LinkedHashMap<>()
+        );
+    }
+
+    /**
+     * Allocation-bounded evaluator for immediate consumers. The returned map is thread-local and remains
+     * valid only until the next transient evaluation on the same thread.
+     */
+    public static <T extends GeoAnimatable> Map<String, EvaluatedBonePose> evaluateBonePosesTransient(
+            GeoAnimationData animationData,
+            Iterable<? extends AnimationPlaybackController<T>> controllers,
+            double animationTick,
+            @Nullable AnimationState<T> animationState,
+            Function<String, Optional<GeoBone>> boneResolver,
+            @Nullable Set<String> requiredBones
+    ) {
+        Object2ObjectOpenHashMap<String, EvaluatedBonePose> result = EVALUATED_POSES.get();
+        result.clear();
+        return evaluateBonePosesInto(
+                animationData, controllers, animationTick, animationState, boneResolver, requiredBones, result
+        );
+    }
+
+    private static <T extends GeoAnimatable> Map<String, EvaluatedBonePose> evaluateBonePosesInto(
+            GeoAnimationData animationData,
+            Iterable<? extends AnimationPlaybackController<T>> controllers,
+            double animationTick,
+            @Nullable AnimationState<T> animationState,
+            Function<String, Optional<GeoBone>> boneResolver,
+            @Nullable Set<String> requiredBones,
+            Map<String, EvaluatedBonePose> result
+    ) {
+        BlendWorkspace workspace = BLEND_WORKSPACE.get();
+        workspace.begin();
+        @SuppressWarnings("unchecked")
+        ArrayList<ControllerBlend<T>> orderedBlends = (ArrayList<ControllerBlend<T>>) (ArrayList<?>) workspace.orderedBlends;
         for (AnimationPlaybackController<T> controller : controllers) {
             ControllerBlend<T> blend = sampleController(animationData, controller, animationTick, animationState, boneResolver, requiredBones);
             if (blend != null) {
@@ -96,27 +138,42 @@ public final class GeoAnimationRuntime {
         }
         orderedBlends.sort((left, right) -> Integer.compare(left.controller().getPriority(), right.controller().getPriority()));
 
-        LinkedHashMap<String, MixedBoneSample> mixedSamples = new LinkedHashMap<>();
         for (ControllerBlend<T> blend : orderedBlends) {
             if (blend.controller().getBlendMode() == AnimationPlaybackController.BlendMode.OVERRIDE) {
-                clearOverriddenChannels(mixedSamples, blend.previousPose, blend.previousWeight);
-                clearOverriddenChannels(mixedSamples, blend.currentPose, blend.currentWeight);
+                clearOverriddenChannels(workspace.mixedSamples, blend.previousPose, blend.previousWeight);
+                clearOverriddenChannels(workspace.mixedSamples, blend.currentPose, blend.currentWeight);
             }
             boolean additive = blend.controller().getBlendMode() == AnimationPlaybackController.BlendMode.ADDITIVE;
-            accumulatePose(mixedSamples, blend.currentPose, blend.currentWeight, additive);
-            accumulatePose(mixedSamples, blend.previousPose, blend.previousWeight, additive);
+            accumulatePose(workspace, blend.currentPose, blend.currentWeight, additive);
+            accumulatePose(workspace, blend.previousPose, blend.previousWeight, additive);
         }
 
-        LinkedHashMap<String, EvaluatedBonePose> result = new LinkedHashMap<>(mixedSamples.size());
-        for (Map.Entry<String, MixedBoneSample> entry : mixedSamples.entrySet()) {
-            GeoBone bone = boneResolver.apply(entry.getKey()).orElse(null);
-            result.put(entry.getKey(), entry.getValue().resolve(bone));
+        result.clear();
+        for (String boneName : workspace.activeBones) {
+            GeoBone bone = boneResolver.apply(boneName).orElse(null);
+            result.put(boneName, workspace.intern(workspace.mixedSamples.get(boneName).resolve(bone)));
         }
         return result;
     }
 
     private static void accumulatePose(
-            LinkedHashMap<String, MixedBoneSample> mixedSamples,
+            BlendWorkspace workspace,
+            Map<String, BoneSample> pose,
+            float weight,
+            boolean additive
+    ) {
+        for (Map.Entry<String, BoneSample> entry : pose.entrySet()) {
+            MixedBoneSample mixed = workspace.acquire(entry.getKey());
+            if (additive) {
+                mixed.accumulateAdditive(entry.getValue(), weight);
+            } else {
+                mixed.accumulateBlend(entry.getValue(), weight);
+            }
+        }
+    }
+
+    private static void accumulatePose(
+            Map<String, MixedBoneSample> mixedSamples,
             Map<String, BoneSample> pose,
             float weight,
             boolean additive
@@ -151,7 +208,10 @@ public final class GeoAnimationRuntime {
             @Nullable AnimationState<T> animationState,
             Function<String, Optional<GeoBone>> boneResolver
     ) {
-        ArrayList<ControllerBlend<T>> orderedBlends = new ArrayList<>();
+        BlendWorkspace workspace = BLEND_WORKSPACE.get();
+        workspace.begin();
+        @SuppressWarnings("unchecked")
+        ArrayList<ControllerBlend<T>> orderedBlends = (ArrayList<ControllerBlend<T>>) (ArrayList<?>) workspace.orderedBlends;
         for (AnimationPlaybackController<T> controller : controllers) {
             ControllerBlend<T> blend = sampleController(animationData, controller, animationTick, animationState, boneResolver, null);
             if (blend != null) {
@@ -160,37 +220,119 @@ public final class GeoAnimationRuntime {
         }
         orderedBlends.sort((left, right) -> Integer.compare(left.controller().getPriority(), right.controller().getPriority()));
 
-        LinkedHashMap<String, MixedBoneSample> mixedSamples = new LinkedHashMap<>();
         for (ControllerBlend<T> blend : orderedBlends) {
             if (blend.controller().getBlendMode() == AnimationPlaybackController.BlendMode.OVERRIDE) {
-                clearOverriddenChannels(mixedSamples, blend.previousPose, blend.previousWeight);
-                clearOverriddenChannels(mixedSamples, blend.currentPose, blend.currentWeight);
+                clearOverriddenChannels(workspace.mixedSamples, blend.previousPose, blend.previousWeight);
+                clearOverriddenChannels(workspace.mixedSamples, blend.currentPose, blend.currentWeight);
             }
             boolean additive = blend.controller().getBlendMode() == AnimationPlaybackController.BlendMode.ADDITIVE;
-            for (Map.Entry<String, BoneSample> entry : blend.currentPose.entrySet()) {
-                MixedBoneSample mixed = mixedSamples.computeIfAbsent(entry.getKey(), ignored -> new MixedBoneSample());
-                if (additive) {
-                    mixed.accumulateAdditive(entry.getValue(), blend.currentWeight);
-                } else {
-                    mixed.accumulateBlend(entry.getValue(), blend.currentWeight);
-                }
-            }
-            for (Map.Entry<String, BoneSample> entry : blend.previousPose.entrySet()) {
-                MixedBoneSample mixed = mixedSamples.computeIfAbsent(entry.getKey(), ignored -> new MixedBoneSample());
-                if (additive) {
-                    mixed.accumulateAdditive(entry.getValue(), blend.previousWeight);
-                } else {
-                    mixed.accumulateBlend(entry.getValue(), blend.previousWeight);
-                }
-            }
+            accumulatePose(workspace, blend.currentPose, blend.currentWeight, additive);
+            accumulatePose(workspace, blend.previousPose, blend.previousWeight, additive);
         }
 
+        for (String boneName : workspace.activeBones) {
+            GeoBone bone = boneResolver.apply(boneName).orElse(null);
+            if (bone != null) {
+                workspace.mixedSamples.get(boneName).apply(bone);
+            }
+        }
+    }
+
+    /**
+     * Applies a single named clip sampled at {@code animTimeSeconds} directly onto the resolved bones,
+     * bypassing controllers and animation state.
+     *
+     * <p>Used by the retained ChaosEngine pose baker, which needs deterministic clip poses at registration
+     * time rather than a live controller evaluation.
+     */
+    public static void applyClipPose(
+            GeoAnimationData animationData,
+            String clipName,
+            float animTimeSeconds,
+            Function<String, Optional<GeoBone>> boneResolver
+    ) {
+        Map<String, BoneSample> pose = sampleClipPose(
+                animationData, clipName, animTimeSeconds, animTimeSeconds * 20.0d, null, boneResolver, null);
+        if (pose.isEmpty()) {
+            return;
+        }
+
+        BlendWorkspace workspace = BLEND_WORKSPACE.get();
+        workspace.begin();
+        accumulatePose(workspace, pose, 1.0f, false);
+        for (String boneName : workspace.activeBones) {
+            GeoBone bone = boneResolver.apply(boneName).orElse(null);
+            if (bone != null) {
+                workspace.mixedSamples.get(boneName).apply(bone);
+            }
+        }
+    }
+
+    /**
+     * Applies a weighted blend of two named clips directly onto the resolved bones, bypassing controllers
+     * and animation state - the same bone-resolver contract as {@link #applyClipPose}, but mixing a second
+     * clip in at a given weight instead of fully replacing the pose.
+     *
+     * <p>Used by the retained ChaosEngine pose baker to cross-fade a transitioning instance's transient
+     * pose slot between the clip it is leaving and the clip it is entering, reusing the exact per-bone
+     * lerp/weight accumulation {@link #applyAnimations} already uses to blend live controllers.
+     */
+    public static void applyBlendedClipPose(
+            GeoAnimationData animationData,
+            String previousClipName,
+            float previousTimeSeconds,
+            float previousWeight,
+            String currentClipName,
+            float currentTimeSeconds,
+            float currentWeight,
+            Function<String, Optional<GeoBone>> boneResolver
+    ) {
+        Map<String, BoneSample> previousPose = previousWeight <= 1.0e-4f
+                ? Map.of()
+                : sampleClipPose(animationData, previousClipName, previousTimeSeconds,
+                        previousTimeSeconds * 20.0d, null, boneResolver, null);
+        Map<String, BoneSample> currentPose = currentWeight <= 1.0e-4f
+                ? Map.of()
+                : sampleClipPose(animationData, currentClipName, currentTimeSeconds,
+                        currentTimeSeconds * 20.0d, null, boneResolver, null);
+        if (previousPose.isEmpty() && currentPose.isEmpty()) {
+            return;
+        }
+
+        LinkedHashMap<String, MixedBoneSample> mixedSamples = new LinkedHashMap<>();
+        accumulatePose(mixedSamples, previousPose, previousWeight, false);
+        accumulatePose(mixedSamples, currentPose, currentWeight, false);
         for (Map.Entry<String, MixedBoneSample> entry : mixedSamples.entrySet()) {
             boneResolver.apply(entry.getKey()).ifPresent(bone -> entry.getValue().apply(bone));
         }
     }
 
-    private static void clearOverriddenChannels(LinkedHashMap<String, MixedBoneSample> mixedSamples, Map<String, BoneSample> pose, float weight) {
+    /**
+     * Resolves a named clip into immutable local bone transforms without mutating a renderer-owned model.
+     * Retained entity ticks use this to publish multipart poses from the same clip clock used by the GPU.
+     */
+    public static Map<String, EvaluatedBonePose> evaluateClipPose(
+            GeoAnimationData animationData,
+            String clipName,
+            float animTimeSeconds,
+            Function<String, Optional<GeoBone>> boneResolver
+    ) {
+        Map<String, BoneSample> pose = sampleClipPose(
+                animationData, clipName, animTimeSeconds, animTimeSeconds * 20.0d, null, boneResolver, null);
+        if (pose.isEmpty()) {
+            return Map.of();
+        }
+
+        LinkedHashMap<String, MixedBoneSample> mixedSamples = new LinkedHashMap<>(pose.size());
+        accumulatePose(mixedSamples, pose, 1.0f, false);
+        LinkedHashMap<String, EvaluatedBonePose> evaluated = new LinkedHashMap<>(mixedSamples.size());
+        for (Map.Entry<String, MixedBoneSample> entry : mixedSamples.entrySet()) {
+            evaluated.put(entry.getKey(), entry.getValue().resolve(boneResolver.apply(entry.getKey()).orElse(null)));
+        }
+        return evaluated;
+    }
+
+    private static void clearOverriddenChannels(Map<String, MixedBoneSample> mixedSamples, Map<String, BoneSample> pose, float weight) {
         if (weight <= 1.0e-4f || pose.isEmpty()) {
             return;
         }
@@ -1150,7 +1292,85 @@ public final class GeoAnimationRuntime {
         return sample != null && sample.scale() != null;
     }
 
+    private static final class BlendWorkspace {
+        private final ArrayList<ControllerBlend<?>> orderedBlends = new ArrayList<>();
+        private final Object2ObjectOpenHashMap<String, MixedBoneSample> mixedSamples =
+                new Object2ObjectOpenHashMap<>();
+        private final ArrayList<String> activeBones = new ArrayList<>();
+        private final Long2ObjectOpenHashMap<EvaluatedBonePose> resolvedPoses = new Long2ObjectOpenHashMap<>();
+
+        private void begin() {
+            this.orderedBlends.clear();
+            for (String boneName : this.activeBones) {
+                this.mixedSamples.get(boneName).reset();
+            }
+            this.activeBones.clear();
+        }
+
+        private MixedBoneSample acquire(String boneName) {
+            MixedBoneSample mixed = this.mixedSamples.get(boneName);
+            if (mixed == null) {
+                mixed = new MixedBoneSample();
+                this.mixedSamples.put(boneName, mixed);
+            }
+            if (!mixed.active) {
+                mixed.active = true;
+                this.activeBones.add(boneName);
+            }
+            return mixed;
+        }
+
+        private EvaluatedBonePose intern(EvaluatedBonePose pose) {
+            long hash = 1L;
+            hash = hash * 31L + Float.floatToRawIntBits(pose.positionX());
+            hash = hash * 31L + Float.floatToRawIntBits(pose.positionY());
+            hash = hash * 31L + Float.floatToRawIntBits(pose.positionZ());
+            hash = hash * 31L + Float.floatToRawIntBits(pose.rotationX());
+            hash = hash * 31L + Float.floatToRawIntBits(pose.rotationY());
+            hash = hash * 31L + Float.floatToRawIntBits(pose.rotationZ());
+            hash = hash * 31L + Float.floatToRawIntBits(pose.scaleX());
+            hash = hash * 31L + Float.floatToRawIntBits(pose.scaleY());
+            hash = hash * 31L + Float.floatToRawIntBits(pose.scaleZ());
+            EvaluatedBonePose cached = this.resolvedPoses.get(hash);
+            if (pose.equals(cached)) {
+                return cached;
+            }
+            if (this.resolvedPoses.size() >= 65_536) {
+                this.resolvedPoses.clear();
+            }
+            this.resolvedPoses.put(hash, pose);
+            return pose;
+        }
+    }
+
     private static final class MixedBoneSample {
+        private boolean active;
+
+        private void reset() {
+            this.positionX = 0.0f;
+            this.positionY = 0.0f;
+            this.positionZ = 0.0f;
+            this.positionWeight = 0.0f;
+            this.rotationX = 0.0f;
+            this.rotationY = 0.0f;
+            this.rotationZ = 0.0f;
+            this.rotationWeight = 0.0f;
+            this.scaleX = 0.0f;
+            this.scaleY = 0.0f;
+            this.scaleZ = 0.0f;
+            this.scaleWeight = 0.0f;
+            this.additivePositionX = 0.0f;
+            this.additivePositionY = 0.0f;
+            this.additivePositionZ = 0.0f;
+            this.additiveRotationX = 0.0f;
+            this.additiveRotationY = 0.0f;
+            this.additiveRotationZ = 0.0f;
+            this.additiveRotationWeight = 0.0f;
+            this.additiveScaleX = 0.0f;
+            this.additiveScaleY = 0.0f;
+            this.additiveScaleZ = 0.0f;
+            this.active = false;
+        }
         private float positionX;
         private float positionY;
         private float positionZ;

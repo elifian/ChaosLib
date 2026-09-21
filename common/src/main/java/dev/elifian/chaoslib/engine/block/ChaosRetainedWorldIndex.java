@@ -1,0 +1,387 @@
+package dev.elifian.chaoslib.engine.block;
+
+import dev.elifian.chaoslib.client.animation.GeoAnimationData;
+import dev.elifian.chaoslib.client.animation.GeoAnimationLoader;
+import dev.elifian.chaoslib.engine.ChaosEnginePhase;
+import dev.elifian.chaoslib.loading.GeoModelLoader;
+import dev.elifian.chaoslib.platform.ClientOnly;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientChunkCache;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Client-side replacement for per-block {@code BlockEntity} storage.
+ *
+ * <p>Instead of one heap object, one chunk-map entry and one renderer call per animated block, a section
+ * holds two parallel {@code int} arrays: the engine instance slot and the draw slot of each volume block it
+ * contains. That is eight bytes per block with no ticking, no NBT and no dispatch.
+ *
+ * <p>Sections are rescanned only when Minecraft marks them dirty, and only a bounded number per frame, so
+ * registration cost never scales with the number of rendered blocks.
+ *
+ * <p>Each instance samples one vanilla packed light per face, at the position one block into the direction
+ * that face points (matching {@code ModelBlockRenderer}'s flat-lighting convention), instead of a single
+ * flat light for the whole block. This is what keeps a lit face and its unlit neighbour from meeting at a
+ * hard seam. When an appearance opts into {@link ChaosRetainedAppearance#occludesNeighbors()}, a face is also
+ * skipped entirely once the touching neighbour occludes it too, matching how vanilla drops the shared face
+ * between two solid blocks. Both values are recomputed on section invalidation; authoritative block changes
+ * also invalidate an axis-adjacent section when the changed block lies on a section boundary.
+ */
+@ClientOnly
+public final class ChaosRetainedWorldIndex {
+    private static final int SECTION_SIZE = 16;
+    private static final float BLOCK_CENTRE = 0.5f;
+    private static final Direction[] FACE_DIRECTIONS = {
+            Direction.EAST, Direction.WEST, Direction.UP, Direction.DOWN, Direction.SOUTH, Direction.NORTH
+    };
+
+    private final ChaosRetainedRenderBackend backend;
+    private final Long2ObjectOpenHashMap<SectionEntry> sections = new Long2ObjectOpenHashMap<>();
+    private final LongLinkedOpenHashSet dirtySections = new LongLinkedOpenHashSet();
+    private final LongLinkedOpenHashSet urgentSections = new LongLinkedOpenHashSet();
+    private final Map<ChaosRetainedAppearance, Integer> drawSlotsByAppearance = new HashMap<>();
+
+    private @Nullable ClientLevel level;
+    private boolean fullRescanPending;
+
+    public ChaosRetainedWorldIndex(ChaosRetainedRenderBackend backend) {
+        this.backend = backend;
+    }
+
+    /** Binds the index to a client level, dropping all state when the level changes. */
+    public void setLevel(@Nullable ClientLevel newLevel) {
+        if (this.level == newLevel) {
+            return;
+        }
+
+        this.level = newLevel;
+        clear();
+    }
+
+    /** Queues a section for rescanning, addressed in section coordinates. */
+    public void markSectionDirty(int sectionX, int sectionY, int sectionZ) {
+        this.dirtySections.add(SectionPos.asLong(sectionX, sectionY, sectionZ));
+    }
+
+    /**
+     * Queues a section changed by an authoritative client-world mutation. Urgent sections are rebuilt before
+     * the next draw and removed from the background discovery queue, so one bulk update appears atomically.
+     */
+    public void markSectionChanged(int sectionX, int sectionY, int sectionZ) {
+        long key = SectionPos.asLong(sectionX, sectionY, sectionZ);
+        this.dirtySections.remove(key);
+        this.urgentSections.add(key);
+    }
+    /**
+     * Queues a changed block's section and every directly adjacent section whose boundary face depends on
+     * that block. The set deduplicates bulk edits, while urgent processing keeps the culling result atomic.
+     */
+    public void markBlockChanged(int blockX, int blockY, int blockZ) {
+        int sectionX = SectionPos.blockToSectionCoord(blockX);
+        int sectionY = SectionPos.blockToSectionCoord(blockY);
+        int sectionZ = SectionPos.blockToSectionCoord(blockZ);
+        markSectionChanged(sectionX, sectionY, sectionZ);
+        if ((blockX & 15) == 0) markSectionChanged(sectionX - 1, sectionY, sectionZ);
+        if ((blockX & 15) == 15) markSectionChanged(sectionX + 1, sectionY, sectionZ);
+        if ((blockY & 15) == 0) markSectionChanged(sectionX, sectionY - 1, sectionZ);
+        if ((blockY & 15) == 15) markSectionChanged(sectionX, sectionY + 1, sectionZ);
+        if ((blockZ & 15) == 0) markSectionChanged(sectionX, sectionY, sectionZ - 1);
+        if ((blockZ & 15) == 15) markSectionChanged(sectionX, sectionY, sectionZ + 1);
+    }
+
+    /**
+     * Queues every section of a chunk. Minecraft does not mark sections dirty when a chunk streams in or out,
+     * so chunk lifecycle has to enqueue them explicitly or the blocks it carries are never registered.
+     */
+    public void markChunkDirty(int chunkX, int chunkZ) {
+        ClientLevel currentLevel = this.level;
+        if (currentLevel == null) {
+            return;
+        }
+
+        int minSectionY = currentLevel.getMinSection();
+        int maxSectionY = currentLevel.getMaxSection();
+        LocalPlayer player = Minecraft.getInstance().player;
+        int centreSectionY = player == null
+                ? (minSectionY + maxSectionY - 1) / 2
+                : SectionPos.blockToSectionCoord(player.getBlockY());
+        centreSectionY = Math.max(minSectionY, Math.min(maxSectionY - 1, centreSectionY));
+
+        int verticalRadius = Math.max(centreSectionY - minSectionY, maxSectionY - 1 - centreSectionY);
+        for (int distance = 0; distance <= verticalRadius; distance++) {
+            int below = centreSectionY - distance;
+            if (below >= minSectionY) {
+                this.dirtySections.add(SectionPos.asLong(chunkX, below, chunkZ));
+            }
+            int above = centreSectionY + distance;
+            if (distance != 0 && above < maxSectionY) {
+                this.dirtySections.add(SectionPos.asLong(chunkX, above, chunkZ));
+            }
+        }
+    }
+
+    /**
+     * Requests a rescan of every loaded chunk. Used after a renderer reload, which drops all instances but
+     * produces no per-section invalidation to rebuild them from.
+     */
+    public void requestFullRescan() {
+        this.fullRescanPending = true;
+    }
+
+    /** Drops every tracked section and its engine instances. */
+    public void clear() {
+        this.dirtySections.clear();
+        this.urgentSections.clear();
+        for (Long2ObjectMap.Entry<SectionEntry> entry : this.sections.long2ObjectEntrySet()) {
+            releaseSection(entry.getValue());
+            // Rebuild sections already known to contain volume blocks before the broad loaded-chunk scan.
+            this.dirtySections.add(entry.getLongKey());
+        }
+
+        this.sections.clear();
+        this.drawSlotsByAppearance.clear();
+        this.backend.clear();
+        this.fullRescanPending = true;
+    }
+
+    /** Returns the number of sections currently holding volume blocks. */
+    public int getTrackedSectionCount() {
+        return this.sections.size();
+    }
+
+    /**
+     * Rebuilds all authoritative world mutations, then consumes at most {@code budget} background discovery
+     * sections. Bulk updates are deliberately unbounded here: showing half of one {@code /fill} for several
+     * frames is both slower perceptually and inconsistent with the already-committed client chunk state.
+     */
+    public void processDirtySections(int budget) {
+        if (this.level == null) {
+            return;
+        }
+
+        if (this.fullRescanPending) {
+            this.fullRescanPending = false;
+            enqueueLoadedChunks();
+        }
+
+        while (!this.urgentSections.isEmpty()) {
+            rescanSection(this.urgentSections.removeFirstLong());
+        }
+
+        int processed = 0;
+        while (processed < budget && !this.dirtySections.isEmpty()) {
+            rescanSection(this.dirtySections.removeFirstLong());
+            processed++;
+        }
+    }
+
+    /**
+     * Enqueues every chunk currently held by the client chunk cache. The per-section early-outs make this
+     * cheap, and it only runs on a renderer reload rather than per frame.
+     */
+    private void enqueueLoadedChunks() {
+        ClientLevel currentLevel = this.level;
+        if (currentLevel == null) {
+            return;
+        }
+
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null) {
+            this.fullRescanPending = true;
+            return;
+        }
+
+        ClientChunkCache chunkSource = currentLevel.getChunkSource();
+        int radius = Minecraft.getInstance().options.getEffectiveRenderDistance() + 1;
+        int centreX = player.chunkPosition().x;
+        int centreZ = player.chunkPosition().z;
+
+        for (int distance = 0; distance <= radius; distance++) {
+            for (int offsetZ = -distance; offsetZ <= distance; offsetZ++) {
+                for (int offsetX = -distance; offsetX <= distance; offsetX++) {
+                    if (Math.max(Math.abs(offsetX), Math.abs(offsetZ)) != distance) {
+                        continue;
+                    }
+                    int chunkX = centreX + offsetX;
+                    int chunkZ = centreZ + offsetZ;
+                    if (chunkSource.hasChunk(chunkX, chunkZ)) {
+                        markChunkDirty(chunkX, chunkZ);
+                    }
+                }
+            }
+        }
+    }
+
+    private void rescanSection(long key) {
+        ClientLevel currentLevel = this.level;
+        if (currentLevel == null) {
+            return;
+        }
+
+        SectionEntry previous = this.sections.remove(key);
+        if (previous != null) {
+            releaseSection(previous);
+        }
+
+        int sectionX = SectionPos.x(key);
+        int sectionY = SectionPos.y(key);
+        int sectionZ = SectionPos.z(key);
+
+        LevelChunk chunk = currentLevel.getChunk(sectionX, sectionZ);
+        if (chunk.isEmpty()) {
+            return;
+        }
+
+        int sectionIndex = chunk.getSectionIndexFromSectionY(sectionY);
+        LevelChunkSection[] chunkSections = chunk.getSections();
+        if (sectionIndex < 0 || sectionIndex >= chunkSections.length) {
+            return;
+        }
+
+        LevelChunkSection section = chunkSections[sectionIndex];
+        if (section == null || section.hasOnlyAir()) {
+            return;
+        }
+
+        if (!section.maybeHas(state -> state.getBlock() instanceof ChaosRetainedBlock)) {
+            return;
+        }
+
+        IntArrayList instanceSlots = new IntArrayList();
+        IntArrayList drawSlots = new IntArrayList();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        BlockPos.MutableBlockPos neighbour = new BlockPos.MutableBlockPos();
+        int[] faceLight = new int[6];
+
+        for (int localY = 0; localY < SECTION_SIZE; localY++) {
+            for (int localZ = 0; localZ < SECTION_SIZE; localZ++) {
+                for (int localX = 0; localX < SECTION_SIZE; localX++) {
+                    BlockState state = section.getBlockState(localX, localY, localZ);
+                    if (!(state.getBlock() instanceof ChaosRetainedBlock volumeBlock)) {
+                        continue;
+                    }
+
+                    ChaosRetainedAppearance appearance = ChaosRetainedAppearanceRegistry.resolve(volumeBlock, state.getBlock(), state);
+                    if (appearance == null) {
+                        continue;
+                    }
+
+                    int worldX = (sectionX << 4) + localX;
+                    int worldY = (sectionY << 4) + localY;
+                    int worldZ = (sectionZ << 4) + localZ;
+                    cursor.set(worldX, worldY, worldZ);
+
+                    int drawSlot = resolveDrawSlot(appearance);
+                    int packedLight = LevelRenderer.getLightColor(currentLevel, cursor);
+                    int cullMask = 0;
+                    for (Direction direction : FACE_DIRECTIONS) {
+                        int faceBit = faceBit(direction);
+                        neighbour.setWithOffset(cursor, direction);
+                        faceLight[faceBit] = compactLight(LevelRenderer.getLightColor(currentLevel, neighbour));
+                        if (appearance.occludesNeighbors() && neighbourOccludes(currentLevel, neighbour)) {
+                            cullMask |= 1 << faceBit;
+                        }
+                    }
+                    float phase = appearance.phaseByPosition()
+                            ? ChaosEnginePhase.forPosition(worldX, worldY, worldZ)
+                            : 0.0f;
+
+                    int instanceSlot = this.backend.addInstance(
+                            drawSlot,
+                            worldX,
+                            worldY,
+                            worldZ,
+                            BLOCK_CENTRE,
+                            volumeBlock.getVolumeOffsetY(state),
+                            BLOCK_CENTRE,
+                            phase,
+                            appearance.animationSpeed(),
+                            appearance.tint(),
+                            packedLight,
+                            volumeBlock.getVolumeYawSteps(state),
+                            faceLight,
+                            cullMask);
+                    instanceSlots.add(instanceSlot);
+                    drawSlots.add(drawSlot);
+                }
+            }
+        }
+
+        if (instanceSlots.isEmpty()) {
+            return;
+        }
+
+        this.sections.put(key, new SectionEntry(instanceSlots.toIntArray(), drawSlots.toIntArray()));
+    }
+
+    static int compactLight(int packedLight) {
+        return ((packedLight >> 4) & 0xF) | (((packedLight >> 20) & 0xF) << 4);
+    }
+
+    static int faceBit(Direction direction) {
+        return switch (direction) {
+            case EAST -> 0;
+            case WEST -> 1;
+            case UP -> 2;
+            case DOWN -> 3;
+            case SOUTH -> 4;
+            case NORTH -> 5;
+        };
+    }
+
+    private static boolean neighbourOccludes(ClientLevel level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        if (!(state.getBlock() instanceof ChaosRetainedBlock volumeBlock)) {
+            return false;
+        }
+        ChaosRetainedAppearance appearance =
+                ChaosRetainedAppearanceRegistry.resolve(volumeBlock, state.getBlock(), state);
+        return appearance != null && appearance.occludesNeighbors();
+    }
+
+    private void releaseSection(SectionEntry entry) {
+        for (int index = 0; index < entry.instanceSlots.length; index++) {
+            this.backend.removeInstance(entry.drawSlots[index], entry.instanceSlots[index]);
+        }
+    }
+
+    private int resolveDrawSlot(ChaosRetainedAppearance appearance) {
+        Integer existing = this.drawSlotsByAppearance.get(appearance);
+        if (existing != null) {
+            return existing;
+        }
+
+        GeoAnimationData animationData = appearance.animation() == null
+                ? null
+                : GeoAnimationLoader.load(appearance.animation());
+        int drawSlot = this.backend.registerDraw(
+                GeoModelLoader.load(appearance.model()),
+                animationData,
+                appearance.clip(),
+                appearance.texture(),
+                RenderType.entityCutoutNoCull(appearance.texture()),
+                appearance.boundingRadius());
+        this.drawSlotsByAppearance.put(appearance, drawSlot);
+        return drawSlot;
+    }
+
+    private record SectionEntry(int[] instanceSlots, int[] drawSlots) {
+    }
+}

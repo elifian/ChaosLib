@@ -8,13 +8,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.EnumSet;
 
-/**
- * Flight plan of a soaring animal: climb out after take-off, then hold one cruise altitude through long
- * banking arcs, and finally glide down to land after a while in the air.
- * <p>
- * Altitude is a held target corrected by a gentle slope rather than a repeating up-down cycle, so the
- * dragon crosses the sky in long straight passes instead of bobbing.
- */
+/** AI goal for {@link DragonMobExample}: patrols a wandering flight loop, then lands to graze. */
 public class DragonCruiseGoal extends Goal {
     private static final double LEG_LENGTH = 40.0d;
     private static final double ARRIVAL_DISTANCE = 12.0d;

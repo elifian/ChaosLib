@@ -152,6 +152,8 @@ public final class GeoMultipartRuntimeCoordinator {
                 clientManager.syncPreviousPartPositions();
                 multipart.writeMultipartPositions(clientManager.getPositionWriter());
                 clientManager.invalidateMultipartEnclosingBox();
+            } else if (multipart.getMultipartPoseSource() == GeoMultipartPoseSource.SERVER_ANIMATION) {
+                GeoMultipartClientAnimationRuntime.predict(entity, multipart);
             }
 
             GeoMultipartPhysics.tick(multipart);

@@ -3,9 +3,7 @@
   "package": "dev.elifian.chaoslib.platform.neoforge.mixin",
   "compatibilityLevel": "JAVA_21",
   "minVersion": "0.8",
-  "client": [
-    "render.client.IBlockEntityExtensionMixin"
-  ],
+  "client": [],
   "injectors": {
     "defaultRequire": 1
   }

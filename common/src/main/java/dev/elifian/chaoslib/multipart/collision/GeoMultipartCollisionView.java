@@ -57,14 +57,14 @@ public final class GeoMultipartCollisionView {
             return List.of();
         }
 
-        ClientStateCache cached = CLIENT_STATES.get(entity);
+        ClientStateCache cache = CLIENT_STATES.computeIfAbsent(entity, ignored -> new ClientStateCache());
         Object token = snapshot.cacheToken();
-        if (cached != null && cached.token == token && cached.age == entity.tickCount) {
-            return cached.states;
+        if (cache.token == token && cache.age == entity.tickCount) {
+            return cache.states;
         }
 
         List<? extends GeoEntityPart<?>> parts = multipart.getMultipartParts();
-        ArrayList<ClientPartState> states = new ArrayList<>(parts.size());
+        int stateIndex = 0;
         for (GeoEntityPart<?> part : parts) {
             GeoTrackedBonePose trackedPose = snapshot.getCurrentPoseOrNull(part.getTrackedBoneName());
             if (trackedPose == null) {
@@ -76,22 +76,67 @@ public final class GeoMultipartCollisionView {
             GeoTrackedBonePose previousPose = previousTrackedPose == null
                     ? pose
                     : part.resolveTrackedPose(previousTrackedPose);
-            states.add(new ClientPartState(part, pose, previousPose, part.computeEnclosingBox(pose)));
+            ClientPartState state;
+            if (stateIndex < cache.states.size()) {
+                state = cache.states.get(stateIndex);
+            } else {
+                state = new ClientPartState();
+                cache.states.add(state);
+            }
+            state.set(part, pose, previousPose, part.computeEnclosingBox(pose));
+            stateIndex++;
         }
 
-        List<ClientPartState> resolvedStates = List.copyOf(states);
-        CLIENT_STATES.put(entity, new ClientStateCache(token, entity.tickCount, resolvedStates));
-        return resolvedStates;
+        if (stateIndex < cache.states.size()) {
+            cache.states.subList(stateIndex, cache.states.size()).clear();
+        }
+        cache.token = token;
+        cache.age = entity.tickCount;
+        return cache.states;
     }
 
-    private record ClientPartState(
-            GeoEntityPart<?> part,
-            GeoTrackedBonePose pose,
-            GeoTrackedBonePose previousPose,
-            AABB enclosingBox
-    ) implements GeoMultipartPartState {
+    private static final class ClientPartState implements GeoMultipartPartState {
+        private GeoEntityPart<?> part;
+        private GeoTrackedBonePose pose;
+        private GeoTrackedBonePose previousPose;
+        private AABB enclosingBox;
+
+        void set(
+                GeoEntityPart<?> part,
+                GeoTrackedBonePose pose,
+                GeoTrackedBonePose previousPose,
+                AABB enclosingBox
+        ) {
+            this.part = part;
+            this.pose = pose;
+            this.previousPose = previousPose;
+            this.enclosingBox = enclosingBox;
+        }
+
+        @Override
+        public GeoEntityPart<?> part() {
+            return this.part;
+        }
+
+        @Override
+        public GeoTrackedBonePose pose() {
+            return this.pose;
+        }
+
+        @Override
+        public GeoTrackedBonePose previousPose() {
+            return this.previousPose;
+        }
+
+        @Override
+        public AABB enclosingBox() {
+            return this.enclosingBox;
+        }
     }
 
-    private record ClientStateCache(Object token, int age, List<ClientPartState> states) {
+    private static final class ClientStateCache {
+        private final ArrayList<ClientPartState> states = new ArrayList<>();
+        private Object token;
+        private int age = Integer.MIN_VALUE;
     }
 }

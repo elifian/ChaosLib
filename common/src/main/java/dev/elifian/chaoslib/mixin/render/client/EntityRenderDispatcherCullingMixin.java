@@ -1,13 +1,13 @@
 package dev.elifian.chaoslib.mixin.render.client;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import dev.elifian.chaoslib.api.animatable.GeoLivingEntity;
 import dev.elifian.chaoslib.compat.iris.IrisCompatInternal;
 import dev.elifian.chaoslib.multipart.hook.GeoMultipartClientHooks;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
-import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;

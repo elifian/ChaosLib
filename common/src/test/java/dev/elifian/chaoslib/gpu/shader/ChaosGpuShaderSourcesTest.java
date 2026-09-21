@@ -8,13 +8,13 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 final class ChaosGpuShaderSourcesTest {
     @Test
     void relativeInclude() {
-        assertEquals("#version 150\nfloat helper() { return 1.0; }\n\nvoid main() { float v = helper(); }\n\n",
+        assertEquals("#version 150\n// common include\nfloat helper() { return 1.0; }\n\nvoid main() { float v = helper(); }\n\n",
                 ChaosGpuShaderSources.load("chaoslibtest/shader/main.glsl"));
     }
 
     @Test
     void absoluteInclude() {
-        assertEquals("float helper() { return 1.0; }\n\n\n",
+        assertEquals("// common include\nfloat helper() { return 1.0; }\n\n\n",
                 ChaosGpuShaderSources.load("chaoslibtest/shader/absolute.glsl"));
     }
 

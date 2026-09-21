@@ -14,7 +14,6 @@ import dev.elifian.chaoslib.gpu.backend.ChaosGpuRuntimePolicy;
 import dev.elifian.chaoslib.gpu.shader.ChaosGpuShaderManager;
 import dev.elifian.chaoslib.gpu.shader.ChaosGuiShaderManager;
 import dev.elifian.chaoslib.loading.GeoModelLoader;
-import dev.elifian.chaoslib.model.baked.StaticGeoModelAutoDiscovery;
 import dev.elifian.chaoslib.molang.query.render.MolangRenderQueryProvider;
 import dev.elifian.chaoslib.multipart.registry.GeoMultipartDefinitionClientSync;
 import dev.elifian.chaoslib.network.GeoClientPacketDispatcher;
@@ -59,7 +58,6 @@ public final class ChaosLibBootstrap {
         GeoAnimationRuntime.setRenderQueryProviderFactory(MolangRenderQueryProvider::new);
         Services.NETWORK.activateClientReceivers();
         ChaosLibClientConfig.load();
-        StaticGeoModelAutoDiscovery.ensureDiscovered();
 
         Services.CLIENT_LIFECYCLE.onRegisterShaders(registry -> {
             ChaosGpuRuntimePolicy.initialize();

@@ -1,10 +1,10 @@
 package dev.elifian.chaoslib.compat.iris;
 
 import dev.elifian.chaoslib.gpu.render.ChaosShaderRenderPhase;
-import net.minecraft.world.level.block.entity.BlockEntity;
+import dev.elifian.chaoslib.platform.Services;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.ShaderInstance;
-import dev.elifian.chaoslib.platform.Services;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.function.Supplier;
@@ -122,6 +122,34 @@ public final class IrisCompatInternal {
         return ChaosIrisShaderPackProgramCompiler.getShadowShader(phase);
 //#else
         //$$ return ChaosShaderPackPrograms.getShadowShader(phase);
+//#endif
+    }
+
+    /** Resolves the shader pack program that hosts the ChaosLib retained engine vertex module. */
+    public static @Nullable ShaderInstance getEngineShader(RenderType renderLayer) {
+        if (!isIrisShaderPackActive()) {
+            return null;
+        }
+
+//#if MC >= 1.21.1
+        return ChaosIrisShaderPackProgramCompiler.getEngineShader(
+                ChaosShaderRenderPhase.BLOCK_ENTITIES, renderLayer);
+//#else
+        //$$ return ChaosShaderPackPrograms.getEngineShader(
+                //$$ ChaosShaderRenderPhase.BLOCK_ENTITIES, renderLayer);
+//#endif
+    }
+
+    /** Warms the engine-flavor block-entity programs once the shader pack pipeline is active. */
+    public static void warmEngineShaders() {
+        if (!isIrisShaderPackActive()) {
+            return;
+        }
+
+//#if MC >= 1.21.1
+        ChaosIrisShaderPackProgramCompiler.warmEngineShaders();
+//#else
+        //$$ ChaosShaderPackPrograms.warmEngineShaders();
 //#endif
     }
 

@@ -53,11 +53,39 @@ public final class ChaosIrisShaderPackProgramCompiler {
 
     public static synchronized @Nullable ShaderInstance getShader(
             ChaosShaderRenderPhase phase, RenderType renderLayer) {
-        return getShader(phase, renderLayer, false);
+        return getShader(phase, renderLayer, Injection.NONE);
     }
 
     public static synchronized @Nullable ShaderInstance getShader(
             ChaosShaderRenderPhase phase, RenderType renderLayer, boolean skinned) {
+        return getShader(phase, renderLayer, skinned ? Injection.SKINNING : Injection.NONE);
+    }
+
+    /** Resolves the shader pack program that hosts the ChaosLib retained engine vertex module. */
+    public static synchronized @Nullable ShaderInstance getEngineShader(
+            ChaosShaderRenderPhase phase, RenderType renderLayer) {
+        return getShader(phase, renderLayer, Injection.ENGINE);
+    }
+
+    /**
+     * Eagerly compiles the engine-flavor block-entity programs so the first {@code ChaosRetainedBlock} placed
+     * in a session does not stall behind a lazy Iris shader compile on its first draw. A cache hit on the
+     * ordinary draw path afterwards is a plain map lookup.
+     */
+    public static synchronized void warmEngineShaders() {
+        WorldRenderingPipeline pipeline = Iris.getPipelineManager().getPipelineNullable();
+        if (!(pipeline instanceof IrisRenderingPipeline irisPipeline)) {
+            return;
+        }
+
+        getOrCreateShader(irisPipeline, new CacheKey(ShaderKey.BLOCK_ENTITY_DIFFUSE,
+                ChaosShaderRenderPhase.BLOCK_ENTITIES, Injection.ENGINE));
+        getOrCreateShader(irisPipeline, new CacheKey(ShaderKey.BE_TRANSLUCENT,
+                ChaosShaderRenderPhase.BLOCK_ENTITIES, Injection.ENGINE));
+    }
+
+    private static @Nullable ShaderInstance getShader(
+            ChaosShaderRenderPhase phase, RenderType renderLayer, Injection injection) {
         WorldRenderingPipeline pipeline = Iris.getPipelineManager().getPipelineNullable();
         if (!(pipeline instanceof IrisRenderingPipeline irisPipeline)) {
             return null;
@@ -65,7 +93,7 @@ public final class ChaosIrisShaderPackProgramCompiler {
 
         boolean shadowPass = ShadowRenderingState.areShadowsCurrentlyBeingRendered();
         ShaderKey shaderKey = selectShaderKey(phase, renderLayer, shadowPass);
-        return getOrCreateShader(irisPipeline, new CacheKey(shaderKey, phase, skinned));
+        return getOrCreateShader(irisPipeline, new CacheKey(shaderKey, phase, injection));
     }
 
     public static synchronized @Nullable ShaderInstance getShadowShader(ChaosShaderRenderPhase phase) {
@@ -80,7 +108,7 @@ public final class ChaosIrisShaderPackProgramCompiler {
 
         return getOrCreateShader(
                 irisPipeline,
-                new CacheKey(ShaderKey.SHADOW_ENTITIES_CUTOUT, phase, false)
+                new CacheKey(ShaderKey.SHADOW_ENTITIES_CUTOUT, phase, Injection.NONE)
         );
     }
 
@@ -123,12 +151,13 @@ public final class ChaosIrisShaderPackProgramCompiler {
                 sourceReference,
                 programSet,
                 key.phase(),
-                key.skinned()
+                key.injection()
         );
         if (source == null) {
-            logFailureOnce("skinning-injection-" + key.shaderKey().getProgram(),
+            logFailureOnce(key.injection() + "-injection-" + key.shaderKey().getProgram(),
                     "Iris shader pack program " + key.shaderKey().getProgram()
-                            + " cannot host ChaosLib skinning; falling back to transform feedback");
+                            + " cannot host ChaosLib " + key.injection().name().toLowerCase(Locale.ROOT)
+                            + " injection; falling back to transform feedback");
             return null;
         }
 
@@ -182,11 +211,14 @@ public final class ChaosIrisShaderPackProgramCompiler {
     }
 
     private static @Nullable ProgramSource copySource(
-            String name, ProgramSource source, ProgramSet programSet, ChaosShaderRenderPhase phase, boolean skinned) {
+            String name, ProgramSource source, ProgramSet programSet, ChaosShaderRenderPhase phase,
+            Injection injection) {
         ProgramSourceAccess sourceAccess = (ProgramSourceAccess) source;
         String vertexSource = source.getVertexSource().orElse(null);
-        if (skinned) {
-            vertexSource = ChaosShaderPackSkinningInjector.inject(vertexSource);
+        if (injection != Injection.NONE) {
+            vertexSource = injection == Injection.ENGINE
+                    ? ChaosShaderPackSkinningInjector.injectEngine(vertexSource)
+                    : ChaosShaderPackSkinningInjector.inject(vertexSource);
             if (vertexSource == null) {
                 return null;
             }
@@ -240,6 +272,13 @@ public final class ChaosIrisShaderPackProgramCompiler {
         };
     }
 
-    private record CacheKey(ShaderKey shaderKey, ChaosShaderRenderPhase phase, boolean skinned) {
+    /** Selects which ChaosLib vertex module, if any, is woven into the shader pack vertex stage. */
+    public enum Injection {
+        NONE,
+        SKINNING,
+        ENGINE
+    }
+
+    private record CacheKey(ShaderKey shaderKey, ChaosShaderRenderPhase phase, Injection injection) {
     }
 }

@@ -8,9 +8,7 @@
 //#endif
   "minVersion": "0.8",
   "client": [
-    "render.client.WorldRenderStageMixin",
-    "render.client.BlockEntityRenderAttachmentMixin",
-    "render.client.StaticGeoItemTransformMixin"
+    "render.client.WorldRenderStageMixin"
   ],
   "injectors": {
     "defaultRequire": 1

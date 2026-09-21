@@ -67,4 +67,9 @@ public final class FabricRegistrationHelper implements RegistrationHelper {
     public <T extends BlockEntity> void registerBlockEntityRenderer(Supplier<BlockEntityType<T>> type, BlockEntityRendererProvider<T> renderer) {
         BlockEntityRendererRegistry.register(type.get(), renderer);
     }
+
+    @Override
+    public void onRegisterRenderers(Runnable task) {
+        task.run();
+    }
 }

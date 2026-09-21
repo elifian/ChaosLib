@@ -49,7 +49,18 @@ import org.joml.Matrix4f;
 import java.util.*;
 
 @ClientOnly
-/** Base entity renderer for ChaosLib geo models. */
+/**
+ * Immediate entity renderer for ChaosLib geo models.
+ * <p>
+ * This tier exposes the complete Minecraft {@link EntityRenderer} contract, including arbitrary Java
+ * callbacks, layers and per-instance geometry. That flexibility necessarily performs Java dispatch once per
+ * visible entity and therefore has {@code O(visible instances)} CPU cost. Use it when the visual cannot be
+ * expressed as a declarative retained population.
+ * <p>
+ * For mass identical entities, use {@code dev.elifian.chaoslib.engine.render.ChaosRetainedRenderer}:
+ * its definition is built once, instances occupy persistent GPU slots, and no Java renderer callback runs
+ * once per visible object or render frame.
+ */
 public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityRenderer<T> {
     private static final float DEFAULT_MOTION_ANIM_THRESHOLD = 0.015f;
     private static final int MOVING_STATE_HOLD_TICKS = 2;
@@ -89,7 +100,14 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
     }
 
     @Override
-    public void render(T entity, float entityYaw, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight) {
+    public void render(
+            T entity,
+            float entityYaw,
+            float partialTick,
+            PoseStack poseStack,
+            MultiBufferSource bufferSource,
+            int packedLight
+    ) {
         this.renderPipeline.render(this, entity, entityYaw, partialTick, poseStack, bufferSource, packedLight);
 
         this.dynamicRenderBones = null;

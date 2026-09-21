@@ -55,12 +55,16 @@ public final class AnimatableManager<T extends GeoAnimatable> {
     }
 
     public void triggerAnimation(RawAnimation animation, AnimationPlaybackController.BlendMode blendMode) {
+        activateTriggeredController();
+        this.triggeredController.blendMode(blendMode).trigger(animation);
+    }
+
+    private void activateTriggeredController() {
         if (!this.triggeredControllerActive) {
             this.triggeredControllerActive = true;
             this.controllers.add(this.triggeredController);
             this.playbackControllers.add(this.triggeredController);
         }
-        this.triggeredController.blendMode(blendMode).trigger(animation);
     }
 
     /**

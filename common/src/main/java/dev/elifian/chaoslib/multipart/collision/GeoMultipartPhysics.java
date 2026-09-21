@@ -466,8 +466,9 @@ public final class GeoMultipartPhysics {
         double maxStep = multipart.getMultipartMaxPushOutPerTick(entity);
         double correctedDepth = Math.min(depth, maxStep);
 
+        double riseBudget = riseBudget(penetration.state());
         double supportRise = penetration.state().part().canSupport(entity)
-                ? GeoMultipartCollisionSolver.resolveVerticalSeparation(penetration.state(), box, maxStep)
+                ? GeoMultipartCollisionSolver.resolveVerticalSeparation(penetration.state(), box, Math.max(maxStep, riseBudget))
                 : 0.0d;
         Optional<GeoMultipartHitboxMath.SupportSurface> supportSurface =
                 supportRise > SKIN_WIDTH
@@ -488,7 +489,7 @@ public final class GeoMultipartPhysics {
                 );
         if (restsOnRealFace) {
             double requested = supportRise > SKIN_WIDTH ? supportRise : correctedDepth;
-            applySupportContact(entity, Math.min(requested, riseBudget(penetration.state())));
+            applySupportContact(entity, Math.min(requested, riseBudget));
             return;
         }
 
