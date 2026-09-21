@@ -3,6 +3,7 @@ package dev.elifian.chaoslib.init;
 import dev.elifian.chaoslib.ChaosLib;
 import dev.elifian.chaoslib.api.example.ChaosExampleContent;
 import dev.elifian.chaoslib.api.example.block.RetainedBlockExample;
+import dev.elifian.chaoslib.api.example.block.VolumeChestBlockExample;
 import dev.elifian.chaoslib.api.example.entity.AnimatedEntityExample;
 import dev.elifian.chaoslib.api.example.entity.DragonMobExample;
 import dev.elifian.chaoslib.api.example.entity.MultipartMobExample;
@@ -36,6 +37,7 @@ public final class ChaosExampleRegistrations {
     private static Supplier<TridentItemExample> tridentItem;
     private static Supplier<EntityType<AnimatedEntityExample>> animatedEntity;
     private static Supplier<Block> volumeBlock;
+    private static Supplier<Block> volumeChest;
 
     private ChaosExampleRegistrations() {
     }
@@ -79,6 +81,19 @@ public final class ChaosExampleRegistrations {
                 () -> new BlockItem(volumeBlock.get(), new Item.Properties())
         );
 
+        volumeChest = Services.REGISTRATION.registerBlock(
+                ChaosLib.id(ChaosExampleContent.VOLUME_CHEST_ID),
+                () -> new VolumeChestBlockExample(BlockBehaviour.Properties.of()
+                        .mapColor(MapColor.WOOD)
+                        .strength(2.5f)
+                        .sound(SoundType.WOOD))
+        );
+
+        Services.REGISTRATION.registerItem(
+                ChaosLib.id(ChaosExampleContent.VOLUME_CHEST_ID),
+                () -> new BlockItem(volumeChest.get(), new Item.Properties())
+        );
+
 
         tridentProjectile = Services.REGISTRATION.registerEntityType(
                 ChaosLib.id(ChaosExampleContent.TRIDENT_PROJECTILE_ID),
@@ -110,6 +125,7 @@ public final class ChaosExampleRegistrations {
         ChaosExampleContent.setDragonEntity(dragonEntity.get());
         ChaosExampleContent.setAnimatedEntity(animatedEntity.get());
         ChaosExampleContent.setVolumeBlock(volumeBlock.get());
+        ChaosExampleContent.setVolumeChest(volumeChest.get());
         ChaosExampleContent.setTridentProjectile(tridentProjectile.get());
         ChaosExampleContent.setTridentItem(tridentItem.get());
     }

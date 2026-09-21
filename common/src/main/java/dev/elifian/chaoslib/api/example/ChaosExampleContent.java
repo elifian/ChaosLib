@@ -15,6 +15,7 @@ public final class ChaosExampleContent {
     public static final String DRAGON_ENTITY_ID = "example_dragon";
     public static final String ANIMATED_ENTITY_ID = "example_animated_entity";
     public static final String VOLUME_BLOCK_ID = "example_volume_block";
+    public static final String VOLUME_CHEST_ID = "example_volume_chest";
     public static final String TRIDENT_ITEM_ID = "example_trident";
     public static final String TRIDENT_PROJECTILE_ID = "example_trident_projectile";
 
@@ -24,6 +25,7 @@ public final class ChaosExampleContent {
     private static EntityType<DragonMobExample> dragonEntity;
     private static EntityType<AnimatedEntityExample> animatedEntity;
     private static Block volumeBlock;
+    private static Block volumeChest;
 
     private ChaosExampleContent() {
     }
@@ -42,6 +44,10 @@ public final class ChaosExampleContent {
 
     public static Block volumeBlock() {
         return volumeBlock;
+    }
+
+    public static Block volumeChest() {
+        return volumeChest;
     }
 
 
@@ -75,6 +81,9 @@ public final class ChaosExampleContent {
 
     public static void setVolumeBlock(Block block) {
         volumeBlock = block;
+    }
+    public static void setVolumeChest(Block block) {
+        volumeChest = block;
     }
 
 }
