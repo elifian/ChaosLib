@@ -23,6 +23,12 @@ public final class ChaosEngineBlockTable implements ChaosEngineInstanceStorage {
     /** Instance is live and eligible for culling. */
     public static final int FLAG_ACTIVE = 1;
 
+    /** Instance uses triggered (event-driven, non-looping) animation sampling instead of clock looping. */
+    public static final int FLAG_ANIM_TRIGGERED = 1 << 9;
+
+    /** Current trigger target is the "open" end of the clip (cycle 1.0) rather than the "closed" end. */
+    public static final int FLAG_ANIM_TARGET_OPEN = 1 << 10;
+
     private static final int NO_SLOT = -1;
 
     private final int bufferId;
@@ -100,16 +106,20 @@ public final class ChaosEngineBlockTable implements ChaosEngineInstanceStorage {
      * @param poseBase      first matrix index of the model's baked pose buckets
      * @param bucketCount   number of baked phase buckets
      * @param boneCount     bones per bucket
-     * @param phase         per-instance animation phase in seconds
+     * @param phase         per-instance animation phase in seconds, or the initial trigger time when
+     *                      {@link #FLAG_ANIM_TRIGGERED} is set in {@code flags}
      * @param animSpeed     animation playback multiplier
      * @param tint          packed RGBA8 tint
      * @param packedLight   vanilla packed lightmap coordinates, used as the flat fallback for
      *                      non-axis-aligned geometry
-     * @param flags         {@link #FLAG_ACTIVE}, two bits of yaw steps at bit 1, and the six-bit
-     *                      per-face occlusion mask at bits 3-8
+     * @param flags         {@link #FLAG_ACTIVE}, two bits of yaw steps at bit 1, the six-bit per-face
+     *                      occlusion mask at bits 3-8, and optionally {@link #FLAG_ANIM_TRIGGERED} /
+     *                      {@link #FLAG_ANIM_TARGET_OPEN}
      * @param faceLightWordA byte i (i=0..3) is the compact {@code (sky<<4)|block} light for face
      *                       [+X,-X,+Y,-Y]
      * @param faceLightWordB byte 0 is the compact light for face +Z, byte 1 for face -Z
+     * @param startCycle    resting animation cycle in {@code [0, 1]} used while
+     *                      {@link #FLAG_ANIM_TRIGGERED} is set; ignored otherwise
      */
     public void write(
             int slot,
@@ -130,7 +140,8 @@ public final class ChaosEngineBlockTable implements ChaosEngineInstanceStorage {
             int packedLight,
             int flags,
             int faceLightWordA,
-            int faceLightWordB
+            int faceLightWordB,
+            float startCycle
     ) {
         int base = slot * RECORD_BYTES;
         ByteBuffer buffer = this.mirror;
@@ -152,9 +163,53 @@ public final class ChaosEngineBlockTable implements ChaosEngineInstanceStorage {
         buffer.putFloat(base + 60, animSpeed);
         buffer.putInt(base + 64, faceLightWordA);
         buffer.putInt(base + 68, faceLightWordB);
-        buffer.putInt(base + 72, 0);
+        buffer.putFloat(base + 72, startCycle);
         buffer.putInt(base + 76, 0);
         markDirty(slot);
+    }
+
+    /**
+     * Starts or reverses a triggered animation without reallocating the instance. The currently displayed
+     * cycle is preserved, so reversing a lid midway through its motion does not snap to either endpoint.
+     */
+    public void retrigger(int slot, float nowSeconds, boolean targetOpen) {
+        if (slot < 0 || slot >= this.highWater) {
+            return;
+        }
+
+        int base = slot * RECORD_BYTES;
+        int flags = this.mirror.getInt(base + 56);
+        if ((flags & FLAG_ACTIVE) == 0 || (flags & FLAG_ANIM_TRIGGERED) == 0) {
+            return;
+        }
+
+        float triggerTime = this.mirror.getFloat(base + 44);
+        float speed = this.mirror.getFloat(base + 60);
+        float startCycle = this.mirror.getFloat(base + 72);
+        float previousTarget = (flags & FLAG_ANIM_TARGET_OPEN) != 0 ? 1.0f : 0.0f;
+        float currentCycle = interpolateTriggeredCycle(
+                startCycle, previousTarget, triggerTime, nowSeconds, speed);
+
+        if (targetOpen) {
+            flags |= FLAG_ANIM_TARGET_OPEN;
+        } else {
+            flags &= ~FLAG_ANIM_TARGET_OPEN;
+        }
+        this.mirror.putFloat(base + 44, nowSeconds);
+        this.mirror.putInt(base + 56, flags);
+        this.mirror.putFloat(base + 72, currentCycle);
+        markDirty(slot);
+    }
+
+    static float interpolateTriggeredCycle(
+            float startCycle,
+            float targetCycle,
+            float triggerTime,
+            float nowSeconds,
+            float speed
+    ) {
+        float progress = Math.max(0.0f, Math.min(1.0f, (nowSeconds - triggerTime) * speed));
+        return startCycle + (targetCycle - startCycle) * progress;
     }
 
     @Override

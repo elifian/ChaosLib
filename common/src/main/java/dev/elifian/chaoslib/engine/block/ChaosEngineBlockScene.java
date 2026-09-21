@@ -94,11 +94,13 @@ public final class ChaosEngineBlockScene extends ChaosEngineRetainedScene implem
             int packedLight,
             int yawSteps,
             int[] faceLight,
-            int cullMask
+            int cullMask,
+            boolean triggered,
+            float restingCycle
     ) {
         DrawSlotInfo info = drawSlotInfo(drawSlot);
         int instanceSlot = this.instances.allocate();
-        int flags = packFlags(yawSteps, cullMask);
+        int flags = packFlags(yawSteps, cullMask, triggered, restingCycle >= 0.5f);
         int faceLightWordA = packFaceLightWordA(faceLight);
         int faceLightWordB = packFaceLightWordB(faceLight);
         this.instances.write(
@@ -120,14 +122,27 @@ public final class ChaosEngineBlockScene extends ChaosEngineRetainedScene implem
                 packedLight,
                 flags,
                 faceLightWordA,
-                faceLightWordB);
+                faceLightWordB,
+                restingCycle);
 
         onInstanceAdded(drawSlot);
         return instanceSlot;
     }
 
-    static int packFlags(int yawSteps, int cullMask) {
-        return ChaosEngineBlockTable.FLAG_ACTIVE | ((yawSteps & 3) << 1) | ((cullMask & 0x3F) << 3);
+    @Override
+    public void retrigger(int instanceSlot, boolean targetOpen) {
+        this.instances.retrigger(instanceSlot, ChaosEngineConfig.currentAnimationSeconds(), targetOpen);
+    }
+
+    static int packFlags(int yawSteps, int cullMask, boolean triggered, boolean targetOpen) {
+        int flags = ChaosEngineBlockTable.FLAG_ACTIVE | ((yawSteps & 3) << 1) | ((cullMask & 0x3F) << 3);
+        if (triggered) {
+            flags |= ChaosEngineBlockTable.FLAG_ANIM_TRIGGERED;
+            if (targetOpen) {
+                flags |= ChaosEngineBlockTable.FLAG_ANIM_TARGET_OPEN;
+            }
+        }
+        return flags;
     }
 
     static int packFaceLightWordA(int[] faceLight) {

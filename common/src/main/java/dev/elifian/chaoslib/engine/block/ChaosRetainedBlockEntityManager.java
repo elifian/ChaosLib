@@ -109,7 +109,8 @@ public final class ChaosRetainedBlockEntityManager {
             float phase = appearance.phaseByPosition() ? ChaosEnginePhase.forPosition(pos.getX(), pos.getY(), pos.getZ()) : 0.0f;
             int instanceSlot = backend.addInstance(
                     drawSlot, pos.getX(), pos.getY(), pos.getZ(), 0.0f, 0.0f, 0.0f,
-                    phase, appearance.animationSpeed(), appearance.tint(), packedLight, 0, faceLight, 0);
+                    phase, appearance.animationSpeed(), appearance.tint(), packedLight, 0, faceLight, 0,
+                    false, 0.0f);
             admitted.add(new Instance(drawSlot, instanceSlot));
         }
         if (!admitted.isEmpty()) {

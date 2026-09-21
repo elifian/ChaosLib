@@ -31,15 +31,24 @@ int chaos_engineBoneIndex() {
     return max(texelFetch(chaos_EngineVertexData, texel).r, 0);
 }
 
-// Mirrors ChaosEngineBlockScene's pose bucket addressing: instance.pose = (base, bucketCount, boneCount, phase).
-// The float view supplies phase and speed directly, so no bit-cast builtin is needed on older pack profiles.
+// Mirrors ChaosEngineBlockScene's pose bucket addressing. Triggered instances use pose.w as their trigger
+// time and the fifth texel's z component as their start cycle; looping instances keep pose.w as phase.
 mat4 chaos_engineBoneMatrix(int instanceId) {
     ivec4 pose = texelFetch(chaos_EngineInstancesI, instanceId * 5 + 2);
-    float phase = texelFetch(chaos_EngineInstancesF, instanceId * 5 + 2).w;
+    ivec4 misc = texelFetch(chaos_EngineInstancesI, instanceId * 5 + 3);
+    float phaseOrTriggerTime = texelFetch(chaos_EngineInstancesF, instanceId * 5 + 2).w;
     float speed = texelFetch(chaos_EngineInstancesF, instanceId * 5 + 3).w;
 
     int bucketCount = max(pose.y, 1);
-    float cycle = fract(chaos_EngineTime * speed + phase);
+    float cycle;
+    if ((misc.z & (1 << 9)) != 0) {
+        float startCycle = texelFetch(chaos_EngineInstancesF, instanceId * 5 + 4).z;
+        float targetCycle = (misc.z & (1 << 10)) != 0 ? 1.0 : 0.0;
+        float progress = clamp(max(chaos_EngineTime - phaseOrTriggerTime, 0.0) * speed, 0.0, 1.0);
+        cycle = mix(startCycle, targetCycle, progress);
+    } else {
+        cycle = fract(chaos_EngineTime * speed + phaseOrTriggerTime);
+    }
     int bucket = min(int(cycle * float(bucketCount)), bucketCount - 1);
     int matrixIndex = pose.x + bucket * pose.z + chaos_engineBoneIndex();
 

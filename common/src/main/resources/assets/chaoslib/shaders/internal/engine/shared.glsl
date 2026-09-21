@@ -4,13 +4,21 @@
 struct ChaosEngineInstance {
     ivec4 blockPosAndSlot;   // xyz = integer world block position, w = draw slot
     vec4 offsetAndRadius;    // xyz = sub-block offset, w = bounding sphere radius
-    uvec4 pose;              // x = pose base matrix, y = bucket count, z = bone count, w = phase (float bits)
-    uvec4 misc;              // x = tint RGBA8, y = packed light, z = flags, w = anim speed (float bits)
+    uvec4 pose;              // x = pose base matrix, y = bucket count, z = bone count,
+                              // w = phase (float bits), or trigger time (float bits, seconds) when
+                              //     CHAOS_ENGINE_FLAG_ANIM_TRIGGERED is set in misc.z
+    uvec4 misc;              // x = tint RGBA8, y = packed light, z = flags, w = anim speed (float bits),
+                              // or 1 / clip duration seconds when CHAOS_ENGINE_FLAG_ANIM_TRIGGERED is set
     uvec4 faceLight;         // x = byte-packed light for faces [+X,-X,+Y,-Y] (each byte = (sky<<4)|block),
-                              // y = byte0 face +Z light, byte1 face -Z light, bytes 2-3 reserved; z, w reserved
+                              // y = byte0 face +Z light, byte1 face -Z light, bytes 2-3 reserved;
+                              // z = trigger start cycle (float bits, [0,1]) when
+                              //     CHAOS_ENGINE_FLAG_ANIM_TRIGGERED is set, else reserved; w reserved
 };
 
 const uint CHAOS_ENGINE_FLAG_ACTIVE = 1u;
+// Bits 3-8 of misc.z are the six-bit per-face occlusion mask; bits 1-2 are yaw steps.
+const uint CHAOS_ENGINE_FLAG_ANIM_TRIGGERED = 1u << 9u;
+const uint CHAOS_ENGINE_FLAG_ANIM_TARGET_OPEN = 1u << 10u;
 
 // Face bits, indexed by axis-aligned local/world face normal after yaw rotation. Bit i of misc.z's
 // occlusion mask (bits 3-8) set means that face is hidden behind an occluding neighbour voxel.

@@ -24,6 +24,7 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
+import java.util.Arrays;
 import java.util.Map;
 
 /**
@@ -97,6 +98,7 @@ public final class ChaosRetainedWorldIndex {
         int sectionX = SectionPos.blockToSectionCoord(blockX);
         int sectionY = SectionPos.blockToSectionCoord(blockY);
         int sectionZ = SectionPos.blockToSectionCoord(blockZ);
+        retriggerChangedBlock(blockX, blockY, blockZ, sectionX, sectionY, sectionZ);
         markSectionChanged(sectionX, sectionY, sectionZ);
         if ((blockX & 15) == 0) markSectionChanged(sectionX - 1, sectionY, sectionZ);
         if ((blockX & 15) == 15) markSectionChanged(sectionX + 1, sectionY, sectionZ);
@@ -104,6 +106,38 @@ public final class ChaosRetainedWorldIndex {
         if ((blockY & 15) == 15) markSectionChanged(sectionX, sectionY + 1, sectionZ);
         if ((blockZ & 15) == 0) markSectionChanged(sectionX, sectionY, sectionZ - 1);
         if ((blockZ & 15) == 15) markSectionChanged(sectionX, sectionY, sectionZ + 1);
+    }
+
+    private void retriggerChangedBlock(
+            int blockX, int blockY, int blockZ, int sectionX, int sectionY, int sectionZ
+    ) {
+        ClientLevel currentLevel = this.level;
+        if (currentLevel == null) {
+            return;
+        }
+        SectionEntry entry = this.sections.get(SectionPos.asLong(sectionX, sectionY, sectionZ));
+        if (entry == null) {
+            return;
+        }
+        int localIndex = ((blockY & 15) << 8) | ((blockZ & 15) << 4) | (blockX & 15);
+        int instanceSlot = entry.instanceSlotsByLocal[localIndex];
+        BlockState state = currentLevel.getBlockState(new BlockPos(blockX, blockY, blockZ));
+        if (instanceSlot < 0 || !(state.getBlock() instanceof ChaosRetainedBlock volumeBlock)) {
+            return;
+        }
+        ChaosRetainedAppearance appearance =
+                ChaosRetainedAppearanceRegistry.resolve(volumeBlock, state.getBlock(), state);
+        if (appearance == null || !appearance.triggered()) {
+            return;
+        }
+        float cycle = Math.max(0.0f, Math.min(1.0f, volumeBlock.getVolumeAnimationCycle(state)));
+        if (Float.compare(entry.animationCyclesByLocal[localIndex], cycle) == 0) {
+            return;
+        }
+        this.backend.retrigger(instanceSlot, cycle >= 0.5f);
+        entry.animationCyclesByLocal[localIndex] = cycle;
+        entry.statesByLocal[localIndex] = state;
+        entry.preserveByLocal[localIndex] = true;
     }
 
     /**
@@ -236,9 +270,6 @@ public final class ChaosRetainedWorldIndex {
         }
 
         SectionEntry previous = this.sections.remove(key);
-        if (previous != null) {
-            releaseSection(previous);
-        }
 
         int sectionX = SectionPos.x(key);
         int sectionY = SectionPos.y(key);
@@ -246,26 +277,37 @@ public final class ChaosRetainedWorldIndex {
 
         LevelChunk chunk = currentLevel.getChunk(sectionX, sectionZ);
         if (chunk.isEmpty()) {
+            if (previous != null) releaseSection(previous);
             return;
         }
 
         int sectionIndex = chunk.getSectionIndexFromSectionY(sectionY);
         LevelChunkSection[] chunkSections = chunk.getSections();
         if (sectionIndex < 0 || sectionIndex >= chunkSections.length) {
+            if (previous != null) releaseSection(previous);
             return;
         }
 
         LevelChunkSection section = chunkSections[sectionIndex];
         if (section == null || section.hasOnlyAir()) {
+            if (previous != null) releaseSection(previous);
             return;
         }
 
         if (!section.maybeHas(state -> state.getBlock() instanceof ChaosRetainedBlock)) {
+            if (previous != null) releaseSection(previous);
             return;
         }
 
         IntArrayList instanceSlots = new IntArrayList();
         IntArrayList drawSlots = new IntArrayList();
+        int[] instanceSlotsByLocal = new int[SECTION_SIZE * SECTION_SIZE * SECTION_SIZE];
+        int[] drawSlotsByLocal = new int[SECTION_SIZE * SECTION_SIZE * SECTION_SIZE];
+        float[] animationCyclesByLocal = new float[SECTION_SIZE * SECTION_SIZE * SECTION_SIZE];
+        BlockState[] statesByLocal = new BlockState[SECTION_SIZE * SECTION_SIZE * SECTION_SIZE];
+        boolean[] preserveByLocal = new boolean[SECTION_SIZE * SECTION_SIZE * SECTION_SIZE];
+        Arrays.fill(instanceSlotsByLocal, -1);
+        Arrays.fill(drawSlotsByLocal, -1);
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         BlockPos.MutableBlockPos neighbour = new BlockPos.MutableBlockPos();
         int[] faceLight = new int[6];
@@ -273,6 +315,7 @@ public final class ChaosRetainedWorldIndex {
         for (int localY = 0; localY < SECTION_SIZE; localY++) {
             for (int localZ = 0; localZ < SECTION_SIZE; localZ++) {
                 for (int localX = 0; localX < SECTION_SIZE; localX++) {
+                    int localIndex = (localY << 8) | (localZ << 4) | localX;
                     BlockState state = section.getBlockState(localX, localY, localZ);
                     if (!(state.getBlock() instanceof ChaosRetainedBlock volumeBlock)) {
                         continue;
@@ -302,33 +345,66 @@ public final class ChaosRetainedWorldIndex {
                     float phase = appearance.phaseByPosition()
                             ? ChaosEnginePhase.forPosition(worldX, worldY, worldZ)
                             : 0.0f;
-
-                    int instanceSlot = this.backend.addInstance(
-                            drawSlot,
-                            worldX,
-                            worldY,
-                            worldZ,
-                            BLOCK_CENTRE,
-                            volumeBlock.getVolumeOffsetY(state),
-                            BLOCK_CENTRE,
-                            phase,
-                            appearance.animationSpeed(),
-                            appearance.tint(),
-                            packedLight,
-                            volumeBlock.getVolumeYawSteps(state),
-                            faceLight,
-                            cullMask);
+                    float animationCycle = Math.max(0.0f,
+                            Math.min(1.0f, volumeBlock.getVolumeAnimationCycle(state)));
+                    int instanceSlot = -1;
+                    if (previous != null && appearance.triggered()) {
+                        int previousSlot = previous.instanceSlotsByLocal[localIndex];
+                        int previousDrawSlot = previous.drawSlotsByLocal[localIndex];
+                        float previousCycle = previous.animationCyclesByLocal[localIndex];
+                        BlockState previousState = previous.statesByLocal[localIndex];
+                        boolean preserveTriggered = previous.preserveByLocal[localIndex];
+                        if (previousSlot >= 0
+                                && previousDrawSlot == drawSlot
+                                && previousState != null
+                                && (preserveTriggered
+                                || (previousState != state
+                                && Float.compare(previousCycle, animationCycle) != 0))) {
+                            if (!preserveTriggered) {
+                                this.backend.retrigger(previousSlot, animationCycle >= 0.5f);
+                            }
+                            previous.instanceSlotsByLocal[localIndex] = -1;
+                            instanceSlot = previousSlot;
+                        }
+                    }
+                    if (instanceSlot < 0) {
+                        instanceSlot = this.backend.addInstance(
+                                drawSlot,
+                                worldX,
+                                worldY,
+                                worldZ,
+                                BLOCK_CENTRE,
+                                volumeBlock.getVolumeOffsetY(state),
+                                BLOCK_CENTRE,
+                                phase,
+                                appearance.animationSpeed(),
+                                appearance.tint(),
+                                packedLight,
+                                volumeBlock.getVolumeYawSteps(state),
+                                faceLight,
+                                cullMask,
+                                appearance.triggered(),
+                                animationCycle);
+                    }
                     instanceSlots.add(instanceSlot);
                     drawSlots.add(drawSlot);
+                    instanceSlotsByLocal[localIndex] = instanceSlot;
+                    drawSlotsByLocal[localIndex] = drawSlot;
+                    animationCyclesByLocal[localIndex] = animationCycle;
+                    statesByLocal[localIndex] = state;
                 }
             }
         }
-
+        if (previous != null) {
+            releaseSection(previous);
+        }
         if (instanceSlots.isEmpty()) {
             return;
         }
 
-        this.sections.put(key, new SectionEntry(instanceSlots.toIntArray(), drawSlots.toIntArray()));
+        this.sections.put(key, new SectionEntry(
+                instanceSlots.toIntArray(), drawSlots.toIntArray(), instanceSlotsByLocal, drawSlotsByLocal,
+                animationCyclesByLocal, statesByLocal, preserveByLocal));
     }
 
     static int compactLight(int packedLight) {
@@ -355,10 +431,12 @@ public final class ChaosRetainedWorldIndex {
                 ChaosRetainedAppearanceRegistry.resolve(volumeBlock, state.getBlock(), state);
         return appearance != null && appearance.occludesNeighbors();
     }
-
     private void releaseSection(SectionEntry entry) {
-        for (int index = 0; index < entry.instanceSlots.length; index++) {
-            this.backend.removeInstance(entry.drawSlots[index], entry.instanceSlots[index]);
+        for (int localIndex = 0; localIndex < entry.instanceSlotsByLocal.length; localIndex++) {
+            int instanceSlot = entry.instanceSlotsByLocal[localIndex];
+            if (instanceSlot >= 0) {
+                this.backend.removeInstance(entry.drawSlotsByLocal[localIndex], instanceSlot);
+            }
         }
     }
 
@@ -382,6 +460,14 @@ public final class ChaosRetainedWorldIndex {
         return drawSlot;
     }
 
-    private record SectionEntry(int[] instanceSlots, int[] drawSlots) {
+    private record SectionEntry(
+            int[] instanceSlots,
+            int[] drawSlots,
+            int[] instanceSlotsByLocal,
+            int[] drawSlotsByLocal,
+            float[] animationCyclesByLocal,
+            BlockState[] statesByLocal,
+            boolean[] preserveByLocal
+    ) {
     }
 }

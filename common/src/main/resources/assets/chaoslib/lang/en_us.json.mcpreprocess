@@ -1,5 +1,9 @@
 {
   "item.chaoslib.example_volume_block": "Example Volume Block",
+  "item.chaoslib.example_volume_chest": "Chest",
+  "block.chaoslib.example_volume_chest": "Chest",
+  "container.chaoslib.example_volume_chest": "Chest",
+  "container.chaoslib.example_volume_chest_double": "Large Chest",
   "entity.chaoslib.example_animated_entity": "Example Animated Entity",
   "block.chaoslib.example_volume_block": "Example Volume Block",
   "entity.chaoslib.example_multipart_entity": "Example Multipart Entity",

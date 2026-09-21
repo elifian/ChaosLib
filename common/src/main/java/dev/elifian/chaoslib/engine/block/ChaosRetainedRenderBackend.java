@@ -27,6 +27,8 @@ public interface ChaosRetainedRenderBackend extends AutoCloseable {
      * @param cullMask     bit i (matching the {@code faceLight} order) set means that face is fully
      *                     hidden behind an occluding neighbour voxel and never needs to be drawn; ignored
      *                     by backends without per-face occlusion support
+     * @param triggered    use event-driven, non-looping animation sampling
+     * @param restingCycle initial held animation cycle in {@code [0, 1]} for a triggered instance
      */
     int addInstance(
             int drawSlot,
@@ -42,9 +44,14 @@ public interface ChaosRetainedRenderBackend extends AutoCloseable {
             int packedLight,
             int yawSteps,
             int[] faceLight,
-            int cullMask);
+            int cullMask,
+            boolean triggered,
+            float restingCycle);
 
     void removeInstance(int drawSlot, int instanceSlot);
+
+    /** Starts or reverses an event-driven animation while preserving its current interpolated pose. */
+    void retrigger(int instanceSlot, boolean targetOpen);
 
     void clear();
 

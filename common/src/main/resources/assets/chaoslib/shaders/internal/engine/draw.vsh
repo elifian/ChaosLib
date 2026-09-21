@@ -35,10 +35,19 @@ flat out int vFaceVisible;
 void main() {
     ChaosEngineInstance instance = instances[InstanceId];
 
-    float phase = uintBitsToFloat(instance.pose.w);
     float speed = uintBitsToFloat(instance.misc.w);
     uint bucketCount = max(instance.pose.y, 1u);
-    float cycle = fract(EngineTime * speed + phase);
+    float cycle;
+    if ((instance.misc.z & CHAOS_ENGINE_FLAG_ANIM_TRIGGERED) != 0u) {
+        float triggerTime = uintBitsToFloat(instance.pose.w);
+        float startCycle = uintBitsToFloat(instance.faceLight.z);
+        float targetCycle = (instance.misc.z & CHAOS_ENGINE_FLAG_ANIM_TARGET_OPEN) != 0u ? 1.0 : 0.0;
+        float progress = clamp(max(EngineTime - triggerTime, 0.0) * speed, 0.0, 1.0);
+        cycle = mix(startCycle, targetCycle, progress);
+    } else {
+        float phase = uintBitsToFloat(instance.pose.w);
+        cycle = fract(EngineTime * speed + phase);
+    }
     uint bucket = min(uint(cycle * float(bucketCount)), bucketCount - 1u);
     uint matrixIndex = instance.pose.x + bucket * instance.pose.z + uint(max(BoneIndex, 0));
 

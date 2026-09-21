@@ -57,6 +57,10 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
     private float[] offsetZ = new float[INITIAL_CAPACITY];
     private float[] phase = new float[INITIAL_CAPACITY];
     private float[] animationSpeed = new float[INITIAL_CAPACITY];
+    private float[] triggerTime = new float[INITIAL_CAPACITY];
+    private float[] startCycle = new float[INITIAL_CAPACITY];
+    private boolean[] triggered = new boolean[INITIAL_CAPACITY];
+    private boolean[] targetOpen = new boolean[INITIAL_CAPACITY];
     private int[] freeSlots = new int[256];
     private int freeCount;
     private int highWater;
@@ -127,7 +131,9 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
             int packedLight,
             int yawSteps,
             int[] faceLight,
-            int cullMask
+            int cullMask,
+            boolean triggered,
+            float restingCycle
     ) {
         int slot = allocate();
         this.blockX[slot] = blockX;
@@ -142,7 +148,28 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
         this.tint[slot] = tint;
         this.packedLight[slot] = packedLight;
         this.yawSteps[slot] = (byte) (yawSteps & 3);
+        this.triggered[slot] = triggered;
+        this.targetOpen[slot] = restingCycle >= 0.5f;
+        this.triggerTime[slot] = ChaosEngineConfig.currentAnimationSeconds();
+        this.startCycle[slot] = restingCycle;
         return slot;
+    }
+
+    @Override
+    public void retrigger(int instanceSlot, boolean targetOpen) {
+        if (instanceSlot < 0 || instanceSlot >= this.highWater
+                || this.drawSlot[instanceSlot] < 0 || !this.triggered[instanceSlot]) {
+            return;
+        }
+
+        float now = ChaosEngineConfig.currentAnimationSeconds();
+        float previousTarget = this.targetOpen[instanceSlot] ? 1.0f : 0.0f;
+        float progress = Math.max(0.0f, Math.min(1.0f,
+                (now - this.triggerTime[instanceSlot]) * this.animationSpeed[instanceSlot]));
+        this.startCycle[instanceSlot] +=
+                (previousTarget - this.startCycle[instanceSlot]) * progress;
+        this.triggerTime[instanceSlot] = now;
+        this.targetOpen[instanceSlot] = targetOpen;
     }
 
     @Override
@@ -222,8 +249,16 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
                     ((packedTint >>> 8) & 0xFF) / 255.0f,
                     (packedTint & 0xFF) / 255.0f);
 
-            float cycle = animationTime * this.animationSpeed[slot] + this.phase[slot];
-            cycle -= (float) Math.floor(cycle);
+            float cycle;
+            if (this.triggered[slot]) {
+                float progress = Math.max(0.0f, Math.min(1.0f,
+                        (animationTime - this.triggerTime[slot]) * this.animationSpeed[slot]));
+                float targetCycle = this.targetOpen[slot] ? 1.0f : 0.0f;
+                cycle = this.startCycle[slot] + (targetCycle - this.startCycle[slot]) * progress;
+            } else {
+                cycle = animationTime * this.animationSpeed[slot] + this.phase[slot];
+                cycle -= (float) Math.floor(cycle);
+            }
             int bucket = Math.min((int) (cycle * group.poseTokens.length), group.poseTokens.length - 1);
             this.poseMatrix
                     .set(localView)
@@ -282,6 +317,10 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
         this.offsetZ = Arrays.copyOf(this.offsetZ, capacity);
         this.phase = Arrays.copyOf(this.phase, capacity);
         this.animationSpeed = Arrays.copyOf(this.animationSpeed, capacity);
+        this.triggerTime = Arrays.copyOf(this.triggerTime, capacity);
+        this.startCycle = Arrays.copyOf(this.startCycle, capacity);
+        this.triggered = Arrays.copyOf(this.triggered, capacity);
+        this.targetOpen = Arrays.copyOf(this.targetOpen, capacity);
     }
 
     private record DrawKey(

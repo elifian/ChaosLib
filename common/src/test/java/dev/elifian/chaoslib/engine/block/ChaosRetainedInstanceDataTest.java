@@ -34,16 +34,42 @@ final class ChaosRetainedInstanceDataTest {
 
     @Test
     void flagsPackYawAndCull() {
-        assertEquals(0x16F, ChaosEngineBlockScene.packFlags(3, 0b101101));
+        assertEquals(0x16F, ChaosEngineBlockScene.packFlags(3, 0b101101, false, false));
+    }
+
+    @Test
+    void flagsPackTriggeredTarget() {
+        assertEquals(0x7FD, ChaosEngineBlockScene.packFlags(2, 0x3F, true, true));
+    }
+
+    @Test
+    void triggeredCycleBeforeStart() {
+        assertEquals(0.0f, ChaosEngineBlockTable.interpolateTriggeredCycle(0.0f, 1.0f, 10.0f, 9.0f, 2.0f));
+    }
+
+    @Test
+    void triggeredCycleMidway() {
+        assertEquals(0.5f, ChaosEngineBlockTable.interpolateTriggeredCycle(0.0f, 1.0f, 10.0f, 10.25f, 2.0f));
+    }
+
+    @Test
+    void triggeredCycleCapsAtTarget() {
+        assertEquals(1.0f, ChaosEngineBlockTable.interpolateTriggeredCycle(0.0f, 1.0f, 10.0f, 11.0f, 2.0f));
+    }
+
+    @Test
+    void triggeredCycleReverses() {
+        assertEquals(0.25f, ChaosEngineBlockTable.interpolateTriggeredCycle(0.5f, 0.0f, 11.0f, 11.25f, 2.0f));
     }
 
     @Test
     void appearanceFlags() {
         ChaosRetainedAppearance appearance = ChaosRetainedAppearanceLoader.parse(JsonParser.parseString(
                 "{\"model\":\"geo/cube.geo.json\",\"texture\":\"textures/cube.png\",\"bounding_radius\":1.0,"
-                        + "\"occludes_neighbors\":true}").getAsJsonObject(), "chaoslibtest");
+                        + "\"occludes_neighbors\":true,\"triggered\":true}").getAsJsonObject(), "chaoslibtest");
 
         assertTrue(appearance.occludesNeighbors());
+        assertTrue(appearance.triggered());
     }
 
     @Test

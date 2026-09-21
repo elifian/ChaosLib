@@ -31,7 +31,10 @@ abstract class LevelVolumeDataMixin {
     @Unique
     private final ArrayDeque<Block> chaoslib$volumeOldBlocks = new ArrayDeque<>();
 
-    @Inject(method = "setBlock", at = @At("HEAD"))
+    @Inject(
+            method = "setBlock(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;II)Z",
+            at = @At("HEAD")
+    )
     private void chaoslib$captureOldBlock(
             BlockPos pos,
             BlockState state,
@@ -42,7 +45,10 @@ abstract class LevelVolumeDataMixin {
         chaoslib$volumeOldBlocks.push(((Level) (Object) this).getBlockState(pos).getBlock());
     }
 
-    @Inject(method = "setBlock", at = @At("RETURN"))
+    @Inject(
+            method = "setBlock(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;II)Z",
+            at = @At("RETURN")
+    )
     private void chaoslib$invalidateOnBlockChanged(
             BlockPos pos,
             BlockState state,

@@ -24,6 +24,17 @@ public interface ChaosRetainedBlock {
         return 0;
     }
 
+    /**
+     * Returns the resting animation cycle in {@code [0, 1]} for a triggered {@link ChaosRetainedAppearance}
+     * ({@link ChaosRetainedAppearance#triggered()}), e.g. {@code 1.0} for an open chest and {@code 0.0} for
+     * a closed one. Read once on admission (section load, placement); ignored for looping/fixed-pose
+     * appearances. The block itself drives further movement by calling
+     * {@code ChaosEngine.retrigger(x, y, z, targetOpen)} on state changes.
+     */
+    default float getVolumeAnimationCycle(BlockState state) {
+        return 0.0f;
+    }
+
     /** Returns a vertical offset in blocks applied on top of the block position. */
     default float getVolumeOffsetY(BlockState state) {
         return 0.0f;

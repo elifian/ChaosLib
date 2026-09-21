@@ -98,10 +98,11 @@ public final class ChaosRetainedAppearanceLoader {
 
         boolean animateInHand = GsonHelper.getAsBoolean(json, "animate_in_hand", animation != null);
         boolean occludesNeighbors = GsonHelper.getAsBoolean(json, "occludes_neighbors", false);
+        boolean triggered = GsonHelper.getAsBoolean(json, "triggered", false);
 
         return new ChaosRetainedAppearance(
                 model, texture, animation, clip, animationSpeed, boundingRadius, tint, phaseByPosition,
-                animateInHand, occludesNeighbors);
+                animateInHand, occludesNeighbors, triggered);
     }
 
     private static ResourceLocation parseId(String raw, String defaultNamespace) {
