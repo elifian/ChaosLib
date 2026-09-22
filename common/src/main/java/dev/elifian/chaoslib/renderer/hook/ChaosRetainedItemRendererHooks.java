@@ -7,8 +7,12 @@ import dev.elifian.chaoslib.engine.block.ChaosRetainedAppearanceRegistry;
 import dev.elifian.chaoslib.engine.block.ChaosRetainedBlock;
 import dev.elifian.chaoslib.platform.ClientOnly;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.core.Direction;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
 /**
  * Draws {@link ChaosRetainedBlock} items with their real geo model instead of the flat/blank baked item
@@ -26,13 +30,26 @@ public final class ChaosRetainedItemRendererHooks {
             return false;
         }
 
-        ChaosRetainedAppearance appearance = ChaosRetainedAppearanceRegistry.resolve(
-                retainedBlock, blockItem.getBlock(), blockItem.getBlock().defaultBlockState());
+        BlockState state = itemDisplayState(blockItem.getBlock());
+        ChaosRetainedAppearance appearance = ChaosRetainedAppearanceRegistry.resolve(retainedBlock, blockItem.getBlock(), state);
         if (appearance == null) {
             return false;
         }
 
-        ChaosRetainedItemRenderer.render(appearance, poseStack, bufferSource, packedLight, packedOverlay);
+        ChaosRetainedItemRenderer.render(
+                appearance, retainedBlock.getYawSteps(state), poseStack, bufferSource, packedLight, packedOverlay);
         return true;
+    }
+
+    /**
+     * Item contexts show the block's south face to the viewer, so a directional block must be drawn facing
+     * south to present its front. The default state usually faces north, which turns the model's back to
+     * the camera. Blocks without a horizontal facing keep their default state.
+     */
+    private static BlockState itemDisplayState(Block block) {
+        BlockState state = block.defaultBlockState();
+        return state.hasProperty(BlockStateProperties.HORIZONTAL_FACING)
+                ? state.setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.SOUTH)
+                : state;
     }
 }

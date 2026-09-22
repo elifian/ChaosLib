@@ -2,6 +2,7 @@ package dev.elifian.chaoslib.api.renderer.item;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
 import dev.elifian.chaoslib.cache.object.BakedGeoModel;
 import dev.elifian.chaoslib.client.animation.GeoAnimationData;
 import dev.elifian.chaoslib.client.animation.GeoAnimationLoader;
@@ -44,6 +45,7 @@ public final class ChaosRetainedItemRenderer {
 
     public static void render(
             ChaosRetainedAppearance appearance,
+            int yawSteps,
             PoseStack poseStack,
             MultiBufferSource bufferSource,
             int packedLight,
@@ -56,6 +58,10 @@ public final class ChaosRetainedItemRenderer {
         VertexConsumer buffer = bufferSource.getBuffer(RenderType.entityCutout(appearance.texture()));
         poseStack.pushPose();
         poseStack.translate(0.5d, 0.0d, 0.5d);
+        int steps = yawSteps & 3;
+        if (steps != 0) {
+            poseStack.mulPose(Axis.YP.rotation(steps * ((float) Math.PI * 0.5f)));
+        }
         GeoImmediateRenderer.renderModel(model, poseStack, buffer, packedLight, packedOverlay, appearance.tint());
         poseStack.popPose();
     }
