@@ -3,7 +3,7 @@ package dev.elifian.chaoslib.init;
 import dev.elifian.chaoslib.ChaosLib;
 import dev.elifian.chaoslib.api.example.ChaosExampleContent;
 import dev.elifian.chaoslib.api.example.block.RetainedBlockExample;
-import dev.elifian.chaoslib.api.example.block.VolumeChestBlockExample;
+import dev.elifian.chaoslib.api.example.block.RetainedChestExample;
 import dev.elifian.chaoslib.api.example.entity.AnimatedEntityExample;
 import dev.elifian.chaoslib.api.example.entity.DragonMobExample;
 import dev.elifian.chaoslib.api.example.entity.MultipartMobExample;
@@ -36,8 +36,8 @@ public final class ChaosExampleRegistrations {
     private static Supplier<EntityType<TridentProjectileExample>> tridentProjectile;
     private static Supplier<TridentItemExample> tridentItem;
     private static Supplier<EntityType<AnimatedEntityExample>> animatedEntity;
-    private static Supplier<Block> volumeBlock;
-    private static Supplier<Block> volumeChest;
+    private static Supplier<Block> retainedBlock;
+    private static Supplier<Block> retainedChest;
 
     private ChaosExampleRegistrations() {
     }
@@ -67,8 +67,8 @@ public final class ChaosExampleRegistrations {
                         .build(ChaosExampleContent.ANIMATED_ENTITY_ID)
         );
 
-        volumeBlock = Services.REGISTRATION.registerBlock(
-                ChaosLib.id(ChaosExampleContent.VOLUME_BLOCK_ID),
+        retainedBlock = Services.REGISTRATION.registerBlock(
+                ChaosLib.id(ChaosExampleContent.RETAINED_BLOCK_ID),
                 () -> new RetainedBlockExample(BlockBehaviour.Properties.of()
                         .mapColor(MapColor.STONE)
                         .strength(3.0f)
@@ -77,21 +77,21 @@ public final class ChaosExampleRegistrations {
         );
 
         Services.REGISTRATION.registerItem(
-                ChaosLib.id(ChaosExampleContent.VOLUME_BLOCK_ID),
-                () -> new BlockItem(volumeBlock.get(), new Item.Properties())
+                ChaosLib.id(ChaosExampleContent.RETAINED_BLOCK_ID),
+                () -> new BlockItem(retainedBlock.get(), new Item.Properties())
         );
 
-        volumeChest = Services.REGISTRATION.registerBlock(
-                ChaosLib.id(ChaosExampleContent.VOLUME_CHEST_ID),
-                () -> new VolumeChestBlockExample(BlockBehaviour.Properties.of()
+        retainedChest = Services.REGISTRATION.registerBlock(
+                ChaosLib.id(ChaosExampleContent.RETAINED_CHEST_ID),
+                () -> new RetainedChestExample(BlockBehaviour.Properties.of()
                         .mapColor(MapColor.WOOD)
                         .strength(2.5f)
                         .sound(SoundType.WOOD))
         );
 
         Services.REGISTRATION.registerItem(
-                ChaosLib.id(ChaosExampleContent.VOLUME_CHEST_ID),
-                () -> new BlockItem(volumeChest.get(), new Item.Properties())
+                ChaosLib.id(ChaosExampleContent.RETAINED_CHEST_ID),
+                () -> new BlockItem(retainedChest.get(), new Item.Properties())
         );
 
 
@@ -124,8 +124,8 @@ public final class ChaosExampleRegistrations {
         ChaosExampleContent.setMultipartEntity(multipartEntity.get());
         ChaosExampleContent.setDragonEntity(dragonEntity.get());
         ChaosExampleContent.setAnimatedEntity(animatedEntity.get());
-        ChaosExampleContent.setVolumeBlock(volumeBlock.get());
-        ChaosExampleContent.setVolumeChest(volumeChest.get());
+        ChaosExampleContent.setRetainedBlock(retainedBlock.get());
+        ChaosExampleContent.setRetainedChest(retainedChest.get());
         ChaosExampleContent.setTridentProjectile(tridentProjectile.get());
         ChaosExampleContent.setTridentItem(tridentItem.get());
     }

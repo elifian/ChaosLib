@@ -29,31 +29,14 @@ public final class GeoMultipartProjectileHooks {
      *
      * @return the multipart hit when it beats the vanilla one, otherwise {@code vanillaHit}
      */
-    public static EntityHitResult mergeEntityHitResult(
-            Level world,
-            Entity source,
-            Vec3 from,
-            Vec3 to,
-            AABB searchBox,
-            Predicate<Entity> predicate,
-            float margin,
-            EntityHitResult vanillaHit
-    ) {
+    public static EntityHitResult mergeEntityHitResult(Level world, Entity source, Vec3 from, Vec3 to,
+            AABB searchBox, Predicate<Entity> predicate, float margin, EntityHitResult vanillaHit) {
         Predicate<Entity> entityFilter = source instanceof Projectile projectile
                 ? candidate -> canProjectileHit(projectile, candidate)
                 : predicate;
 
-        return mergeHit(
-                world,
-                source,
-                from,
-                to,
-                searchBox,
-                entityFilter,
-                margin,
-                vanillaHit,
-                part -> part.canBeHitByProjectile(source)
-        );
+        return mergeHit(world, source, from, to, searchBox, entityFilter, margin, vanillaHit,
+                part -> part.canBeHitByProjectile(source));
     }
 
     /**
@@ -61,26 +44,14 @@ public final class GeoMultipartProjectileHooks {
      *
      * @return the multipart hit when it beats the vanilla one, otherwise {@code vanillaHit}
      */
-    public static EntityHitResult mergeArrowHitResult(
-            AbstractArrow arrow,
-            Vec3 from,
-            Vec3 to,
-            EntityHitResult vanillaHit,
-            IntOpenHashSet piercingIgnoreEntityIds
-    ) {
+    public static EntityHitResult mergeArrowHitResult(AbstractArrow arrow, Vec3 from, Vec3 to,
+            EntityHitResult vanillaHit, IntOpenHashSet piercingIgnoreEntityIds) {
         AABB searchBox = arrow.getBoundingBox().expandTowards(arrow.getDeltaMovement()).inflate(1.0d);
-        return mergeHit(
-                arrow.level(),
-                arrow,
-                from,
-                to,
-                searchBox,
-                candidate -> canProjectileHit(arrow, candidate)
-                        && (piercingIgnoreEntityIds == null || !piercingIgnoreEntityIds.contains(candidate.getId())),
-                0.0f,
-                vanillaHit,
-                part -> part.canBeHitByProjectile(arrow)
-        );
+        Predicate<Entity> entityFilter = candidate -> canProjectileHit(arrow, candidate)
+                && (piercingIgnoreEntityIds == null || !piercingIgnoreEntityIds.contains(candidate.getId()));
+
+        return mergeHit(arrow.level(), arrow, from, to, searchBox, entityFilter, 0.0f, vanillaHit,
+                part -> part.canBeHitByProjectile(arrow));
     }
 
     /**
@@ -96,33 +67,16 @@ public final class GeoMultipartProjectileHooks {
         return owner == null || leftOwner || !owner.isPassengerOfSameVehicle(candidate);
     }
 
-    private static EntityHitResult mergeHit(
-            Level world,
-            Entity source,
-            Vec3 from,
-            Vec3 to,
-            AABB searchBox,
-            Predicate<Entity> entityFilter,
-            float margin,
-            EntityHitResult vanillaHit,
-            Predicate<GeoEntityPart<?>> partFilter
-    ) {
+    private static EntityHitResult mergeHit(Level world, Entity source, Vec3 from, Vec3 to, AABB searchBox,
+            Predicate<Entity> entityFilter, float margin, EntityHitResult vanillaHit,
+            Predicate<GeoEntityPart<?>> partFilter) {
         double vanillaDistanceSquared = vanillaHit != null
                 ? from.distanceToSqr(vanillaHit.getLocation())
                 : Double.POSITIVE_INFINITY;
 
-        Optional<GeoMultipartHitResult> multipartHit = GeoMultipartServerHitHelper.findWorldHit(
-                world,
-                source,
-                from,
-                to,
-                searchBox,
-                entityFilter,
-                vanillaDistanceSquared,
-                margin,
-                collisionHalfExtents(source),
-                partFilter
-        );
+        Optional<GeoMultipartHitResult> multipartHit = GeoMultipartServerHitHelper.findWorldHit(world, source,
+                from, to, searchBox, entityFilter, vanillaDistanceSquared, margin, collisionHalfExtents(source),
+                partFilter);
         if (multipartHit.isEmpty()) {
             return vanillaHit;
         }
@@ -137,10 +91,6 @@ public final class GeoMultipartProjectileHooks {
 
     private static Vec3 collisionHalfExtents(Entity entity) {
         AABB box = entity.getBoundingBox();
-        return new Vec3(
-                (box.maxX - box.minX) * 0.5d,
-                (box.maxY - box.minY) * 0.5d,
-                (box.maxZ - box.minZ) * 0.5d
-        );
+        return new Vec3((box.maxX - box.minX) * 0.5d, (box.maxY - box.minY) * 0.5d, (box.maxZ - box.minZ) * 0.5d);
     }
 }

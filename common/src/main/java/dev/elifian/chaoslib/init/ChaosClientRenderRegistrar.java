@@ -17,7 +17,7 @@ public final class ChaosClientRenderRegistrar {
     public static void register() {
         Services.RENDER_EVENTS.registerWorldRenderStageListener(GeoMultipartDebugRenderer::onWorldRenderStage);
         ChaosGpuWorldLightVolumeStorage.registerLightUpdateListener();
-        // Volume compatibility submission must run before the dispatcher flushes AFTER_BLOCK_ENTITIES.
+        // Retained compatibility submission must run before the dispatcher flushes AFTER_BLOCK_ENTITIES.
         ChaosEngine.register();
         ChaosGpuWorldRenderDispatcher.register();
     }

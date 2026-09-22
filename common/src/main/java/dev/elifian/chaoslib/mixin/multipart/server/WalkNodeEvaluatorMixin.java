@@ -22,8 +22,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 abstract class WalkNodeEvaluatorMixin {
 //#if MC >= 1.21.1
     @Inject(method = "getPathTypeOfMob", at = @At("RETURN"), cancellable = true)
-    private void blockMultipartPathNodes(PathfindingContext context, int x, int y, int z, Mob mob, CallbackInfoReturnable<PathType> cir) {
-        if (cir.getReturnValue() != PathType.BLOCKED && GeoMultipartNavigationHooks.isPathBlocked(mob, x, y, z)) {
+    private void blockMultipartPathNodes(
+            PathfindingContext context,
+            int x,
+            int y,
+            int z,
+            Mob mob,
+            CallbackInfoReturnable<PathType> cir
+    ) {
+        boolean blocked = cir.getReturnValue() == PathType.BLOCKED;
+        if (GeoMultipartNavigationHooks.shouldBlockPathNode(mob, x, y, z, blocked)) {
             cir.setReturnValue(PathType.BLOCKED);
         }
     }
@@ -33,8 +41,16 @@ abstract class WalkNodeEvaluatorMixin {
     //$$         at = @At("RETURN"),
     //$$         cancellable = true
     //$$ )
-    //$$ private void blockMultipartPathNodes(BlockGetter level, int x, int y, int z, Mob mob, CallbackInfoReturnable<BlockPathTypes> cir) {
-    //$$     if (cir.getReturnValue() != BlockPathTypes.BLOCKED && GeoMultipartNavigationHooks.isPathBlocked(mob, x, y, z)) {
+    //$$ private void blockMultipartPathNodes(
+    //$$         BlockGetter level,
+    //$$         int x,
+    //$$         int y,
+    //$$         int z,
+    //$$         Mob mob,
+    //$$         CallbackInfoReturnable<BlockPathTypes> cir
+    //$$ ) {
+    //$$     boolean blocked = cir.getReturnValue() == BlockPathTypes.BLOCKED;
+    //$$     if (GeoMultipartNavigationHooks.shouldBlockPathNode(mob, x, y, z, blocked)) {
     //$$         cir.setReturnValue(BlockPathTypes.BLOCKED);
     //$$     }
     //$$ }

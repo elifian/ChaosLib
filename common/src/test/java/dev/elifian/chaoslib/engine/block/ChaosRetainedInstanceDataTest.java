@@ -59,7 +59,12 @@ final class ChaosRetainedInstanceDataTest {
 
     @Test
     void triggeredCycleReverses() {
-        assertEquals(0.25f, ChaosEngineBlockTable.interpolateTriggeredCycle(0.5f, 0.0f, 11.0f, 11.25f, 2.0f));
+        assertEquals(0.25f, ChaosEngineBlockTable.interpolateTriggeredCycle(0.5f, 0.0f, 11.0f, 11.125f, 2.0f));
+    }
+
+    @Test
+    void triggeredCycleReversalEnds() {
+        assertEquals(0.0f, ChaosEngineBlockTable.interpolateTriggeredCycle(0.5f, 0.0f, 11.0f, 11.25f, 2.0f));
     }
 
     @Test

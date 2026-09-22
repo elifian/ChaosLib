@@ -37,7 +37,7 @@
     "render.client.WorldRendererMixin"
   ],
   "mixins": [
-    "engine.server.LevelVolumeDataMixin",
+    "engine.server.LevelBlockDataMixin",
     "multipart.server.EntityMixin",
     "multipart.server.EntityViewMixin",
     "multipart.server.LivingEntityMixin",

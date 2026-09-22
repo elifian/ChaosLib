@@ -343,7 +343,7 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
     }
 
     /**
-     * Compatibility extension point for model-data additions. The retained volume path never invokes
+     * Compatibility extension point for model-data additions. The retained path never invokes
      * this callback; ordinary block-entity renderers invoke it once after their live model.
      */
     protected void renderModelDataAdditions(
@@ -360,7 +360,7 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
 
     /**
      * Declares whether a static hand-off may still need this immediate renderer for additional geometry.
-     * Volume rendering does not consult this hook.
+     * Retained rendering does not consult this hook.
      */
     protected boolean hasStaticAdditionsToRender(T animatable) {
         return true;

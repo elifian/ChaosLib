@@ -13,7 +13,7 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 
-/** Reference animated volume block, placeable as {@code chaoslib:example_volume_block}. */
+/** Reference animated retained block, placeable as {@code chaoslib:example_retained_block}. */
 public class RetainedBlockExample extends Block implements ChaosRetainedBlock {
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
 
@@ -51,12 +51,12 @@ public class RetainedBlockExample extends Block implements ChaosRetainedBlock {
     }
 
     @Override
-    public ChaosRetainedAppearance getVolumeAppearance(BlockState state) {
+    public ChaosRetainedAppearance getAppearance(BlockState state) {
         return APPEARANCE;
     }
 
     @Override
-    public int getVolumeYawSteps(BlockState state) {
+    public int getYawSteps(BlockState state) {
         return switch (state.getValue(FACING)) {
             case SOUTH -> 2;
             case WEST -> 1;

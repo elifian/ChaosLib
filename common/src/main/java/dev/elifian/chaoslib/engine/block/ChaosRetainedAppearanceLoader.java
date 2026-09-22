@@ -15,10 +15,10 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Reads {@code assets/&lt;namespace&gt;/volumes/&lt;path&gt;.json} resources, the data-driven counterpart of
- * {@link ChaosRetainedBlock#getVolumeAppearance(net.minecraft.world.level.block.state.BlockState)}.
+ * Reads {@code assets/&lt;namespace&gt;/myriad/&lt;path&gt;.json} resources, the data-driven counterpart of
+ * {@link ChaosRetainedBlock#getAppearance(net.minecraft.world.level.block.state.BlockState)}.
  *
- * <p>Each file overrides the appearance of exactly one block: a resource at {@code volumes/foo/bar.json} in
+ * <p>Each file overrides the appearance of exactly one block: a resource at {@code retained/foo/bar.json} in
  * namespace {@code ns} overrides the block {@code ns:foo/bar}, mirroring how {@code blockstates/foo/bar.json}
  * targets the same block. Resource pack authors and modpack makers can therefore restyle a
  * {@link ChaosRetainedBlock} - swap its model, texture or animation clip - without touching Java, the same way
@@ -52,13 +52,13 @@ import java.util.Map;
  * blocks be culled instead of drawn.
  */
 public final class ChaosRetainedAppearanceLoader {
-    private static final String FOLDER = "volumes";
+    private static final String FOLDER = "myriad";
     private static final String SUFFIX = ".json";
 
     private ChaosRetainedAppearanceLoader() {
     }
 
-    /** Scans every registered resource pack for volume appearance overrides. */
+    /** Scans every registered resource pack for retained appearance overrides. */
     public static Map<ResourceLocation, ChaosRetainedAppearance> loadAll(ResourceManager resourceManager) {
         Map<ResourceLocation, ChaosRetainedAppearance> result = new HashMap<>();
         for (ResourceLocation resourceId : resourceManager.listResources(FOLDER, path -> path.getPath().endsWith(SUFFIX)).keySet()) {
@@ -68,7 +68,7 @@ public final class ChaosRetainedAppearanceLoader {
                 JsonObject json = JsonParser.parseReader(reader).getAsJsonObject();
                 result.put(blockId, parse(json, blockId.getNamespace()));
             } catch (Exception exception) {
-                ChaosLib.LOGGER.error("Failed to load volume appearance override {}, ignoring it", resourceId, exception);
+                ChaosLib.LOGGER.error("Failed to load retained appearance override {}, ignoring it", resourceId, exception);
             }
         }
         return Map.copyOf(result);

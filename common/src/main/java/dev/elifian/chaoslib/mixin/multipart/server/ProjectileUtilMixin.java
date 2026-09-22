@@ -30,7 +30,8 @@ abstract class ProjectileUtilMixin {
             Predicate<Entity> predicate,
             CallbackInfoReturnable<EntityHitResult> cir
     ) {
-        cir.setReturnValue(GeoMultipartProjectileHooks.mergeEntityHitResult(world, entity, from, to, searchBox, predicate, 0.0f, cir.getReturnValue()));
+        cir.setReturnValue(GeoMultipartProjectileHooks.mergeEntityHitResult(
+                world, entity, from, to, searchBox, predicate, 0.0f, cir.getReturnValue()));
     }
 
     @Inject(
@@ -48,6 +49,7 @@ abstract class ProjectileUtilMixin {
             float margin,
             CallbackInfoReturnable<EntityHitResult> cir
     ) {
-        cir.setReturnValue(GeoMultipartProjectileHooks.mergeEntityHitResult(world, entity, from, to, searchBox, predicate, margin, cir.getReturnValue()));
+        cir.setReturnValue(GeoMultipartProjectileHooks.mergeEntityHitResult(
+                world, entity, from, to, searchBox, predicate, margin, cir.getReturnValue()));
     }
 }

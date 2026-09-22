@@ -8,7 +8,7 @@
 // Texture buffer views must mirror ChaosEngineBlockTable.RECORD_BYTES and the pose bank layout exactly.
 // The block record is five RGBA texels (80 bytes); the fifth (index 4) holds the per-face light bytes
 // added for voxel edge lighting. This fast path does not evaluate per-face occlusion culling, so a shader
-// pack still draws every face of an admitted volume block - only the native draw path culls hidden faces.
+// pack still draws every face of an admitted retained block - only the native draw path culls hidden faces.
 
 uniform isamplerBuffer chaos_EngineVertexData;   // R32I view over the shared arena vertex buffer
 uniform isamplerBuffer chaos_EngineInstancesI;   // RGBA32I, five texels per instance record
@@ -44,20 +44,30 @@ mat4 chaos_engineBoneMatrix(int instanceId) {
     if ((misc.z & (1 << 9)) != 0) {
         float startCycle = texelFetch(chaos_EngineInstancesF, instanceId * 5 + 4).z;
         float targetCycle = (misc.z & (1 << 10)) != 0 ? 1.0 : 0.0;
-        float progress = clamp(max(chaos_EngineTime - phaseOrTriggerTime, 0.0) * speed, 0.0, 1.0);
+        float distance = max(abs(targetCycle - startCycle), 1.0e-4);
+        float progress =
+            clamp(max(chaos_EngineTime - phaseOrTriggerTime, 0.0) * speed / distance, 0.0, 1.0);
         cycle = mix(startCycle, targetCycle, progress);
     } else {
         cycle = fract(chaos_EngineTime * speed + phaseOrTriggerTime);
     }
-    int bucket = min(int(cycle * float(bucketCount)), bucketCount - 1);
-    int matrixIndex = pose.x + bucket * pose.z + chaos_engineBoneIndex();
+    // Same neighbour blend as draw.vsh.
+    bool triggered = (misc.z & (1 << 9)) != 0;
+    float bucketPosition = cycle * float(bucketCount);
+    int bucket = min(int(bucketPosition), bucketCount - 1);
+    int nextBucket = triggered
+        ? min(bucket + 1, bucketCount - 1)
+        : (bucket + 1) % bucketCount;
+    float bucketFraction = clamp(bucketPosition - float(bucket), 0.0, 1.0);
+    int boneOffset = pose.x + chaos_engineBoneIndex();
 
-    int base = matrixIndex * 4;
+    int base = (boneOffset + bucket * pose.z) * 4;
+    int nextBase = (boneOffset + nextBucket * pose.z) * 4;
     return mat4(
-        texelFetch(chaos_EnginePoses, base),
-        texelFetch(chaos_EnginePoses, base + 1),
-        texelFetch(chaos_EnginePoses, base + 2),
-        texelFetch(chaos_EnginePoses, base + 3)
+        mix(texelFetch(chaos_EnginePoses, base), texelFetch(chaos_EnginePoses, nextBase), bucketFraction),
+        mix(texelFetch(chaos_EnginePoses, base + 1), texelFetch(chaos_EnginePoses, nextBase + 1), bucketFraction),
+        mix(texelFetch(chaos_EnginePoses, base + 2), texelFetch(chaos_EnginePoses, nextBase + 2), bucketFraction),
+        mix(texelFetch(chaos_EnginePoses, base + 3), texelFetch(chaos_EnginePoses, nextBase + 3), bucketFraction)
     );
 }
 

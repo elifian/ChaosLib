@@ -54,4 +54,12 @@ public final class GeoMultipartNavigationHooks {
 
         return false;
     }
+
+    /**
+     * Returns whether a path node vanilla left walkable has to be turned into a blocked one because a
+     * multipart hitbox occupies it.
+     */
+    public static boolean shouldBlockPathNode(Mob mob, int x, int y, int z, boolean alreadyBlocked) {
+        return !alreadyBlocked && isPathBlocked(mob, x, y, z);
+    }
 }

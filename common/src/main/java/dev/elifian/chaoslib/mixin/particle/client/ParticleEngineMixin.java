@@ -1,10 +1,9 @@
 package dev.elifian.chaoslib.mixin.particle.client;
 
-import dev.elifian.chaoslib.api.particle.ChaosBlockParticles;
+import dev.elifian.chaoslib.particle.hook.ParticleEngineHooks;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.ParticleEngine;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -22,16 +21,8 @@ abstract class ParticleEngineMixin {
 
     @Inject(method = "destroy", at = @At("HEAD"), cancellable = true)
     private void chaosSpawnCustomBreakParticles(BlockPos pos, BlockState state, CallbackInfo info) {
-        if (this.level == null) {
-            return;
+        if (ParticleEngineHooks.destroy(this.level, pos, state)) {
+            info.cancel();
         }
-
-        ResourceLocation texture = ChaosBlockParticles.textureFor(state, this.level, pos);
-        if (texture == null) {
-            return;
-        }
-
-        ChaosBlockParticles.spawnDestroyEffects(this.level, pos, state, texture);
-        info.cancel();
     }
 }

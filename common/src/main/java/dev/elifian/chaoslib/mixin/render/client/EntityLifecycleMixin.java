@@ -1,6 +1,7 @@
 package dev.elifian.chaoslib.mixin.render.client;
 
 import dev.elifian.chaoslib.engine.entity.ChaosRetainedEntityManager;
+import dev.elifian.chaoslib.renderer.hook.EntityLifecycleHooks;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
@@ -32,7 +33,7 @@ public abstract class EntityLifecycleMixin {
             method = "tickNonPassenger",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;tick()V", shift = At.Shift.AFTER)
     )
-    private void chaoslib$tickVolumeEntity(Entity entity, CallbackInfo info) {
-        ChaosRetainedEntityManager.tick(entity);
+    private void chaoslib$tickRetainedEntity(Entity entity, CallbackInfo info) {
+        EntityLifecycleHooks.tickRetainedEntity(entity);
     }
 }

@@ -208,7 +208,8 @@ public final class ChaosEngineBlockTable implements ChaosEngineInstanceStorage {
             float nowSeconds,
             float speed
     ) {
-        float progress = Math.max(0.0f, Math.min(1.0f, (nowSeconds - triggerTime) * speed));
+        float distance = Math.max(Math.abs(targetCycle - startCycle), 1.0e-4f);
+        float progress = Math.max(0.0f, Math.min(1.0f, (nowSeconds - triggerTime) * speed / distance));
         return startCycle + (targetCycle - startCycle) * progress;
     }
 

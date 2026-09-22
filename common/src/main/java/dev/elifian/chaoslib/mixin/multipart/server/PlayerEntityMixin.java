@@ -20,10 +20,7 @@ abstract class PlayerEntityMixin {
     //#if MC >= 1.21.1
     @WrapOperation(
             method = "canPlayerFitWithinBlocksAndEntitiesWhen",
-            at = @At(
-                    value = "INVOKE",
-                    target = "Lnet/minecraft/world/level/Level;noCollision(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/AABB;)Z"
-            )
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;noCollision(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/AABB;)Z")
     )
     private boolean ignoreDefaultMultipartCollisionWhenSelectingPose(
             Level level,

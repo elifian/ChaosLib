@@ -35,7 +35,7 @@ import java.util.Objects;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Client-side population index for retained volume entities.
+ * Client-side population index for retained entities.
  *
  * <p>Entities register from their client tick and thereafter update only their compact transform/light record.
  * Model drawing and multipart pose publication never depend on Minecraft invoking an individual model renderer.
@@ -167,7 +167,7 @@ public final class ChaosRetainedEntityManager {
                 - GeoMultipartServerAnimationRuntime.resolveBodyYaw(entity) * ((float) Math.PI / 180.0f);
         // Root pitch has no analogous "flip" the way yaw does: rootTransform/buildWorldPoses apply it as a
         // plain rotateX(toRadians(pitchDegrees)) with no adjustment, so the raw degrees-to-radians
-        // conversion is enough. Only GeoMultipartEntity exposes a root pitch; plain volume entities have
+        // conversion is enough. Only GeoMultipartEntity exposes a root pitch; plain retained entities have
         // none and stay level, matching buildWorldPoses' 0-degree default for non-multipart callers.
         float pitch = entity instanceof GeoMultipartEntity multipart
                 ? multipart.getMultipartRootPitchDegrees() * ((float) Math.PI / 180.0f)
@@ -238,7 +238,7 @@ public final class ChaosRetainedEntityManager {
      * #reanchorMultipartPhase} every tick to re-derive this anchor from the hitbox controller's latest
      * decided elapsed time, bounding the drift to under one tick instead of letting it grow forever. Falls
      * back to the render-frame anchor when there is no such controller yet (first tick after admission, or a
-     * non-multipart volume entity, which has nothing to synchronize with).
+     * non-multipart retained entity, which has nothing to synchronize with).
      */
     private static float resolveClipAnchorSeconds(Entity entity, float renderFrameAnchorSeconds) {
         if (!(entity instanceof GeoMultipartEntity) || !(entity instanceof GeoAnimatable animatable)) {
@@ -369,10 +369,10 @@ public final class ChaosRetainedEntityManager {
         return binding;
     }
     /**
-     * Volume entities are closed cuboid meshes. Back-face culling prevents the two opposite faces at a
+     * Retained entities are closed cuboid meshes. Back-face culling prevents the two opposite faces at a
      * coplanar voxel joint from competing in the depth buffer; the immediate item path uses the same state.
      */
-    public static RenderType volumeRenderType(ResourceLocation texture) {
+    public static RenderType retainedRenderType(ResourceLocation texture) {
         return RenderType.entityCutout(texture);
     }
 

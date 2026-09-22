@@ -1,10 +1,9 @@
 package dev.elifian.chaoslib.mixin.render.client;
 
 import dev.elifian.chaoslib.animatable.state.GeoRenderStateAccess;
-import dev.elifian.chaoslib.api.animatable.GeoBlockEntity;
-import dev.elifian.chaoslib.engine.block.ChaosRetainedBlockEntity;
-import dev.elifian.chaoslib.engine.block.ChaosRetainedBlockEntityManager;
+import dev.elifian.chaoslib.renderer.hook.BlockEntityHooks;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Mixin;
@@ -12,7 +11,6 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import net.minecraft.world.level.Level;
 
 @SuppressWarnings("AddedMixinMembersNamePattern")
 @Mixin(BlockEntity.class)
@@ -30,33 +28,22 @@ abstract class BlockEntityMixin implements GeoRenderStateAccess {
 
     @Inject(method = "setBlockState", at = @At("HEAD"))
     private void invalidateGeoRenderCaches(BlockState state, CallbackInfo info) {
-        if (!((Object) this instanceof GeoBlockEntity)) {
-            return;
-        }
-        this.geoEnclosedCullPos = null;
-        this.geoEnclosedCullState = null;
-        this.geoCachedFacingState = null;
+        BlockEntityHooks.invalidateRenderCaches((BlockEntity) (Object) this);
     }
 
     @Inject(method = "setLevel", at = @At("TAIL"))
     private void registerPopulationRenderer(Level level, CallbackInfo info) {
-        if ((Object) this instanceof ChaosRetainedBlockEntity population && level.isClientSide) {
-            ChaosRetainedBlockEntityManager.markDirty((BlockEntity) (Object) population);
-        }
+        BlockEntityHooks.registerRetainedBlockEntity((BlockEntity) (Object) this, level);
     }
 
     @Inject(method = "setChanged", at = @At("TAIL"))
     private void updatePopulationRenderer(CallbackInfo info) {
-        if ((Object) this instanceof ChaosRetainedBlockEntity population) {
-            ChaosRetainedBlockEntityManager.markDirty((BlockEntity) (Object) population);
-        }
+        BlockEntityHooks.updateRetainedBlockEntity((BlockEntity) (Object) this);
     }
 
     @Inject(method = "setRemoved", at = @At("HEAD"))
     private void removePopulationRenderer(CallbackInfo info) {
-        if ((Object) this instanceof ChaosRetainedBlockEntity population) {
-            ChaosRetainedBlockEntityManager.remove((BlockEntity) (Object) population);
-        }
+        BlockEntityHooks.removeRetainedBlockEntity((BlockEntity) (Object) this);
     }
 
     @Override

@@ -4,7 +4,6 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import dev.elifian.chaoslib.multipart.hook.GeoMultipartEntityHooks;
-import dev.elifian.chaoslib.multipart.collision.GeoOrientedVoxelShape;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.InteractionResult;
@@ -20,7 +19,6 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import java.util.ArrayList;
 import java.util.List;
 
 @Mixin(Entity.class)
@@ -28,10 +26,7 @@ abstract class EntityMixin {
     //#if MC < 1.21.1
     //$$ @WrapOperation(
     //$$         method = "canEnterPose",
-    //$$         at = @At(
-    //$$                 value = "INVOKE",
-    //$$                 target = "Lnet/minecraft/world/level/Level;noCollision(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/AABB;)Z"
-    //$$         )
+    //$$         at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;noCollision(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/AABB;)Z")
     //$$ )
     //$$ private boolean ignoreDefaultMultipartCollisionForPlayerPose(
     //$$         Level level,
@@ -39,19 +34,14 @@ abstract class EntityMixin {
     //$$         AABB box,
     //$$         Operation<Boolean> original
     //$$ ) {
-    //$$     if ((Object) this instanceof Player) {
-    //$$         return GeoMultipartEntityHooks.noCollisionForPlayerPose(level, entity, box);
-    //$$     }
-    //$$     return original.call(level, entity, box);
+    //$$     Boolean result = GeoMultipartEntityHooks.noCollisionForPose((Entity) (Object) this, level, entity, box);
+    //$$     return result != null ? result : original.call(level, entity, box);
     //$$ }
     //#endif
 
     @WrapOperation(
             method = "collide(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;",
-            at = @At(
-                    value = "INVOKE",
-                    target = "Lnet/minecraft/world/level/Level;getEntityCollisions(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/AABB;)Ljava/util/List;"
-            )
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;getEntityCollisions(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/AABB;)Ljava/util/List;")
     )
     private List<VoxelShape> appendMultipartCollisionShapes(
             Level world,
@@ -59,45 +49,18 @@ abstract class EntityMixin {
             AABB searchBox,
             Operation<List<VoxelShape>> original
     ) {
-        return GeoMultipartEntityHooks.collectCollisionShapes(entity, searchBox, original.call(world, entity, searchBox));
+        List<VoxelShape> vanillaShapes = original.call(world, entity, searchBox);
+        return GeoMultipartEntityHooks.collectCollisionShapes(entity, searchBox, vanillaShapes);
     }
 
     //#if MC >= 1.21.1
-    /**
-     * Vanilla 1.21 derives step heights from every shape's Y coordinates. An oriented multipart shape
-     * can only expose its axis-aligned envelope there, so feeding it into that calculation turns the
-     * envelope's top into a fake step and lifts entities beside a rotated part. Multipart slopes are
-     * handled from their real OBB faces instead.
-     */
     @ModifyArg(
             method = "collide(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;",
-            at = @At(
-                    value = "INVOKE",
-                    target = "Lnet/minecraft/world/entity/Entity;collectCandidateStepUpHeights(Lnet/minecraft/world/phys/AABB;Ljava/util/List;FF)[F"
-            ),
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;collectCandidateStepUpHeights(Lnet/minecraft/world/phys/AABB;Ljava/util/List;FF)[F"),
             index = 1
     )
     private List<VoxelShape> excludeOrientedEnvelopesFromVanillaStepHeights(List<VoxelShape> shapes) {
-        int firstOriented = -1;
-        for (int index = 0; index < shapes.size(); index++) {
-            if (shapes.get(index) instanceof GeoOrientedVoxelShape) {
-                firstOriented = index;
-                break;
-            }
-        }
-        if (firstOriented < 0) {
-            return shapes;
-        }
-
-        ArrayList<VoxelShape> filtered = new ArrayList<>(shapes.size() - 1);
-        filtered.addAll(shapes.subList(0, firstOriented));
-        for (int index = firstOriented + 1; index < shapes.size(); index++) {
-            VoxelShape shape = shapes.get(index);
-            if (!(shape instanceof GeoOrientedVoxelShape)) {
-                filtered.add(shape);
-            }
-        }
-        return filtered;
+        return GeoMultipartEntityHooks.filterVanillaStepHeightShapes(shapes);
     }
     //#endif
 
@@ -110,12 +73,21 @@ abstract class EntityMixin {
     }
 
     @Inject(method = "interact", at = @At("HEAD"), cancellable = true)
-    private void dispatchVirtualMultipartInteract(Player player, InteractionHand hand, CallbackInfoReturnable<InteractionResult> cir) {
+    private void dispatchVirtualMultipartInteract(
+            Player player,
+            InteractionHand hand,
+            CallbackInfoReturnable<InteractionResult> cir
+    ) {
         GeoMultipartEntityHooks.interact((Entity) (Object) this, player, hand).ifPresent(cir::setReturnValue);
     }
 
     @Inject(method = "interactAt", at = @At("HEAD"), cancellable = true)
-    private void dispatchVirtualMultipartUse(Player player, Vec3 hitPos, InteractionHand hand, CallbackInfoReturnable<InteractionResult> cir) {
+    private void dispatchVirtualMultipartUse(
+            Player player,
+            Vec3 hitPos,
+            InteractionHand hand,
+            CallbackInfoReturnable<InteractionResult> cir
+    ) {
         GeoMultipartEntityHooks.interactAt((Entity) (Object) this, player, hitPos, hand).ifPresent(cir::setReturnValue);
     }
 

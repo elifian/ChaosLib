@@ -3,6 +3,7 @@ package dev.elifian.chaoslib.multipart.hook;
 import dev.elifian.chaoslib.api.multipart.GeoMultipartEntity;
 import dev.elifian.chaoslib.multipart.collision.GeoMultipartCollisionShapes;
 import dev.elifian.chaoslib.multipart.collision.GeoMultipartCollisionSolver;
+import dev.elifian.chaoslib.multipart.collision.GeoOrientedVoxelShape;
 import dev.elifian.chaoslib.multipart.interaction.GeoMultipartAttackStrength;
 import dev.elifian.chaoslib.multipart.interaction.GeoMultipartDamageDispatcher;
 import dev.elifian.chaoslib.multipart.interaction.GeoMultipartServerHitHelper;
@@ -20,6 +21,7 @@ import net.minecraft.world.phys.Vec3;
 
 import net.minecraft.world.phys.shapes.VoxelShape;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -52,6 +54,35 @@ public final class GeoMultipartEntityHooks {
     }
 
     /**
+     * Vanilla 1.21 derives step heights from every shape's Y coordinates. An oriented multipart shape
+     * can only expose its axis-aligned envelope there, so feeding it into that calculation turns the
+     * envelope's top into a fake step and lifts entities beside a rotated part. Multipart slopes are
+     * handled from their real OBB faces instead.
+     */
+    public static List<VoxelShape> filterVanillaStepHeightShapes(List<VoxelShape> shapes) {
+        int firstOriented = -1;
+        for (int index = 0; index < shapes.size(); index++) {
+            if (shapes.get(index) instanceof GeoOrientedVoxelShape) {
+                firstOriented = index;
+                break;
+            }
+        }
+        if (firstOriented < 0) {
+            return shapes;
+        }
+
+        ArrayList<VoxelShape> filtered = new ArrayList<>(shapes.size() - 1);
+        filtered.addAll(shapes.subList(0, firstOriented));
+        for (int index = firstOriented + 1; index < shapes.size(); index++) {
+            VoxelShape shape = shapes.get(index);
+            if (!(shape instanceof GeoOrientedVoxelShape)) {
+                filtered.add(shape);
+            }
+        }
+        return filtered;
+    }
+
+    /**
      * Adds smooth uphill movement over real standable multipart faces after vanilla movement clipping.
      */
     public static Vec3 resolveSlopeAscent(Entity entity, Vec3 desiredMovement, Vec3 resolvedMovement) {
@@ -79,15 +110,25 @@ public final class GeoMultipartEntityHooks {
     }
 
     /**
+     * Pose selection variant for the versions where the check lives on {@code Entity}: only players
+     * select their pose against multipart collision there.
+     *
+     * @return the replacement result, or {@code null} to keep the vanilla space check
+     */
+    public static Boolean noCollisionForPose(Entity poseOwner, CollisionGetter world, Entity entity, AABB box) {
+        if (!(poseOwner instanceof Player)) {
+            return null;
+        }
+
+        return noCollisionForPlayerPose(world, entity, box);
+    }
+
+    /**
      * Keeps sneaking entities from walking off the edge of a multipart hitbox.
      */
     public static Vec3 backOffFromEdge(Entity entity, Vec3 movement) {
         return GeoMultipartServerHitHelper.clipMovementForMultipartSneaking(
-                entity.level(),
-                entity,
-                entity.getBoundingBox(),
-                movement
-        );
+                entity.level(), entity, entity.getBoundingBox(), movement);
     }
 
     /**

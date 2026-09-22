@@ -1,16 +1,11 @@
 package dev.elifian.chaoslib.mixin.particle.client;
 
-import dev.elifian.chaoslib.api.particle.ChaosBlockParticles;
+import dev.elifian.chaoslib.particle.hook.TerrainParticleProviderHooks;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.TerrainParticle;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.level.block.state.BlockState;
-import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -22,34 +17,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(TerrainParticle.Provider.class)
 abstract class TerrainParticleProviderMixin {
     @Inject(method = "createParticle", at = @At("HEAD"), cancellable = true)
-    private void chaosCreateCustomBlockParticle(
-            BlockParticleOption options,
-            ClientLevel level,
-            double x, double y, double z,
-            double xSpeed, double ySpeed, double zSpeed,
+    private void chaosCreateCustomBlockParticle(BlockParticleOption options, ClientLevel level,
+            double x, double y, double z, double xSpeed, double ySpeed, double zSpeed,
             CallbackInfoReturnable<Particle> info) {
-        BlockState state = options.getState();
-        BlockPos pos = sourcePos(state, level, x, y, z);
-        if (pos == null) {
-            return;
+        Particle particle = TerrainParticleProviderHooks.createParticle(options, level, x, y, z, xSpeed, ySpeed, zSpeed);
+        if (particle != null) {
+            info.setReturnValue(particle);
         }
-
-        ResourceLocation texture = ChaosBlockParticles.textureFor(state, level, pos);
-        if (texture == null) {
-            return;
-        }
-
-        info.setReturnValue(ChaosBlockParticles.create(level, x, y, z, xSpeed, ySpeed, zSpeed, state, pos, texture));
-    }
-
-    /** Locates the block the effect came from. */
-    @Unique
-    private static @Nullable BlockPos sourcePos(BlockState state, ClientLevel level, double x, double y, double z) {
-        BlockPos pos = BlockPos.containing(x, y, z);
-        if (level.getBlockState(pos) == state) {
-            return pos;
-        }
-        BlockPos below = pos.below();
-        return level.getBlockState(below) == state ? below : null;
     }
 }

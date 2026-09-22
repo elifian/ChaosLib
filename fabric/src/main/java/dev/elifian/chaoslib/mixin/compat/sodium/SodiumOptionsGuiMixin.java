@@ -1,7 +1,7 @@
 //#if MC < 1.21.1
 //$$ package dev.elifian.chaoslib.mixin.compat.sodium;
 //$$
-//$$ import dev.elifian.chaoslib.compat.sodium.FabricSodiumOptions;
+//$$ import dev.elifian.chaoslib.compat.sodium.hook.SodiumOptionsGuiHooks;
 //$$ import me.jellysquid.mods.sodium.client.gui.SodiumOptionsGUI;
 //$$ import me.jellysquid.mods.sodium.client.gui.options.OptionPage;
 //$$ import net.minecraft.client.gui.screens.Screen;
@@ -20,7 +20,7 @@
 //$$
     //$$ @Inject(method = "<init>", at = @At("RETURN"), remap = false)
     //$$ private void addChaosLibPages(Screen previousScreen, CallbackInfo ci) {
-        //$$ this.pages.addAll(FabricSodiumOptions.createPages());
+        //$$ SodiumOptionsGuiHooks.addChaosLibPages(this.pages);
     //$$ }
 //$$ }
 //#endif

@@ -12,7 +12,7 @@ import dev.elifian.chaoslib.platform.ClientOnly;
 /**
  * Plain CPU immediate-mode bone/cube walk for a posed {@link BakedGeoModel}, shared by every context the
  * retained GPU population engine cannot reach: item held in hand, on the ground, in an item frame, in a GUI
- * slot, or a not-yet-admitted volume entity. Those contexts draw one model at a time through an ordinary
+ * slot, or a not-yet-admitted retained entity. Those contexts draw one model at a time through an ordinary
  * {@link PoseStack}, so there is no population cost to avoid - re-walking the bone tree on the CPU here is
  * the same amount of work any vanilla block/item/entity model already does.
  *

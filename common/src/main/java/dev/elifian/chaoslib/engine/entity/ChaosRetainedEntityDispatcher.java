@@ -11,7 +11,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 
 /**
- * Vanilla dispatcher adapter for retained volume entities.
+ * Vanilla dispatcher adapter for retained entities.
  *
  * <p>The dispatcher still owns labels, shadows and fire overlays, but model geometry is emitted exclusively
  * by {@link ChaosEngineEntityScene}. No per-entity model, animation controller or buffer submission occurs here.

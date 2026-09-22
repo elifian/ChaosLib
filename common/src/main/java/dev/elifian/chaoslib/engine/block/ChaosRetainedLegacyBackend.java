@@ -164,10 +164,9 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
 
         float now = ChaosEngineConfig.currentAnimationSeconds();
         float previousTarget = this.targetOpen[instanceSlot] ? 1.0f : 0.0f;
-        float progress = Math.max(0.0f, Math.min(1.0f,
-                (now - this.triggerTime[instanceSlot]) * this.animationSpeed[instanceSlot]));
-        this.startCycle[instanceSlot] +=
-                (previousTarget - this.startCycle[instanceSlot]) * progress;
+        this.startCycle[instanceSlot] = ChaosEngineBlockTable.interpolateTriggeredCycle(
+                this.startCycle[instanceSlot], previousTarget, this.triggerTime[instanceSlot], now,
+                this.animationSpeed[instanceSlot]);
         this.triggerTime[instanceSlot] = now;
         this.targetOpen[instanceSlot] = targetOpen;
     }
@@ -251,10 +250,10 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
 
             float cycle;
             if (this.triggered[slot]) {
-                float progress = Math.max(0.0f, Math.min(1.0f,
-                        (animationTime - this.triggerTime[slot]) * this.animationSpeed[slot]));
                 float targetCycle = this.targetOpen[slot] ? 1.0f : 0.0f;
-                cycle = this.startCycle[slot] + (targetCycle - this.startCycle[slot]) * progress;
+                cycle = ChaosEngineBlockTable.interpolateTriggeredCycle(
+                        this.startCycle[slot], targetCycle, this.triggerTime[slot], animationTime,
+                        this.animationSpeed[slot]);
             } else {
                 cycle = animationTime * this.animationSpeed[slot] + this.phase[slot];
                 cycle -= (float) Math.floor(cycle);

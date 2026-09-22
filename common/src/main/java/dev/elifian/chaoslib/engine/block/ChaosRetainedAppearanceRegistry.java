@@ -15,7 +15,7 @@ import java.util.Map;
  * {@link ChaosRetainedAppearanceLoader}, keyed by the overridden block's registry id.
  *
  * <p>{@link #resolve} is the single lookup path every caller (world scanning, item rendering) should use
- * instead of calling {@link ChaosRetainedBlock#getVolumeAppearance} directly, so a resource pack override
+ * instead of calling {@link ChaosRetainedBlock#getAppearance} directly, so a resource pack override
  * applies uniformly everywhere a block's appearance is read.
  */
 @ClientOnly
@@ -31,11 +31,11 @@ public final class ChaosRetainedAppearanceRegistry {
 
     /**
      * Returns the override for {@code block} if a resource pack supplied one, otherwise falls back to
-     * {@code volumeBlock.getVolumeAppearance(state)}.
+     * {@code retainedBlock.getAppearance(state)}.
      */
     @Nullable
-    public static ChaosRetainedAppearance resolve(ChaosRetainedBlock volumeBlock, Block block, BlockState state) {
+    public static ChaosRetainedAppearance resolve(ChaosRetainedBlock retainedBlock, Block block, BlockState state) {
         ChaosRetainedAppearance override = OVERRIDES.get(BuiltInRegistries.BLOCK.getKey(block));
-        return override != null ? override : volumeBlock.getVolumeAppearance(state);
+        return override != null ? override : retainedBlock.getAppearance(state);
     }
 }

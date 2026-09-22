@@ -1,6 +1,6 @@
 package dev.elifian.chaoslib.mixin.compat.iris;
 
-import dev.elifian.chaoslib.gpu.render.ChaosGpuWorldRenderDispatcher;
+import dev.elifian.chaoslib.compat.iris.hook.ShadowRendererHooks;
 import net.irisshaders.iris.shadows.ShadowRenderer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -23,14 +23,11 @@ public abstract class ShadowRendererMixin {
             )
     )
     private void flushQueuedShadowSolid(CallbackInfo ci) {
-        ChaosGpuWorldRenderDispatcher.flushShaderPackShadowSolid();
+        ShadowRendererHooks.flushQueuedShadowSolid();
     }
 
-    @Inject(
-            method = "renderShadows",
-            at = @At(value = "CONSTANT", args = "stringValue=translucent terrain")
-    )
+    @Inject(method = "renderShadows", at = @At(value = "CONSTANT", args = "stringValue=translucent terrain"))
     private void flushQueuedShadowTranslucents(CallbackInfo ci) {
-        ChaosGpuWorldRenderDispatcher.flushShaderPackShadowTranslucent();
+        ShadowRendererHooks.flushQueuedShadowTranslucents();
     }
 }

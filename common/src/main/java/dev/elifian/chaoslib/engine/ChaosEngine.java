@@ -13,6 +13,7 @@ import dev.elifian.chaoslib.platform.Services;
 import dev.elifian.chaoslib.platform.render.ChaosWorldRenderContext;
 import dev.elifian.chaoslib.platform.render.ChaosWorldRenderStage;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -30,7 +31,7 @@ public final class ChaosEngine {
 
     private static @Nullable ChaosEngineBlockScene scene;
     private static @Nullable ChaosRetainedRenderBackend backend;
-    private static @Nullable ChaosRetainedWorldIndex volumeIndex;
+    private static @Nullable ChaosRetainedWorldIndex retainedIndex;
     private static @Nullable ChaosEngineEntityScene entityScene;
     private static boolean initializationFailed;
 
@@ -47,9 +48,9 @@ public final class ChaosEngine {
         return scene;
     }
 
-    /** Returns the live volume block index, or {@code null} when the engine is unavailable. */
-    public static @Nullable ChaosRetainedWorldIndex getVolumeIndex() {
-        return volumeIndex;
+    /** Returns the live retained block index, or {@code null} when the engine is unavailable. */
+    public static @Nullable ChaosRetainedWorldIndex getRetainedIndex() {
+        return retainedIndex;
     }
 
     /** Returns the live entity scene, or {@code null} when the engine is unavailable or GPU-unsupported. */
@@ -69,7 +70,7 @@ public final class ChaosEngine {
 
     /** Queues a section rescan; called from Minecraft's section invalidation. */
     public static void markSectionDirty(int sectionX, int sectionY, int sectionZ) {
-        ChaosRetainedWorldIndex index = volumeIndex;
+        ChaosRetainedWorldIndex index = retainedIndex;
         if (index != null) {
             index.markSectionDirty(sectionX, sectionY, sectionZ);
         }
@@ -77,15 +78,47 @@ public final class ChaosEngine {
 
     /** Queues a client-world block mutation and any boundary-neighbour section before the next retained draw. */
     public static void markBlockChanged(int blockX, int blockY, int blockZ) {
-        ChaosRetainedWorldIndex index = volumeIndex;
+        ChaosRetainedWorldIndex index = retainedIndex;
         if (index != null) {
             index.markBlockChanged(blockX, blockY, blockZ);
         }
     }
 
+    /**
+     * Immediately retriggers a triggered block's GPU animation (and its multiblock partners') to the given
+     * cycle, without waiting for that block's own state-change packet. Intended for callers that already send
+     * a dedicated, unbatched notification (e.g. {@code Level.blockEvent}) alongside a slower, eventually
+     * consistent state change, exactly like vanilla's chest-open block event versus its block-state sync.
+     */
+    public static void triggerBlockAnimation(int blockX, int blockY, int blockZ, float cycle) {
+        ChaosRetainedWorldIndex index = retainedIndex;
+        if (index != null) {
+            index.triggerBlockAnimation(blockX, blockY, blockZ, cycle);
+        }
+    }
+
+    /**
+     * Registers (or replaces) a client-side animation prediction for this position; see
+     * {@link ChaosRetainedWorldIndex#predictAnimation}.
+     */
+    public static void predictAnimation(
+            int blockX, int blockY, int blockZ, float activeCycle, float idleCycle, java.util.function.BooleanSupplier isActive
+    ) {
+        ChaosRetainedWorldIndex index = retainedIndex;
+        if (index != null) {
+            index.predictAnimation(blockX, blockY, blockZ, activeCycle, idleCycle, isActive);
+        }
+    }
+
+    /** Whether the local player currently has a container menu open (their own inventory doesn't count). */
+    public static boolean isLocalPlayerMenuOpen() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        return player != null && player.containerMenu != player.inventoryMenu;
+    }
+
     /** Queues a whole chunk for rescanning; called when a chunk streams in or out. */
     public static void markChunkDirty(int chunkX, int chunkZ) {
-        ChaosRetainedWorldIndex index = volumeIndex;
+        ChaosRetainedWorldIndex index = retainedIndex;
         if (index != null) {
             index.markChunkDirty(chunkX, chunkZ);
         }
@@ -93,7 +126,7 @@ public final class ChaosEngine {
 
     /** Drops all registered instances and GPU mesh/pose storage, e.g. on a full renderer reload. */
     public static void invalidateAll() {
-        ChaosRetainedWorldIndex index = volumeIndex;
+        ChaosRetainedWorldIndex index = retainedIndex;
         if (index != null) {
             index.clear();
         }
@@ -119,7 +152,7 @@ public final class ChaosEngine {
         ChaosRetainedEntityManager.clear();
         backend = null;
         scene = null;
-        volumeIndex = null;
+        retainedIndex = null;
         entityScene = null;
         initializationFailed = false;
         ChaosEngineCapabilities.invalidate();
@@ -144,7 +177,7 @@ public final class ChaosEngine {
         }
 
         ChaosRetainedRenderBackend activeBackend = backend;
-        ChaosRetainedWorldIndex index = volumeIndex;
+        ChaosRetainedWorldIndex index = retainedIndex;
         if (activeBackend == null || index == null) {
             return;
         }
@@ -195,10 +228,10 @@ public final class ChaosEngine {
                 LOGGER.info("ChaosEngine retained renderer initialised");
             } else {
                 created = new ChaosRetainedLegacyBackend();
-                LOGGER.info("ChaosEngine legacy TF/CPU volume renderer initialised");
+                LOGGER.info("ChaosEngine legacy TF/CPU retained-path renderer initialised");
             }
             backend = created;
-            volumeIndex = new ChaosRetainedWorldIndex(created);
+            retainedIndex = new ChaosRetainedWorldIndex(created);
             return true;
         } catch (RuntimeException exception) {
             LOGGER.error("ChaosEngine initialisation failed", exception);
@@ -222,7 +255,7 @@ public final class ChaosEngine {
             ChaosRetainedEntityManager.clear();
             backend = null;
             scene = null;
-            volumeIndex = null;
+            retainedIndex = null;
             entityScene = null;
         }
     }

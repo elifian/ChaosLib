@@ -1,0 +1,12 @@
+{
+  "variants": {
+    "facing=south,open=false": { "model": "chaoslib:block/example_retained_chest" },
+    "facing=west,open=false":  { "model": "chaoslib:block/example_retained_chest", "y": 90 },
+    "facing=north,open=false": { "model": "chaoslib:block/example_retained_chest", "y": 180 },
+    "facing=east,open=false":  { "model": "chaoslib:block/example_retained_chest", "y": 270 },
+    "facing=south,open=true":  { "model": "chaoslib:block/example_retained_chest_open" },
+    "facing=west,open=true":   { "model": "chaoslib:block/example_retained_chest_open", "y": 90 },
+    "facing=north,open=true":  { "model": "chaoslib:block/example_retained_chest_open", "y": 180 },
+    "facing=east,open=true":   { "model": "chaoslib:block/example_retained_chest_open", "y": 270 }
+  }
+}

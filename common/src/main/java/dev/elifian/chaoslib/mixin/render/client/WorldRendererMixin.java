@@ -3,8 +3,7 @@ package dev.elifian.chaoslib.mixin.render.client;
 //#if MC < 1.21.1
 //$$ import com.mojang.blaze3d.vertex.PoseStack;
 //#endif
-import dev.elifian.chaoslib.gpu.render.ChaosGpuWorldRenderDispatcher;
-import dev.elifian.chaoslib.renderer.block.ChaosBlockEntityRenderFrameClock;
+import dev.elifian.chaoslib.renderer.hook.WorldRendererHooks;
 import net.minecraft.client.Camera;
 //#if MC >= 1.21.1
 import net.minecraft.client.DeltaTracker;
@@ -39,8 +38,7 @@ abstract class WorldRendererMixin {
             Matrix4f projectionMatrix,
             CallbackInfo info
     ) {
-        ChaosGpuWorldRenderDispatcher.beginWorldRender();
-        ChaosBlockEntityRenderFrameClock.beginFrame();
+        WorldRendererHooks.beginRenderFrame();
     }
 
     @Inject(method = "renderLevel", at = @At("RETURN"))
@@ -62,6 +60,6 @@ abstract class WorldRendererMixin {
             Matrix4f projectionMatrix,
             CallbackInfo info
     ) {
-        ChaosGpuWorldRenderDispatcher.endWorldRender();
+        WorldRendererHooks.endRenderFrame();
     }
 }

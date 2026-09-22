@@ -7,7 +7,7 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 
-/** Storage and drawing contract shared by the retained GL 4.3 and legacy TF/CPU volume paths. */
+/** Storage and drawing contract shared by the retained GL 4.3 and legacy TF/CPU retained paths. */
 public interface ChaosRetainedRenderBackend extends AutoCloseable {
     int registerDraw(
             BakedGeoModel model,

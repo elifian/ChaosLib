@@ -21,11 +21,6 @@ abstract class PersistentProjectileEntityMixin {
     @Inject(method = "findHitEntity", at = @At("RETURN"), cancellable = true)
     private void appendMultipartEntityCollision(Vec3 from, Vec3 to, CallbackInfoReturnable<EntityHitResult> cir) {
         cir.setReturnValue(GeoMultipartProjectileHooks.mergeArrowHitResult(
-                (AbstractArrow) (Object) this,
-                from,
-                to,
-                cir.getReturnValue(),
-                this.piercingIgnoreEntityIds
-        ));
+                (AbstractArrow) (Object) this, from, to, cir.getReturnValue(), this.piercingIgnoreEntityIds));
     }
 }

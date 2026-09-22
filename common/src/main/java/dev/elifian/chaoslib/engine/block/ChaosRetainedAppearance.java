@@ -28,7 +28,7 @@ import org.jetbrains.annotations.Nullable;
  *                          axis-aligned unit cube (creatures, partial shapes, decorations) - culling a face
  *                          that is not actually fully covered by the neighbour would punch a hole in it.
  * @param triggered         when true, {@code clip} does not loop on the global clock: it holds at whatever
- *                          pose {@link ChaosRetainedBlock#getVolumeAnimationCycle} resolves to for the
+ *                          pose {@link ChaosRetainedBlock#getAnimationCycle} resolves to for the
  *                          current state, and only moves when {@code ChaosEngine.retrigger(...)} is called
  *                          for that position, playing from its current pose to the new target over
  *                          {@code 1 / animationSpeed} seconds and holding there. Ignored when {@code clip}

@@ -32,7 +32,7 @@ import java.util.WeakHashMap;
  * <p>
  * This runs against {@link AnimationRuntimeSide#CLIENT_PREDICTED_HITBOX}, a controller-state slot dedicated
  * to this tick-driven evaluation; it never touches {@link AnimationRuntimeSide#CLIENT_VISUAL}. For a
- * retained/volume entity (the bundled examples, {@code ChaosRetainedEntity}), {@code CLIENT_VISUAL} is never
+ * retained entity (the bundled examples, {@code ChaosRetainedEntity}), {@code CLIENT_VISUAL} is never
  * processed at all - the drawn mesh's clip comes from {@code ChaosRetainedEntityManager}'s own GPU clip clock,
  * not from an {@code AnimatableManager} - so there is nothing for this side to mirror. It re-evaluates the
  * controller predicates itself, from the same {@code currentPose()} decision the drawn mesh reads, once per

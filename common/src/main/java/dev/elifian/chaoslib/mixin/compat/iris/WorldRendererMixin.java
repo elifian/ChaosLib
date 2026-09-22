@@ -1,7 +1,6 @@
 package dev.elifian.chaoslib.mixin.compat.iris;
 
-import dev.elifian.chaoslib.gpu.render.ChaosGpuWorldRenderDispatcher;
-import dev.elifian.chaoslib.gpu.render.ChaosShaderRenderPhase;
+import dev.elifian.chaoslib.compat.iris.hook.WorldRendererHooks;
 import net.minecraft.client.renderer.LevelRenderer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -29,6 +28,6 @@ public abstract class WorldRendererMixin {
             )
     )
     private void flushQueuedBlockEntitySolid(CallbackInfo ci) {
-        ChaosGpuWorldRenderDispatcher.flushShaderPackMain(ChaosShaderRenderPhase.BLOCK_ENTITIES);
+        WorldRendererHooks.flushQueuedBlockEntitySolid();
     }
 }
