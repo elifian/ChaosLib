@@ -20,7 +20,7 @@ import java.nio.ByteOrder;
 @ClientOnly
 public final class ChaosEngineEntityTable implements ChaosEngineInstanceStorage {
     /** Size of one instance record in bytes; must match {@code ChaosEngineEntityInstance} in the shaders. */
-    public static final int RECORD_BYTES = 112;
+    public static final int RECORD_BYTES = 144;
 
     /** Instance is live and eligible for culling. */
     public static final int FLAG_ACTIVE = 1;
@@ -145,6 +145,13 @@ public final class ChaosEngineEntityTable implements ChaosEngineInstanceStorage 
         buffer.putFloat(base + 92, radius);
         buffer.putFloat(base + 96, pitch);
         buffer.putFloat(base + 100, pitch);
+        buffer.putInt(base + 112, 0);
+        buffer.putFloat(base + 128, 0.0f);
+        buffer.putFloat(base + 132, 0.0f);
+        buffer.putFloat(base + 136, 0.0f);
+        buffer.putFloat(base + 140, 0.0f);
+        buffer.putFloat(base + 116, 0.0f);
+        buffer.putFloat(base + 120, 0.0f);
         markDirty(slot);
     }
 
@@ -213,6 +220,58 @@ public final class ChaosEngineEntityTable implements ChaosEngineInstanceStorage 
         this.mirror.putInt(base + 72, boneCount);
         markDirty(slot);
     }
+    /**
+     * Updates the hurt/death effects of a live record, uploading only when something changed. The death
+     * start is latched on the first dying write and kept until the roll returns to zero, so the shader's
+     * tip-over animation never restarts mid-fall.
+     *
+     * @param damageTint      ARGB colour mixed over the model, alpha = strength; {@code 0} for none
+     * @param deathRoll       radians the body tips over while dying; {@code 0} while alive
+     * @param deathStartSeconds engine time the death began, used only when the record was not dying yet
+     * @param transparency    {@code 1 - opacity}; stored inverted so a zeroed record is opaque
+     */
+    public void writeEffects(
+            int slot, int damageTint, float deathRoll, float deathStartSeconds, float transparency) {
+        int base = slot * RECORD_BYTES;
+        ByteBuffer buffer = this.mirror;
+        float storedRoll = buffer.getFloat(base + 120);
+        float deathStart = deathRoll == 0.0f ? 0.0f
+                : storedRoll == 0.0f ? deathStartSeconds : buffer.getFloat(base + 116);
+        if (buffer.getInt(base + 112) == damageTint
+                && buffer.getFloat(base + 116) == deathStart
+                && storedRoll == deathRoll
+                && buffer.getFloat(base + 124) == transparency) {
+            return;
+        }
+        buffer.putInt(base + 112, damageTint);
+        buffer.putFloat(base + 116, deathStart);
+        buffer.putFloat(base + 120, deathRoll);
+        buffer.putFloat(base + 124, transparency);
+        markDirty(slot);
+    }
+
+    /** Writes the four {@code ChaosShaderEffect} parameters of a live instance. */
+    public void writeEffectParams(int slot, float x, float y, float z, float w) {
+        int base = slot * RECORD_BYTES;
+        ByteBuffer buffer = this.mirror;
+        if (buffer.getFloat(base + 128) == x && buffer.getFloat(base + 132) == y
+                && buffer.getFloat(base + 136) == z && buffer.getFloat(base + 140) == w) {
+            return;
+        }
+        buffer.putFloat(base + 128, x);
+        buffer.putFloat(base + 132, y);
+        buffer.putFloat(base + 136, z);
+        buffer.putFloat(base + 140, w);
+        markDirty(slot);
+    }
+
+    /** Root pitch in radians, interpolated between the last two ticks exactly as {@code entity_draw.vsh} does. */
+    public float interpolatedPitch(int slot, float partialTick) {
+        int base = slot * RECORD_BYTES;
+        float previous = this.mirror.getFloat(base + 96);
+        return previous + (this.mirror.getFloat(base + 100) - previous) * partialTick;
+    }
+
     private void markDirty(int slot) {
         if (this.dirtyMinSlot == NO_SLOT || slot < this.dirtyMinSlot) {
             this.dirtyMinSlot = slot;

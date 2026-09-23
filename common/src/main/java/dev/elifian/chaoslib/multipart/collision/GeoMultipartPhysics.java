@@ -52,7 +52,8 @@ public final class GeoMultipartPhysics {
      * moves only the player it predicts, so neither fights the other's corrections.
      */
     public static void tick(GeoMultipartEntity multipart) {
-        if (!((Object) multipart instanceof Entity owner) || owner.isRemoved()) {
+        if (!((Object) multipart instanceof Entity owner) || owner.isRemoved()
+                || !multipart.hasMultipartCollisions()) {
             return;
         }
 

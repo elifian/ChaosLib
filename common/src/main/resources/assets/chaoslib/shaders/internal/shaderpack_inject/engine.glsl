@@ -11,7 +11,7 @@
 // pack still draws every face of an admitted retained block - only the native draw path culls hidden faces.
 
 uniform isamplerBuffer chaos_EngineVertexData;   // R32I view over the shared arena vertex buffer
-uniform isamplerBuffer chaos_EngineInstancesI;   // RGBA32I, five texels per instance record
+uniform isamplerBuffer chaos_EngineInstancesI;   // RGBA32I, six texels per instance record
 uniform samplerBuffer chaos_EngineInstancesF;    // RGBA32F, same buffer, float view
 uniform samplerBuffer chaos_EnginePoses;         // RGBA32F, four texels per bone matrix
 uniform isamplerBuffer chaos_EngineVisible;      // R32I,    instance ids kept by the culling pass
@@ -34,15 +34,15 @@ int chaos_engineBoneIndex() {
 // Mirrors ChaosEngineBlockScene's pose bucket addressing. Triggered instances use pose.w as their trigger
 // time and the fifth texel's z component as their start cycle; looping instances keep pose.w as phase.
 mat4 chaos_engineBoneMatrix(int instanceId) {
-    ivec4 pose = texelFetch(chaos_EngineInstancesI, instanceId * 5 + 2);
-    ivec4 misc = texelFetch(chaos_EngineInstancesI, instanceId * 5 + 3);
-    float phaseOrTriggerTime = texelFetch(chaos_EngineInstancesF, instanceId * 5 + 2).w;
-    float speed = texelFetch(chaos_EngineInstancesF, instanceId * 5 + 3).w;
+    ivec4 pose = texelFetch(chaos_EngineInstancesI, instanceId * 6 + 2);
+    ivec4 misc = texelFetch(chaos_EngineInstancesI, instanceId * 6 + 3);
+    float phaseOrTriggerTime = texelFetch(chaos_EngineInstancesF, instanceId * 6 + 2).w;
+    float speed = texelFetch(chaos_EngineInstancesF, instanceId * 6 + 3).w;
 
     int bucketCount = max(pose.y, 1);
     float cycle;
     if ((misc.z & (1 << 9)) != 0) {
-        float startCycle = texelFetch(chaos_EngineInstancesF, instanceId * 5 + 4).z;
+        float startCycle = texelFetch(chaos_EngineInstancesF, instanceId * 6 + 4).z;
         float targetCycle = (misc.z & (1 << 10)) != 0 ? 1.0 : 0.0;
         float distance = max(abs(targetCycle - startCycle), 1.0e-4);
         float progress =
@@ -72,7 +72,7 @@ mat4 chaos_engineBoneMatrix(int instanceId) {
 }
 
 float chaos_engineYawAngle(int instanceId) {
-    int flags = texelFetch(chaos_EngineInstancesI, instanceId * 5 + 3).z;
+    int flags = texelFetch(chaos_EngineInstancesI, instanceId * 6 + 3).z;
     return float((flags >> 1) & 3) * 1.57079632679;
 }
 
@@ -87,8 +87,8 @@ vec3 chaos_engineApplyYaw(vec3 value, float angle) {
 
 // Camera-relative block centre of an instance, matching shared.glsl chaosEngineRelativeCentre.
 vec3 chaos_engineRelativeCentre(int instanceId) {
-    ivec4 blockPosAndSlot = texelFetch(chaos_EngineInstancesI, instanceId * 5);
-    vec4 offsetAndRadius = texelFetch(chaos_EngineInstancesF, instanceId * 5 + 1);
+    ivec4 blockPosAndSlot = texelFetch(chaos_EngineInstancesI, instanceId * 6);
+    vec4 offsetAndRadius = texelFetch(chaos_EngineInstancesF, instanceId * 6 + 1);
     return vec3(blockPosAndSlot.xyz - chaos_EngineCameraBlock)
         + offsetAndRadius.xyz
         - chaos_EngineCameraFrac;
@@ -128,6 +128,6 @@ vec4 chaos_skinTangent(vec4 tangent) {
 
 vec4 chaos_lightmapCoord(vec4 skinnedPosition, vec3 skinnedNormal) {
     chaos_engineResolve();
-    int packedLight = texelFetch(chaos_EngineInstancesI, chaos_engineCachedInstance * 5 + 3).y;
+    int packedLight = texelFetch(chaos_EngineInstancesI, chaos_engineCachedInstance * 6 + 3).y;
     return vec4(float(packedLight & 0xFFFF), float((packedLight >> 16) & 0xFFFF), 0.0, 1.0);
 }

@@ -215,9 +215,14 @@ public interface GeoMultipartEntity extends GeoBoneTrackingAnimatable {
     }
 
     /**
-     * Returns whether virtual multipart parts should contribute collision shapes.
+     * Returns whether virtual multipart parts should contribute collision shapes. A dying living entity
+     * (0 health, lying on its side until removed) has none, like a vanilla corpse; an override replacing this
+     * default should keep that rule.
      */
     default boolean hasMultipartCollisions() {
+        if ((Object) this instanceof LivingEntity living && living.isDeadOrDying()) {
+            return false;
+        }
         return this.getMultipartPoseSource() != GeoMultipartPoseSource.CLIENT_VISUAL_ONLY;
     }
 

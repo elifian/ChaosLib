@@ -271,14 +271,6 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         return IdentifierUtil.deriveEmissiveTexture(this.getTextureResource(animatable));
     }
 
-
-    /**
-     * Returns the render layer used for the emissive pass.
-     */
-    public RenderType getEmissiveRenderType(T animatable, ResourceLocation texture) {
-        return RenderType.eyes(texture);
-    }
-
     /**
      * Returns the multiplier applied to block-entity emissive color channels.
      */
@@ -1342,11 +1334,6 @@ public abstract class GeoModel<T extends GeoAnimatable> {
             return this.model.getEmissiveTextureResource(animatable);
         }
 
-
-        @Override
-        public RenderType getEmissiveRenderType(T animatable, ResourceLocation texture) {
-            return this.model.getEmissiveRenderType(animatable, texture);
-        }
 
         @Override
         public float getBlockEntityEmissiveStrength(T animatable) {

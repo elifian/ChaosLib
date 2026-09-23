@@ -2,6 +2,7 @@ package dev.elifian.chaoslib.gpu.backend;
 
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferUploader;
 import dev.elifian.chaoslib.gpu.debug.ChaosGlDebug;
 import dev.elifian.chaoslib.gpu.mesh.ChaosGpuGeoMesh;
 import dev.elifian.chaoslib.gpu.shader.ChaosGpuShaderSources;
@@ -148,6 +149,7 @@ final class ChaosGpuBonePrepass implements ChaosGpuBoneResolveBackend {
                 GL30.glBindBufferBase(GL30.GL_TRANSFORM_FEEDBACK_BUFFER, 0, 0);
                 ChaosGlDebug.check("ChaosGpuBonePrepass.resolveAndBind.glBindBufferBase.0");
                 GL30.glBindVertexArray(0);
+                BufferUploader.invalidate();
                 ChaosGlDebug.check("ChaosGpuBonePrepass.resolveAndBind.glBindVertexArray.0");
                 GL11.glDisable(GL30.GL_RASTERIZER_DISCARD);
                 ChaosGlDebug.check("ChaosGpuBonePrepass.resolveAndBind.glDisable.RASTERIZER_DISCARD");
@@ -514,6 +516,7 @@ final class ChaosGpuBonePrepass implements ChaosGpuBoneResolveBackend {
                 GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
                 ChaosGlDebug.check("ChaosGpuBonePrepass.MeshState.uploadBoneIndexData.cleanup.glBindBuffer.0");
                 GL30.glBindVertexArray(0);
+                BufferUploader.invalidate();
                 ChaosGlDebug.check("ChaosGpuBonePrepass.MeshState.uploadBoneIndexData.cleanup.glBindVertexArray.0");
                 MemoryUtil.memFree(buffer);
             }

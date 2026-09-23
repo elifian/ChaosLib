@@ -202,8 +202,9 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
                     bufferSource,
                     renderType,
                     renderTexture,
-                    null,
-                    0.0f,
+                    emissiveTexture != null ? AnimatedTextureSupport.resolveRenderTexture(emissiveTexture) : null,
+                    emissiveStrength,
+                    emissiveBones,
                     animatable.level(),
                     worldOrigin,
                     packedLight,
@@ -218,41 +219,6 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
             RenderSystem.setShaderColor(shaderRed, shaderGreen, shaderBlue, shaderAlpha);
             AnimatedTextureSupport.popTextureMatrix(previousTextureMatrix);
         }
-        if (emissiveTexture != null && emissiveBones != null && !emissiveBones.isEmpty()) {
-            ResourceLocation renderEmissiveTexture = AnimatedTextureSupport.resolveRenderTexture(emissiveTexture);
-            RenderType emissiveRenderType = IrisCompatInternal.wrapEntityRenderLayer(this.model.getEmissiveRenderType(animatable, renderEmissiveTexture));
-            previousTextureMatrix = AnimatedTextureSupport.pushTextureMatrix(renderEmissiveTexture);
-            try {
-                RenderSystem.setShaderColor(shaderRed, shaderGreen, shaderBlue, shaderAlpha * alpha);
-                renderWorldLitPass(
-                        model,
-                        poseStack,
-                        lightPoseStack,
-                        animatable,
-                        animationState,
-                        poseCacheKey,
-                        decision.path() == EntityAnimationPreparationPath.GPU_LIVE,
-                        bufferSource,
-                        emissiveRenderType,
-                        renderEmissiveTexture,
-                        null,
-                        0.0f,
-                        animatable.level(),
-                        worldOrigin,
-                        LightTexture.FULL_BRIGHT,
-                        packedOverlay,
-                        emissiveBones,
-                        emissiveStrength,
-                        emissiveStrength,
-                        emissiveStrength,
-                        alpha
-                );
-            } finally {
-                RenderSystem.setShaderColor(shaderRed, shaderGreen, shaderBlue, shaderAlpha);
-                AnimatedTextureSupport.popTextureMatrix(previousTextureMatrix);
-            }
-        }
-
         captureTrackedBonePositions(poseStack, animatable, model, animationState, poseCacheKey, trackedBoneCapture);
     }
 
@@ -411,6 +377,7 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
                         key.texture(),
                         key.emissiveTexture(),
                         key.emissiveStrength(),
+                        null,
                         animatable.level(),
                         worldOrigin,
                         key.packedLight(),
@@ -687,6 +654,7 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
             ResourceLocation texture,
             @Nullable ResourceLocation emissiveTexture,
             float emissiveStrength,
+            @Nullable Set<String> emissiveBones,
             BlockAndTintGetter world,
             Vec3 worldOrigin,
             int packedLight,
@@ -710,7 +678,7 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
                         packedLight,
                         null,
                         includedBones,
-                        emissiveTexture != null && emissiveStrength > 0.0f ? null : Set.of(),
+                        emissiveTexture != null && emissiveStrength > 0.0f ? emissiveBones : Set.of(),
                         emissiveStrength,
                         packedOverlay,
                         renderLayer,
@@ -733,7 +701,7 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
                     packedLight,
                     null,
                     includedBones,
-                    emissiveTexture != null && emissiveStrength > 0.0f ? null : Set.of(),
+                    emissiveTexture != null && emissiveStrength > 0.0f ? emissiveBones : Set.of(),
                     emissiveStrength,
                     poseCacheKey
             );
@@ -763,7 +731,7 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
                 boneLightData,
                 ChaosGpuPoseDataCache.prepareBonePoseData(animatedPoseCacheKey, model, mesh),
                 includedBones,
-                emissiveTexture != null && emissiveStrength > 0.0f ? null : Set.of(),
+                emissiveTexture != null && emissiveStrength > 0.0f ? emissiveBones : Set.of(),
                 emissiveStrength
         );
     }

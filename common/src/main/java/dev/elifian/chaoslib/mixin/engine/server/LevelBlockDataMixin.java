@@ -43,9 +43,9 @@ abstract class LevelBlockDataMixin {
             method = "setBlock(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;II)Z",
             at = @At("RETURN")
     )
-    private void chaoslib$invalidateOnBlockChanged(BlockPos pos, BlockState state, int flags, int recursionLeft,
+    private void chaoslib$onBlockChanged(BlockPos pos, BlockState state, int flags, int recursionLeft,
             CallbackInfoReturnable<Boolean> info) {
-        LevelBlockDataHooks.invalidateOnBlockChanged((Level) (Object) this, chaoslib$retainedOldBlocks, pos, state,
+        LevelBlockDataHooks.onBlockChanged((Level) (Object) this, chaoslib$retainedOldBlocks, pos, state,
                 info.getReturnValue());
     }
 }

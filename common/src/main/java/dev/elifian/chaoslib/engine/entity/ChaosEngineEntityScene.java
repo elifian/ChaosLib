@@ -14,10 +14,9 @@ import dev.elifian.chaoslib.platform.ClientOnly;
  *
  * <p>Entities have no Iris shader-pack fast path: unlike blocks, they are not chunk-section-local data a
  * pack already expects to sample from a texture buffer, so {@link ChaosEngineRetainedScene#tryDrawShaderPack}
- * always returns {@code false} here. {@link ChaosRetainedEntityManager} refuses admission into this scene
- * outright while a shader pack is active, so the core-program draw below never actually competes with a
- * pack's own deferred/composite pass; an entity only ever reaches this scene while no shader pack is
- * loaded.
+ * always returns {@code false} here. While a shader pack is active {@link ChaosEngine} skips this scene's
+ * draw and {@link ChaosRetainedEntityDispatcher} draws each entity through the pack's own passes instead;
+ * the records keep ticking so switching packs off needs no re-admission.
  */
 @ClientOnly
 public final class ChaosEngineEntityScene extends ChaosEngineRetainedScene {
@@ -97,6 +96,22 @@ public final class ChaosEngineEntityScene extends ChaosEngineRetainedScene {
         this.instances.tick(instanceSlot, blockX, blockY, blockZ, offsetX, offsetY, offsetZ, yaw, pitch);
     }
 
+    /** See {@link ChaosEngineEntityTable#interpolatedPitch}. */
+    public float interpolatedPitch(int instanceSlot, float partialTick) {
+        return this.instances.interpolatedPitch(instanceSlot, partialTick);
+    }
+
+    /** Updates hurt/death effects; see {@link ChaosEngineEntityTable#writeEffects}. */
+    public void updateInstanceEffects(
+            int instanceSlot, int damageTint, float deathRoll, float deathStartSeconds, float transparency) {
+        this.instances.writeEffects(instanceSlot, damageTint, deathRoll, deathStartSeconds, transparency);
+    }
+
+    /** Updates the {@code ChaosShaderEffect} parameters of a live instance. */
+    public void updateInstanceEffectParams(int instanceSlot, float x, float y, float z, float w) {
+        this.instances.writeEffectParams(instanceSlot, x, y, z, w);
+    }
+
     /**
      * Re-anchors an already-registered instance's GPU animation clock without touching position/light. See
      * {@link ChaosEngineEntityTable#writeAnimationPhase}.
@@ -139,5 +154,11 @@ public final class ChaosEngineEntityScene extends ChaosEngineRetainedScene {
      */
     public void updateInstancePose(int instanceSlot, int poseBase, int bucketCount, int boneCount) {
         this.instances.writePoseSlot(instanceSlot, poseBase, bucketCount, boneCount);
+    }
+
+    /** Points a live instance back at its draw slot's baked pose buckets, ending a cross-fade. */
+    public void restoreInstancePose(int instanceSlot, int drawSlot) {
+        DrawSlotInfo info = drawSlotInfo(drawSlot);
+        this.instances.writePoseSlot(instanceSlot, info.poseBase(), info.bucketCount(), info.boneCount());
     }
 }

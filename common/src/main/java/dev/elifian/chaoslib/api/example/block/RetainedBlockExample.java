@@ -1,20 +1,25 @@
 package dev.elifian.chaoslib.api.example.block;
 
 import dev.elifian.chaoslib.ChaosLib;
+import dev.elifian.chaoslib.api.particle.ChaosBlockParticles;
+import dev.elifian.chaoslib.api.particle.ChaosBreakParticleProvider;
 import dev.elifian.chaoslib.engine.block.ChaosRetainedAppearance;
 import dev.elifian.chaoslib.engine.block.ChaosRetainedBlock;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import org.jetbrains.annotations.Nullable;
 
 /** Reference animated retained block, placeable as {@code chaoslib:example_retained_block}. */
-public class RetainedBlockExample extends Block implements ChaosRetainedBlock {
+public class RetainedBlockExample extends Block implements ChaosRetainedBlock, ChaosBreakParticleProvider {
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
 
     private static final ResourceLocation MODEL = ChaosLib.id("geo/example_animated_entity.geo.json");
@@ -29,6 +34,11 @@ public class RetainedBlockExample extends Block implements ChaosRetainedBlock {
     public RetainedBlockExample(Properties properties) {
         super(properties);
         this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH));
+    }
+
+    @Override
+    public @Nullable ResourceLocation getBreakParticleTexture(BlockState state, BlockGetter level, BlockPos pos) {
+        return ChaosBlockParticles.breakTexture(TEXTURE);
     }
 
     @Override

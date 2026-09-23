@@ -17,6 +17,8 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.IntConsumer;
+import net.minecraft.nbt.LongArrayTag;
 
 /**
  * Per-16<sup>3</sup>-section storage for every {@link DataKey}, indexed by the position's
@@ -53,6 +55,21 @@ public final class BlockDataSection {
     public boolean isEmpty() {
         return byteArrays.isEmpty() && shortArrays.isEmpty() && intArrays.isEmpty()
                 && boolBitsets.isEmpty() && sparseMaps.isEmpty();
+    }
+
+    /** Calls {@code action} with the local index of every position where the boolean {@code key} is set. */
+    public void forEachTrue(DataKey<Boolean> key, IntConsumer action) {
+        long[] bits = boolBitsets.get(key);
+        if (bits == null) {
+            return;
+        }
+        for (int word = 0; word < bits.length; word++) {
+            long remaining = bits[word];
+            while (remaining != 0) {
+                action.accept((word << 6) + Long.numberOfTrailingZeros(remaining));
+                remaining &= remaining - 1;
+            }
+        }
     }
 
     @SuppressWarnings("unchecked")
@@ -280,7 +297,7 @@ public final class BlockDataSection {
         readDense(tag, BYTE_TAG, data.byteArrays, (t) -> t instanceof ByteArrayTag byteArrayTag ? byteArrayTag.getAsByteArray() : null, BlockDataSection::identity);
         readDense(tag, SHORT_TAG, data.shortArrays, (t) -> t instanceof IntArrayTag intArrayTag ? intArrayTag.getAsIntArray() : null, BlockDataSection::toShortArray);
         readDense(tag, INT_TAG, data.intArrays, (t) -> t instanceof IntArrayTag intArrayTag ? intArrayTag.getAsIntArray() : null, BlockDataSection::identity);
-        readDense(tag, BOOL_TAG, data.boolBitsets, (t) -> t instanceof net.minecraft.nbt.LongArrayTag longArrayTag ? longArrayTag.getAsLongArray() : null, BlockDataSection::identity);
+        readDense(tag, BOOL_TAG, data.boolBitsets, (t) -> t instanceof LongArrayTag longArrayTag ? longArrayTag.getAsLongArray() : null, BlockDataSection::identity);
 
         if (tag.contains(SPARSE_TAG, Tag.TAG_COMPOUND)) {
             CompoundTag sparseRoot = tag.getCompound(SPARSE_TAG);

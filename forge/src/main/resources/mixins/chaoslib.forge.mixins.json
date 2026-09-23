@@ -3,6 +3,9 @@
   "package": "dev.elifian.chaoslib.platform.forge.mixin",
   "compatibilityLevel": "JAVA_17",
   "minVersion": "0.8",
+  "mixins": [
+    "BlockDataBlockEntityCapabilityMixin"
+  ],
   "client": [],
   "injectors": {
     "defaultRequire": 1

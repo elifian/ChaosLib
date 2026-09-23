@@ -1,0 +1,77 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "t": "chaoslib:block/example_item_pipe",
+    "particle": "chaoslib:block/example_item_pipe"
+  },
+  "elements": [
+    {
+      "from": [
+        5,
+        5,
+        5
+      ],
+      "to": [
+        11,
+        11,
+        11
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            1.5,
+            1.5,
+            3.0,
+            3.0
+          ],
+          "texture": "#t"
+        },
+        "south": {
+          "uv": [
+            4.5,
+            1.5,
+            6.0,
+            3.0
+          ],
+          "texture": "#t"
+        },
+        "east": {
+          "uv": [
+            0.0,
+            1.5,
+            1.5,
+            3.0
+          ],
+          "texture": "#t"
+        },
+        "west": {
+          "uv": [
+            3.0,
+            1.5,
+            4.5,
+            3.0
+          ],
+          "texture": "#t"
+        },
+        "up": {
+          "uv": [
+            1.5,
+            0.0,
+            3.0,
+            1.5
+          ],
+          "texture": "#t"
+        },
+        "down": {
+          "uv": [
+            3.0,
+            0.0,
+            4.5,
+            1.5
+          ],
+          "texture": "#t"
+        }
+      }
+    }
+  ]
+}

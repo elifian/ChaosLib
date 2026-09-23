@@ -1,10 +1,13 @@
 package dev.elifian.chaoslib.engine;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import dev.elifian.chaoslib.ChaosLib;
+import dev.elifian.chaoslib.api.shader.ChaosShaderEffect;
 import dev.elifian.chaoslib.cache.object.BakedGeoModel;
 import dev.elifian.chaoslib.client.animation.GeoAnimationData;
 import dev.elifian.chaoslib.gpu.debug.ChaosGlDebug;
 import dev.elifian.chaoslib.gpu.mesh.ChaosGpuGeoMesh;
+import dev.elifian.chaoslib.gpu.shader.ChaosGpuShaderSources;
 import dev.elifian.chaoslib.platform.ClientOnly;
 import dev.elifian.chaoslib.platform.render.ChaosWorldRenderContext;
 import net.minecraft.client.Camera;
@@ -22,6 +25,7 @@ import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -65,9 +69,12 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
     private final List<DrawRun> drawRuns = new ArrayList<>();
 
     private final int cullProgram;
-    private final int drawProgram;
     private final CullUniforms cullUniforms;
-    private final DrawUniforms drawUniforms;
+    private final String drawVertexSource;
+    private final String drawFragmentSource;
+    private final DrawProgram baseProgram;
+    /** Programs with a shader effect spliced in, compiled on first registration; failures map to the base. */
+    private final Map<ChaosShaderEffect, DrawProgram> effectPrograms = new IdentityHashMap<>();
 
     private int commandBufferId;
     private ByteBuffer commandMirror;
@@ -75,6 +82,7 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
     private int visibleCapacity;
     private boolean layoutDirty = true;
     private int liveInstanceCount;
+    private int drawFrame;
 
     private final FloatBuffer planeScratch = MemoryUtil.memAllocFloat(24);
     private final Matrix4f combinedMatrix = new Matrix4f();
@@ -102,9 +110,58 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
                 (long) 16 * COMMAND_BYTES, ChaosEngineGl.BufferUsage.DYNAMIC);
 
         this.cullProgram = ChaosEngineGl.createComputeProgram(cullShader);
-        this.drawProgram = ChaosEngineGl.createDrawProgram(drawVertexShader, drawFragmentShader);
         this.cullUniforms = new CullUniforms(this.cullProgram);
-        this.drawUniforms = new DrawUniforms(this.drawProgram);
+        this.drawVertexSource = ChaosGpuShaderSources.load(drawVertexShader);
+        this.drawFragmentSource = ChaosGpuShaderSources.load(drawFragmentShader);
+        this.baseProgram = new DrawProgram(ChaosEngineGl.createDrawProgramFromSources(
+                spliceEffect(this.drawVertexSource, VERTEX_HOOK_STUB),
+                spliceEffect(this.drawFragmentSource, FRAGMENT_HOOK_STUB),
+                drawVertexShader + " + " + drawFragmentShader), null);
+    }
+
+    /** Texture unit of an effect's mask; 0 is the model texture, 2 the lightmap. */
+    private static final int MASK_UNIT = 3;
+    private static final String EFFECT_HOOK_MARKER = "// @chaos_effect_hook";
+    private static final String VERTEX_HOOK_STUB =
+            "void chaosEffectVertex(inout ChaosEffectVertex v, vec4 params, float time) {}";
+    private static final String FRAGMENT_HOOK_STUB =
+            "void chaosEffectFragment(inout ChaosEffectFragment f, vec4 params, float time) {}";
+
+    private static String spliceEffect(String source, String hook) {
+        int marker = source.indexOf(EFFECT_HOOK_MARKER);
+        if (marker < 0) {
+            throw new IllegalStateException("Engine draw shader lacks " + EFFECT_HOOK_MARKER);
+        }
+        return source.substring(0, marker) + hook + source.substring(marker + EFFECT_HOOK_MARKER.length());
+    }
+
+    /**
+     * The draw program for {@code effect}, compiling it on first use. A mod effect whose GLSL does not
+     * compile is logged once and drawn with the base program, so a broken effect never breaks rendering.
+     */
+    private DrawProgram programFor(@Nullable ChaosShaderEffect effect) {
+        if (effect == null) {
+            return this.baseProgram;
+        }
+        DrawProgram existing = this.effectPrograms.get(effect);
+        if (existing != null) {
+            return existing;
+        }
+        DrawProgram created;
+        try {
+            String vertex = effect.vertexSource();
+            String fragment = effect.fragmentSource();
+            created = new DrawProgram(ChaosEngineGl.createDrawProgramFromSources(
+                    spliceEffect(this.drawVertexSource, vertex == null ? VERTEX_HOOK_STUB : vertex),
+                    spliceEffect(this.drawFragmentSource, fragment == null ? FRAGMENT_HOOK_STUB : fragment),
+                    "shader effect " + effect.id()), effect.maskTexture());
+        } catch (IllegalStateException exception) {
+            ChaosLib.LOGGER.error("ChaosEngine shader effect {} failed to compile; drawing without it",
+                    effect.id(), exception);
+            created = this.baseProgram;
+        }
+        this.effectPrograms.put(effect, created);
+        return created;
     }
 
     /** Returns the concrete instance table backing this scene. */
@@ -170,8 +227,8 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
     }
 
     /**
-     * Registers a model/clip/material combination and returns its draw slot, baking the clip into pose
-     * buckets on first use. Repeated registrations of the same combination reuse the existing slot.
+     * Registers a model/clip/material/effect combination and returns its draw slot, baking the clip into
+     * pose buckets on first use. Repeated registrations of the same combination reuse the existing slot.
      */
     public final int registerDraw(
             BakedGeoModel model,
@@ -179,9 +236,10 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
             @Nullable String clipName,
             ResourceLocation texture,
             RenderType renderType,
+            @Nullable ChaosShaderEffect effect,
             float boundingRadius
     ) {
-        ModelKey key = new ModelKey(model, clipName, texture, renderType);
+        ModelKey key = new ModelKey(model, clipName, texture, renderType, effect);
         Integer existing = this.slotsByModel.get(key);
         if (existing != null) {
             return existing;
@@ -198,6 +256,7 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         DrawSlot slot = new DrawSlot(
                 texture,
                 renderType,
+                programFor(effect),
                 firstVertex,
                 mesh.getInstancedVertexCount(),
                 poseBase,
@@ -408,28 +467,6 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
             float cameraFracY,
             float cameraFracZ
     ) {
-        ChaosEngineGl.useProgram(this.drawProgram);
-        ChaosEngineGl.uniformMatrix4(this.drawUniforms.projectionMatrix, context.projectionMatrix());
-        ChaosEngineGl.uniformMatrix4(this.drawUniforms.modelViewMatrix, modelView);
-        ChaosEngineGl.uniformInt3(this.drawUniforms.cameraBlock, cameraBlockX, cameraBlockY, cameraBlockZ);
-        ChaosEngineGl.uniformFloat3(
-                this.drawUniforms.cameraFrac, cameraFracX, cameraFracY, cameraFracZ);
-        ChaosEngineGl.uniformFloat(this.drawUniforms.engineTime, ChaosEngineConfig.currentAnimationSeconds());
-        ChaosEngineGl.uniformFloat(this.drawUniforms.partialTick, context.partialTick());
-        ChaosEngineGl.uniformInt(this.drawUniforms.sampler0, 0);
-        ChaosEngineGl.uniformInt(this.drawUniforms.sampler2, 2);
-        ChaosEngineGl.uniformFloat(this.drawUniforms.alphaCutoff, 0.1f);
-        ChaosEngineGl.uniformFloat3(
-                this.drawUniforms.light0Direction, LIGHT0_X, LIGHT0_Y, LIGHT0_Z);
-        ChaosEngineGl.uniformFloat3(
-                this.drawUniforms.light1Direction, LIGHT1_X, LIGHT1_Y, LIGHT1_Z);
-
-        float[] fogColor = RenderSystem.getShaderFogColor();
-        ChaosEngineGl.uniformFloat4(
-                this.drawUniforms.fogColor, fogColor[0], fogColor[1], fogColor[2], fogColor[3]);
-        ChaosEngineGl.uniformFloat(this.drawUniforms.fogStart, RenderSystem.getShaderFogStart());
-        ChaosEngineGl.uniformFloat(this.drawUniforms.fogEnd, RenderSystem.getShaderFogEnd());
-
         ChaosEngineGl.bindStorageBuffer(BINDING_INSTANCES, storage().getBufferId());
         ChaosEngineGl.bindStorageBuffer(BINDING_POSES, this.poseBank.getBufferId());
 
@@ -438,16 +475,63 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         ChaosEngineGl.activateTextureUnit(0);
         boundArena.bind();
 
+        int frame = ++this.drawFrame;
         for (DrawRun run : this.drawRuns) {
             RenderType renderType = run.renderType();
             renderType.setupRenderState();
-            ChaosEngineGl.useProgram(this.drawProgram);
+            DrawProgram program = run.program();
+            ChaosEngineGl.useProgram(program.id);
+            if (program.primedFrame != frame) {
+                program.primedFrame = frame;
+                applyDrawUniforms(program, context, modelView, cameraBlockX, cameraBlockY, cameraBlockZ,
+                        cameraFracX, cameraFracY, cameraFracZ);
+            }
+            if (program.mask != null) {
+                ChaosEngineGl.activateTextureUnit(MASK_UNIT);
+                ChaosEngineGl.bindTexture2D(resolveTextureId(program.mask));
+            }
             ChaosEngineGl.activateTextureUnit(0);
             ChaosEngineGl.bindTexture2D(resolveTextureId(run.texture()));
             ChaosEngineGl.drawTriangleRunsIndirect(
                     (long) run.firstSlot() * COMMAND_BYTES, run.slotCount(), COMMAND_BYTES);
             renderType.clearRenderState();
         }
+    }
+
+    private static void applyDrawUniforms(
+            DrawProgram program,
+            ChaosWorldRenderContext context,
+            Matrix4f modelView,
+            int cameraBlockX,
+            int cameraBlockY,
+            int cameraBlockZ,
+            float cameraFracX,
+            float cameraFracY,
+            float cameraFracZ
+    ) {
+        DrawUniforms uniforms = program.uniforms;
+        ChaosEngineGl.uniformMatrix4(uniforms.projectionMatrix, context.projectionMatrix());
+        ChaosEngineGl.uniformMatrix4(uniforms.modelViewMatrix, modelView);
+        ChaosEngineGl.uniformInt3(uniforms.cameraBlock, cameraBlockX, cameraBlockY, cameraBlockZ);
+        ChaosEngineGl.uniformFloat3(
+                uniforms.cameraFrac, cameraFracX, cameraFracY, cameraFracZ);
+        ChaosEngineGl.uniformFloat(uniforms.engineTime, ChaosEngineConfig.currentAnimationSeconds());
+        ChaosEngineGl.uniformFloat(uniforms.partialTick, context.partialTick());
+        ChaosEngineGl.uniformInt(uniforms.sampler0, 0);
+        ChaosEngineGl.uniformInt(uniforms.sampler2, 2);
+        ChaosEngineGl.uniformInt(uniforms.effectMask, MASK_UNIT);
+        ChaosEngineGl.uniformInt(uniforms.hasEffectMask, program.mask != null ? 1 : 0);
+        ChaosEngineGl.uniformFloat(uniforms.alphaCutoff, 0.1f);
+        ChaosEngineGl.uniformFloat3(
+                uniforms.light0Direction, LIGHT0_X, LIGHT0_Y, LIGHT0_Z);
+        ChaosEngineGl.uniformFloat3(
+                uniforms.light1Direction, LIGHT1_X, LIGHT1_Y, LIGHT1_Z);
+
+        float[] fogColor = RenderSystem.getShaderFogColor();
+        ChaosEngineGl.uniformFloat4(
+                uniforms.fogColor, fogColor[0], fogColor[1], fogColor[2], fogColor[3]);
+        ChaosEngineGl.uniformFloat(uniforms.fogStart, RenderSystem.getShaderFogStart());
+        ChaosEngineGl.uniformFloat(uniforms.fogEnd, RenderSystem.getShaderFogEnd());
     }
 
     protected static int resolveTextureId(ResourceLocation texture) {
@@ -510,13 +594,14 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
             int runLength = 1;
             while (index + runLength < this.slots.size()) {
                 DrawSlot candidate = this.slots.get(index + runLength);
-                if (!candidate.texture.equals(first.texture) || candidate.renderType != first.renderType) {
+                if (!candidate.texture.equals(first.texture) || candidate.renderType != first.renderType
+                        || candidate.program != first.program) {
                     break;
                 }
                 runLength++;
             }
 
-            this.drawRuns.add(new DrawRun(first.texture, first.renderType, index, runLength));
+            this.drawRuns.add(new DrawRun(first.texture, first.renderType, first.program, index, runLength));
             index += runLength;
         }
     }
@@ -542,7 +627,13 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         ChaosEngineGl.deleteBuffer(this.commandBufferId);
         ChaosEngineGl.deleteBuffer(this.visibleBufferId);
         ChaosEngineGl.deleteProgram(this.cullProgram);
-        ChaosEngineGl.deleteProgram(this.drawProgram);
+        for (DrawProgram program : this.effectPrograms.values()) {
+            if (program != this.baseProgram) {
+                ChaosEngineGl.deleteProgram(program.id);
+            }
+        }
+        this.effectPrograms.clear();
+        ChaosEngineGl.deleteProgram(this.baseProgram.id);
         if (this.commandMirror != null) {
             MemoryUtil.memFree(this.commandMirror);
             this.commandMirror = null;
@@ -557,15 +648,40 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
     protected record DrawSlotInfo(int poseBase, int bucketCount, int boneCount, float boundingRadius) {
     }
 
-    private record ModelKey(BakedGeoModel model, @Nullable String clipName, ResourceLocation texture, RenderType renderType) {
+    private record ModelKey(
+            BakedGeoModel model,
+            @Nullable String clipName,
+            ResourceLocation texture,
+            RenderType renderType,
+            @Nullable ChaosShaderEffect effect
+    ) {
     }
 
-    protected record DrawRun(ResourceLocation texture, RenderType renderType, int firstSlot, int slotCount) {
+    protected record DrawRun(
+            ResourceLocation texture, RenderType renderType, DrawProgram program, int firstSlot, int slotCount) {
+    }
+
+    /** A linked draw program and its uniform locations; one per shader effect plus the base. */
+    protected static final class DrawProgram {
+        private final int id;
+        private final DrawUniforms uniforms;
+
+        /** The effect's mask texture bound to {@link #MASK_UNIT}, or {@code null}. */
+        private final @Nullable ResourceLocation mask;
+        /** Last {@code drawFrame} its uniforms were set in; each program is primed once per frame. */
+        private int primedFrame;
+
+        private DrawProgram(int id, @Nullable ResourceLocation mask) {
+            this.id = id;
+            this.mask = mask;
+            this.uniforms = new DrawUniforms(id);
+        }
     }
 
     private static final class DrawSlot {
         private final ResourceLocation texture;
         private final RenderType renderType;
+        private final DrawProgram program;
         private final int firstVertex;
         private final int vertexCount;
         private final int poseBase;
@@ -578,6 +694,7 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         private DrawSlot(
                 ResourceLocation texture,
                 RenderType renderType,
+                DrawProgram program,
                 int firstVertex,
                 int vertexCount,
                 int poseBase,
@@ -587,6 +704,7 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         ) {
             this.texture = texture;
             this.renderType = renderType;
+            this.program = program;
             this.firstVertex = firstVertex;
             this.vertexCount = vertexCount;
             this.poseBase = poseBase;
@@ -627,6 +745,8 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         private final int partialTick;
         private final int sampler0;
         private final int sampler2;
+        private final int effectMask;
+        private final int hasEffectMask;
         private final int fogColor;
         private final int fogStart;
         private final int fogEnd;
@@ -643,6 +763,8 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
             this.partialTick = ChaosEngineGl.uniformLocation(program, "PartialTick");
             this.sampler0 = ChaosEngineGl.uniformLocation(program, "Sampler0");
             this.sampler2 = ChaosEngineGl.uniformLocation(program, "Sampler2");
+            this.effectMask = ChaosEngineGl.uniformLocation(program, "ChaosEffectMask");
+            this.hasEffectMask = ChaosEngineGl.uniformLocation(program, "ChaosEffectHasMask");
             this.fogColor = ChaosEngineGl.uniformLocation(program, "FogColor");
             this.fogStart = ChaosEngineGl.uniformLocation(program, "FogStart");
             this.fogEnd = ChaosEngineGl.uniformLocation(program, "FogEnd");

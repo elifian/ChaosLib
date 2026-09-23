@@ -1,6 +1,7 @@
 package dev.elifian.chaoslib.engine.block;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import dev.elifian.chaoslib.api.shader.ChaosShaderEffect;
 import dev.elifian.chaoslib.cache.object.BakedGeoModel;
 import dev.elifian.chaoslib.client.animation.GeoAnimationData;
 import dev.elifian.chaoslib.client.animation.GeoAnimationRuntime;
@@ -76,6 +77,7 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
             @Nullable String clipName,
             ResourceLocation texture,
             RenderType renderType,
+            @Nullable ChaosShaderEffect effect,
             float boundingRadius
     ) {
         DrawKey key = new DrawKey(model, clipName, texture, renderType);

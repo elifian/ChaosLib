@@ -9,6 +9,7 @@ import dev.elifian.chaoslib.engine.entity.ChaosPosedRetainedEntity;
 import dev.elifian.chaoslib.engine.entity.ChaosRetainedEntityPose;
 import dev.elifian.chaoslib.engine.entity.SimpleChaosRetainedEntityPose;
 import dev.elifian.chaoslib.multipart.collision.GeoMultipartCollisionView;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -34,9 +35,14 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 
-/** Reference flying/multipart mob, spawnable with {@code /summon chaoslib:example_dragon}. */
+/**
+ * Reference flying/multipart mob, spawnable with {@code /summon chaoslib:example_dragon}; add
+ * {@code {Rainbow:1b}} for the rainbow shader effect.
+ */
 public class DragonMobExample extends PathfinderMob implements GeoLivingEntity, GeoMultipartEntity, ChaosPosedRetainedEntity {
     private static final EntityDataAccessor<Float> ROOT_PITCH = SynchedEntityData.defineId(DragonMobExample.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Boolean> RAINBOW = SynchedEntityData.defineId(DragonMobExample.class, EntityDataSerializers.BOOLEAN);
+    private static final String RAINBOW_TAG = "Rainbow";
 
     private double smoothedForwardSpeed;
     private double smoothedClimbSpeed;
@@ -176,11 +182,34 @@ public class DragonMobExample extends PathfinderMob implements GeoLivingEntity, 
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(ROOT_PITCH, 0.0f);
+        builder.define(RAINBOW, false);
 //#else
         //$$ protected void defineSynchedData() {
         //$$ super.defineSynchedData();
         //$$ this.entityData.define(ROOT_PITCH, 0.0f);
+        //$$ this.entityData.define(RAINBOW, false);
 //#endif
+    }
+
+    /** Whether the renderer draws this dragon with the rainbow shader effect; saved as {@code Rainbow}. */
+    public boolean isRainbow() {
+        return this.entityData.get(RAINBOW);
+    }
+
+    public void setRainbow(boolean rainbow) {
+        this.entityData.set(RAINBOW, rainbow);
+    }
+
+    @Override
+    public void addAdditionalSaveData(CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        tag.putBoolean(RAINBOW_TAG, this.isRainbow());
+    }
+
+    @Override
+    public void readAdditionalSaveData(CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        this.setRainbow(tag.getBoolean(RAINBOW_TAG));
     }
 
     private void updateFlightState() {

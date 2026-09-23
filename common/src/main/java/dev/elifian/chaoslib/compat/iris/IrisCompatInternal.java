@@ -1,5 +1,6 @@
 package dev.elifian.chaoslib.compat.iris;
 
+import dev.elifian.chaoslib.api.shader.ChaosShaderEffect;
 import dev.elifian.chaoslib.gpu.render.ChaosShaderRenderPhase;
 import dev.elifian.chaoslib.platform.Services;
 import net.minecraft.client.renderer.RenderType;
@@ -137,6 +138,24 @@ public final class IrisCompatInternal {
 //#else
         //$$ return ChaosShaderPackPrograms.getEngineShader(
                 //$$ ChaosShaderRenderPhase.BLOCK_ENTITIES, renderLayer);
+//#endif
+    }
+
+    /**
+     * Resolves the pack's entity program with {@code effect} woven in, or {@code null} without a pack or
+     * when the pack's program cannot host it. {@code glow} selects the pack's glowing-entity program, which
+     * keeps only the effect's emissive pixels.
+     */
+    public static @Nullable ShaderInstance getEffectShader(
+            RenderType renderLayer, ChaosShaderEffect effect, boolean glow) {
+        if (!isIrisShaderPackActive()) {
+            return null;
+        }
+
+//#if MC >= 1.21.1
+        return ChaosIrisShaderPackProgramCompiler.getEffectShader(renderLayer, effect, glow);
+//#else
+        //$$ return ChaosShaderPackPrograms.getEffectShader(renderLayer, effect, glow);
 //#endif
     }
 

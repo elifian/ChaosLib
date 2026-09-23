@@ -1,0 +1,180 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "extract": "false"
+      },
+      "apply": {
+        "model": "chaoslib:block/example_item_pipe_core"
+      }
+    },
+    {
+      "when": {
+        "extract": "true"
+      },
+      "apply": {
+        "model": "chaoslib:block/example_item_pipe_extract"
+      }
+    },
+    {
+      "when": {
+        "OR": [
+          {
+            "north": "pipe"
+          },
+          {
+            "north": "container",
+            "extract": "false"
+          }
+        ]
+      },
+      "apply": {
+        "model": "chaoslib:block/example_item_pipe_arm"
+      }
+    },
+    {
+      "when": {
+        "OR": [
+          {
+            "south": "pipe"
+          },
+          {
+            "south": "container",
+            "extract": "false"
+          }
+        ]
+      },
+      "apply": {
+        "model": "chaoslib:block/example_item_pipe_arm",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "OR": [
+          {
+            "east": "pipe"
+          },
+          {
+            "east": "container",
+            "extract": "false"
+          }
+        ]
+      },
+      "apply": {
+        "model": "chaoslib:block/example_item_pipe_arm",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "OR": [
+          {
+            "west": "pipe"
+          },
+          {
+            "west": "container",
+            "extract": "false"
+          }
+        ]
+      },
+      "apply": {
+        "model": "chaoslib:block/example_item_pipe_arm",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "OR": [
+          {
+            "up": "pipe"
+          },
+          {
+            "up": "container",
+            "extract": "false"
+          }
+        ]
+      },
+      "apply": {
+        "model": "chaoslib:block/example_item_pipe_arm",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "OR": [
+          {
+            "down": "pipe"
+          },
+          {
+            "down": "container",
+            "extract": "false"
+          }
+        ]
+      },
+      "apply": {
+        "model": "chaoslib:block/example_item_pipe_arm",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "extract": "true",
+        "north": "container"
+      },
+      "apply": {
+        "model": "chaoslib:block/example_item_pipe_nozzle"
+      }
+    },
+    {
+      "when": {
+        "extract": "true",
+        "south": "container"
+      },
+      "apply": {
+        "model": "chaoslib:block/example_item_pipe_nozzle",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "extract": "true",
+        "east": "container"
+      },
+      "apply": {
+        "model": "chaoslib:block/example_item_pipe_nozzle",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "extract": "true",
+        "west": "container"
+      },
+      "apply": {
+        "model": "chaoslib:block/example_item_pipe_nozzle",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "extract": "true",
+        "up": "container"
+      },
+      "apply": {
+        "model": "chaoslib:block/example_item_pipe_nozzle",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "extract": "true",
+        "down": "container"
+      },
+      "apply": {
+        "model": "chaoslib:block/example_item_pipe_nozzle",
+        "x": 90
+      }
+    }
+  ]
+}

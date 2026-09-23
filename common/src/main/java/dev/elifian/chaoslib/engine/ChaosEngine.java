@@ -1,6 +1,7 @@
 package dev.elifian.chaoslib.engine;
 
 import com.mojang.logging.LogUtils;
+import dev.elifian.chaoslib.api.iris.IrisCompat;
 import dev.elifian.chaoslib.engine.block.ChaosEngineBlockScene;
 import dev.elifian.chaoslib.engine.block.ChaosRetainedLegacyBackend;
 import dev.elifian.chaoslib.engine.block.ChaosRetainedBlockEntityManager;
@@ -12,6 +13,7 @@ import dev.elifian.chaoslib.platform.ClientOnly;
 import dev.elifian.chaoslib.platform.Services;
 import dev.elifian.chaoslib.platform.render.ChaosWorldRenderContext;
 import dev.elifian.chaoslib.platform.render.ChaosWorldRenderStage;
+import java.util.function.BooleanSupplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import org.jetbrains.annotations.Nullable;
@@ -102,7 +104,7 @@ public final class ChaosEngine {
      * {@link ChaosRetainedWorldIndex#predictAnimation}.
      */
     public static void predictAnimation(
-            int blockX, int blockY, int blockZ, float activeCycle, float idleCycle, java.util.function.BooleanSupplier isActive
+            int blockX, int blockY, int blockZ, float activeCycle, float idleCycle, BooleanSupplier isActive
     ) {
         ChaosRetainedWorldIndex index = retainedIndex;
         if (index != null) {
@@ -205,7 +207,11 @@ public final class ChaosEngine {
         }
 
         try {
-            activeEntityScene.render(context);
+            ChaosRetainedEntityManager.updateBlends(activeEntityScene);
+            // A shader pack gets entities from the dispatcher instead; the core draw would bypass its passes.
+            if (!IrisCompat.isShaderPackActive()) {
+                activeEntityScene.render(context);
+            }
         } catch (RuntimeException exception) {
             LOGGER.error("ChaosEngine entity frame failed; disabling the retained renderer", exception);
             initializationFailed = true;

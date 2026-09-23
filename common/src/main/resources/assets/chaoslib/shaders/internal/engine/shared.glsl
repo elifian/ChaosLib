@@ -13,6 +13,7 @@ struct ChaosEngineInstance {
                               // y = byte0 face +Z light, byte1 face -Z light, bytes 2-3 reserved;
                               // z = trigger start cycle (float bits, [0,1]) when
                               //     CHAOS_ENGINE_FLAG_ANIM_TRIGGERED is set, else reserved; w reserved
+    vec4 effectParams;       // ChaosShaderEffect parameters
 };
 
 const uint CHAOS_ENGINE_FLAG_ACTIVE = 1u;
@@ -77,6 +78,10 @@ struct ChaosEngineEntityInstance {
     uvec4 misc;                // x = packed light, y = phase (float bits), z = anim speed (float bits),
                                 // w = bounding sphere radius (float bits)
     vec4  pitch;               // x = previous pitch radians, y = current pitch radians, z/w reserved
+    vec4  effects;             // x = damage tint ARGB8 (float bits, alpha = strength), y = death start
+                                // seconds, z = death roll radians (0 = alive),
+                                // w = transparency (1 - opacity)
+    vec4  effectParams;        // ChaosShaderEffect parameters
 };
 const uint CHAOS_ENGINE_ENTITY_FLAG_ACTIVE = 1u;
 

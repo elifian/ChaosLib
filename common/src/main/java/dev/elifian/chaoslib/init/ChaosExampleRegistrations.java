@@ -2,6 +2,7 @@ package dev.elifian.chaoslib.init;
 
 import dev.elifian.chaoslib.ChaosLib;
 import dev.elifian.chaoslib.api.example.ChaosExampleContent;
+import dev.elifian.chaoslib.api.example.block.ItemPipeExample;
 import dev.elifian.chaoslib.api.example.block.RetainedBlockExample;
 import dev.elifian.chaoslib.api.example.block.RetainedChestExample;
 import dev.elifian.chaoslib.api.example.entity.AnimatedEntityExample;
@@ -92,6 +93,20 @@ public final class ChaosExampleRegistrations {
         Services.REGISTRATION.registerItem(
                 ChaosLib.id(ChaosExampleContent.RETAINED_CHEST_ID),
                 () -> new BlockItem(retainedChest.get(), new Item.Properties())
+        );
+
+        Supplier<Block> itemPipe = Services.REGISTRATION.registerBlock(
+                ChaosLib.id(ChaosExampleContent.ITEM_PIPE_ID),
+                () -> new ItemPipeExample(BlockBehaviour.Properties.of()
+                        .mapColor(MapColor.METAL)
+                        .strength(1.0f)
+                        .sound(SoundType.COPPER)
+                        .noOcclusion())
+        );
+
+        Services.REGISTRATION.registerItem(
+                ChaosLib.id(ChaosExampleContent.ITEM_PIPE_ID),
+                () -> new BlockItem(itemPipe.get(), new Item.Properties())
         );
 
 

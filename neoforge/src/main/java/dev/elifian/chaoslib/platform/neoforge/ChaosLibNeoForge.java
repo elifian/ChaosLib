@@ -26,6 +26,7 @@ public final class ChaosLibNeoForge {
             ChaosLibBootstrap.initClient();
         }
 
+        modEventBus.addListener(NeoForgeBlockDataCapabilities::register);
         modEventBus.addListener(FMLCommonSetupEvent.class, event ->
                 event.enqueueWork(ChaosExampleRegistrations::publish));
     }

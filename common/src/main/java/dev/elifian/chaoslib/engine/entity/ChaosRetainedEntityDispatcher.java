@@ -1,6 +1,7 @@
 package dev.elifian.chaoslib.engine.entity;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.elifian.chaoslib.api.iris.IrisCompat;
 import dev.elifian.chaoslib.engine.render.ChaosRetainedEntityRenderer;
 import dev.elifian.chaoslib.engine.render.ChaosRetainedRenderer;
 import dev.elifian.chaoslib.platform.ClientOnly;
@@ -14,7 +15,8 @@ import net.minecraft.world.entity.Entity;
  * Vanilla dispatcher adapter for retained entities.
  *
  * <p>The dispatcher still owns labels, shadows and fire overlays, but model geometry is emitted exclusively
- * by {@link ChaosEngineEntityScene}. No per-entity model, animation controller or buffer submission occurs here.
+ * by {@link ChaosEngineEntityScene}, except while a shader pack is active: then the model is drawn here through
+ * {@link ChaosRetainedEntityManager#renderImmediate}, so the pack shades it and casts its shadow. No per-entity model, animation controller or buffer submission occurs here.
  */
 @ClientOnly
 public final class ChaosRetainedEntityDispatcher<T extends Entity & ChaosRetainedEntity> extends EntityRenderer<T> {
@@ -32,6 +34,10 @@ public final class ChaosRetainedEntityDispatcher<T extends Entity & ChaosRetaine
             MultiBufferSource bufferSource,
             int packedLight
     ) {
+        ChaosRetainedEntityManager.ensureRegistered(entity);
+        if (IrisCompat.isShaderPackActive()) {
+            ChaosRetainedEntityManager.renderImmediate(entity, partialTick, poseStack, bufferSource, packedLight);
+        }
         ChaosRetainedRenderer<Entity, Object> renderer =
                 ChaosRetainedEntityRenderers.resolve(entity.getType());
         if (renderer instanceof ChaosRetainedEntityRenderer<?, ?> populationRenderer) {

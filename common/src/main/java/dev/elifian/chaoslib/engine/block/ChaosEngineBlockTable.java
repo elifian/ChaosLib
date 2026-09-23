@@ -18,7 +18,7 @@ import java.nio.ByteOrder;
 @ClientOnly
 public final class ChaosEngineBlockTable implements ChaosEngineInstanceStorage {
     /** Size of one instance record in bytes; must match {@code ChaosEngineInstance} in the engine shaders. */
-    public static final int RECORD_BYTES = 80;
+    public static final int RECORD_BYTES = 96;
 
     /** Instance is live and eligible for culling. */
     public static final int FLAG_ACTIVE = 1;
@@ -165,6 +165,10 @@ public final class ChaosEngineBlockTable implements ChaosEngineInstanceStorage {
         buffer.putInt(base + 68, faceLightWordB);
         buffer.putFloat(base + 72, startCycle);
         buffer.putInt(base + 76, 0);
+        buffer.putFloat(base + 80, 0.0f);
+        buffer.putFloat(base + 84, 0.0f);
+        buffer.putFloat(base + 88, 0.0f);
+        buffer.putFloat(base + 92, 0.0f);
         markDirty(slot);
     }
 

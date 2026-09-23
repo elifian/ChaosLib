@@ -2,6 +2,7 @@ package dev.elifian.chaoslib.gpu.backend;
 
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferUploader;
 import dev.elifian.chaoslib.api.animatable.GeoAnimatable;
 import dev.elifian.chaoslib.api.animation.AnimationPlaybackController;
 import dev.elifian.chaoslib.api.animation.AnimationState;
@@ -647,6 +648,7 @@ public final class ChaosGpuAnimationPoseStorage {
             GL30.glBindBufferBase(GL30.GL_TRANSFORM_FEEDBACK_BUFFER, 0, 0);
             ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.dispatchTransformFeedback.glBindBufferBase.0");
             GL30.glBindVertexArray(0);
+            BufferUploader.invalidate();
             ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.dispatchTransformFeedback.glBindVertexArray.0");
             GL11.glDisable(GL30.GL_RASTERIZER_DISCARD);
             ChaosGlDebug.check("ChaosGpuAnimationPoseStorage.dispatchTransformFeedback.glDisable.RASTERIZER_DISCARD");

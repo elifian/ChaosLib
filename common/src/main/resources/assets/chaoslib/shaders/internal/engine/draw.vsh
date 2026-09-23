@@ -1,6 +1,8 @@
 #version 430 core
 
 #include "shared.glsl"
+#include "effect_api.glsl"
+// @chaos_effect_hook
 
 layout(location = 0) in vec3 Position;
 layout(location = 1) in vec4 Color;
@@ -26,10 +28,13 @@ uniform vec3 CameraFrac;
 uniform float EngineTime;
 
 out vec2 vTexCoord;
+flat out vec4 vEffectParams;
+flat out int vBone;
 out vec4 vColor;
 flat out ivec2 vLightCoord;
 out float vFogDistance;
 out vec3 vNormal;
+flat out vec4 vOverlay;
 flat out int vFaceVisible;
 
 void main() {
@@ -73,6 +78,13 @@ void main() {
     vec3 local = (boneMatrix * vec4(Position, 1.0)).xyz;
     vec3 localNormal = mat3(boneMatrix) * Normal.xyz;
 
+    ChaosEffectVertex effectVertex = ChaosEffectVertex(local, localNormal, UV0, Color, BoneIndex);
+    chaosEffectVertex(effectVertex, instance.effectParams, EngineTime);
+    local = effectVertex.position;
+    localNormal = effectVertex.normal;
+    vEffectParams = instance.effectParams;
+    vBone = BoneIndex;
+
     uint yawSteps = (instance.misc.z >> 1) & 3u;
     float angle = float(yawSteps) * 1.57079632679;
     float sinAngle = sin(angle);
@@ -88,7 +100,7 @@ void main() {
 
     gl_Position = ProjMat * viewPosition;
     vFogDistance = length(viewPosition.xyz);
-    vTexCoord = UV0;
+    vTexCoord = effectVertex.uv;
     vNormal = normalize(localNormal);
 
     // Per-face neighbour light and the occlusion mask describe the block's static axis-aligned cube. An
@@ -96,13 +108,14 @@ void main() {
     // seam faces outright, so animated instances fall back to the flat per-instance light.
     int faceBit = bucketCount > 1u ? -1 : chaosEngineFaceBit(vNormal);
     vFaceVisible = chaosEngineFaceOccluded(instance, faceBit) ? 0 : 1;
+    vOverlay = vec4(0.0);
 
     vec4 tint = vec4(
         float((instance.misc.x >> 24) & 0xFFu),
         float((instance.misc.x >> 16) & 0xFFu),
         float((instance.misc.x >> 8) & 0xFFu),
         float(instance.misc.x & 0xFFu)) / 255.0;
-    vColor = Color * tint;
+    vColor = effectVertex.color * tint;
 
     vLightCoord = chaosEngineFaceLightCoord(instance, faceBit);
 }

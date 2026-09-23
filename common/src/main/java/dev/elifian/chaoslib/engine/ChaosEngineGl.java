@@ -1,6 +1,7 @@
 package dev.elifian.chaoslib.engine;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferUploader;
 import dev.elifian.chaoslib.gpu.debug.ChaosGlDebug;
 import dev.elifian.chaoslib.gpu.shader.ChaosGpuShaderSources;
 import dev.elifian.chaoslib.platform.ClientOnly;
@@ -146,6 +147,7 @@ public final class ChaosEngineGl {
 
     public static void unbindVertexArray() {
         GL30.glBindVertexArray(0);
+        BufferUploader.invalidate();
     }
 
     public static void bindVertexBuffer(int buffer) {
@@ -333,15 +335,38 @@ public final class ChaosEngineGl {
         return program;
     }
 
+    /** Links a draw program from already-loaded GLSL sources; {@code label} names it in errors. */
+    public static int createDrawProgramFromSources(String vertexSource, String fragmentSource, String label) {
+        int vertexShader = compileShaderSource(GL20.GL_VERTEX_SHADER, vertexSource, label);
+        int fragmentShader;
+        try {
+            fragmentShader = compileShaderSource(GL20.GL_FRAGMENT_SHADER, fragmentSource, label);
+        } catch (IllegalStateException exception) {
+            GL20.glDeleteShader(vertexShader);
+            throw exception;
+        }
+        int program = GL20.glCreateProgram();
+        GL20.glAttachShader(program, vertexShader);
+        GL20.glAttachShader(program, fragmentShader);
+        GL20.glLinkProgram(program);
+        GL20.glDeleteShader(vertexShader);
+        GL20.glDeleteShader(fragmentShader);
+        verifyLink(program, label);
+        return program;
+    }
+
     private static int compileShader(int type, String resourcePath) {
-        String source = ChaosGpuShaderSources.load(resourcePath);
+        return compileShaderSource(type, ChaosGpuShaderSources.load(resourcePath), resourcePath);
+    }
+
+    private static int compileShaderSource(int type, String source, String label) {
         int shader = GL20.glCreateShader(type);
         GL20.glShaderSource(shader, source);
         GL20.glCompileShader(shader);
         if (GL20.glGetShaderi(shader, GL20.GL_COMPILE_STATUS) == GL11.GL_FALSE) {
             String log = GL20.glGetShaderInfoLog(shader);
             GL20.glDeleteShader(shader);
-            throw new IllegalStateException("ChaosEngine shader compile failed (" + resourcePath + "): " + log);
+            throw new IllegalStateException("ChaosEngine shader compile failed (" + label + "): " + log);
         }
         return shader;
     }

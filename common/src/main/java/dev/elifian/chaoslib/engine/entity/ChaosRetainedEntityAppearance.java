@@ -8,7 +8,7 @@ import org.jetbrains.annotations.Nullable;
  * Declarative render description of a {@link ChaosRetainedEntity} instance.
  *
  * <p>There is no per-instance renderer callback here: the engine bakes the model and clip once per unique
- * appearance, then every entity sharing it becomes a 112-byte GPU record that the retained engine ticks and
+ * appearance, then every entity sharing it becomes a 128-byte GPU record that the retained engine ticks and
  * draws without any Java-side per-frame work.
  *
  * @param model            geo model resource

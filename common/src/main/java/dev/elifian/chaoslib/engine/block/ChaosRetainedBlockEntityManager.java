@@ -105,6 +105,7 @@ public final class ChaosRetainedBlockEntityManager {
             int drawSlot = backend.registerDraw(
                     GeoModelLoader.load(appearance.model()), animation, appearance.clip(), appearance.texture(),
                     new ChaosMaterial(appearance.texture(), appearance.materialMode()).renderType(),
+                    null,
                     appearance.boundingRadius());
             float phase = appearance.phaseByPosition() ? ChaosEnginePhase.forPosition(pos.getX(), pos.getY(), pos.getZ()) : 0.0f;
             int instanceSlot = backend.addInstance(

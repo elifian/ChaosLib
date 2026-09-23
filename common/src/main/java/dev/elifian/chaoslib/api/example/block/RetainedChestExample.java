@@ -1,32 +1,31 @@
 package dev.elifian.chaoslib.api.example.block;
 
-import com.mojang.serialization.Codec;
 import dev.elifian.chaoslib.ChaosLib;
+import dev.elifian.chaoslib.api.blockdata.BlockDataContainer;
+import dev.elifian.chaoslib.api.blockdata.BlockDataContainerBlock;
 import dev.elifian.chaoslib.api.blockdata.DataKey;
-import dev.elifian.chaoslib.api.blockdata.BlockData;
+import dev.elifian.chaoslib.api.particle.ChaosBlockParticles;
+import dev.elifian.chaoslib.api.particle.ChaosBreakParticleProvider;
 import dev.elifian.chaoslib.engine.ChaosEngine;
 import dev.elifian.chaoslib.engine.block.ChaosRetainedAppearance;
 import dev.elifian.chaoslib.engine.block.ChaosRetainedBlock;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.CompoundContainer;
-import net.minecraft.world.Container;
-import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ChestMenu;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -45,42 +44,31 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Arrays;
 import java.util.Map;
 import java.util.WeakHashMap;
-import java.util.stream.IntStream;
 
 /**
  * Reference 27-slot chest that has no {@code BlockEntity}: its contents live entirely in
- * {@link BlockData}, so a chunk full of them costs nothing to load, tick, or keep resident beyond the bytes
- * of the slots that are actually non-empty - proving that {@code BlockData} is enough to back an ordinary
- * interactive inventory block, not just cosmetic state.
+ * {@link dev.elifian.chaoslib.api.blockdata.BlockData}, so a chunk full of them costs nothing to load, tick,
+ * or keep resident beyond the bytes of the slots that are actually non-empty - proving that block data is
+ * enough to back an ordinary interactive inventory block, not just cosmetic state.
  *
- * <p><b>Known simplification (not a limitation of {@code BlockData} itself):</b> slots store only an item id
- * and a stack count, not full {@code ItemStack} NBT/components (enchantments, custom names, etc. are dropped).
- * A production chest would instead register a {@link DataKey#sparse} keyed by {@code ItemStack}'s own codec;
- * that codec's on-disk shape changed incompatibly between the 1.20.1 and 1.21.1 item-component rewrite, which
- * would have made this example require two entirely different encodings for no benefit to the point being
- * demonstrated here.
- *
- * <p><b>Known limitation (of vanilla, not of this design):</b> hoppers only ever look for a {@code Container}
- * on an actual {@code BlockEntity} (or entity) at a position - there is no vanilla mechanism for a hopper to
- * pull from a plain {@code Block}. Player interaction (this class) and NeoForge/Fabric capability-based item
- * transfer (registered per-block, no {@code BlockEntity} required - see {@code BlockCapabilityCache} /
- * {@code BlockApiLookup}) both work without one; vanilla hopper automation specifically would not, and is out
- * of scope for this example.
+ * <p>Vanilla automation works against it unchanged: {@link BlockDataContainerBlock} exposes the position as a
+ * {@code WorldlyContainer}, which is what hoppers and droppers check first, and the comparator override below
+ * reads the same container. Items keep their full NBT/components because {@link BlockDataContainer} stores
+ * them through vanilla's own container serialization.
  *
  * <p>Sneak-placing against an existing single chest of matching facing merges the two into a double chest
  * (54 slots), mirroring {@code ChestBlock}/{@code DoubleBlockCombiner}: each half stays independently backed
- * by its own position's {@link BlockData}, and {@link net.minecraft.world.CompoundContainer} is the same
+ * by its own position's block data, and {@link net.minecraft.world.CompoundContainer} is the same
  * merge mechanism vanilla uses for its two independent {@code ChestBlockEntity} halves. Rendering uses one
  * retained GPU instance for a single chest and one wider retained instance for a double chest; the second
  * half is visually suppressed, so the pair has one continuous lid and one lock rather than two overlapping
  * single-chest models.
  */
-public class RetainedChestExample extends Block implements ChaosRetainedBlock {
+public class RetainedChestExample extends Block implements ChaosRetainedBlock, BlockDataContainerBlock,
+        ChaosBreakParticleProvider {
     private static final int SLOTS = 27;
-    private static final int EMPTY_ITEM_ID = -1;
     private static final int OPEN_EVENT = 1;
     private static final float LID_TRANSITION_SECONDS = 10.0f / 20.0f;
 
@@ -124,20 +112,27 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock {
     private static final VoxelShape SHAPE_WEST = Block.box(0.0, 0.0, 1.0, 15.0, 14.0, 15.0);
     private static final VoxelShape SHAPE_EAST = Block.box(1.0, 0.0, 1.0, 16.0, 14.0, 15.0);
 
-    private static final Codec<int[]> INT_ARRAY_CODEC = Codec.INT_STREAM.xmap(IntStream::toArray, Arrays::stream);
-
-    private static final DataKey<int[]> ITEM_IDS = DataKey.sparse(
-            ChaosLib.id("example_retained_chest_item_ids"), INT_ARRAY_CODEC, new int[0]
-    );
-    private static final DataKey<int[]> COUNTS = DataKey.sparse(
-            ChaosLib.id("example_retained_chest_counts"), INT_ARRAY_CODEC, new int[0]
-    );
+    private static final DataKey<CompoundTag> CONTENTS =
+            BlockDataContainer.key(ChaosLib.id("example_retained_chest_contents"));
 
     /**
      * Transient viewer count per position, mirroring vanilla's {@code ContainerOpenersCounter} without a
      * {@code BlockEntity}: only open chests have an entry.
      */
     private static final Map<ServerLevel, Long2IntOpenHashMap> OPEN_VIEWERS = new WeakHashMap<>();
+
+    /** Routes menu open/close on a container view back into this block's viewer counting. */
+    private static final BlockDataContainer.Viewers VIEWERS = new BlockDataContainer.Viewers() {
+        @Override
+        public void opened(ServerLevel level, BlockPos pos, Player player) {
+            changeOpenViewers(level, pos, 1);
+        }
+
+        @Override
+        public void closed(ServerLevel level, BlockPos pos, Player player) {
+            changeOpenViewers(level, pos, -1);
+        }
+    };
 
     /**
      * Client-only: which position's click is the current candidate owner of the local player's next
@@ -164,6 +159,16 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock {
                 .setValue(TYPE, ChestType.SINGLE)
                 .setValue(BlockStateProperties.OPEN, false));
     }
+
+    @Override
+    public @Nullable ResourceLocation getBreakParticleTexture(BlockState state, BlockGetter level, BlockPos pos) {
+        return ChaosBlockParticles.breakTexture(switch (state.getValue(TYPE)) {
+            case LEFT -> LEFT_TEXTURE;
+            case RIGHT -> RIGHT_TEXTURE;
+            default -> TEXTURE;
+        });
+    }
+
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
@@ -346,10 +351,6 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock {
         return new DoubleBlockCombiner.NeighborCombineResult.Single<>(pos);
     }
 
-    private static Container containerAt(ServerLevel level, BlockPos pos) {
-        return new RetainedChestContainer(level, pos);
-    }
-
     /** Tracks viewers without a {@code BlockEntity}; multiple simultaneous viewers keep the lid open. */
     private static void changeOpenViewers(ServerLevel level, BlockPos pos, int delta) {
         Long2IntOpenHashMap counts = OPEN_VIEWERS.computeIfAbsent(level, ignored -> {
@@ -369,16 +370,33 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock {
             if (previous > 0) {
                 level.setBlock(pos, state.setValue(BlockStateProperties.OPEN, false), Block.UPDATE_CLIENTS);
                 level.blockEvent(pos, state.getBlock(), OPEN_EVENT, 0);
-                level.playSound(null, pos, SoundEvents.CHEST_CLOSE, SoundSource.BLOCKS, 0.5F, level.random.nextFloat() * 0.1F + 0.9F);
+                playLidSound(level, pos, state, SoundEvents.CHEST_CLOSE);
             }
         } else {
             counts.put(key, next);
             if (previous == 0) {
                 level.setBlock(pos, state.setValue(BlockStateProperties.OPEN, true), Block.UPDATE_CLIENTS);
                 level.blockEvent(pos, state.getBlock(), OPEN_EVENT, 1);
-                level.playSound(null, pos, SoundEvents.CHEST_OPEN, SoundSource.BLOCKS, 0.5F, level.random.nextFloat() * 0.1F + 0.9F);
+                playLidSound(level, pos, state, SoundEvents.CHEST_OPEN);
             }
         }
+    }
+
+    /** Both halves of a double chest open together; like vanilla, only the right half sounds, from the middle. */
+    private static void playLidSound(ServerLevel level, BlockPos pos, BlockState state, SoundEvent sound) {
+        ChestType type = state.getValue(TYPE);
+        if (type == ChestType.LEFT) {
+            return;
+        }
+        double x = pos.getX() + 0.5;
+        double z = pos.getZ() + 0.5;
+        if (type == ChestType.RIGHT) {
+            Direction toPartner = getConnectedDirection(state);
+            x += toPartner.getStepX() * 0.5;
+            z += toPartner.getStepZ() * 0.5;
+        }
+        level.playSound(null, x, pos.getY() + 0.5, z, sound, SoundSource.BLOCKS, 0.5F,
+                level.random.nextFloat() * 0.1F + 0.9F);
     }
 
 
@@ -439,142 +457,42 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock {
     //#else
     //$$ public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
     //#endif
-        if (!state.is(newState.getBlock()) && level instanceof ServerLevel serverLevel) {
-            Containers.dropContents(level, pos, new RetainedChestContainer(serverLevel, pos.immutable()));
+        if (!state.is(newState.getBlock())) {
+            dropContents(level, pos);
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
     }
 
-    /**
-     * On-demand {@link Container} view over one position's {@link BlockData}. Never persisted itself - a new
-     * instance is created per menu-open (or per capability lookup, in a full integration); all state lives in
-     * {@link #ITEM_IDS}/{@link #COUNTS}, read fully on construction and written back fully on every mutation.
-     */
-    private static final class RetainedChestContainer implements Container {
-        private final ServerLevel level;
-        private final BlockPos pos;
-        private final int[] itemIds;
-        private final int[] counts;
+    @Override
+    public DataKey<CompoundTag> containerKey() {
+        return CONTENTS;
+    }
 
-        RetainedChestContainer(ServerLevel level, BlockPos pos) {
-            this.level = level;
-            this.pos = pos;
-            BlockData data = BlockData.get(level, pos);
-            this.itemIds = padded(data.get(ITEM_IDS));
-            this.counts = padded(data.get(COUNTS));
-        }
+    @Override
+    public int containerSize() {
+        return SLOTS;
+    }
 
-        @Override
-        public void startOpen(Player player) {
-            changeOpenViewers(level, pos, 1);
-        }
+    @Override
+    public BlockDataContainer.Viewers containerViewers() {
+        return VIEWERS;
+    }
 
-        @Override
-        public void stopOpen(Player player) {
-            changeOpenViewers(level, pos, -1);
-        }
+    @Override
+    //#if MC >= 1.21.1
+    protected boolean hasAnalogOutputSignal(BlockState state) {
+    //#else
+    //$$ public boolean hasAnalogOutputSignal(BlockState state) {
+    //#endif
+        return true;
+    }
 
-        private static int[] padded(int[] source) {
-            int[] result = new int[SLOTS];
-            Arrays.fill(result, EMPTY_ITEM_ID);
-            System.arraycopy(source, 0, result, 0, Math.min(source.length, SLOTS));
-            return result;
-        }
-
-        private void writeBack() {
-            BlockData data = BlockData.get(level, pos);
-            data.set(ITEM_IDS, itemIds);
-            data.set(COUNTS, counts);
-        }
-
-        private ItemStack stackAt(int slot) {
-            if (slot < 0 || slot >= SLOTS || itemIds[slot] == EMPTY_ITEM_ID || counts[slot] <= 0) {
-                return ItemStack.EMPTY;
-            }
-            Item item = BuiltInRegistries.ITEM.byId(itemIds[slot]);
-            return new ItemStack(item, counts[slot]);
-        }
-
-        @Override
-        public int getContainerSize() {
-            return SLOTS;
-        }
-
-        @Override
-        public boolean isEmpty() {
-            for (int slot = 0; slot < SLOTS; slot++) {
-                if (itemIds[slot] != EMPTY_ITEM_ID && counts[slot] > 0) {
-                    return false;
-                }
-            }
-            return true;
-        }
-
-        @Override
-        public ItemStack getItem(int slot) {
-            return stackAt(slot);
-        }
-
-        @Override
-        public ItemStack removeItem(int slot, int amount) {
-            ItemStack current = stackAt(slot);
-            if (current.isEmpty()) {
-                return ItemStack.EMPTY;
-            }
-            int taken = Math.min(amount, current.getCount());
-            ItemStack removed = current.copyWithCount(taken);
-            int remaining = current.getCount() - taken;
-            if (remaining <= 0) {
-                itemIds[slot] = EMPTY_ITEM_ID;
-                counts[slot] = 0;
-            } else {
-                counts[slot] = remaining;
-            }
-            writeBack();
-            return removed;
-        }
-
-        @Override
-        public ItemStack removeItemNoUpdate(int slot) {
-            ItemStack current = stackAt(slot);
-            itemIds[slot] = EMPTY_ITEM_ID;
-            counts[slot] = 0;
-            writeBack();
-            return current;
-        }
-
-        @Override
-        public void setItem(int slot, ItemStack stack) {
-            if (slot < 0 || slot >= SLOTS) {
-                return;
-            }
-            if (stack.isEmpty()) {
-                itemIds[slot] = EMPTY_ITEM_ID;
-                counts[slot] = 0;
-            } else {
-                itemIds[slot] = BuiltInRegistries.ITEM.getId(stack.getItem());
-                counts[slot] = Math.min(stack.getCount(), stack.getMaxStackSize());
-            }
-            writeBack();
-        }
-
-        @Override
-        public void setChanged() {
-            writeBack();
-        }
-
-        @Override
-        public boolean stillValid(Player player) {
-            return level.getBlockState(pos).getBlock() instanceof RetainedChestExample
-                    && player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0;
-        }
-
-        @Override
-        public void clearContent() {
-            Arrays.fill(itemIds, EMPTY_ITEM_ID);
-            Arrays.fill(counts, 0);
-            BlockData.get(level, pos).remove(ITEM_IDS);
-            BlockData.get(level, pos).remove(COUNTS);
-        }
+    @Override
+    //#if MC >= 1.21.1
+    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+    //#else
+    //$$ public int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+    //#endif
+        return analogOutputSignal(level, pos);
     }
 }

@@ -38,6 +38,12 @@
   ],
   "mixins": [
     "engine.server.LevelBlockDataMixin",
+    "engine.server.ChunkAccessBlockDataMixin",
+    "engine.server.ChunkSerializerBlockDataMixin",
+    "engine.server.LevelChunkBlockDataMixin",
+    "engine.server.ServerLevelBlockNetworksMixin",
+    "engine.server.BlockStateTickingMixin",
+    "engine.server.BlockEntityNetworkWakeMixin",
     "multipart.server.EntityMixin",
     "multipart.server.EntityViewMixin",
     "multipart.server.LivingEntityMixin",

@@ -1,5 +1,9 @@
 package dev.elifian.chaoslib.init;
 
+import dev.elifian.chaoslib.ChaosLib;
+import dev.elifian.chaoslib.api.blockdata.BlockDataBlockEntity;
+import dev.elifian.chaoslib.api.blockdata.BlockDataContainerBlock;
+import dev.elifian.chaoslib.api.blockdata.network.BlockNetworks;
 import dev.elifian.chaoslib.api.example.IrisCustomShaderExample;
 import dev.elifian.chaoslib.client.animation.GeoAnimationClientHandler;
 import dev.elifian.chaoslib.client.animation.GeoAnimationLoader;
@@ -38,6 +42,9 @@ public final class ChaosLibBootstrap {
 
     public static void init() {
         ChaosLibCommonConfig.load();
+        Services.REGISTRATION.registerBlockEntityTypePerBlock(block -> block instanceof BlockDataContainerBlock,
+                BlockDataBlockEntity::of, BlockDataBlockEntity::bindType);
+        BlockNetworks.bootstrap();
         ChaosNetworkRegistrations.register();
         ChaosNetworkRegistrations.registerClientbound();
         if (ChaosLibCommonConfig.examplesEnabled()) {

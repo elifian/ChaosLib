@@ -43,6 +43,70 @@ public final class GeoImmediateRenderer {
         }
     }
 
+    /** Receives each visible bone of a {@link #forEachBone} walk, with the pose stack placed at that bone. */
+    @FunctionalInterface
+    public interface BoneVisitor {
+        /** @param index the bone's position in the model's pre-order bone walk, hidden bones included */
+        void visit(int index, GeoBone bone, PoseStack poseStack);
+    }
+
+    /**
+     * Walks the visible bones of {@code model} parent-first, placing {@code poseStack} at each, so callers
+     * that need per-bone draws (e.g. a per-bone uniform) can emit one bone's cubes at a time through
+     * {@link #renderCubes}.
+     */
+    public static void forEachBone(BakedGeoModel model, PoseStack poseStack, BoneVisitor visitor) {
+        int[] counter = {0};
+        for (GeoBone bone : model.topLevelBones()) {
+            visitBone(poseStack, bone, visitor, counter);
+        }
+    }
+
+    private static void visitBone(PoseStack poseStack, GeoBone bone, BoneVisitor visitor, int[] counter) {
+        int index = counter[0]++;
+        if (bone.isHidden()) {
+            skipIndices(bone, counter);
+            return;
+        }
+
+        poseStack.pushPose();
+        RenderUtils.prepMatrixForBone(poseStack, bone);
+        if (bone.isHidingChildren()) {
+            skipIndices(bone, counter);
+        } else {
+            visitor.visit(index, bone, poseStack);
+            for (GeoBone child : bone.getChildBones()) {
+                visitBone(poseStack, child, visitor, counter);
+            }
+        }
+        poseStack.popPose();
+    }
+
+    private static void skipIndices(GeoBone bone, int[] counter) {
+        for (GeoBone child : bone.getChildBones()) {
+            counter[0]++;
+            skipIndices(child, counter);
+        }
+    }
+
+    /** Draws only {@code bone}'s own cubes (not its children) at the current pose with a flat RGBA8 tint. */
+    public static void renderCubes(
+            PoseStack poseStack,
+            GeoBone bone,
+            VertexConsumer buffer,
+            int packedLight,
+            int packedOverlay,
+            int tint
+    ) {
+        float red = ((tint >>> 24) & 0xFF) / 255.0f;
+        float green = ((tint >>> 16) & 0xFF) / 255.0f;
+        float blue = ((tint >>> 8) & 0xFF) / 255.0f;
+        float alpha = (tint & 0xFF) / 255.0f;
+        for (GeoCube cube : bone.getCubes()) {
+            renderCube(poseStack, cube, buffer, packedLight, packedOverlay, red, green, blue, alpha);
+        }
+    }
+
     private static void renderBone(
             PoseStack poseStack,
             GeoBone bone,

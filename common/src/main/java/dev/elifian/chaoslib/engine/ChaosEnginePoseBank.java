@@ -13,6 +13,8 @@ import org.joml.Matrix4f;
 import org.lwjgl.system.MemoryUtil;
 
 import java.nio.ByteBuffer;
+import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -51,7 +53,7 @@ public final class ChaosEnginePoseBank implements AutoCloseable {
      * {@link #releaseTransientSlot(int, int)} once the blend finishes, so steady-state (non-transitioning)
      * population cost stays exactly what it was before this existed.
      */
-    private final Map<Integer, java.util.ArrayDeque<Integer>> freeTransientSlots = new HashMap<>();
+    private final Map<Integer, ArrayDeque<Integer>> freeTransientSlots = new HashMap<>();
 
     private record PoseCacheKey(ChaosGpuGeoMesh mesh, @Nullable String clipName, int buckets) {
     }
@@ -114,7 +116,7 @@ public final class ChaosEnginePoseBank implements AutoCloseable {
                     GeoAnimationRuntime.applyClipPose(animationData, clipName, time, model::getBone);
                 }
 
-                java.util.Arrays.fill(baked, null);
+                Arrays.fill(baked, null);
                 PoseStack poseStack = new PoseStack();
                 for (GeoBone root : model.topLevelBones()) {
                     bakeBone(root, poseStack, boneSlots, baked);
@@ -152,7 +154,7 @@ public final class ChaosEnginePoseBank implements AutoCloseable {
             throw new IllegalArgumentException("ChaosEngine cannot bake a mesh without bones");
         }
 
-        java.util.ArrayDeque<Integer> free = this.freeTransientSlots.get(boneCount);
+        ArrayDeque<Integer> free = this.freeTransientSlots.get(boneCount);
         if (free != null && !free.isEmpty()) {
             return free.pop();
         }
@@ -197,7 +199,7 @@ public final class ChaosEnginePoseBank implements AutoCloseable {
 
     /** Returns a transient slot to the free-list for reuse by another transitioning instance. */
     public void releaseTransientSlot(int base, int boneCount) {
-        this.freeTransientSlots.computeIfAbsent(boneCount, ignored -> new java.util.ArrayDeque<>()).push(base);
+        this.freeTransientSlots.computeIfAbsent(boneCount, ignored -> new ArrayDeque<>()).push(base);
     }
     private static void bakeBone(GeoBone bone, PoseStack poseStack, Map<GeoBone, Integer> boneSlots, Matrix4f[] baked) {
         poseStack.pushPose();

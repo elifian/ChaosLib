@@ -1,5 +1,6 @@
 package dev.elifian.chaoslib.engine.block;
 
+import dev.elifian.chaoslib.api.shader.ChaosShaderEffect;
 import dev.elifian.chaoslib.cache.object.BakedGeoModel;
 import dev.elifian.chaoslib.client.animation.GeoAnimationData;
 import dev.elifian.chaoslib.platform.render.ChaosWorldRenderContext;
@@ -15,6 +16,7 @@ public interface ChaosRetainedRenderBackend extends AutoCloseable {
             @Nullable String clipName,
             ResourceLocation texture,
             RenderType renderType,
+            @Nullable ChaosShaderEffect effect,
             float boundingRadius);
 
     /**

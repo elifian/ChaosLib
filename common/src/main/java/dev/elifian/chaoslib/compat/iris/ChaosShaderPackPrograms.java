@@ -1,6 +1,7 @@
 //#if MC < 1.21.1
 //$$ package dev.elifian.chaoslib.compat.iris;
 //$$
+//$$ import dev.elifian.chaoslib.api.shader.ChaosShaderEffect;
 //$$ import dev.elifian.chaoslib.gpu.render.ChaosShaderRenderPhase;
 //$$ import net.minecraft.client.renderer.RenderType;
 //$$ import net.minecraft.client.renderer.ShaderInstance;
@@ -15,6 +16,8 @@
         //$$ ShaderInstance getShader(ChaosShaderRenderPhase phase, RenderType renderLayer, boolean skinned);
 //$$
         //$$ ShaderInstance getEngineShader(ChaosShaderRenderPhase phase, RenderType renderLayer);
+//$$
+        //$$ ShaderInstance getEffectShader(RenderType renderLayer, ChaosShaderEffect effect, boolean glow);
 //$$
         //$$ void warmEngineShaders();
 //$$
@@ -50,6 +53,11 @@
     //$$ public static ShaderInstance getEngineShader(ChaosShaderRenderPhase phase, RenderType renderLayer) {
         //$$ Provider current = provider;
         //$$ return current == null ? null : current.getEngineShader(phase, renderLayer);
+    //$$ }
+//$$
+    //$$ public static ShaderInstance getEffectShader(RenderType renderLayer, ChaosShaderEffect effect, boolean glow) {
+        //$$ Provider current = provider;
+        //$$ return current == null ? null : current.getEffectShader(renderLayer, effect, glow);
     //$$ }
 //$$
     //$$ public static void warmEngineShaders() {

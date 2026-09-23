@@ -1,6 +1,8 @@
 #version 430 core
 
 #include "shared.glsl"
+#include "effect_api.glsl"
+// @chaos_effect_hook
 
 layout(location = 0) in vec3 Position;
 layout(location = 1) in vec4 Color;
@@ -27,11 +29,14 @@ uniform float EngineTime;
 uniform float PartialTick;
 
 out vec2 vTexCoord;
+flat out vec4 vEffectParams;
+flat out int vBone;
 out vec4 vColor;
 flat out ivec2 vLightCoord;
 out float vFogDistance;
 out vec3 vNormal;
 flat out int vFaceVisible;
+flat out vec4 vOverlay;
 
 
 void main() {
@@ -47,6 +52,28 @@ void main() {
     mat4 boneMatrix = poses[matrixIndex];
     vec3 local = (boneMatrix * vec4(Position, 1.0)).xyz;
     vec3 localNormal = mat3(boneMatrix) * Normal.xyz;
+
+    ChaosEffectVertex effectVertex = ChaosEffectVertex(local, localNormal, UV0, Color, BoneIndex);
+    chaosEffectVertex(effectVertex, instance.effectParams, EngineTime);
+    local = effectVertex.position;
+    localNormal = effectVertex.normal;
+    vEffectParams = instance.effectParams;
+    vBone = BoneIndex;
+
+    // Death roll, innermost like LivingEntityRenderer.setupRotations: the body tips over its Z axis by
+    // sqrt(ticksDead / 20 * 1.6) of the full angle, reached after 12.5 ticks.
+    float deathRoll = instance.effects.z;
+    if (deathRoll != 0.0) {
+        float deadTicks = max(EngineTime - instance.effects.y, 0.0) * 20.0;
+        float roll = min(sqrt(deadTicks / 20.0 * 1.6), 1.0) * deathRoll;
+        float sinRoll = sin(roll);
+        float cosRoll = cos(roll);
+        local = vec3(cosRoll * local.x - sinRoll * local.y, sinRoll * local.x + cosRoll * local.y, local.z);
+        localNormal = vec3(
+                cosRoll * localNormal.x - sinRoll * localNormal.y,
+                sinRoll * localNormal.x + cosRoll * localNormal.y,
+                localNormal.z);
+    }
 
     // Root pitch tilts the whole rig in its own local frame before yaw turns that tilted rig around the
     // world Y axis, matching GeoMultipartServerAnimationRuntime.rootTransform's `.rotateY(...).rotateX(...)`
@@ -85,7 +112,7 @@ void main() {
 
     gl_Position = ProjMat * viewPosition;
     vFogDistance = length(viewPosition.xyz);
-    vTexCoord = UV0;
+    vTexCoord = effectVertex.uv;
     vNormal = normalize(localNormal);
     vFaceVisible = 1;
 
@@ -94,7 +121,15 @@ void main() {
         float((instance.pose.w >> 16) & 0xFFu),
         float((instance.pose.w >> 8) & 0xFFu),
         float(instance.pose.w & 0xFFu)) / 255.0;
-    vColor = Color * tint;
+    tint.a *= 1.0 - instance.effects.w;
+    vColor = effectVertex.color * tint;
+
+    uint overlay = floatBitsToUint(instance.effects.x);
+    vOverlay = vec4(
+        float((overlay >> 16) & 0xFFu),
+        float((overlay >> 8) & 0xFFu),
+        float(overlay & 0xFFu),
+        float((overlay >> 24) & 0xFFu)) / 255.0;
 
     uint packedLight = instance.misc.x;
     vLightCoord = ivec2(int((packedLight >> 4) & 0xFu), int((packedLight >> 20) & 0xFu));

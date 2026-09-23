@@ -47,7 +47,94 @@ public interface BakedModelFactory {
         quads[3] = shouldRenderFace(cube, Direction.SOUTH) ? buildQuad(vertices, cube, uvUnion, textureWidth, textureHeight, mirror, Direction.SOUTH) : null;
         quads[4] = shouldRenderFace(cube, Direction.UP) ? buildQuad(vertices, cube, uvUnion, textureWidth, textureHeight, mirror, Direction.UP) : null;
         quads[5] = shouldRenderFace(cube, Direction.DOWN) ? buildQuad(vertices, cube, uvUnion, textureWidth, textureHeight, mirror, Direction.DOWN) : null;
+        dropFlatBackFace(cube, quads);
         return quads;
+    }
+
+    /**
+     * A zero-thickness cube keeps only one of its two faces: geo models render without back-face culling, so
+     * the second face 0.001 away would z-fight with the first. The kept face is visible from both sides.
+     */
+    private static void dropFlatBackFace(Cube cube, GeoQuad[] quads) {
+        double[] size = cube.size();
+        int front = size[0] == 0.0d ? 0 : size[1] == 0.0d ? 4 : size[2] == 0.0d ? 2 : -1;
+        if (front >= 0 && quads[front] != null) {
+            quads[front + 1] = null;
+        }
+    }
+
+    /**
+     * Removes faces that another unrotated cube of the same bone covers on the same plane. Such faces either
+     * coincide with a visible face (and z-fight with it) or sit sealed between two touching cubes.
+     * Identical same-facing faces keep the first; identical opposite-facing faces are an internal seam and both go.
+     */
+    static void dropCoplanarFaces(List<GeoCube> cubes) {
+        for (int a = 0; a < cubes.size(); a++) {
+            GeoCube cubeA = cubes.get(a);
+            if (cubeA.rotation().lengthSquared() != 0.0d) {
+                continue;
+            }
+            for (int b = a + 1; b < cubes.size(); b++) {
+                GeoCube cubeB = cubes.get(b);
+                if (cubeB.rotation().lengthSquared() != 0.0d) {
+                    continue;
+                }
+                for (int i = 0; i < 6; i++) {
+                    for (int j = 0; j < 6; j++) {
+                        GeoQuad quadA = cubeA.quads()[i];
+                        GeoQuad quadB = cubeB.quads()[j];
+                        if (quadA == null || quadB == null || quadA.direction().getAxis() != quadB.direction().getAxis()) {
+                            continue;
+                        }
+                        float[] boundsA = faceBounds(quadA);
+                        float[] boundsB = faceBounds(quadB);
+                        if (Math.abs(boundsA[0] - boundsB[0]) > PLANE_EPSILON) {
+                            continue;
+                        }
+                        boolean aInB = covers(boundsB, boundsA);
+                        boolean bInA = covers(boundsA, boundsB);
+                        boolean sameFacing = quadA.direction() == quadB.direction();
+                        if (aInB && bInA) {
+                            cubeB.quads()[j] = null;
+                            if (!sameFacing) {
+                                cubeA.quads()[i] = null;
+                            }
+                        } else if (aInB) {
+                            cubeA.quads()[i] = null;
+                        } else if (bInA) {
+                            cubeB.quads()[j] = null;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    float PLANE_EPSILON = 1.0e-4f;
+
+    /** @return {plane, min1, max1, min2, max2}: the face's position on its axis and its extent on the other two */
+    private static float[] faceBounds(GeoQuad quad) {
+        Direction.Axis axis = quad.direction().getAxis();
+        float[] bounds = {0.0f, Float.MAX_VALUE, -Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE};
+        for (GeoVertex vertex : quad.vertices()) {
+            float x = vertex.x();
+            float y = vertex.y();
+            float z = vertex.z();
+            float plane = axis == Direction.Axis.X ? x : axis == Direction.Axis.Y ? y : z;
+            float first = axis == Direction.Axis.X ? y : x;
+            float second = axis == Direction.Axis.Z ? y : z;
+            bounds[0] = plane;
+            bounds[1] = Math.min(bounds[1], first);
+            bounds[2] = Math.max(bounds[2], first);
+            bounds[3] = Math.min(bounds[3], second);
+            bounds[4] = Math.max(bounds[4], second);
+        }
+        return bounds;
+    }
+
+    private static boolean covers(float[] outer, float[] inner) {
+        return outer[1] <= inner[1] + PLANE_EPSILON && outer[2] >= inner[2] - PLANE_EPSILON
+                && outer[3] <= inner[3] + PLANE_EPSILON && outer[4] >= inner[4] - PLANE_EPSILON;
     }
 
     private static boolean shouldRenderFace(Cube cube, Direction direction) {
@@ -167,6 +254,7 @@ public interface BakedModelFactory {
             for (Cube cube : bone.cubes()) {
                 newBone.getCubes().add(constructCube(cube, properties, newBone));
             }
+            BakedModelFactory.dropCoplanarFaces(newBone.getCubes());
 
             for (LocatorValue locator : bone.locators()) {
                 newBone.getLocators().add(new GeoLocator(

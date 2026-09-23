@@ -1,6 +1,7 @@
 package dev.elifian.chaoslib.gpu.render;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferUploader;
 import dev.elifian.chaoslib.api.animatable.GeoAnimatable;
 import dev.elifian.chaoslib.api.animation.AnimationState;
 import dev.elifian.chaoslib.api.model.GeoModel;
@@ -1458,6 +1459,7 @@ public final class ChaosGpuShaderPackRenderer {
             GL20.glDisableVertexAttribArray(4);
             GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
             GL30.glBindVertexArray(0);
+            BufferUploader.invalidate();
         }
 
         private void bind(int[] packedOverlay, int[] entityIds, int[] blockEntityIds, int[] itemIds, int instanceCount) {
@@ -1507,6 +1509,7 @@ public final class ChaosGpuShaderPackRenderer {
 
             GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
             GL30.glBindVertexArray(0);
+            BufferUploader.invalidate();
         }
 
         private void bind(int packedLight, int packedOverlay, int renderedEntityId, int renderedBlockEntityId, int renderedItemId) {
@@ -1672,6 +1675,7 @@ public final class ChaosGpuShaderPackRenderer {
 
             GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
             GL30.glBindVertexArray(0);
+            BufferUploader.invalidate();
         }
 
         private int vertexBufferId() {

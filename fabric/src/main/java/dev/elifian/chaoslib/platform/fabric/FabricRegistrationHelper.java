@@ -4,6 +4,7 @@ import dev.elifian.chaoslib.platform.registry.ChaosBlockEntityFactory;
 import dev.elifian.chaoslib.platform.services.RegistrationHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.BlockEntityRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
+import net.fabricmc.fabric.api.event.registry.RegistryEntryAddedCallback;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
@@ -20,6 +21,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 
+import java.util.function.BiConsumer;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 public final class FabricRegistrationHelper implements RegistrationHelper {
@@ -51,6 +54,25 @@ public final class FabricRegistrationHelper implements RegistrationHelper {
         );
 
         return () -> registered;
+    }
+
+    @Override
+    public <T extends BlockEntity> void registerBlockEntityTypePerBlock(Predicate<Block> filter,
+            ChaosBlockEntityFactory<T> factory, BiConsumer<Block, BlockEntityType<T>> bound) {
+        // Fabric has no registration phases: cover blocks already registered and every block added later.
+        for (Block block : BuiltInRegistries.BLOCK) {
+            registerPerBlock(block, BuiltInRegistries.BLOCK.getKey(block), filter, factory, bound);
+        }
+        RegistryEntryAddedCallback.event(BuiltInRegistries.BLOCK).register(
+                (rawId, id, block) -> registerPerBlock(block, id, filter, factory, bound));
+    }
+
+    private static <T extends BlockEntity> void registerPerBlock(Block block, ResourceLocation id,
+            Predicate<Block> filter, ChaosBlockEntityFactory<T> factory, BiConsumer<Block, BlockEntityType<T>> bound) {
+        if (filter.test(block)) {
+            bound.accept(block, Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, id,
+                    FabricBlockEntityTypeBuilder.create(factory::create, block).build()));
+        }
     }
 
     @Override

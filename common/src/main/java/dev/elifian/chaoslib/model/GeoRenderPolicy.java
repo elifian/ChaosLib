@@ -34,9 +34,6 @@ public interface GeoRenderPolicy<T extends GeoAnimatable> {
 
     ResourceLocation getEmissiveTextureResource(T animatable);
 
-
-    RenderType getEmissiveRenderType(T animatable, ResourceLocation texture);
-
     float getBlockEntityEmissiveStrength(T animatable);
 
     boolean renderEmissiveInBasePass();

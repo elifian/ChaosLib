@@ -503,8 +503,9 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
                     bufferSource,
                     renderType,
                     renderTexture,
-                    null,
-                    0.0f,
+                    emissiveTexture != null ? AnimatedTextureSupport.resolveRenderTexture(emissiveTexture) : null,
+                    emissiveStrength,
+                    emissiveBones,
                     animatable.getLevel(),
                     worldOrigin,
                     packedLight,
@@ -518,38 +519,6 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
         } finally {
             AnimatedTextureSupport.popTextureMatrix(previousTextureMatrix);
         }
-        if (emissiveTexture != null && emissiveBones != null && !emissiveBones.isEmpty()) {
-            ResourceLocation renderEmissiveTexture = AnimatedTextureSupport.resolveRenderTexture(emissiveTexture);
-            RenderType emissiveRenderType = IrisCompatInternal.wrapBlockEntityRenderLayer(this.model.getEmissiveRenderType(animatable, renderEmissiveTexture));
-            previousTextureMatrix = AnimatedTextureSupport.pushTextureMatrix(renderEmissiveTexture);
-            try {
-                renderWorldLitPass(
-                        model,
-                        poseStack,
-                        lightPoseStack,
-                        animatable,
-                        animationState,
-                        poseCacheKey,
-                        bufferSource,
-                        emissiveRenderType,
-                        renderEmissiveTexture,
-                        null,
-                        0.0f,
-                        animatable.getLevel(),
-                        worldOrigin,
-                        LightTexture.FULL_BRIGHT,
-                        packedOverlay,
-                        emissiveBones,
-                        emissiveStrength,
-                        emissiveStrength,
-                        emissiveStrength,
-                        alpha
-                );
-            } finally {
-                AnimatedTextureSupport.popTextureMatrix(previousTextureMatrix);
-            }
-        }
-
         captureTrackedBonePositions(poseStack, animatable, model, null, null);
     }
 
@@ -828,6 +797,7 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
                         key.texture(),
                         key.emissiveTexture(),
                         key.emissiveStrength(),
+                        null,
                         animatable.getLevel(),
                         worldOrigin,
                         key.packedLight(),
@@ -913,6 +883,7 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
             ResourceLocation texture,
             @Nullable ResourceLocation emissiveTexture,
             float emissiveStrength,
+            @Nullable Set<String> emissiveBones,
             BlockAndTintGetter world,
             Vec3 worldOrigin,
             int packedLight,
@@ -936,7 +907,7 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
                         packedLight,
                         null,
                         includedBones,
-                        emissiveTexture != null && emissiveStrength > 0.0f ? null : Set.of(),
+                        emissiveTexture != null && emissiveStrength > 0.0f ? emissiveBones : Set.of(),
                         emissiveStrength,
                         packedOverlay,
                         renderLayer,
@@ -960,7 +931,7 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
                     packedLight,
                     null,
                     includedBones,
-                    emissiveTexture != null && emissiveStrength > 0.0f ? null : Set.of(),
+                    emissiveTexture != null && emissiveStrength > 0.0f ? emissiveBones : Set.of(),
                     emissiveStrength,
                     poseCacheKey
             )) {

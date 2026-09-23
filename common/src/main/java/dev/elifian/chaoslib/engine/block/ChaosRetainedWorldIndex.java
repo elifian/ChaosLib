@@ -576,6 +576,7 @@ public final class ChaosRetainedWorldIndex {
                 appearance.clip(),
                 appearance.texture(),
                 RenderType.entityCutoutNoCull(appearance.texture()),
+                null,
                 appearance.boundingRadius());
         this.drawSlotsByAppearance.put(appearance, drawSlot);
         return drawSlot;

@@ -1,16 +1,20 @@
 package dev.elifian.chaoslib.api.blockdata;
 
+import dev.elifian.chaoslib.engine.blockdata.BlockDataChunk;
+import dev.elifian.chaoslib.engine.blockdata.BlockDataChunkHolder;
 import dev.elifian.chaoslib.engine.blockdata.BlockDataSection;
-import dev.elifian.chaoslib.engine.blockdata.BlockDataStorage;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.chunk.LevelChunk;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Handle to every {@link DataKey} field stored at one block position, without requiring that position to have
  * its own {@code BlockEntity} instance, chunk-load-time allocation, or per-object Java overhead.
  *
- * <p>Backing storage is server-authoritative only: a chunk section that has no block data allocates nothing,
+ * <p>Values live on the chunk that holds the position and are saved in that chunk's own NBT. Backing storage is
+ * server-authoritative only: a chunk section that has no block data allocates nothing,
  * and reading an unset key never touches disk or allocates. Getting a handle is O(1) and allocates nothing by
  * itself; call {@link #set} to actually create storage for a position.
  *
@@ -20,48 +24,45 @@ import net.minecraft.server.level.ServerLevel;
  */
 public final class BlockData {
     private final ServerLevel level;
-    private final long sectionKey;
+    private final BlockPos pos;
+    private final int sectionY;
     private final int localIndex;
 
-    private BlockData(ServerLevel level, long sectionKey, int localIndex) {
+    private BlockData(ServerLevel level, BlockPos pos) {
         this.level = level;
-        this.sectionKey = sectionKey;
-        this.localIndex = localIndex;
+        this.pos = pos.immutable();
+        this.sectionY = SectionPos.blockToSectionCoord(pos.getY());
+        this.localIndex = BlockDataSection.localIndex(pos.getX(), pos.getY(), pos.getZ());
     }
 
     public static BlockData get(ServerLevel level, BlockPos pos) {
-        return new BlockData(
-                level,
-                SectionPos.asLong(pos.getX(), pos.getY(), pos.getZ()),
-                BlockDataSection.localIndex(pos.getX(), pos.getY(), pos.getZ())
-        );
+        return new BlockData(level, pos);
     }
 
     public <T> T get(DataKey<T> key) {
-        BlockDataSection section = BlockDataStorage.get(level).sectionIfPresent(sectionKey);
+        BlockDataSection section = sectionIfPresent(chunk());
         return section == null ? key.defaultValue() : section.get(key, localIndex);
     }
 
     public <T> void set(DataKey<T> key, T value) {
-        BlockDataStorage storage = BlockDataStorage.get(level);
-        storage.sectionOrCreate(sectionKey).set(key, localIndex, value);
-        storage.setDirty();
+        LevelChunk chunk = chunk();
+        ((BlockDataChunkHolder) chunk).chaoslib$blockDataOrCreate().sectionOrCreate(sectionY).set(key, localIndex, value);
+        chunk.setUnsaved(true);
     }
 
     /** True if this position holds a value for {@code key} that differs from {@link DataKey#defaultValue()}. */
     public <T> boolean contains(DataKey<T> key) {
-        BlockDataSection section = BlockDataStorage.get(level).sectionIfPresent(sectionKey);
+        BlockDataSection section = sectionIfPresent(chunk());
         return section != null && section.contains(key, localIndex);
     }
 
     /** Resets one key at this position back to its default, freeing its storage if it was sparse. */
     public <T> void remove(DataKey<T> key) {
-        BlockDataStorage storage = BlockDataStorage.get(level);
-        BlockDataSection section = storage.sectionIfPresent(sectionKey);
+        LevelChunk chunk = chunk();
+        BlockDataSection section = sectionIfPresent(chunk);
         if (section != null) {
             section.remove(key, localIndex);
-            storage.setDirty();
-            storage.evictIfEmpty(sectionKey);
+            changed(chunk);
         }
     }
 
@@ -72,16 +73,28 @@ public final class BlockData {
      * {@link BlockDataSection#clear}).
      */
     public static void onBlockIdentityChanged(ServerLevel level, BlockPos pos) {
-        long sectionKey = SectionPos.asLong(pos.getX(), pos.getY(), pos.getZ());
-        BlockDataStorage storage = BlockDataStorage.get(level);
-        BlockDataSection section = storage.sectionIfPresent(sectionKey);
-        if (section == null) {
-            return;
+        BlockData data = new BlockData(level, pos);
+        LevelChunk chunk = data.chunk();
+        BlockDataSection section = data.sectionIfPresent(chunk);
+        if (section != null && section.clear(data.localIndex)) {
+            data.changed(chunk);
         }
-        int localIndex = BlockDataSection.localIndex(pos.getX(), pos.getY(), pos.getZ());
-        if (section.clear(localIndex)) {
-            storage.setDirty();
-            storage.evictIfEmpty(sectionKey);
-        }
+    }
+
+    /** The chunk holding this position, loading it like {@code Level#getBlockState} does. */
+    private LevelChunk chunk() {
+        return level.getChunkAt(pos);
+    }
+
+    @Nullable
+    private BlockDataSection sectionIfPresent(LevelChunk chunk) {
+        BlockDataChunk data = ((BlockDataChunkHolder) chunk).chaoslib$blockData();
+        return data == null ? null : data.sectionIfPresent(sectionY);
+    }
+
+    private void changed(LevelChunk chunk) {
+        BlockDataChunk data = ((BlockDataChunkHolder) chunk).chaoslib$blockData();
+        data.evictIfEmpty(sectionY);
+        chunk.setUnsaved(true);
     }
 }

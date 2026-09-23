@@ -2,6 +2,7 @@ package dev.elifian.chaoslib.gpu.mesh;
 
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferUploader;
 import dev.elifian.chaoslib.cache.object.*;
 import dev.elifian.chaoslib.gpu.debug.ChaosGlDebug;
 import dev.elifian.chaoslib.platform.ClientOnly;
@@ -689,6 +690,7 @@ public final class ChaosGpuGeoMesh implements AutoCloseable {
             GlStateManager._glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
             ChaosGlDebug.check("ChaosGpuGeoMesh.uploadGeometry.cleanup._glBindBuffer.0");
             GlStateManager._glBindVertexArray(0);
+            BufferUploader.invalidate();
             ChaosGlDebug.check("ChaosGpuGeoMesh.uploadGeometry.cleanup._glBindVertexArray.0");
             MemoryUtil.memFree(vertexData);
         }

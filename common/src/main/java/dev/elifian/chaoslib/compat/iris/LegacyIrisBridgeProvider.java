@@ -1,6 +1,7 @@
 //#if MC < 1.21.1
 //$$ package dev.elifian.chaoslib.compat.iris;
 //$$
+//$$ import dev.elifian.chaoslib.api.shader.ChaosShaderEffect;
 //$$ import dev.elifian.chaoslib.compat.iris.access.IrisRenderingPipelineAccess;
 //$$ import dev.elifian.chaoslib.gpu.render.ChaosShaderRenderPhase;
 //$$ import net.irisshaders.iris.Iris;
@@ -20,6 +21,7 @@
 //$$ import net.irisshaders.iris.uniforms.CapturedRenderingState;
 //$$ import net.irisshaders.iris.vertices.ImmediateState;
 //$$ import net.minecraft.client.renderer.RenderType;
+//$$ import net.minecraft.client.renderer.ShaderInstance;
 //$$ import net.minecraft.world.level.block.state.BlockState;
 //$$ import net.minecraft.world.level.block.entity.BlockEntity;
 //$$
@@ -181,21 +183,27 @@
     //$$ }
 //$$
     //$$ @Override
-    //$$ public net.minecraft.client.renderer.ShaderInstance getShader(
+    //$$ public ShaderInstance getShader(
             //$$ ChaosShaderRenderPhase phase, RenderType renderLayer) {
         //$$ return ChaosIrisShaderPackProgramCompiler.getShader(phase, renderLayer);
     //$$ }
 //$$
     //$$ @Override
-    //$$ public net.minecraft.client.renderer.ShaderInstance getShader(
+    //$$ public ShaderInstance getShader(
             //$$ ChaosShaderRenderPhase phase, RenderType renderLayer, boolean skinned) {
         //$$ return ChaosIrisShaderPackProgramCompiler.getShader(phase, renderLayer, skinned);
     //$$ }
 //$$
     //$$ @Override
-    //$$ public net.minecraft.client.renderer.ShaderInstance getEngineShader(
+    //$$ public ShaderInstance getEngineShader(
             //$$ ChaosShaderRenderPhase phase, RenderType renderLayer) {
         //$$ return ChaosIrisShaderPackProgramCompiler.getEngineShader(phase, renderLayer);
+    //$$ }
+//$$
+    //$$ @Override
+    //$$ public ShaderInstance getEffectShader(
+            //$$ RenderType renderLayer, ChaosShaderEffect effect, boolean glow) {
+        //$$ return ChaosIrisShaderPackProgramCompiler.getEffectShader(renderLayer, effect, glow);
     //$$ }
 //$$
     //$$ @Override
@@ -204,7 +212,7 @@
     //$$ }
 //$$
     //$$ @Override
-    //$$ public net.minecraft.client.renderer.ShaderInstance getShadowShader(
+    //$$ public ShaderInstance getShadowShader(
             //$$ ChaosShaderRenderPhase phase) {
         //$$ return ChaosIrisShaderPackProgramCompiler.getShadowShader(phase);
     //$$ }

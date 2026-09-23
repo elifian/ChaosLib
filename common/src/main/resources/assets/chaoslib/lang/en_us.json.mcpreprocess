@@ -1,5 +1,7 @@
 {
   "item.chaoslib.example_retained_block": "Example Retained Block",
+  "block.chaoslib.example_item_pipe": "Item Pipe",
+  "item.chaoslib.example_item_pipe": "Item Pipe",
   "item.chaoslib.example_retained_chest": "Chest",
   "block.chaoslib.example_retained_chest": "Chest",
   "container.chaoslib.example_retained_chest": "Chest",

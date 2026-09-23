@@ -1,5 +1,7 @@
 {
   "item.chaoslib.example_retained_block": "Пример: объёмный блок",
+  "block.chaoslib.example_item_pipe": "Труба для предметов",
+  "item.chaoslib.example_item_pipe": "Труба для предметов",
   "item.chaoslib.example_retained_chest": "Сундук",
   "block.chaoslib.example_retained_chest": "Сундук",
   "container.chaoslib.example_retained_chest": "Сундук",

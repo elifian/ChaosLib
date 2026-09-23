@@ -13,6 +13,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 
+import java.util.function.BiConsumer;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /** Registers content and its renderers. */
@@ -25,6 +27,14 @@ public interface RegistrationHelper {
 
     <T extends BlockEntity> Supplier<BlockEntityType<T>> registerBlockEntityType(
             ResourceLocation id, ChaosBlockEntityFactory<T> factory, Supplier<Block> block);
+
+    /**
+     * For every block matching {@code filter}, from any mod, registers a block-entity type under that block's
+     * own id and hands the pair to {@code bound}. Runs after all blocks exist and before block-entity types
+     * freeze, so blocks registered by other mods are covered too.
+     */
+    <T extends BlockEntity> void registerBlockEntityTypePerBlock(Predicate<Block> filter,
+            ChaosBlockEntityFactory<T> factory, BiConsumer<Block, BlockEntityType<T>> bound);
 
     <T extends LivingEntity> void registerAttributes(Supplier<EntityType<T>> type, Supplier<AttributeSupplier> attributes);
 
