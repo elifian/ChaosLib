@@ -30,7 +30,6 @@ import net.minecraft.world.level.material.MapColor;
 
 import java.util.function.Supplier;
 
-/** The bundled examples: what they are and how they are built, in one place. */
 public final class ChaosExampleRegistrations {
     private static Supplier<EntityType<MultipartMobExample>> multipartEntity;
     private static Supplier<EntityType<DragonMobExample>> dragonEntity;
@@ -109,7 +108,6 @@ public final class ChaosExampleRegistrations {
                 () -> new BlockItem(itemPipe.get(), new Item.Properties())
         );
 
-
         tridentProjectile = Services.REGISTRATION.registerEntityType(
                 ChaosLib.id(ChaosExampleContent.TRIDENT_PROJECTILE_ID),
                 () -> EntityType.Builder.<TridentProjectileExample>of(TridentProjectileExample::new, MobCategory.MISC)
@@ -129,9 +127,6 @@ public final class ChaosExampleRegistrations {
         Services.REGISTRATION.registerAttributes(animatedEntity, () -> AnimatedEntityExample.createAttributes().build());
     }
 
-    /**
-     * Publishes the registered types once the platform has actually created them.
-     */
     public static void publish() {
         if (!ChaosLibCommonConfig.examplesEnabled()) {
             return;

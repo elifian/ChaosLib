@@ -11,20 +11,10 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Hands multipart hitboxes to vanilla as collision shapes.
- * <p>
- * This is the same door vanilla uses for a boat or a shulker: the shape joins the list
- * {@code Entity#collide} solves against. The shapes are {@link GeoOrientedVoxelShape}, so the oriented
- * box survives - only the solver is vanilla's.
- */
 public final class GeoMultipartCollisionShapes {
     private GeoMultipartCollisionShapes() {
     }
 
-    /**
-     * Returns the vanilla shape list with every nearby multipart hitbox that blocks the entity added.
-     */
     public static List<VoxelShape> appendCollisionShapes(
             CollisionGetter world,
             Entity entity,

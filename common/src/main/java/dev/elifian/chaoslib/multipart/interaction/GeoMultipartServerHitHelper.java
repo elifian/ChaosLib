@@ -218,16 +218,10 @@ public final class GeoMultipartServerHitHelper {
         return Optional.ofNullable(best);
     }
 
-    /**
-     * Clips already resolved vanilla movement against virtual multipart hitboxes.
-     */
     public static Vec3 adjustMovementForMultipartCollisions(CollisionGetter world, Entity entity, AABB box, Vec3 movement) {
         return GeoMultipartCollisionSolver.clipMovement(world, entity, box, movement);
     }
 
-    /**
-     * Returns whether any multipart hitbox that can block the entity overlaps the given box.
-     */
     public static boolean hasMultipartCollision(CollisionGetter world, Entity source, AABB box) {
         return GeoMultipartCollisionSolver.isOccupied(world, source, box);
     }
@@ -259,10 +253,6 @@ public final class GeoMultipartServerHitHelper {
         return isVanillaSpaceEmpty(world, entity, box) && !hasMultipartCollision(world, entity, box);
     }
 
-    /**
-     * Space check used only while vanilla chooses a player pose. Normal multipart collision remains
-     * enabled, but owners do not force crouching/crawling unless they explicitly opt in.
-     */
     public static boolean isSpaceEmptyForPlayerPose(CollisionGetter world, Entity entity, AABB box) {
         if (!isVanillaSpaceEmpty(world, entity, box)) {
             return false;
@@ -345,16 +335,10 @@ public final class GeoMultipartServerHitHelper {
         return candidates == null ? List.of() : candidates;
     }
 
-    /**
-     * Returns every multipart owner in the given world, cached per game tick.
-     */
     public static List<GeoMultipartEntity> multipartEntitiesIn(CollisionGetter world) {
         return snapshotWorldMultipartEntities(world);
     }
 
-    /**
-     * Returns whether the given owner is a collision candidate for the given source and search box.
-     */
     public static boolean isMultipartCandidate(CollisionGetter world, Entity source, GeoMultipartEntity multipart, AABB searchBox) {
         return isCandidateMultipart(world, source, multipart, searchBox, null);
     }

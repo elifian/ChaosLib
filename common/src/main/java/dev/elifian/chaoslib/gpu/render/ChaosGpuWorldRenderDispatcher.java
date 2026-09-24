@@ -34,10 +34,6 @@ public final class ChaosGpuWorldRenderDispatcher {
     private static final EnumMap<ShaderPackPassTarget, BatchAccumulator> LAST_SHADERPACK_BATCHES = new EnumMap<>(ShaderPackPassTarget.class);
     private static final ThreadLocal<Matrix4f> PREVIOUS_TEXTURE_MATRIX = ThreadLocal.withInitial(Matrix4f::new);
     private static boolean registered;
-    // Two-slot most-recently-used cache for the committed batch. Block entities that draw more than one
-    // pass (e.g. a base pass plus an emissive pass) enqueue alternating batch keys, which thrashed a
-    // single-slot cache and forced a LinkedHashMap.get + BatchKey allocation on every call. Two slots
-    // absorb that alternation; more passes than that fall back to the map lookup.
     private static BatchAccumulator lastBatch;
     private static BatchAccumulator lastBatch2;
     private static boolean worldRenderActive;
@@ -53,11 +49,6 @@ public final class ChaosGpuWorldRenderDispatcher {
     private ChaosGpuWorldRenderDispatcher() {
     }
 
-    /**
-     * Queued geometry is only flushed from the world render stages, so anything drawn outside {@code
-     * renderLevel} -- an item in a GUI slot, say -- would sit in the queue until the next frame's
-     * world pass and then be drawn against world state.
-     */
     public static void beginWorldRender() {
         worldRenderActive = true;
     }

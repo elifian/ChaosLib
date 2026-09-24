@@ -66,18 +66,8 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     private static final Object REST_POSE_CPU_CACHE_KEY = new Object();
     private static BakedGeoModel lastPoseCacheModel;
     private static Map<Object, PoseCacheEntry> lastPoseCache;
-    // Per-frame dedup of GPU procedural pose preparation, shared across every block entity of a model that
-    // resolves to the same pose key in a frame (e.g. Chaos Transducers spinning in lockstep). preparePoseToken
-    // already content-shares the GPU bone buffer, but each instance still re-ran applyGpuPose capture plus
-    // collectActiveStates just to rediscover the same key; this skips both for duplicate pose keys. Render
-    // thread only; cleared every frame by clearPoseCache().
     private static final Map<ProceduralFramePoseDedupKey, Object> PROCEDURAL_FRAME_POSE_DEDUP = new HashMap<>();
     private BakedGeoModel currentModel;
-    // Tracks the content pose the shared (singleton) CPU model is currently posed to, scoped to a render
-    // frame. When the next block entity in the same frame needs the identical content pose, the model's
-    // bone matrices are already correct (read downstream for tracked bones and item anchors), so the
-    // redundant CPU re-pose is skipped. Frame-scoped via the render frame id so a stale
-    // pose from a previous frame never causes a wrong skip.
     private int liveCpuPoseFrameId;
     private Object liveCpuPoseKey;
     private GeoResourceSet<T> resourceSet;
@@ -102,7 +92,6 @@ public abstract class GeoModel<T extends GeoAnimatable> {
      * Returns the primary texture resource used for the given animatable.
      */
     public abstract ResourceLocation getTextureResource(T animatable);
-
 
     /**
      * Returns the animation resource containing controller clips for the given animatable.
@@ -130,7 +119,6 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         return this.renderPolicy;
     }
 
-
     public final List<GeoRenderPass<T>> getRenderPasses() {
         if (this.renderPasses == null) {
             List<GeoRenderPass<T>> explicitPasses = this.createRenderPasses();
@@ -157,7 +145,6 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         return new LegacyGeoRenderPolicy<>(this);
     }
 
-
     protected List<GeoRenderPass<T>> createRenderPasses() {
         return List.of();
     }
@@ -165,7 +152,6 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     protected List<GeoBoneMaterialLayer> createBoneMaterialLayers() {
         return List.of();
     }
-
 
     private List<GeoRenderPass<T>> createBoneMaterialRenderPasses() {
         List<GeoBoneMaterialLayer> layers = this.createBoneMaterialLayers();
@@ -202,7 +188,6 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     public Matrix4f getEntityRootTransform(T animatable) {
         return new Matrix4f();
     }
-
 
     /**
      * Returns the bones rendered by the live pass for the current animatable.
@@ -262,7 +247,6 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     public AnimatedBoneSelection getEmissiveBoneSelection(T animatable) {
         return AnimatedBoneSelection.all();
     }
-
 
     /**
      * Returns the emissive texture resource used for the current live animatable.
@@ -333,7 +317,6 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         return true;
     }
 
-
     /**
      * Returns whether fully enclosed block entities may be skipped during rendering.
      */
@@ -386,14 +369,12 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         this.getBone(boneName).ifPresent(bone -> bone.setRotY(rotation));
     }
 
-
     /**
      * Returns whether this model explicitly opts into rendering an invisible block through BER.
      */
     public boolean allowInvisibleBlockRender(T animatable) {
         return false;
     }
-
 
     /**
      * Returns whether a client resource is currently present in the active resource manager.
@@ -446,7 +427,6 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         return this.getLocator(boneName, locatorName);
     }
 
-
     public Set<String> resolveLiveRenderPassBones(GeoRenderPass<T> pass, BakedGeoModel model, T animatable, @Nullable Set<String> dynamicRenderBones) {
         AnimatedBoneSelection selection = pass.getLiveBoneSelection(animatable);
         return switch (pass.getLiveBoneScope()) {
@@ -454,7 +434,6 @@ public abstract class GeoModel<T extends GeoAnimatable> {
             case DYNAMIC_BONES -> resolveDynamicPassBones(selection, model, dynamicRenderBones);
         };
     }
-
 
     /**
      * Applies controller-driven and custom animations to the current baked model.
@@ -497,7 +476,6 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         getOrCreatePoseCache(model).put(cacheKey, resolvedPose);
         this.lastAnimatedPoses.put(animatable, new LastAnimatedPose(model, resolvedPose));
     }
-
 
     /**
      * Applies CPU-side pose changes for fallback render paths.
@@ -651,10 +629,6 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         handleAnimations(animatable, instanceId, animationState);
     }
 
-    /**
-     * Whether the live CPU pose produced by {@link #handleAnimations} is fully captured by the content
-     * pose key, so it can be deduped across instances within a frame.
-     */
     private boolean canDedupLiveCpuPose(T animatable, @Nullable GeoAnimationData animationData) {
         return animationData == null
                 && overridesGpuPose()
@@ -757,7 +731,6 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     public static int totalPoseCacheEntries() {
         return CACHE_REGISTRY.poseCache().totalEntries();
     }
-
 
     private Set<String> resolveSelectedPassBones(AnimatedBoneSelection selection, BakedGeoModel model) {
         if (selection.isNone()) {
@@ -886,7 +859,6 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         return createAnimationCacheKey(animatable.getPoseKey(), getAnimatableManager(animatable).getPlaybackControllers(), animationState);
     }
 
-    /** Cache key for the GPU procedural pose token. */
     private @Nullable Object resolveProceduralPoseCacheKey(T animatable) {
         if (animatable instanceof GeoBlockEntity blockEntity && !blockEntity.hasLivePose()) {
             return new ProceduralIdlePoseKey(animatable.getPoseKey());
@@ -957,11 +929,6 @@ public abstract class GeoModel<T extends GeoAnimatable> {
             return Optional.of(handle);
         }
 
-        /**
-         * Prepares this reused context for a new instance/frame: the cached handles and their backing
-         * {@link GpuProceduralPoseLayer.BonePose} objects are kept, and only the pose values are cleared,
-         * so a fresh {@code applyGpuPose} pass starts from identity without any reallocation.
-         */
         private void resetForReuse() {
             this.layer.reset();
         }
@@ -971,17 +938,9 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         }
     }
 
-    /**
-     * Identity for an idle procedural pose, derived from the block entity's {@link
-     * GeoAnimatable#getPoseKey()}.
-     */
     private record ProceduralIdlePoseKey(Object poseKey) {
     }
 
-    /**
-     * Identity for the per-frame procedural pose dedup: a given model+mesh fully determines the GPU pose
-     * from the animatable's {@link GeoAnimatable#getPoseKey()}, so instances sharing one map to one entry.
-     */
     private record ProceduralFramePoseDedupKey(GeoModel<?> model, ChaosGpuGeoMesh mesh, Object poseKey) {
     }
 
@@ -1286,7 +1245,6 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     }
 
     private record LegacyGeoRenderPolicy<T extends GeoAnimatable>(GeoModel<T> model) implements GeoRenderPolicy<T> {
-
         @Override
         public Matrix4f getBlockEntityRootTransform(T animatable) {
             return this.model.getBlockEntityRootTransform(animatable);
@@ -1312,12 +1270,10 @@ public abstract class GeoModel<T extends GeoAnimatable> {
             return this.model.shouldRenderEmissive(animatable);
         }
 
-
         @Override
         public AnimatedBoneSelection getLiveRenderBones(T animatable) {
             return this.model.getLiveRenderBones(animatable);
         }
-
 
         @Override
         public AnimatedBoneSelection getEmissiveBoneSelection(T animatable) {
@@ -1333,7 +1289,6 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         public ResourceLocation getEmissiveTextureResource(T animatable) {
             return this.model.getEmissiveTextureResource(animatable);
         }
-
 
         @Override
         public float getBlockEntityEmissiveStrength(T animatable) {
@@ -1412,7 +1367,6 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         lastPoseCache = cache;
         return cache;
     }
-
 
     private Set<String> autoDetectDynamicBones(BakedGeoModel model) {
         Set<String> cached = this.autoDynamicBoneCache.get(model);

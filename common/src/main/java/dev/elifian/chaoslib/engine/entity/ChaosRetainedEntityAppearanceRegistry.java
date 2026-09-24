@@ -9,20 +9,17 @@ import java.util.List;
 import net.minecraft.world.entity.Entity;
 import org.jetbrains.annotations.Nullable;
 
-/** Resolves declarative population render state, with the old entity-owned appearance as fallback. */
 @ClientOnly
 public final class ChaosRetainedEntityAppearanceRegistry {
     private ChaosRetainedEntityAppearanceRegistry() {
     }
 
-    /** Returns the first enabled pass, used only by Minecraft's texture-query adapter. */
     @Nullable
     public static ChaosRetainedEntityAppearance resolve(Entity entity) {
         List<ChaosRetainedEntityAppearance> appearances = resolveAll(entity);
         return appearances.isEmpty() ? null : appearances.get(0);
     }
 
-    /** Resolves every enabled declarative pass for retained admission. */
     public static List<ChaosRetainedEntityAppearance> resolveAll(Entity entity) {
         ChaosRetainedRenderer<Entity, Object> renderer =
                 ChaosRetainedEntityRenderers.resolve(entity.getType());

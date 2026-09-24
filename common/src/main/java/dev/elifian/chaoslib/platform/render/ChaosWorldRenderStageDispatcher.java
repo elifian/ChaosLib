@@ -12,10 +12,6 @@ import org.joml.Matrix4f;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Where the world render stages arrive, whichever way the loader delivers them: NeoForge fires an
- * event, Fabric has none and is driven straight out of renderLevel by a mixin.
- */
 @ClientOnly
 public final class ChaosWorldRenderStageDispatcher {
     private static final List<ChaosWorldRenderStageListener> LISTENERS = new ArrayList<>();
@@ -45,10 +41,6 @@ public final class ChaosWorldRenderStageDispatcher {
         }
     }
 
-    /**
-     * Dispatches with the frustum the level renderer is currently culling against, for callers that
-     * do not have one to hand.
-     */
     public static void dispatch(
             ChaosWorldRenderStage stage,
             Matrix4f projectionMatrix,

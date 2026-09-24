@@ -9,20 +9,13 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 
-/**
- * Retained block-entity definition that can also render a narrow immediate additions pass. Register the
- * same instance in {@code ChaosRetainedBlockEntityRenderers} and as the vanilla BER. The retained engine
- * draws the geo mesh; this BER draws only inventory contents, particles or other non-instanced geometry.
- */
 @ClientOnly
 public abstract class ChaosRetainedBlockEntityRenderer<B extends BlockEntity, S>
         extends ChaosRetainedRenderer<B, S> implements BlockEntityRenderer<B> {
-    /** Cheap gate that avoids state capture when this block currently has no immediate additions. */
     public boolean hasImmediateAdditions(B blockEntity) {
         return false;
     }
 
-    /** Renders non-instanced additions only. Never render the population's base geo mesh here. */
     protected void renderImmediateAdditions(
             PoseStack poseStack,
             B blockEntity,
@@ -34,7 +27,6 @@ public abstract class ChaosRetainedBlockEntityRenderer<B extends BlockEntity, S>
     ) {
     }
 
-    /** Renders an item in fixed-display mode inside the caller's current transform. */
     protected final void renderFixedItem(
             PoseStack poseStack,
             MultiBufferSource bufferSource,
@@ -51,10 +43,6 @@ public abstract class ChaosRetainedBlockEntityRenderer<B extends BlockEntity, S>
                 poseStack, bufferSource, blockEntity.getLevel(), 0);
     }
 
-    /**
-     * Renders an item at a local model-space position. Animated offsets should be derived from the captured
-     * immutable state, keeping the retained base model and the immediate addition on the same decision.
-     */
     protected final void renderFixedItem(
             PoseStack poseStack,
             MultiBufferSource bufferSource,

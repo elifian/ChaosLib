@@ -28,13 +28,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Compatibility backend for hardware without compute shaders, SSBOs or indirect draws.
- *
- * <p>Positions remain section-retained and poses are shared across 64 time buckets. Visibility and transform
- * submission are necessarily linear on the CPU, after which the existing ChaosLib renderer chooses its
- * transform-feedback, texture-buffer or CPU implementation.
- */
 @ClientOnly
 public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBackend {
     private static final int POSE_BUCKETS = 64;
@@ -56,6 +49,11 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
     private float[] offsetX = new float[INITIAL_CAPACITY];
     private float[] offsetY = new float[INITIAL_CAPACITY];
     private float[] offsetZ = new float[INITIAL_CAPACITY];
+    private float[] scale = new float[INITIAL_CAPACITY];
+    private float[] effectX = new float[INITIAL_CAPACITY];
+    private float[] effectY = new float[INITIAL_CAPACITY];
+    private float[] effectZ = new float[INITIAL_CAPACITY];
+    private float[] effectW = new float[INITIAL_CAPACITY];
     private float[] phase = new float[INITIAL_CAPACITY];
     private float[] animationSpeed = new float[INITIAL_CAPACITY];
     private float[] triggerTime = new float[INITIAL_CAPACITY];
@@ -80,7 +78,7 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
             @Nullable ChaosShaderEffect effect,
             float boundingRadius
     ) {
-        DrawKey key = new DrawKey(model, clipName, texture, renderType);
+        DrawKey key = new DrawKey(model, clipName, texture, renderType, effect);
         Integer existing = this.groupByKey.get(key);
         if (existing != null) {
             return existing;
@@ -111,13 +109,11 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
 
         int slot = this.groups.size();
         this.groups.add(new DrawGroup(
-                mesh, texture, renderType, boundingRadius, rawPoses, poseKeys, new Object[bucketCount]));
+                mesh, texture, renderType, effect, boundingRadius, rawPoses, poseKeys, new Object[bucketCount]));
         this.groupByKey.put(key, slot);
         return slot;
     }
 
-    // This compatibility path draws with immediate-mode flat lighting only; faceLight and cullMask are
-    // computed for the retained GL 4.3 backend's per-face lighting/occlusion and have no equivalent here.
     @Override
     public int addInstance(
             int drawSlot,
@@ -127,6 +123,7 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
             float offsetX,
             float offsetY,
             float offsetZ,
+            float scale,
             float phaseSeconds,
             float animationSpeed,
             int tint,
@@ -135,7 +132,11 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
             int[] faceLight,
             int cullMask,
             boolean triggered,
-            float restingCycle
+            float restingCycle,
+            float effectX,
+            float effectY,
+            float effectZ,
+            float effectW
     ) {
         int slot = allocate();
         this.blockX[slot] = blockX;
@@ -145,6 +146,7 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
         this.offsetX[slot] = offsetX;
         this.offsetY[slot] = offsetY;
         this.offsetZ[slot] = offsetZ;
+        this.scale[slot] = scale;
         this.phase[slot] = phaseSeconds;
         this.animationSpeed[slot] = animationSpeed;
         this.tint[slot] = tint;
@@ -154,6 +156,10 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
         this.targetOpen[slot] = restingCycle >= 0.5f;
         this.triggerTime[slot] = ChaosEngineConfig.currentAnimationSeconds();
         this.startCycle[slot] = restingCycle;
+        this.effectX[slot] = effectX;
+        this.effectY[slot] = effectY;
+        this.effectZ[slot] = effectZ;
+        this.effectW[slot] = effectW;
         return slot;
     }
 
@@ -211,7 +217,7 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
         double cameraX = camera.getPosition().x;
         double cameraY = camera.getPosition().y;
         double cameraZ = camera.getPosition().z;
-        float maxDistance = ChaosEngineConfig.getMaxRenderDistanceBlocks();
+        float maxDistance = ChaosEngineConfig.getBlockRenderDistanceBlocks();
         float maxDistanceSquared = maxDistance * maxDistance;
         float animationTime = ChaosEngineConfig.currentAnimationSeconds();
         float[] previousColor = RenderSystem.getShaderColor().clone();
@@ -244,6 +250,11 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
             }
 
             int packedTint = this.tint[slot];
+            if (group.effect != null) {
+                ChaosShaderEffect.Applied applied = group.effect.with(
+                        this.effectX[slot], this.effectY[slot], this.effectZ[slot], this.effectW[slot]);
+                packedTint = multiplyTint(packedTint, group.effect.fallbackTint(applied, animationTime));
+            }
             RenderSystem.setShaderColor(
                     ((packedTint >>> 24) & 0xFF) / 255.0f,
                     ((packedTint >>> 16) & 0xFF) / 255.0f,
@@ -264,7 +275,8 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
             this.poseMatrix
                     .set(localView)
                     .translate(relativeX, relativeY, relativeZ)
-                    .rotateY(this.yawSteps[slot] * ((float) Math.PI * 0.5f));
+                    .rotateY(this.yawSteps[slot] * ((float) Math.PI * 0.5f))
+                    .scale(this.scale[slot]);
 
             ChaosGpuWorldRenderDispatcher.enqueue(
                     group.renderType,
@@ -316,6 +328,11 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
         this.offsetX = Arrays.copyOf(this.offsetX, capacity);
         this.offsetY = Arrays.copyOf(this.offsetY, capacity);
         this.offsetZ = Arrays.copyOf(this.offsetZ, capacity);
+        this.scale = Arrays.copyOf(this.scale, capacity);
+        this.effectX = Arrays.copyOf(this.effectX, capacity);
+        this.effectY = Arrays.copyOf(this.effectY, capacity);
+        this.effectZ = Arrays.copyOf(this.effectZ, capacity);
+        this.effectW = Arrays.copyOf(this.effectW, capacity);
         this.phase = Arrays.copyOf(this.phase, capacity);
         this.animationSpeed = Arrays.copyOf(this.animationSpeed, capacity);
         this.triggerTime = Arrays.copyOf(this.triggerTime, capacity);
@@ -324,11 +341,24 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
         this.targetOpen = Arrays.copyOf(this.targetOpen, capacity);
     }
 
+    private static int multiplyTint(int a, int b) {
+        if (b == ChaosShaderEffect.NO_TINT) {
+            return a;
+        }
+        int result = 0;
+        for (int shift = 0; shift < 32; shift += 8) {
+            int product = ((a >>> shift) & 0xFF) * ((b >>> shift) & 0xFF) / 255;
+            result |= product << shift;
+        }
+        return result;
+    }
+
     private record DrawKey(
             BakedGeoModel model,
             @Nullable String clipName,
             ResourceLocation texture,
-            RenderType renderType
+            RenderType renderType,
+            @Nullable ChaosShaderEffect effect
     ) {
     }
 
@@ -339,6 +369,7 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
             ChaosGpuGeoMesh mesh,
             ResourceLocation texture,
             RenderType renderType,
+            @Nullable ChaosShaderEffect effect,
             float boundingRadius,
             float[][] rawPoses,
             PoseKey[] poseKeys,

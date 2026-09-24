@@ -29,13 +29,6 @@ import java.util.LinkedHashMap;
 import java.util.Set;
 import java.util.Map;
 
-/**
- * Evaluates model assets and animation controllers without a renderer.
- * <p>
- * Baked assets are shared per resource manager; this path reads immutable bone data and never poses the
- * model. The root transform is {@code translate(entity) * rotateY(180 - bodyYaw)}; an entity root
- * transform supplied by a render policy is not applied here.
- */
 public final class GeoMultipartServerAnimationRuntime {
     private static final float MOTION_ANIM_THRESHOLD = 0.015f;
     private static final Set<Entity> FAILED = Collections.newSetFromMap(new WeakHashMap<>());
@@ -45,10 +38,6 @@ public final class GeoMultipartServerAnimationRuntime {
     private GeoMultipartServerAnimationRuntime() {
     }
 
-    /**
-     * Writes evaluated poses for the owner, or returns {@code false} when it cannot be evaluated
-     * headlessly and the caller must fall back.
-     */
     @SuppressWarnings({"rawtypes", "unchecked"})
     public static boolean write(
             Entity entity,
@@ -155,7 +144,6 @@ public final class GeoMultipartServerAnimationRuntime {
         }
     }
 
-    /** Applies evaluated local channels to a model exactly as the CPU renderer does. */
     public static void applyEvaluatedPoseToModel(
             BakedGeoModel model,
             Map<String, GeoAnimationRuntime.EvaluatedBonePose> evaluated
@@ -179,7 +167,6 @@ public final class GeoMultipartServerAnimationRuntime {
         }
     }
 
-    /** Captures the render-side CPU matrix path without requiring a renderer or client world. */
     public static Map<String, GeoTrackedBonePose> captureCpuRenderWorldPoses(
             BakedGeoModel model,
             Set<String> trackedBones,
@@ -196,7 +183,6 @@ public final class GeoMultipartServerAnimationRuntime {
         return Map.copyOf(result);
     }
 
-    /** Returns the model root transform for an owner at the given world position and body yaw. */
     public static Matrix4f rootTransform(double worldX, double worldY, double worldZ, float bodyYaw) {
         return rootTransform(worldX, worldY, worldZ, bodyYaw, 0.0f);
     }
@@ -214,10 +200,6 @@ public final class GeoMultipartServerAnimationRuntime {
                 .rotateX((float) Math.toRadians(pitchDegrees));
     }
 
-    /**
-     * Builds the same animation state the entity renderer builds, so the controllers the server runs
-     * pick the same animations and phase the client draws.
-     */
     @SuppressWarnings({"rawtypes", "unchecked"})
     static AnimationState createAnimationState(GeoAnimatable animatable, Entity entity) {
         if (!(entity instanceof LivingEntity living)) {
@@ -345,13 +327,6 @@ public final class GeoMultipartServerAnimationRuntime {
         }
     }
 
-    /**
-     * Resolves the body-facing yaw used to orient a multipart entity's root transform. {@link LivingEntity}
-     * uses the damped {@code yBodyRot} (matching vanilla's own body-orientation convention) rather than the
-     * instantaneous look/movement yaw, so any caller that renders or poses this entity's model must resolve
-     * yaw through this method too - a caller using {@link Entity#getYRot()} directly will visibly diverge
-     * from this class's hitbox placement during turns.
-     */
     public static float resolveBodyYaw(Entity entity) {
         return entity instanceof LivingEntity living ? living.yBodyRot : entity.getYRot();
     }

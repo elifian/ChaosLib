@@ -81,7 +81,6 @@ public final class BlockData {
         }
     }
 
-    /** The chunk holding this position, loading it like {@code Level#getBlockState} does. */
     private LevelChunk chunk() {
         return level.getChunkAt(pos);
     }

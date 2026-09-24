@@ -23,6 +23,8 @@ import java.util.List;
 @ClientOnly
 final class ChaosSodiumOptionGroupFactory {
     private static final ResourceLocation DEBUG_OVERLAY_ID = ChaosLib.id("sodium/debug_overlay");
+    private static final ResourceLocation BLOCK_ZONES_ID = ChaosLib.id("sodium/block_zones");
+    private static final ResourceLocation LOD_ID = ChaosLib.id("rendering/lod");
     private static final ResourceLocation AMD_RENDERING_SAFETY_MODE_ID =
             ChaosLib.id("rendering/amd_rendering_safety_mode");
     private static final ResourceLocation WIDE_VIDEO_SETTINGS_ID =
@@ -43,6 +45,21 @@ final class ChaosSodiumOptionGroupFactory {
                                 () -> opts.sodium.showDebugOverlay)
                         .setStorageHandler(storage::save)
                         .setImpact(OptionImpact.LOW))
+                .addOption(builder.createBooleanOption(BLOCK_ZONES_ID)
+                        .setName(Component.translatable("chaoslib.sodium.option.block_zones"))
+                        .setTooltip(Component.translatable("chaoslib.sodium.option.block_zones.tooltip"))
+                        .setDefaultValue(true)
+                        .setBinding(value -> opts.sodium.showBlockZones = value,
+                                () -> opts.sodium.showBlockZones)
+                        .setStorageHandler(storage::save)
+                        .setImpact(OptionImpact.LOW))
+                .addOption(builder.createBooleanOption(LOD_ID)
+                        .setName(Component.translatable("chaoslib.sodium.option.lod"))
+                        .setTooltip(Component.translatable("chaoslib.sodium.option.lod.tooltip"))
+                        .setDefaultValue(true)
+                        .setBinding(value -> opts.rendering.lod = value, () -> opts.rendering.lod)
+                        .setStorageHandler(storage::save)
+                        .setImpact(OptionImpact.MEDIUM))
                 .addOption(builder.createEnumOption(AMD_RENDERING_SAFETY_MODE_ID, ChaosAmdRenderingSafetyMode.class)
                         .setName(Component.translatable("chaoslib.config.option.amd_rendering_safety_mode"))
                         .setTooltip(Component.translatable("chaoslib.config.option.amd_rendering_safety_mode.tooltip"))

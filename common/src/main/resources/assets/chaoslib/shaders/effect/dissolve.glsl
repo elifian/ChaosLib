@@ -1,4 +1,3 @@
-// params.x = progress in [0, 1] (0 = intact, 1 = gone), params.yzw = colour of the burning edge.
 float chaosDissolveNoise(vec2 cell) {
     return fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
 }

@@ -8,7 +8,7 @@ import dev.elifian.chaoslib.client.animation.GeoAnimationData;
 import dev.elifian.chaoslib.client.animation.GeoAnimationLoader;
 import dev.elifian.chaoslib.client.animation.GeoAnimationRuntime;
 import dev.elifian.chaoslib.engine.ChaosEngineConfig;
-import dev.elifian.chaoslib.engine.block.ChaosRetainedAppearance;
+import dev.elifian.chaoslib.api.block.ChaosRetainedAppearance;
 import dev.elifian.chaoslib.loading.GeoModelLoader;
 import dev.elifian.chaoslib.platform.ClientOnly;
 import dev.elifian.chaoslib.util.GeoImmediateRenderer;

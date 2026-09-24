@@ -126,7 +126,6 @@ public final class IrisCompatInternal {
 //#endif
     }
 
-    /** Resolves the shader pack program that hosts the ChaosLib retained engine vertex module. */
     public static @Nullable ShaderInstance getEngineShader(RenderType renderLayer) {
         if (!isIrisShaderPackActive()) {
             return null;
@@ -141,11 +140,6 @@ public final class IrisCompatInternal {
 //#endif
     }
 
-    /**
-     * Resolves the pack's entity program with {@code effect} woven in, or {@code null} without a pack or
-     * when the pack's program cannot host it. {@code glow} selects the pack's glowing-entity program, which
-     * keeps only the effect's emissive pixels.
-     */
     public static @Nullable ShaderInstance getEffectShader(
             RenderType renderLayer, ChaosShaderEffect effect, boolean glow) {
         if (!isIrisShaderPackActive()) {
@@ -159,7 +153,6 @@ public final class IrisCompatInternal {
 //#endif
     }
 
-    /** Warms the engine-flavor block-entity programs once the shader pack pipeline is active. */
     public static void warmEngineShaders() {
         if (!isIrisShaderPackActive()) {
             return;

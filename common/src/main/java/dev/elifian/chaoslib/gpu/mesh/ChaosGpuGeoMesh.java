@@ -31,6 +31,7 @@ public final class ChaosGpuGeoMesh implements AutoCloseable {
     private static final int TANGENT_OFFSET = MID_TEX_COORD_OFFSET + 2 * Float.BYTES;
     private static final int VERTEX_STRIDE = TANGENT_OFFSET + Integer.BYTES;
     private static final byte COLOR_WHITE = (byte) 0xFF;
+    private static final float FLAT_EPSILON = 1.0e-4f;
     private static BakedGeoModel lastModel;
     private static Object lastSelectionKey;
     private static ChaosGpuGeoMesh lastMesh;
@@ -55,6 +56,7 @@ public final class ChaosGpuGeoMesh implements AutoCloseable {
     private final float minV;
     private final float maxU;
     private final float maxV;
+    private final CubeRanges cubeRanges;
 
     private ChaosGpuGeoMesh(
             int vertexArrayId,
@@ -68,7 +70,9 @@ public final class ChaosGpuGeoMesh implements AutoCloseable {
             float minU,
             float minV,
             float maxU,
-            float maxV) {
+            float maxV,
+            CubeRanges cubeRanges) {
+        this.cubeRanges = cubeRanges;
         this.vertexArrayId = vertexArrayId;
         this.vertexBufferId = vertexBufferId;
         this.vertexCount = vertexCount;
@@ -242,11 +246,14 @@ public final class ChaosGpuGeoMesh implements AutoCloseable {
         ChaosGlDebug.check("ChaosGpuGeoMesh.drawGeometry.glDrawArrays");
     }
 
+    public CubeRanges getCubeRanges() {
+        return this.cubeRanges;
+    }
+
     public int getBoneIndex(GeoBone bone) {
         return this.boneIndices.getOrDefault(bone, 0);
     }
 
-    /** Returns the index of the bone with the given name, or {@code -1} if absent. */
     public int getBoneIndexByName(String name) {
         Map<String, Integer> map = this.boneIndexByName;
         if (map == null) {
@@ -340,6 +347,7 @@ public final class ChaosGpuGeoMesh implements AutoCloseable {
 
         UvRegion normalizedUvRegion = normalizeUvToBounds ? collectUvRegion(indexedBones, boneIndices, includedBones) : null;
         GeometryBufferBuilder geometry = new GeometryBufferBuilder(16_384);
+        CubeRanges cubeRanges = new CubeRanges();
         for (GeoBone bone : indexedBones) {
             int boneIndex = boneIndices.get(bone);
             if (includedBones != null && !includedBones.contains(bone.getName())) {
@@ -347,7 +355,9 @@ public final class ChaosGpuGeoMesh implements AutoCloseable {
             }
 
             for (GeoCube cube : bone.getCubes()) {
+                int firstVertex = geometry.vertexCount;
                 emitCube(geometry, cube, boneIndex, normalizedUvRegion);
+                cubeRanges.add(firstVertex, geometry.vertexCount - firstVertex, cube);
             }
         }
 
@@ -364,7 +374,8 @@ public final class ChaosGpuGeoMesh implements AutoCloseable {
                 geometry.minU(),
                 geometry.minV(),
                 geometry.maxU(),
-                geometry.maxV()
+                geometry.maxV(),
+                cubeRanges
         );
     }
 
@@ -475,7 +486,6 @@ public final class ChaosGpuGeoMesh implements AutoCloseable {
             emitTriangle(builder, transformedPositions, vertices, boneIndex, transformedNormal, midTexCoord, tangent, normalizedUvRegion, 2, 3, 0);
         }
     }
-
 
     private static void emitTriangle(
             GeometryBufferBuilder builder,
@@ -693,6 +703,76 @@ public final class ChaosGpuGeoMesh implements AutoCloseable {
             BufferUploader.invalidate();
             ChaosGlDebug.check("ChaosGpuGeoMesh.uploadGeometry.cleanup._glBindVertexArray.0");
             MemoryUtil.memFree(vertexData);
+        }
+    }
+
+    public static final class CubeRanges {
+        private int count;
+        private int[] firstVertices = new int[16];
+        private int[] vertexCounts = new int[16];
+        private float[] largestSides = new float[16];
+        private boolean[] flat = new boolean[16];
+
+        private void add(int firstVertex, int vertexCount, GeoCube cube) {
+            if (vertexCount <= 0) {
+                return;
+            }
+            if (this.count == this.firstVertices.length) {
+                int capacity = this.count * 2;
+                this.firstVertices = Arrays.copyOf(this.firstVertices, capacity);
+                this.vertexCounts = Arrays.copyOf(this.vertexCounts, capacity);
+                this.largestSides = Arrays.copyOf(this.largestSides, capacity);
+                this.flat = Arrays.copyOf(this.flat, capacity);
+            }
+
+            float minX = Float.POSITIVE_INFINITY;
+            float minY = Float.POSITIVE_INFINITY;
+            float minZ = Float.POSITIVE_INFINITY;
+            float maxX = Float.NEGATIVE_INFINITY;
+            float maxY = Float.NEGATIVE_INFINITY;
+            float maxZ = Float.NEGATIVE_INFINITY;
+            for (GeoQuad quad : cube.quads()) {
+                if (quad == null) {
+                    continue;
+                }
+                for (GeoVertex vertex : quad.vertices()) {
+                    minX = Math.min(minX, vertex.x());
+                    minY = Math.min(minY, vertex.y());
+                    minZ = Math.min(minZ, vertex.z());
+                    maxX = Math.max(maxX, vertex.x());
+                    maxY = Math.max(maxY, vertex.y());
+                    maxZ = Math.max(maxZ, vertex.z());
+                }
+            }
+            float sizeX = maxX - minX;
+            float sizeY = maxY - minY;
+            float sizeZ = maxZ - minZ;
+
+            this.firstVertices[this.count] = firstVertex;
+            this.vertexCounts[this.count] = vertexCount;
+            this.largestSides[this.count] = Math.max(sizeX, Math.max(sizeY, sizeZ));
+            this.flat[this.count] = Math.min(sizeX, Math.min(sizeY, sizeZ)) < FLAT_EPSILON;
+            this.count++;
+        }
+
+        public int count() {
+            return this.count;
+        }
+
+        public int firstVertex(int cube) {
+            return this.firstVertices[cube];
+        }
+
+        public int vertexCount(int cube) {
+            return this.vertexCounts[cube];
+        }
+
+        public float largestSide(int cube) {
+            return this.largestSides[cube];
+        }
+
+        public boolean isFlat(int cube) {
+            return this.flat[cube];
         }
     }
 

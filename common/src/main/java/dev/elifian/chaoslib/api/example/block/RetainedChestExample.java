@@ -7,8 +7,8 @@ import dev.elifian.chaoslib.api.blockdata.DataKey;
 import dev.elifian.chaoslib.api.particle.ChaosBlockParticles;
 import dev.elifian.chaoslib.api.particle.ChaosBreakParticleProvider;
 import dev.elifian.chaoslib.engine.ChaosEngine;
-import dev.elifian.chaoslib.engine.block.ChaosRetainedAppearance;
-import dev.elifian.chaoslib.engine.block.ChaosRetainedBlock;
+import dev.elifian.chaoslib.api.block.ChaosRetainedAppearance;
+import dev.elifian.chaoslib.api.block.ChaosRetainedBlock;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -89,8 +89,6 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock, B
     private static final String LID_CLIP = "animation.example_retained_chest.lid";
     private static final ChaosRetainedAppearance SINGLE_APPEARANCE = ChaosRetainedAppearance.triggered(
             SINGLE_MODEL, TEXTURE, ANIMATION, LID_CLIP, LID_TRANSITION_SECONDS, 1.25f);
-    // Each half gets its own baked texture (stretched into one continuous double-wide face) instead of
-    // both reusing TEXTURE, so the pair reads as one double chest rather than two glued-together singles.
     private static final ChaosRetainedAppearance LEFT_APPEARANCE = ChaosRetainedAppearance.triggered(
             LEFT_MODEL, LEFT_TEXTURE, ANIMATION, LID_CLIP, LID_TRANSITION_SECONDS, 1.25f);
     private static final ChaosRetainedAppearance RIGHT_APPEARANCE = ChaosRetainedAppearance.triggered(
@@ -99,14 +97,8 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock, B
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final EnumProperty<ChestType> TYPE = BlockStateProperties.CHEST_TYPE;
 
-    /**
-     * Single-chest footprint, identical to vanilla's {@code ChestBlock.AABB}. {@link #getShape} must match
-     * it: a full-cube shape here would make neighbor face culling and the hitbox both disagree with the
-     * smaller baked model.
-     */
     private static final VoxelShape SHAPE_SINGLE = Block.box(1.0, 0.0, 1.0, 15.0, 14.0, 15.0);
 
-    /** Double-chest footprints, identical to vanilla's {@code ChestBlock.NORTH_AABB}/etc. */
     private static final VoxelShape SHAPE_NORTH = Block.box(1.0, 0.0, 0.0, 15.0, 14.0, 15.0);
     private static final VoxelShape SHAPE_SOUTH = Block.box(1.0, 0.0, 1.0, 15.0, 14.0, 16.0);
     private static final VoxelShape SHAPE_WEST = Block.box(0.0, 0.0, 1.0, 15.0, 14.0, 15.0);
@@ -115,13 +107,8 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock, B
     private static final DataKey<CompoundTag> CONTENTS =
             BlockDataContainer.key(ChaosLib.id("example_retained_chest_contents"));
 
-    /**
-     * Transient viewer count per position, mirroring vanilla's {@code ContainerOpenersCounter} without a
-     * {@code BlockEntity}: only open chests have an entry.
-     */
     private static final Map<ServerLevel, Long2IntOpenHashMap> OPEN_VIEWERS = new WeakHashMap<>();
 
-    /** Routes menu open/close on a container view back into this block's viewer counting. */
     private static final BlockDataContainer.Viewers VIEWERS = new BlockDataContainer.Viewers() {
         @Override
         public void opened(ServerLevel level, BlockPos pos, Player player) {
@@ -134,12 +121,6 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock, B
         }
     };
 
-    /**
-     * Client-only: which position's click is the current candidate owner of the local player's next
-     * menu-open. Scopes {@link ChaosEngine#isLocalPlayerMenuOpen()} - a global "is any menu open" signal -
-     * down to "is it specifically this chest's own menu", so opening an unrelated container (another
-     * chest, a furnace, ...) never replays this chest's lid animation.
-     */
     private static BlockPos pendingOpenPos;
 
     private static boolean isOwnMenuOpen(BlockPos pos) {
@@ -169,7 +150,6 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock, B
         });
     }
 
-
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(FACING, TYPE, BlockStateProperties.OPEN);
@@ -184,11 +164,6 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock, B
         return RenderShape.INVISIBLE;
     }
 
-    /**
-     * Broadcasts the open/close cycle the instant the server flushes it - unlike the OPEN block-state
-     * change, which travels a slower, batched channel. Covers bystanders; the clicking player is already
-     * covered by the client prediction in {@link #useWithoutItem}.
-     */
     @Override
     //#if MC >= 1.21.1
     protected boolean triggerEvent(BlockState state, Level level, BlockPos pos, int id, int param) {
@@ -326,10 +301,6 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock, B
         return type == ChestType.RIGHT ? DoubleBlockCombiner.BlockType.FIRST : DoubleBlockCombiner.BlockType.SECOND;
     }
 
-    /**
-     * Finds this chest's merge partner, if any - the position-based analogue of {@code ChestBlock.combine}.
-     * There is no {@code BlockEntity} to hand the combiner, so it carries {@code BlockPos} instead.
-     */
     private DoubleBlockCombiner.NeighborCombineResult<BlockPos> combine(BlockState state, LevelAccessor level, BlockPos pos) {
         DoubleBlockCombiner.BlockType blockType = getBlockType(state);
         if (blockType == DoubleBlockCombiner.BlockType.SINGLE) {
@@ -351,7 +322,6 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock, B
         return new DoubleBlockCombiner.NeighborCombineResult.Single<>(pos);
     }
 
-    /** Tracks viewers without a {@code BlockEntity}; multiple simultaneous viewers keep the lid open. */
     private static void changeOpenViewers(ServerLevel level, BlockPos pos, int delta) {
         Long2IntOpenHashMap counts = OPEN_VIEWERS.computeIfAbsent(level, ignored -> {
             Long2IntOpenHashMap map = new Long2IntOpenHashMap();
@@ -382,7 +352,6 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock, B
         }
     }
 
-    /** Both halves of a double chest open together; like vanilla, only the right half sounds, from the middle. */
     private static void playLidSound(ServerLevel level, BlockPos pos, BlockState state, SoundEvent sound) {
         ChestType type = state.getValue(TYPE);
         if (type == ChestType.LEFT) {
@@ -398,7 +367,6 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock, B
         level.playSound(null, x, pos.getY() + 0.5, z, sound, SoundSource.BLOCKS, 0.5F,
                 level.random.nextFloat() * 0.1F + 0.9F);
     }
-
 
     @Override
     //#if MC >= 1.21.1
@@ -441,10 +409,6 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock, B
                             : "container.chaoslib.example_retained_chest")
             ));
         } else if (level.isClientSide()) {
-            // Ties the lid to this specific chest's own menu actually being open (via pendingOpenPos),
-            // not just to "some menu is open" - the click and the GUI packet aren't guaranteed to land
-            // in the same frame, and a bare global menu-open flag would also fire for unrelated menus
-            // (any other container, including a neighboring vanilla chest).
             pendingOpenPos = pos.immutable();
             predictAnimationWhile(level, pos, 1.0f, 0.0f, () -> isOwnMenuOpen(pos));
         }

@@ -15,9 +15,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/**
- * Makes mob pathfinding treat virtual multipart hitboxes as blocked nodes.
- */
 @Mixin(WalkNodeEvaluator.class)
 abstract class WalkNodeEvaluatorMixin {
 //#if MC >= 1.21.1

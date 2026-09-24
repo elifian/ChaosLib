@@ -94,10 +94,6 @@ public final class GeoMultipartDebugRenderer {
                     continue;
                 }
 
-                // Blend between the last two buffered server frames at this exact render frame's partial
-                // tick, matching how the self-posed path below and the retained-engine visual mesh both
-                // interpolate; sampling the current tick-boundary frame alone would only update once per
-                // game tick (20 Hz) and visibly stutter and lag behind the per-frame-interpolated mesh.
                 GeoTrackedBonePose trackedPose =
                         snapshot.getPoseOrNull(part.getTrackedBoneName(), context.partialTick());
                 if (trackedPose == null) {
@@ -118,10 +114,6 @@ public final class GeoMultipartDebugRenderer {
         buffers.endBatch(RenderType.lines());
     }
 
-    /**
-     * Draws hitboxes of an owner that poses its parts itself, whose poses live on the parts rather than
-     * in the client pose store.
-     */
     private static void drawSelfPosedHitboxes(
             PoseStack poseStack,
             VertexConsumer lines,

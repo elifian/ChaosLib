@@ -9,6 +9,7 @@ import dev.elifian.chaoslib.engine.block.ChaosRetainedRenderBackend;
 import dev.elifian.chaoslib.engine.block.ChaosRetainedWorldIndex;
 import dev.elifian.chaoslib.engine.entity.ChaosEngineEntityScene;
 import dev.elifian.chaoslib.engine.entity.ChaosRetainedEntityManager;
+import dev.elifian.chaoslib.engine.entity.ChaosShaderPackEffectDraw;
 import dev.elifian.chaoslib.platform.ClientOnly;
 import dev.elifian.chaoslib.platform.Services;
 import dev.elifian.chaoslib.platform.render.ChaosWorldRenderContext;
@@ -19,13 +20,6 @@ import net.minecraft.client.player.LocalPlayer;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
-/**
- * Entry point of the retained ChaosEngine renderer.
- *
- * <p>Unlike the per-object ChaosLib pipeline this is not a wrapper around Minecraft's renderers. It owns a
- * persistent GPU scene that Minecraft never walks: world edits register instances, and each frame issues a
- * fixed number of compute and indirect draw calls regardless of how many objects are visible.
- */
 @ClientOnly
 public final class ChaosEngine {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -40,37 +34,30 @@ public final class ChaosEngine {
     private ChaosEngine() {
     }
 
-    /** Registers the engine's world render stage hook. */
     public static void register() {
         Services.RENDER_EVENTS.registerWorldRenderStageListener(ChaosEngine::onWorldRenderStage);
     }
 
-    /** Returns the live scene, or {@code null} when the engine is unavailable or not yet initialised. */
     public static @Nullable ChaosEngineBlockScene getScene() {
         return scene;
     }
 
-    /** Returns the live retained block index, or {@code null} when the engine is unavailable. */
     public static @Nullable ChaosRetainedWorldIndex getRetainedIndex() {
         return retainedIndex;
     }
 
-    /** Returns the live entity scene, or {@code null} when the engine is unavailable or GPU-unsupported. */
     public static @Nullable ChaosEngineEntityScene getEntityScene() {
         return entityScene;
     }
 
-    /** Internal retained block backend used by the block-entity population lifecycle bridge. */
     public static @Nullable ChaosRetainedRenderBackend getBlockBackend() {
         return backend;
     }
 
-    /** Returns whether the engine is currently driving rendering. */
     public static boolean isActive() {
         return backend != null && ChaosEngineConfig.isEnabled();
     }
 
-    /** Queues a section rescan; called from Minecraft's section invalidation. */
     public static void markSectionDirty(int sectionX, int sectionY, int sectionZ) {
         ChaosRetainedWorldIndex index = retainedIndex;
         if (index != null) {
@@ -78,7 +65,6 @@ public final class ChaosEngine {
         }
     }
 
-    /** Queues a client-world block mutation and any boundary-neighbour section before the next retained draw. */
     public static void markBlockChanged(int blockX, int blockY, int blockZ) {
         ChaosRetainedWorldIndex index = retainedIndex;
         if (index != null) {
@@ -86,12 +72,6 @@ public final class ChaosEngine {
         }
     }
 
-    /**
-     * Immediately retriggers a triggered block's GPU animation (and its multiblock partners') to the given
-     * cycle, without waiting for that block's own state-change packet. Intended for callers that already send
-     * a dedicated, unbatched notification (e.g. {@code Level.blockEvent}) alongside a slower, eventually
-     * consistent state change, exactly like vanilla's chest-open block event versus its block-state sync.
-     */
     public static void triggerBlockAnimation(int blockX, int blockY, int blockZ, float cycle) {
         ChaosRetainedWorldIndex index = retainedIndex;
         if (index != null) {
@@ -99,10 +79,6 @@ public final class ChaosEngine {
         }
     }
 
-    /**
-     * Registers (or replaces) a client-side animation prediction for this position; see
-     * {@link ChaosRetainedWorldIndex#predictAnimation}.
-     */
     public static void predictAnimation(
             int blockX, int blockY, int blockZ, float activeCycle, float idleCycle, BooleanSupplier isActive
     ) {
@@ -112,13 +88,11 @@ public final class ChaosEngine {
         }
     }
 
-    /** Whether the local player currently has a container menu open (their own inventory doesn't count). */
     public static boolean isLocalPlayerMenuOpen() {
         LocalPlayer player = Minecraft.getInstance().player;
         return player != null && player.containerMenu != player.inventoryMenu;
     }
 
-    /** Queues a whole chunk for rescanning; called when a chunk streams in or out. */
     public static void markChunkDirty(int chunkX, int chunkZ) {
         ChaosRetainedWorldIndex index = retainedIndex;
         if (index != null) {
@@ -126,7 +100,6 @@ public final class ChaosEngine {
         }
     }
 
-    /** Drops all registered instances and GPU mesh/pose storage, e.g. on a full renderer reload. */
     public static void invalidateAll() {
         ChaosRetainedWorldIndex index = retainedIndex;
         if (index != null) {
@@ -142,7 +115,6 @@ public final class ChaosEngine {
         ChaosRetainedEntityManager.clear();
     }
 
-    /** Releases every GPU resource owned by the engine. */
     public static void shutdown() {
         if (backend != null) {
             backend.close();
@@ -161,6 +133,7 @@ public final class ChaosEngine {
     }
 
     private static void onWorldRenderStage(ChaosWorldRenderContext context) {
+        ChaosShaderPackEffectDraw.flush();
         if (!ChaosEngineConfig.isEnabled() || initializationFailed) {
             return;
         }
@@ -208,7 +181,6 @@ public final class ChaosEngine {
 
         try {
             ChaosRetainedEntityManager.updateBlends(activeEntityScene);
-            // A shader pack gets entities from the dispatcher instead; the core draw would bypass its passes.
             if (!IrisCompat.isShaderPackActive()) {
                 activeEntityScene.render(context);
             }

@@ -20,14 +20,6 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Prebaked bone matrices for every engine model, sampled once at registration into a fixed number of phase
- * buckets and never recomputed.
- *
- * <p>This is what makes animation cost independent of instance count: a looping clip collapses into
- * {@code buckets * boneCount} matrices regardless of how many blocks or entities play it. The vertex shader
- * only indexes the bank; no per-frame animation work happens on either the CPU or the GPU.
- */
 @ClientOnly
 public final class ChaosEnginePoseBank implements AutoCloseable {
     private static final int FLOATS_PER_MATRIX = 16;
@@ -37,22 +29,8 @@ public final class ChaosEnginePoseBank implements AutoCloseable {
     private int capacityMatrices;
     private int usedMatrices;
 
-    /**
-     * Caches baked pose offsets by mesh identity, clip name and bucket count, keyed independently of the
-     * draw slot ({@code ModelKey}) that requested the bake. {@link ChaosEngineRetainedScene#clear()} wipes
-     * the draw slots but keeps this bank alive for GPU allocation reuse, so without this cache every
-     * clear()/re-register cycle (world switch, resource reload, chunk unload/reload) would re-bake and grow
-     * the pose buffer without bound for models it has already baked.
-     */
     private final Map<PoseCacheKey, Integer> bakedPoses = new HashMap<>();
 
-    /**
-     * Free-listed single-bucket slots reserved for the small, bounded set of instances actively
-     * cross-fading between two clips. Unlike {@link #bakedPoses}, these are never shared by identity -
-     * each transitioning instance owns one for the duration of its transition and returns it via
-     * {@link #releaseTransientSlot(int, int)} once the blend finishes, so steady-state (non-transitioning)
-     * population cost stays exactly what it was before this existed.
-     */
     private final Map<Integer, ArrayDeque<Integer>> freeTransientSlots = new HashMap<>();
 
     private record PoseCacheKey(ChaosGpuGeoMesh mesh, @Nullable String clipName, int buckets) {
@@ -64,15 +42,10 @@ public final class ChaosEnginePoseBank implements AutoCloseable {
                 (long) this.capacityMatrices * BYTES_PER_MATRIX, ChaosEngineGl.BufferUsage.STATIC);
     }
 
-    /** Returns the shader storage buffer holding every baked matrix. */
     public int getBufferId() {
         return this.bufferId;
     }
 
-    /**
-     * Bakes {@code buckets} evenly spaced poses of {@code clipName} and returns the base matrix index.
-     * A {@code null} clip bakes the model's rest pose into a single bucket.
-     */
     public int bake(
             ChaosGpuGeoMesh mesh,
             BakedGeoModel model,
@@ -141,13 +114,6 @@ public final class ChaosEnginePoseBank implements AutoCloseable {
         return base;
     }
 
-
-    /**
-     * Reserves a single-bucket slot sized for {@code mesh}'s bone count, for an instance actively
-     * cross-fading between two clips. Reuses a freed slot of matching bone count when one exists;
-     * otherwise grows the buffer exactly like {@link #bake(ChaosGpuGeoMesh, BakedGeoModel, GeoAnimationData,
-     * String, int)} does. Pair with {@link #releaseTransientSlot(int, int)} once the blend finishes.
-     */
     public int acquireTransientSlot(ChaosGpuGeoMesh mesh) {
         int boneCount = mesh.getIndexedBones().size();
         if (boneCount == 0) {
@@ -165,11 +131,6 @@ public final class ChaosEnginePoseBank implements AutoCloseable {
         return base;
     }
 
-    /**
-     * Bakes {@code model}'s current bone pose (already mutated by the caller, e.g. via
-     * {@link GeoAnimationRuntime#applyBlendedClipPose}) into a transient slot acquired via
-     * {@link #acquireTransientSlot(ChaosGpuGeoMesh)}.
-     */
     public void writeTransientPose(int base, ChaosGpuGeoMesh mesh, BakedGeoModel model) {
         List<GeoBone> indexedBones = mesh.getIndexedBones();
         int boneCount = indexedBones.size();
@@ -197,7 +158,6 @@ public final class ChaosEnginePoseBank implements AutoCloseable {
         }
     }
 
-    /** Returns a transient slot to the free-list for reuse by another transitioning instance. */
     public void releaseTransientSlot(int base, int boneCount) {
         this.freeTransientSlots.computeIfAbsent(boneCount, ignored -> new ArrayDeque<>()).push(base);
     }

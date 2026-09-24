@@ -62,19 +62,11 @@ public final class ChaosIrisShaderPackProgramCompiler {
         return getShader(phase, renderLayer, skinned ? Injection.SKINNING : Injection.NONE);
     }
 
-    /** Resolves the shader pack program that hosts the ChaosLib retained engine vertex module. */
     public static synchronized @Nullable ShaderInstance getEngineShader(
             ChaosShaderRenderPhase phase, RenderType renderLayer) {
         return getShader(phase, renderLayer, Injection.ENGINE);
     }
 
-    /**
-     * Resolves the pack's entity program with {@code effect} woven in, for model-space geometry drawn by
-     * {@code ChaosRetainedEntityManager}; see {@link ChaosShaderPackEffectInjector} for the contract.
-     *
-     * @param glow {@code true} for the pack's glowing-entity (eyes) program drawing only the effect's
-     *             emissive pixels; always {@code null} during the shadow pass
-     */
     public static synchronized @Nullable ShaderInstance getEffectShader(
             RenderType renderLayer, ChaosShaderEffect effect, boolean glow) {
         WorldRenderingPipeline pipeline = Iris.getPipelineManager().getPipelineNullable();
@@ -93,11 +85,6 @@ public final class ChaosIrisShaderPackProgramCompiler {
                 glow ? Injection.EFFECT_GLOW : Injection.EFFECT, effect));
     }
 
-    /**
-     * Eagerly compiles the engine-flavor block-entity programs so the first {@code ChaosRetainedBlock} placed
-     * in a session does not stall behind a lazy Iris shader compile on its first draw. A cache hit on the
-     * ordinary draw path afterwards is a plain map lookup.
-     */
     public static synchronized void warmEngineShaders() {
         WorldRenderingPipeline pipeline = Iris.getPipelineManager().getPipelineNullable();
         if (!(pipeline instanceof IrisRenderingPipeline irisPipeline)) {
@@ -309,17 +296,14 @@ public final class ChaosIrisShaderPackProgramCompiler {
         };
     }
 
-    /** Selects which ChaosLib vertex module, if any, is woven into the shader pack vertex stage. */
     public enum Injection {
         NONE,
         SKINNING,
         ENGINE,
         EFFECT,
-        /** The effect woven into the glowing-entity program, keeping only its emissive pixels. */
         EFFECT_GLOW
     }
 
-    /** {@code effect} is compared by identity, matching {@link ChaosShaderEffect}'s own contract. */
     private record CacheKey(
             ShaderKey shaderKey,
             ChaosShaderRenderPhase phase,

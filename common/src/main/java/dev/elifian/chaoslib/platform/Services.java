@@ -12,7 +12,6 @@ import dev.elifian.chaoslib.platform.services.RenderEventHelper;
 
 import java.util.ServiceLoader;
 
-/** Entry point for platform services. */
 public final class Services {
     public static final PlatformHelper PLATFORM = load(PlatformHelper.class);
     public static final NetworkHelper NETWORK = load(NetworkHelper.class);

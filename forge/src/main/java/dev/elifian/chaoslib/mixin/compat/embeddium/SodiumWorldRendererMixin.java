@@ -16,7 +16,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.SortedSet;
 
-/** Embeddium fast path for ChaosLib block entities. */
 @Mixin(value = SodiumWorldRenderer.class, remap = false)
 abstract class SodiumWorldRendererMixin {
     @Inject(method = "renderBlockEntity", at = @At("HEAD"), cancellable = true, remap = false)

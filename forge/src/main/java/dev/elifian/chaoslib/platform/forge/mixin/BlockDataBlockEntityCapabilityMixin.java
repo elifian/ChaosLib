@@ -15,7 +15,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 
-/** Forge hands out item handlers only through block entities, so the detached view provides one. */
 @Mixin(BlockDataBlockEntity.class)
 abstract class BlockDataBlockEntityCapabilityMixin extends BlockEntity {
     private BlockDataBlockEntityCapabilityMixin(BlockEntityType<?> type, BlockPos pos, BlockState state) {

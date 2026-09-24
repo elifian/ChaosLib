@@ -24,25 +24,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 
-/**
- * Predicts, once per client tick, the same pose {@link GeoMultipartServerAnimationRuntime} would compute on
- * the server - locally, from the same model/animation assets and the same {@code AnimationController} logic
- * - so multipart hitboxes track the drawn model with zero added network latency instead of waiting on the
- * buffered {@code GeoMultipartPoseSnapshotS2CPacket} stream.
- * <p>
- * This runs against {@link AnimationRuntimeSide#CLIENT_PREDICTED_HITBOX}, a controller-state slot dedicated
- * to this tick-driven evaluation; it never touches {@link AnimationRuntimeSide#CLIENT_VISUAL}. For a
- * retained entity (the bundled examples, {@code ChaosRetainedEntity}), {@code CLIENT_VISUAL} is never
- * processed at all - the drawn mesh's clip comes from {@code ChaosRetainedEntityManager}'s own GPU clip clock,
- * not from an {@code AnimatableManager} - so there is nothing for this side to mirror. It re-evaluates the
- * controller predicates itself, from the same {@code currentPose()} decision the drawn mesh reads, once per
- * tick.
- * <p>
- * The authoritative network stream keeps flowing unmodified underneath as a fallback: {@link
- * GeoMultipartClientPoseStore} prefers this predicted pose whenever it has data for the entity, and falls
- * back to the buffered authoritative snapshot only when prediction is unavailable (missing assets, owner is
- * not a {@code GeoAnimatable}, or the pose source is not {@code SERVER_ANIMATION}).
- */
 @ClientOnly
 public final class GeoMultipartClientAnimationRuntime {
     private static final Set<Entity> FAILED = Collections.newSetFromMap(new WeakHashMap<>());
@@ -53,11 +34,6 @@ public final class GeoMultipartClientAnimationRuntime {
     private GeoMultipartClientAnimationRuntime() {
     }
 
-    /**
-     * Evaluates and stores this tick's predicted pose for the owner, or leaves the predicted store untouched
-     * when it cannot be evaluated locally (missing assets, not a client-side {@link GeoAnimatable}) so callers
-     * fall back to the networked authoritative snapshot.
-     */
     @SuppressWarnings({"rawtypes", "unchecked"})
     public static void predict(Entity entity, GeoMultipartEntity multipart) {
         Map<String, GeoTrackedBonePose> poses = evaluate(entity, multipart);

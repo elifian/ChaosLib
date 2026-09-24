@@ -4,10 +4,6 @@ import com.mojang.blaze3d.platform.NativeImage;
 import dev.elifian.chaoslib.platform.ClientOnly;
 import org.jetbrains.annotations.Nullable;
 
-/**
- * Builds the 16x16 texture a block's break particles should sample, from the texture the block is
- * actually drawn with.
- */
 @ClientOnly
 public final class ChaosBreakTextureFactory {
     private static final int SAMPLE_SIZE = 8;
@@ -16,10 +12,6 @@ public final class ChaosBreakTextureFactory {
     private ChaosBreakTextureFactory() {
     }
 
-    /**
-     * Returns the break texture for the given source, or {@code null} when the source has no opaque
-     * pixels at all.
-     */
     public static @Nullable NativeImage generate(NativeImage source) {
         int[] bounds = opaqueBounds(source);
         if (bounds == null) {
@@ -40,10 +32,6 @@ public final class ChaosBreakTextureFactory {
         return output;
     }
 
-    /**
-     * Bounding box of the opaque pixels as {@code {minX, minY, maxX, maxY}}, matching what a trim
-     * would crop to, or {@code null} when the image is fully transparent.
-     */
     private static int @Nullable [] opaqueBounds(NativeImage source) {
         int minX = Integer.MAX_VALUE;
         int minY = Integer.MAX_VALUE;

@@ -12,7 +12,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.function.BooleanSupplier;
 
-/** Stores the level's {@link BlockNetworks} and ticks them after the level's own tick. */
 @Mixin(ServerLevel.class)
 abstract class ServerLevelBlockNetworksMixin implements BlockNetworksHolder {
     @Unique

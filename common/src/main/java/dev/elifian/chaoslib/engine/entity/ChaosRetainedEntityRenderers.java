@@ -9,7 +9,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import org.jetbrains.annotations.Nullable;
 
-/** Client registry of one immutable retained renderer definition per entity type. */
 @ClientOnly
 public final class ChaosRetainedEntityRenderers {
     private static final Map<EntityType<?>, ChaosRetainedRenderer<?, ?>> RENDERERS = new IdentityHashMap<>();

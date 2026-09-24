@@ -9,12 +9,6 @@ import org.joml.Vector3f;
 
 import java.util.Optional;
 
-/**
- * Separating-axis math for oriented multipart hitboxes.
- * <p>
- * Overlap, sweep and penetration run for every part of every nearby owner on every movement step, so
- * they work on plain doubles in reusable per-thread buffers instead of allocating vectors per axis.
- */
 public final class GeoMultipartHitboxMath {
     private static final double SAT_EPSILON = 1.0E-6d;
     private static final double SWEEP_EPSILON = 1.0E-9d;
@@ -61,13 +55,6 @@ public final class GeoMultipartHitboxMath {
                 && Math.abs(localZ) <= depth * 0.5d;
     }
 
-    /**
-     * Returns the first contact of an axis-aligned box swept along {@code movement} against an oriented
-     * hitbox, or empty when the two never touch.
-     * <p>
-     * {@code movement} is the movement of the box <em>relative</em> to the hitbox, so a hitbox that moves
-     * into a standing entity produces a contact just like an entity walking into a still hitbox.
-     */
     public static Optional<GeoMultipartSweepResult> sweepAabbAgainstOrientedBox(
             GeoTrackedBonePose pose,
             double width,
@@ -146,10 +133,6 @@ public final class GeoMultipartHitboxMath {
         return Optional.of(new GeoMultipartSweepResult(enterTime, orientedAxis(axes, enterAxis, enterDistance)));
     }
 
-    /**
-     * Returns the shortest translation that pushes an axis-aligned box out of an oriented hitbox, or
-     * {@link Vec3#ZERO} when the two do not overlap.
-     */
     public static Vec3 penetrationVector(
             GeoTrackedBonePose pose,
             double width,
@@ -236,13 +219,6 @@ public final class GeoMultipartHitboxMath {
         return true;
     }
 
-    /**
-     * Finds a real upward-facing OBB face directly below an axis-aligned box.
-     *
-     * <p>This deliberately considers only the three actual faces of the oriented box. SAT sweep
-     * normals may also be world axes or edge cross-products; treating those as floor normals is what
-     * makes a side/edge contact lift an entity beside a long, rotated hitbox.</p>
-     */
     public static Optional<SupportSurface> findSupportSurface(
             GeoTrackedBonePose pose,
             double width,
@@ -270,9 +246,6 @@ public final class GeoMultipartHitboxMath {
         );
     }
 
-    /**
-     * Variant used while resolving a contact that may already be slightly inside the surface skin.
-     */
     public static Optional<SupportSurface> findSupportSurface(
             GeoTrackedBonePose pose,
             double width,
@@ -362,14 +335,6 @@ public final class GeoMultipartHitboxMath {
     public record SupportSurface(double descent, Vec3 normal) {
     }
 
-    /**
-     * Returns how a point attached to an oriented box moved between two poses.
-     *
-     * <p>The supplied world point belongs to the previous pose: riders have not been carried yet when
-     * the part finishes its tick. Resolving it in the current pose instead feeds the rotation backwards
-     * and makes a rider drift across small animated surfaces. The same clamped local point is therefore
-     * transformed from the previous pose to the current pose.</p>
-     */
     public static Vec3 surfaceDeltaAtWorldPoint(
             GeoTrackedBonePose previousPose,
             GeoTrackedBonePose currentPose,

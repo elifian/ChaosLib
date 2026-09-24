@@ -79,11 +79,6 @@ public class IrisCompatibleShaderInstance extends ShaderInstance {
         }
     }
 
-    /**
-     * Iris compatibility hook matching the virtual method injected into {@link ShaderInstance}.
-     *
-     * @return always {@code false}; the instance must remain active so it can delegate shadow draws
-     */
     @SuppressWarnings("unused")
     public boolean iris$shouldSkipThis() {
         return false;

@@ -148,9 +148,6 @@ public final class MolangEntityQueryProvider<T extends Entity> implements Molang
         Player player = this.entity instanceof Player playerEntity ? playerEntity : null;
         Mob mob = this.entity instanceof Mob mobEntity ? mobEntity : null;
 
-        // Bedrock-only or component-specific queries intentionally unresolved here:
-        // anger/component/timer variants, breed/pregnancy/scenting/roaring state, bone queries,
-        // attachable- or behavior-component flags, and other states with no stable Java analogue.
         return switch (normalizedPath) {
             case MolangQueryNames.HEALTH -> living == null ? null : number(living.getHealth());
             case MolangQueryNames.MAX_HEALTH -> living == null ? null : number(living.getMaxHealth());
@@ -248,7 +245,7 @@ public final class MolangEntityQueryProvider<T extends Entity> implements Molang
             case MolangQueryNames.MODEL_SCALE -> number(1.0d);
             case MolangQueryNames.HAS_OWNER -> bool(this.entity instanceof TraceableEntity ownable && ownable.getOwner() != null);
             case MolangQueryNames.IS_LEASHED -> bool(this.entity instanceof Mob mobEntity && mobEntity.isLeashed());
-            case MolangQueryNames.LEASHED_ENTITY_COUNT -> number(0.0d); // Java client lacks a direct reverse leash-holder count here.
+            case MolangQueryNames.LEASHED_ENTITY_COUNT -> number(0.0d);
             case MolangQueryNames.TRADE_TIER -> tradeTier();
             case MolangQueryNames.MAX_TRADE_TIER -> maxTradeTier();
             case MolangQueryNames.VARIANT -> variant();
@@ -279,7 +276,7 @@ public final class MolangEntityQueryProvider<T extends Entity> implements Molang
             case MolangQueryNames.IS_OWNER_IDENTIFIER_ANY -> bool(ownerIdentifierMatchesAny(args));
             case MolangQueryNames.IS_RIDING_ANY_ENTITY_OF_TYPE -> bool(ridingAnyEntityOfType(args));
             case MolangQueryNames.GET_ACTOR_INFO_ID -> getActorInfoId(args);
-            case MolangQueryNames.HAS_ANY_FAMILY -> bool(false); // Bedrock families do not map cleanly to Java type system.
+            case MolangQueryNames.HAS_ANY_FAMILY -> bool(false);
             default -> null;
         };
     }

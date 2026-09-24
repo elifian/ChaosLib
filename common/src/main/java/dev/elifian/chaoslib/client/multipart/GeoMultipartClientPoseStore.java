@@ -44,14 +44,6 @@ public final class GeoMultipartClientPoseStore {
         frame.update(entity.tickCount, entity.level().getGameTime(), poses, false);
     }
 
-
-    /**
-     * Records this tick's client-predicted pose ({@code GeoMultipartClientAnimationRuntime}), computed
-     * locally from the same model/animation assets and controllers the server uses. {@link #snapshot(Entity)}
-     * prefers this source whenever it has data, since it tracks the drawn model with no network latency;
-     * the buffered authoritative frames in {@link #SERVER_POSES} remain the fallback for entities prediction
-     * cannot evaluate (missing assets, non-{@code GeoAnimatable} owners).
-     */
     public static void updatePredicted(Entity entity, Map<String, GeoTrackedBonePose> poses) {
         if (poses.isEmpty()) {
             PREDICTED_POSES.remove(entity);
@@ -62,7 +54,6 @@ public final class GeoMultipartClientPoseStore {
         frame.update(entity.tickCount, entity.level().getGameTime(), poses, false);
     }
 
-    /** Returns whether client prediction already published this entity's pose during the current tick. */
     public static boolean hasCurrentPredictedPose(Entity entity) {
         EntityPoseFrame frame = PREDICTED_POSES.get(entity);
         return frame != null && frame.isCurrent(entity.tickCount, entity.level().getGameTime());

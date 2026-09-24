@@ -98,8 +98,6 @@ public final class MolangRenderQueryProvider implements MolangQueryProvider {
         }
         updateFrameHistory(this.access.getLastFrameTimeSeconds());
 
-        // Render-tier queries that depend on Bedrock-specific device classification still do not
-        // map cleanly to the Java client.
         return switch (normalizedPath) {
             case MolangQueryNames.CLIENT_MAX_RENDER_DISTANCE -> number(this.access.getClientMaxRenderDistance());
             case MolangQueryNames.LAST_FRAME_TIME -> number(lastFrameTime());

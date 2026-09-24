@@ -13,11 +13,6 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/**
- * Carries block data from a proto chunk into its full chunk, announces it when the chunk loads, and hands out a
- * detached block-entity view for block-data containers when the chunk holds no real block entity, so
- * {@code getBlockEntity}-based integrations see them.
- */
 @Mixin(LevelChunk.class)
 abstract class LevelChunkBlockDataMixin {
     @Inject(

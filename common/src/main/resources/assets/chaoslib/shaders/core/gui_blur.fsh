@@ -7,8 +7,6 @@ in vec2 texCoord0;
 
 out vec4 fragColor;
 
-// 2D Gaussian over the captured framebuffer region behind the panel. RADIUS is the tap count per axis and
-// SPREAD widens the sampling step (in framebuffer texels) so the blur reaches ~RADIUS*SPREAD texels.
 const int RADIUS = 5;
 const float SPREAD = 1.8;
 
@@ -25,8 +23,6 @@ void main() {
     }
     vec3 blurred = sum / total;
 
-    // Frosted-acrylic styling so the panel reads as a translucent glass card rather than a plain blurred
-    // patch: desaturate a touch, darken slightly and lift toward a cool tint.
     float luma = dot(blurred, vec3(0.299, 0.587, 0.114));
     vec3 frosted = mix(blurred, vec3(luma), 0.35);
     frosted = frosted * 0.82 + vec3(0.04, 0.05, 0.08);

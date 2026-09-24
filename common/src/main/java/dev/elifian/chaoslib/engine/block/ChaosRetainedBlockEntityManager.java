@@ -21,7 +21,6 @@ import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
-/** Render-thread lifecycle bridge from mutable block entities to persistent retained GPU slots. */
 @ClientOnly
 public final class ChaosRetainedBlockEntityManager {
     private record Instance(int drawSlot, int instanceSlot) {
@@ -34,7 +33,6 @@ public final class ChaosRetainedBlockEntityManager {
     private ChaosRetainedBlockEntityManager() {
     }
 
-    /** Queues an admission/update. No GL operation occurs on the caller's thread. */
     public static void markDirty(BlockEntity blockEntity) {
         if (blockEntity instanceof ChaosRetainedBlockEntity) {
             synchronized (DIRTY) {
@@ -43,7 +41,6 @@ public final class ChaosRetainedBlockEntityManager {
         }
     }
 
-    /** Queues removal; GPU slots are reclaimed on the render thread. */
     public static void remove(BlockEntity blockEntity) {
         synchronized (DIRTY) {
             DIRTY.remove(blockEntity);
@@ -51,7 +48,6 @@ public final class ChaosRetainedBlockEntityManager {
         }
     }
 
-    /** Applies queued state changes on the render thread before the retained draw. */
     public static void flush(ChaosRetainedRenderBackend backend) {
         BlockEntity[] dirty;
         BlockEntity[] removed;
@@ -109,9 +105,9 @@ public final class ChaosRetainedBlockEntityManager {
                     appearance.boundingRadius());
             float phase = appearance.phaseByPosition() ? ChaosEnginePhase.forPosition(pos.getX(), pos.getY(), pos.getZ()) : 0.0f;
             int instanceSlot = backend.addInstance(
-                    drawSlot, pos.getX(), pos.getY(), pos.getZ(), 0.0f, 0.0f, 0.0f,
+                    drawSlot, pos.getX(), pos.getY(), pos.getZ(), 0.0f, 0.0f, 0.0f, 1.0f,
                     phase, appearance.animationSpeed(), appearance.tint(), packedLight, 0, faceLight, 0,
-                    false, 0.0f);
+                    false, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
             admitted.add(new Instance(drawSlot, instanceSlot));
         }
         if (!admitted.isEmpty()) {
@@ -119,7 +115,6 @@ public final class ChaosRetainedBlockEntityManager {
         }
     }
 
-    /** Drops lifecycle state after the backing scene has already been cleared. */
     public static void clear() {
         synchronized (DIRTY) {
             DIRTY.clear();

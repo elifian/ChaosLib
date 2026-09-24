@@ -3,7 +3,6 @@ package dev.elifian.chaoslib.engine.render;
 import java.util.EnumSet;
 import java.util.Set;
 
-/** Declares which fixed retained-engine fields a renderer writes. Layouts are immutable and shared. */
 public final class ChaosInstanceLayout {
     public enum Field {
         TRANSFORM,

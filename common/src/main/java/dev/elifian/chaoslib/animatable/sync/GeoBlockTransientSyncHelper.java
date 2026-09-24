@@ -9,9 +9,6 @@ import net.minecraft.server.level.ServerLevel;
 import java.util.List;
 import java.util.function.Consumer;
 
-/**
- * Shared helpers for block-entity transient visual sync.
- */
 public final class GeoBlockTransientSyncHelper {
     private GeoBlockTransientSyncHelper() {
     }

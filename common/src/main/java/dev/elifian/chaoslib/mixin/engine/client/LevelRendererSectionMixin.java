@@ -7,13 +7,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/**
- * Feeds Minecraft's own section invalidation into the retained engine index.
- *
- * <p>This is the entire world-change hook the engine needs: block edits, chunk loads and relights all funnel
- * through {@code setSectionDirty}, so retained blocks stay in sync without a block entity, a ticker or a
- * per-block listener.
- */
 @Mixin(LevelRenderer.class)
 abstract class LevelRendererSectionMixin {
     @Inject(method = "setSectionDirty(IIIZ)V", at = @At("HEAD"))

@@ -20,7 +20,6 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import net.minecraft.world.entity.Entity;
 
-/** Packet transport. */
 public interface NetworkHelper {
 //#if MC >= 1.21.1
     <T extends CustomPacketPayload> void registerServerbound(
@@ -62,7 +61,6 @@ public interface NetworkHelper {
     //$$ void sendToPlayer(ServerPlayer player, ChaosPacket packet);
 //#endif
 
-    /** Activates physical-client receivers after common packet codecs have been registered. */
     default void activateClientReceivers() {
     }
 }

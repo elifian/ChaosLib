@@ -59,7 +59,6 @@ public final class FabricRegistrationHelper implements RegistrationHelper {
     @Override
     public <T extends BlockEntity> void registerBlockEntityTypePerBlock(Predicate<Block> filter,
             ChaosBlockEntityFactory<T> factory, BiConsumer<Block, BlockEntityType<T>> bound) {
-        // Fabric has no registration phases: cover blocks already registered and every block added later.
         for (Block block : BuiltInRegistries.BLOCK) {
             registerPerBlock(block, BuiltInRegistries.BLOCK.getKey(block), filter, factory, bound);
         }

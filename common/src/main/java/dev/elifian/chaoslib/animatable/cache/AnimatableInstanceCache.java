@@ -6,7 +6,6 @@ import dev.elifian.chaoslib.api.animation.AnimatableManager;
 import java.util.EnumMap;
 import java.util.Map;
 
-/** Holds one animation controller set per {@link AnimationRuntimeSide}. */
 public final class AnimatableInstanceCache {
     private final GeoAnimatable animatable;
     private final Map<AnimationRuntimeSide, AnimatableManager<?>> managers = new EnumMap<>(AnimationRuntimeSide.class);

@@ -4,10 +4,6 @@ import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
-/**
- * Declarative retained draw pass. Admission and material selection run only when instance state is
- * published as dirty, never once per visible instance per frame.
- */
 public final class ChaosRenderPass<S> {
     private final String name;
     private final Function<S, ChaosMaterial> material;

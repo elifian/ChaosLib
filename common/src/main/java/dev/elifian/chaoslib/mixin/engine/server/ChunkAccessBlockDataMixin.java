@@ -7,7 +7,6 @@ import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 
-/** Gives every chunk a slot for its block data. */
 @Mixin(ChunkAccess.class)
 abstract class ChunkAccessBlockDataMixin implements BlockDataChunkHolder {
     @Unique

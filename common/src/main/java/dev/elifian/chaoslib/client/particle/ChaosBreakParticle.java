@@ -8,7 +8,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** A block break particle drawn from a standalone texture instead of a block atlas sprite. */
 @ClientOnly
 public class ChaosBreakParticle extends SingleQuadParticle {
     private final ResourceLocation texture;

@@ -127,8 +127,6 @@ public final class ChaosLibClientConfig {
         ChaosBlockEntityRenderDispatch.setDiagnosticsEnabled(options.sodium.showDebugOverlay);
         ChaosSodiumBlockEntitySettings.clearRuntimeCache();
         ChaosGpuShaderPackRenderer.invalidateAll();
-        // Drop GPU buffers of both resolve backends so a live amdRenderingSafetyMode switch
-        // (COMPUTE <-> TRANSFORM_FEEDBACK) does not leak the previous backend's allocations.
         ChaosGpuBoneResolveDispatcher.invalidateAll();
         Minecraft client = Minecraft.getInstance();
         if (client.levelRenderer != null) {

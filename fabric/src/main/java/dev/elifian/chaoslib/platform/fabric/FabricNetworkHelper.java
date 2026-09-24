@@ -157,7 +157,6 @@ public final class FabricNetworkHelper implements NetworkHelper {
 //#endif
     }
 
-    /** Holds every reference to client-only networking, so it is loaded on a physical client only. */
     private static final class ClientReceivers {
         private ClientReceivers() {
         }

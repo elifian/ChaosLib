@@ -38,7 +38,6 @@ out vec3 vNormal;
 flat out int vFaceVisible;
 flat out vec4 vOverlay;
 
-
 void main() {
     ChaosEngineEntityInstance instance = instances[InstanceId];
 
@@ -60,8 +59,6 @@ void main() {
     vEffectParams = instance.effectParams;
     vBone = BoneIndex;
 
-    // Death roll, innermost like LivingEntityRenderer.setupRotations: the body tips over its Z axis by
-    // sqrt(ticksDead / 20 * 1.6) of the full angle, reached after 12.5 ticks.
     float deathRoll = instance.effects.z;
     if (deathRoll != 0.0) {
         float deadTicks = max(EngineTime - instance.effects.y, 0.0) * 20.0;
@@ -75,10 +72,6 @@ void main() {
                 localNormal.z);
     }
 
-    // Root pitch tilts the whole rig in its own local frame before yaw turns that tilted rig around the
-    // world Y axis, matching GeoMultipartServerAnimationRuntime.rootTransform's `.rotateY(...).rotateX(...)`
-    // composition (pitch is innermost). Interpolated the same way as position; unlike yaw it never needs
-    // shortest-path wrapping since root pitch is clamped to a small range by every caller.
     float pitch = mix(instance.pitch.x, instance.pitch.y, PartialTick);
     float sinPitch = sin(pitch);
     float cosPitch = cos(pitch);
@@ -88,8 +81,6 @@ void main() {
             cosPitch * localNormal.y - sinPitch * localNormal.z,
             sinPitch * localNormal.y + cosPitch * localNormal.z);
 
-    // Body yaw is a continuous angle, interpolated the same way as position, then applied as a full
-    // rotation rather than the four-way snap blocks use.
     float prevYaw = instance.prevOffsetAndYaw.w;
     float currYaw = instance.currOffsetAndYaw.w;
     float yawDelta = currYaw - prevYaw;

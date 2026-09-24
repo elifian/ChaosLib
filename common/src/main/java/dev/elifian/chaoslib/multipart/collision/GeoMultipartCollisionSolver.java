@@ -17,15 +17,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-/**
- * Movement solver for virtual multipart hitboxes.
- * <p>
- * Movement is swept against every oriented box <em>relative to the box's own movement</em>, so a bone
- * travelling into a standing entity produces a contact just like an entity walking into a still bone.
- * Contacts clip the movement and slide the remainder along the contact plane; anything that still ends
- * up overlapping is pushed back out by {@link GeoMultipartPhysics}, the way vanilla separates entities
- * with {@code Entity#push} instead of relying on the movement clip alone.
- */
 public final class GeoMultipartCollisionSolver {
     private static final double SEARCH_MARGIN = 1.0E-7d;
     private static final double CONTACT_BACKOFF = 1.0E-5d;
@@ -42,21 +33,6 @@ public final class GeoMultipartCollisionSolver {
     private GeoMultipartCollisionSolver() {
     }
 
-    /**
-     * Clips already resolved vanilla movement against every multipart hitbox that may block the entity.
-     * <p>
-     * Axes are resolved one at a time in vanilla's order - Y, then the smaller of X/Z, then the other -
-     * exactly like {@code Entity#collideWithShapes}. Solving the movement as one 3D sweep instead makes
-     * a floor contact eat the horizontal step as well, which feels like walking through syrup on top of
-     * a part; keeping the axes independent reproduces vanilla movement.
-     * <p>
-     * Horizontal axes are swept relative to the hitbox's own horizontal movement, so an owner walking
-     * into an entity is stopped by the entity instead of driving through it and shoving it out every
-     * tick. The parts of the owner an entity is standing on are exempt: in their frame the rider is not
-     * moving, and subtracting their movement would clip the rider to a standstill on the very platform
-     * carrying it. The vertical axis never subtracts anything - resting on a part is what support and
-     * carry are for.
-     */
     public static Vec3 clipMovement(CollisionGetter world, Entity entity, AABB box, Vec3 movement) {
         if (movement.lengthSqr() < MIN_MOVEMENT_SQUARED) {
             return movement;
@@ -148,9 +124,6 @@ public final class GeoMultipartCollisionSolver {
         return allowed;
     }
 
-    /**
-     * Returns the owner whose part the entity is currently standing on, if any.
-     */
     private static GeoMultipartEntity findCarrier(
             List<GeoMultipartPartState> parts,
             Entity entity,
@@ -188,10 +161,6 @@ public final class GeoMultipartCollisionSolver {
         };
     }
 
-
-    /**
-     * Returns whether any multipart hitbox that can block the entity overlaps the given box.
-     */
     public static boolean isOccupied(CollisionGetter world, Entity entity, AABB box) {
         Vec3 halfExtents = halfExtentsOf(box);
         Vec3 center = box.getCenter();
@@ -203,11 +172,6 @@ public final class GeoMultipartCollisionSolver {
         return false;
     }
 
-    /**
-     * Replaces a horizontally clipped movement with a small upward move along a real standable OBB
-     * face. Vanilla cannot derive this from {@link GeoOrientedVoxelShape}: its only Y coordinates are
-     * the bottom and top of the rotated box's enclosing AABB.
-     */
     public static Vec3 resolveSlopeAscent(Entity entity, Vec3 desired, Vec3 resolved) {
         double desiredHorizontal = desired.x * desired.x + desired.z * desired.z;
         double resolvedHorizontal = resolved.x * resolved.x + resolved.z * resolved.z;
@@ -562,15 +526,6 @@ public final class GeoMultipartCollisionSolver {
         return false;
     }
 
-    /**
-     * Returns how far the given box has to rise to clear the hitbox, or 0 when it cannot within
-     * {@code maxRise}.
-     * <p>
-     * An entity standing on a part is usually wider than the part - a player is 0.6 wide, a bone box is
-     * often half that - so the shortest way out of a part that rose into it points sideways, and pushing
-     * along it kicks the entity off its footing. Standing contact is resolved upwards instead, which is
-     * what vanilla's own per-axis collision does for a block that grew under an entity.
-     */
     public static double resolveVerticalSeparation(GeoMultipartPartState state, AABB box, double maxRise) {
         Vec3 halfExtents = halfExtentsOf(box);
         Vec3 center = box.getCenter();
@@ -596,18 +551,11 @@ public final class GeoMultipartCollisionSolver {
         return high;
     }
 
-    /**
-     * Returns the shortest translation that frees the given box from every overlapping hitbox of one owner.
-     */
     public static Vec3 resolvePenetration(GeoMultipartEntity multipart, Entity entity, AABB box) {
         Penetration deepest = resolveDeepestPenetration(multipart, entity, box);
         return deepest == null ? Vec3.ZERO : deepest.offset();
     }
 
-    /**
-     * Returns the deepest overlap of the given box with any hitbox of one owner, or {@code null} when the
-     * box is free.
-     */
     public static Penetration resolveDeepestPenetration(GeoMultipartEntity multipart, Entity entity, AABB box) {
         Vec3 halfExtents = halfExtentsOf(box);
         Vec3 center = box.getCenter();
@@ -630,27 +578,12 @@ public final class GeoMultipartCollisionSolver {
         return deepest;
     }
 
-    /**
-     * Overlap of an entity box with a single hitbox.
-     *
-     * @param state the overlapped hitbox and its pose
-     * @param offset shortest translation that frees the box
-     */
     public record Penetration(GeoMultipartPartState state, Vec3 offset) {
-        /**
-         * Returns the overlapped hitbox.
-         */
         public GeoEntityPart<?> part() {
             return this.state.part();
         }
     }
 
-    /**
-     * Returns the part the given box currently rests on, if any.
-     */
-    /**
-     * Returns the surface the given box currently rests on, with the contact normal, if any.
-     */
     public static Optional<SupportContact> findSupport(GeoMultipartEntity multipart, Entity entity, AABB box) {
         Vec3 halfExtents = halfExtentsOf(box);
         Vec3 center = box.getCenter();
@@ -688,21 +621,11 @@ public final class GeoMultipartCollisionSolver {
         return Optional.ofNullable(closest);
     }
 
-    /**
-     * Surface an entity rests on.
-     *
-     * @param state the supporting hitbox
-     * @param normal contact normal, pointing away from the hitbox
-     */
     public record SupportContact(GeoMultipartPartState state, Vec3 normal) {
-        /**
-         * Returns the surface tilt in degrees, 0 for a flat top face.
-         */
         public double slopeDegrees() {
             return Math.toDegrees(Math.acos(Math.min(1.0d, Math.max(-1.0d, this.normal.y))));
         }
 
-        /** Returns the downhill direction along the actual face, or {@link Vec3#ZERO} when flat. */
         public Vec3 downhillDirection() {
             return GeoMultipartCollisionSolver.downhillDirection(this.normal);
         }
@@ -728,12 +651,6 @@ public final class GeoMultipartCollisionSolver {
         return normal.y + MIN_UPWARD_NORMAL_Y >= minimumNormalY;
     }
 
-    /**
-     * Finds the part supporting an entity before this tick's part movement is applied to the entity.
-     * Physics runs after multipart poses are updated, while nearby entities are still positioned on the
-     * previous pose. Testing the new pose here intermittently loses narrow or rotating carriers before
-     * they get a chance to carry their rider.
-     */
     public static Optional<GeoMultipartPartState> findPreviousSupportingPart(
             GeoMultipartEntity multipart,
             Entity entity,
@@ -742,7 +659,6 @@ public final class GeoMultipartCollisionSolver {
         return findSupportingPart(multipart, entity, box, true);
     }
 
-    /** Returns the part supporting the entity at the current multipart pose. */
     public static Optional<GeoMultipartPartState> findSupportingPart(
             GeoMultipartEntity multipart,
             Entity entity,
@@ -792,9 +708,6 @@ public final class GeoMultipartCollisionSolver {
         return Optional.ofNullable(closest);
     }
 
-    /**
-     * Returns the collision states of every part that may block the given entity inside the search box.
-     */
     public static List<GeoMultipartPartState> collectCollidableParts(CollisionGetter world, Entity entity, AABB searchBox) {
         List<GeoMultipartEntity> worldEntities = GeoMultipartServerHitHelper.multipartEntitiesIn(world);
         if (worldEntities.isEmpty()) {
@@ -840,18 +753,6 @@ public final class GeoMultipartCollisionSolver {
         );
     }
 
-    /**
-     * Returns whether a movement of {@code desiredOffset} along {@code axis} should skip this part's
-     * clip entirely because the box is already embedded in it past the contact skin.
-     * <p>
-     * Vanilla's own clip ignores shapes an entity already overlaps ({@code VoxelShape#collideX} only
-     * looks at slices past the leading face), because an entity that cannot move inside a shape it is
-     * stuck in can never get out. Freeing it is the push-out step's job, not the clip's - but only for
-     * movement that continues toward the shortest way out. Movement that instead deepens the
-     * embedding (e.g. gravity pulling a rider down through a part whose own motion embedded them from
-     * above) must still be clipped, or the entity free-falls through the part with no resistance for as
-     * long as the embedding persists.
-     */
     private static boolean shouldBypassEmbeddedContact(
             GeoMultipartPartState state,
             Vec3 center,

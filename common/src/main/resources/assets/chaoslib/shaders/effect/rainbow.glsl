@@ -1,4 +1,3 @@
-// params: x = strength [0, 1], y = colour cycles per second, z = hue bands across the texture
 vec3 chaosRainbowHue(float hue) {
     return clamp(abs(fract(hue + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
 }

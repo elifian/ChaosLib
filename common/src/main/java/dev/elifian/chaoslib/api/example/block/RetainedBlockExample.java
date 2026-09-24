@@ -3,19 +3,30 @@ package dev.elifian.chaoslib.api.example.block;
 import dev.elifian.chaoslib.ChaosLib;
 import dev.elifian.chaoslib.api.particle.ChaosBlockParticles;
 import dev.elifian.chaoslib.api.particle.ChaosBreakParticleProvider;
-import dev.elifian.chaoslib.engine.block.ChaosRetainedAppearance;
-import dev.elifian.chaoslib.engine.block.ChaosRetainedBlock;
+import dev.elifian.chaoslib.api.block.ChaosRetainedAppearance;
+import dev.elifian.chaoslib.api.block.ChaosRetainedBlock;
+import dev.elifian.chaoslib.api.block.ChaosRetainedBlockInteraction;
+import dev.elifian.chaoslib.api.shader.ChaosShaderEffect;
+import dev.elifian.chaoslib.api.shader.ChaosShaderEffects;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 /** Reference animated retained block, placeable as {@code chaoslib:example_retained_block}. */
@@ -30,6 +41,10 @@ public class RetainedBlockExample extends Block implements ChaosRetainedBlock, C
 
     private static final ChaosRetainedAppearance APPEARANCE =
             ChaosRetainedAppearance.animated(MODEL, TEXTURE, ANIMATION, CLIP, BOUNDING_RADIUS);
+    private static final String[] INTERACTION_PARTS = {"base", "torso", "head"};
+    private static final ChaosShaderEffect.Applied ORB_GLOW = ChaosShaderEffects.glowMask(
+            ChaosLib.id("example_retained_block_glow"),
+            ChaosLib.id("textures/entity/example_animated_entity_glow.png")).with(1.0f);
 
     public RetainedBlockExample(Properties properties) {
         super(properties);
@@ -66,6 +81,11 @@ public class RetainedBlockExample extends Block implements ChaosRetainedBlock, C
     }
 
     @Override
+    public ChaosShaderEffect.@Nullable Applied getShaderEffect(BlockState state) {
+        return ORB_GLOW;
+    }
+
+    @Override
     public int getYawSteps(BlockState state) {
         return switch (state.getValue(FACING)) {
             case SOUTH -> 2;
@@ -73,5 +93,44 @@ public class RetainedBlockExample extends Block implements ChaosRetainedBlock, C
             case EAST -> 3;
             default -> 0;
         };
+    }
+
+    @Override
+    public String[] getInteractionParts(BlockState state) {
+        return INTERACTION_PARTS;
+    }
+    @Override
+    public boolean usesInteractionFaces(BlockState state, String part) {
+        return "head".equals(part);
+    }
+
+
+
+    @Override
+//#if MC >= 1.21.1
+    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+//#else
+    //$$ public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+//#endif
+        return ChaosRetainedBlockInteraction.buildShape(this, state);
+    }
+
+    @Override
+//#if MC >= 1.21.1
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+//#else
+    //$$ public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+//#endif
+        if (!level.isClientSide()) {
+            String part = ChaosRetainedBlockInteraction.resolvePart(this, state, hit).orElse("(none)");
+            Direction localFace = ChaosRetainedBlockInteraction.resolveLocalFace(this, state, hit.getDirection());
+            ChaosLib.LOGGER.info("RetainedBlockExample clicked part: {}, local face: {}", part, localFace);
+            player.displayClientMessage(Component.literal("Clicked part: " + part + ", face: " + localFace), true);
+        }
+//#if MC >= 1.21.1
+        return InteractionResult.SUCCESS;
+//#else
+        //$$ return InteractionResult.sidedSuccess(level.isClientSide());
+//#endif
     }
 }

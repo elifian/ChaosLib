@@ -16,7 +16,6 @@ import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Arrays;
 
-/** Strict binary codec. It validates budgets before allocating nested collections. */
 public final class GeoMultipartDefinitionCodec {
     private static final int MAGIC = 0x43484D50;
 

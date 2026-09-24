@@ -6,9 +6,6 @@ import net.minecraft.client.renderer.culling.Frustum;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 
-/**
- * Loader-agnostic view of a world render stage callback.
- */
 public record ChaosWorldRenderContext(
         ChaosWorldRenderStage stage,
         Matrix4f projectionMatrix,

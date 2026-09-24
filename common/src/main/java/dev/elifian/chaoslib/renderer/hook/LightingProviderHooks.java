@@ -9,7 +9,6 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LightLayer;
 
-/** Entry points used by the light engine mixin, so every injection stays a single call. */
 @ClientOnly
 public final class LightingProviderHooks {
     private static final int LIGHT_MASK_BLOCK = 1;

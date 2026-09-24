@@ -9,11 +9,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** Shared mixin config plugin for every third-party-mod compat config. */
 public final class ChaosLibCompatMixinPlugin implements IMixinConfigPlugin {
     private static final String[] GATED_MARKERS = {".mixin.compat.", ".mixin.additional."};
 
-    /** A class that only exists when the module's mod is installed. */
     private static final Map<String, List<String>> MODULE_MARKER_CLASSES = Map.of(
 //#if MC >= 1.21.1
             "sodium", List.of("net.caffeinemc.mods.sodium.client.render.SodiumWorldRenderer"),
@@ -39,7 +37,6 @@ public final class ChaosLibCompatMixinPlugin implements IMixinConfigPlugin {
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
         String module = moduleOf(mixinClassName);
         if (module == null) {
-            // Not a compat.<module> mixin: nothing to gate, apply normally.
             return true;
         }
 

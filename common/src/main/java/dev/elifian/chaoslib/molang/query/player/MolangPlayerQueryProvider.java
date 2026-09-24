@@ -120,7 +120,6 @@ public final class MolangPlayerQueryProvider implements MolangQueryProvider {
             return null;
         }
 
-        // Input-mode and premium-skin queries do not have a stable Java-side API equivalent here.
         return switch (normalizedPath) {
             case MolangQueryNames.IS_LOCAL_PLAYER -> bool(this.access.isLocalPlayer());
             case MolangQueryNames.IS_FIRST_PERSON -> bool(this.access.isFirstPerson());

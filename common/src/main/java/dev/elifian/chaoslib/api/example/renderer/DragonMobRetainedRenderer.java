@@ -12,7 +12,6 @@ import org.jetbrains.annotations.Nullable;
  * Retained dragon renderer; model assets, material and pose mapping are separate from entity logic.
  */
 public final class DragonMobRetainedRenderer extends ChaosPosedRetainedEntityRenderer<DragonMobExample> {
-    /** Full strength, one colour cycle every two seconds, two hue bands across the texture. */
     private static final ChaosShaderEffect.Applied RAINBOW = ChaosShaderEffects.RAINBOW.with(1.0f, 0.5f, 2.0f, 0.0f);
 
     @Override

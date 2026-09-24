@@ -30,25 +30,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-/**
- * Everything the retained ChaosEngine scenes share, regardless of whether the instances behind them are
- * blocks or entities: draw-slot registration and pose baking, the command/visible buffers, GPU frustum
- * culling, and the indirect draw loop. Per frame, CPU work is one buffer flush plus a few GL calls; draw
- * call count is proportional to draw slots (materials times models), never to the number of rendered
- * objects.
- *
- * <p>What is genuinely different between a block and an entity - the instance record layout, whether a
- * shader-pack (Iris) fast path exists, how a resized visible buffer is republished to Iris's texture-buffer
- * views - stays in {@code ChaosEngineBlockScene} / {@code ChaosEngineEntityScene} behind the hooks below.
- */
 @ClientOnly
 public abstract class ChaosEngineRetainedScene implements AutoCloseable {
     private static final int BINDING_INSTANCES = 0;
     private static final int BINDING_COMMANDS = 1;
     private static final int BINDING_VISIBLE = 2;
     private static final int BINDING_POSES = 4;
+    private static final int BINDING_HIDDEN_SECTIONS = 5;
 
-    private static final int COMMAND_BYTES = 4 * Integer.BYTES;
+    private static final int COMMAND_BYTES = 5 * Integer.BYTES;
+    private static final int LODS = ChaosEngineMeshArena.LOD_LEVELS;
     private static final int CULL_GROUP_SIZE = 64;
     private static final int DEFAULT_POSE_BUCKETS = 64;
 
@@ -70,10 +61,10 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
 
     private final int cullProgram;
     private final CullUniforms cullUniforms;
+    private final ChaosEngineSectionVisibility sectionVisibility = new ChaosEngineSectionVisibility();
     private final String drawVertexSource;
     private final String drawFragmentSource;
     private final DrawProgram baseProgram;
-    /** Programs with a shader effect spliced in, compiled on first registration; failures map to the base. */
     private final Map<ChaosShaderEffect, DrawProgram> effectPrograms = new IdentityHashMap<>();
 
     private int commandBufferId;
@@ -119,7 +110,6 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
                 drawVertexShader + " + " + drawFragmentShader), null);
     }
 
-    /** Texture unit of an effect's mask; 0 is the model texture, 2 the lightmap. */
     private static final int MASK_UNIT = 3;
     private static final String EFFECT_HOOK_MARKER = "// @chaos_effect_hook";
     private static final String VERTEX_HOOK_STUB =
@@ -135,10 +125,6 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         return source.substring(0, marker) + hook + source.substring(marker + EFFECT_HOOK_MARKER.length());
     }
 
-    /**
-     * The draw program for {@code effect}, compiling it on first use. A mod effect whose GLSL does not
-     * compile is logged once and drawn with the base program, so a broken effect never breaks rendering.
-     */
     private DrawProgram programFor(@Nullable ChaosShaderEffect effect) {
         if (effect == null) {
             return this.baseProgram;
@@ -164,14 +150,16 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         return created;
     }
 
-    /** Returns the concrete instance table backing this scene. */
     protected abstract ChaosEngineInstanceStorage storage();
 
-    /**
-     * Draws the visible instances through an active shader pack's own program instead of
-     * {@link #drawVisibleCore}. Returns {@code false} (the default) when no such fast path applies, in
-     * which case the caller falls back to the core program.
-     */
+    protected boolean usesSectionVisibility() {
+        return true;
+    }
+
+
+    protected void markOccupiedSections(ChaosEngineSectionVisibility visibility) {
+    }
+
     protected boolean tryDrawShaderPack(
             ChaosWorldRenderContext context,
             Matrix4f modelView,
@@ -186,7 +174,6 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         return false;
     }
 
-    /** Called after the visible-id buffer is reallocated, so a subclass can republish its own views of it. */
     protected void onVisibleBufferResized(int newVisibleBufferId) {
     }
 
@@ -206,30 +193,27 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         return this.drawRuns;
     }
 
-    /** Returns the base instance of a draw slot, valid only after the current frame's layout rebuild. */
-    protected final int baseInstanceOf(int drawSlot) {
-        return this.slots.get(drawSlot).baseInstance;
+    protected final int baseInstanceOf(int drawSlot, int level) {
+        DrawSlot slot = this.slots.get(drawSlot);
+        return slot.baseInstance + level * slot.instanceCount;
     }
 
-    /** Returns the number of live instances currently registered. */
+    protected static long commandOffset(int drawSlot, int level) {
+        return (long) (drawSlot * LODS + level) * COMMAND_BYTES;
+    }
+
     public final int getLiveInstanceCount() {
         return this.liveInstanceCount;
     }
 
-    /** Returns the number of draw slots, i.e. the per-frame CPU cost driver. */
     public final int getDrawSlotCount() {
         return this.slots.size();
     }
 
-    /** Returns the bone count of a registered draw slot. */
     public final int getBoneCount(int drawSlot) {
         return this.slots.get(drawSlot).boneCount;
     }
 
-    /**
-     * Registers a model/clip/material/effect combination and returns its draw slot, baking the clip into
-     * pose buckets on first use. Repeated registrations of the same combination reuse the existing slot.
-     */
     public final int registerDraw(
             BakedGeoModel model,
             @Nullable GeoAnimationData animationData,
@@ -246,7 +230,7 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         }
 
         ChaosGpuGeoMesh mesh = ChaosGpuGeoMesh.getOrCreate(model);
-        int firstVertex = ensureArena(mesh).upload(mesh);
+        ChaosEngineMeshArena.ArenaMesh arenaMesh = ensureArena(mesh).upload(mesh);
         int poseBase = this.poseBank.bake(mesh, model, animationData, clipName, DEFAULT_POSE_BUCKETS);
         int boneCount = mesh.getIndexedBones().size();
         int bucketCount = animationData != null && clipName != null && animationData.get(clipName) != null
@@ -257,8 +241,7 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
                 texture,
                 renderType,
                 programFor(effect),
-                firstVertex,
-                mesh.getInstancedVertexCount(),
+                arenaMesh,
                 poseBase,
                 bucketCount,
                 boneCount,
@@ -270,13 +253,11 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         return slotIndex;
     }
 
-    /** Returns the baked pose/bone fields of a draw slot, for a concrete table's {@code write} call. */
     protected final DrawSlotInfo drawSlotInfo(int drawSlot) {
         DrawSlot slot = this.slots.get(drawSlot);
         return new DrawSlotInfo(slot.poseBase, slot.bucketCount, slot.boneCount, slot.boundingRadius);
     }
 
-    /** Marks one more live instance against a draw slot; called by a subclass after writing its record. */
     protected final void onInstanceAdded(int drawSlot) {
         this.slots.get(drawSlot).instanceCount++;
         this.liveInstanceCount++;
@@ -295,7 +276,6 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         return created;
     }
 
-    /** Removes a previously added instance. */
     public final void removeInstance(int drawSlot, int instanceSlot) {
         storage().free(instanceSlot);
         DrawSlot slot = this.slots.get(drawSlot);
@@ -306,12 +286,10 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         this.layoutDirty = true;
     }
 
-    /** Updates the cached lightmap of a live instance. */
     public final void updateInstanceLight(int instanceSlot, int packedLight) {
         storage().writePackedLight(instanceSlot, packedLight);
     }
 
-    /** Drops every instance and draw slot, keeping GPU allocations for reuse. */
     public final void clear() {
         storage().clear();
         this.slots.clear();
@@ -321,16 +299,6 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         this.layoutDirty = true;
     }
 
-    /**
-     * Fully releases GPU-side mesh and pose storage and recreates it empty, then calls {@link #clear()}.
-     * {@link #clear()} alone keeps the arena/pose bank around under the assumption that draw slots dropped
-     * today will mostly be re-registered against the *same* {@code ChaosGpuGeoMesh}/model objects (a plain
-     * world switch where nothing reloaded) - both dedupe by mesh identity, so reuse is free. On a resource
-     * reload every {@code BakedGeoModel} is rebuilt from scratch, so every mesh identity changes; without
-     * this reset every reload would leave the old, now-unreachable-by-identity vertices/poses permanently
-     * allocated and grow the GPU buffers without bound. Callers must not hold onto draw-slot or instance-slot
-     * indices obtained before this call.
-     */
     public final void resetGpuAllocations() {
         if (this.arena != null) {
             this.arena.close();
@@ -341,7 +309,6 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         clear();
     }
 
-    /** Runs GPU culling and the indirect draws for the current frame. */
     public final void render(ChaosWorldRenderContext context) {
         if (this.liveInstanceCount == 0 || this.slots.isEmpty()) {
             return;
@@ -366,15 +333,13 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         float cameraFracY = (float) (camera.getPosition().y - cameraBlockY);
         float cameraFracZ = (float) (camera.getPosition().z - cameraBlockZ);
 
-        // The camera rotation lives in different places per version: 1.20.1 hands it to LevelRenderer inside the
-        // PoseStack (view bob included) and leaves the model-view stack identity, 1.21.1 does the opposite and
-        // passes an identity PoseStack. Composing both is correct on either, without a preprocessor branch.
         Matrix4f viewMatrix = this.viewMatrixScratch
                 .set(RenderSystem.getModelViewMatrix())
                 .mul(context.poseStack().last().pose());
         this.combinedMatrix.set(context.projectionMatrix()).mul(viewMatrix);
 
-        dispatchCull(cameraBlockX, cameraBlockY, cameraBlockZ, cameraFracX, cameraFracY, cameraFracZ);
+        dispatchCull(cameraBlockX, cameraBlockY, cameraBlockZ,
+                cameraFracX, cameraFracY, cameraFracZ);
         drawVisible(context, viewMatrix, cameraBlockX, cameraBlockY, cameraBlockZ,
                 cameraFracX, cameraFracY, cameraFracZ);
     }
@@ -387,14 +352,26 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
             float cameraFracY,
             float cameraFracZ
     ) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (!usesSectionVisibility()) {
+            this.sectionVisibility.deactivate();
+        } else if (this.sectionVisibility.begin(cameraBlockX + cameraFracX, cameraBlockZ + cameraFracZ,
+                minecraft.level, maxRenderDistanceBlocks())) {
+            markOccupiedSections(this.sectionVisibility);
+        }
         ChaosEngineGl.useProgram(this.cullProgram);
+        this.sectionVisibility.apply(BINDING_HIDDEN_SECTIONS, this.cullUniforms.sectionCullEnabled,
+                this.cullUniforms.sectionGridOrigin, this.cullUniforms.sectionGridSize);
         ChaosEngineGl.uniformInt(this.cullUniforms.instanceCount, storage().getScanCount());
         ChaosEngineGl.uniformInt3(
                 this.cullUniforms.cameraBlock, cameraBlockX, cameraBlockY, cameraBlockZ);
         ChaosEngineGl.uniformFloat3(
                 this.cullUniforms.cameraFrac, cameraFracX, cameraFracY, cameraFracZ);
-        ChaosEngineGl.uniformFloat(
-                this.cullUniforms.maxDistance, ChaosEngineConfig.getMaxRenderDistanceBlocks());
+        float maxDistance = maxRenderDistanceBlocks();
+        ChaosEngineGl.uniformFloat(this.cullUniforms.maxDistance, maxDistance);
+        ChaosEngineGl.uniformFloat2(this.cullUniforms.lodDistances,
+                maxDistance * ChaosEngineConfig.getLodDistanceFraction(1),
+                maxDistance * ChaosEngineConfig.getLodDistanceFraction(2));
 
         this.planeScratch.clear();
         writePlane(Matrix4fc.PLANE_NX);
@@ -413,6 +390,11 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         int groups = (storage().getScanCount() + CULL_GROUP_SIZE - 1) / CULL_GROUP_SIZE;
         ChaosEngineGl.dispatchVisibility(groups);
         ChaosGlDebug.check("ChaosEngineRetainedScene.dispatchCull");
+    }
+
+
+    protected float maxRenderDistanceBlocks() {
+        return ChaosEngineConfig.getMaxRenderDistanceBlocks();
     }
 
     private void writePlane(int plane) {
@@ -479,6 +461,7 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         for (DrawRun run : this.drawRuns) {
             RenderType renderType = run.renderType();
             renderType.setupRenderState();
+            RenderSystem.enableCull();
             DrawProgram program = run.program();
             ChaosEngineGl.useProgram(program.id);
             if (program.primedFrame != frame) {
@@ -492,8 +475,8 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
             }
             ChaosEngineGl.activateTextureUnit(0);
             ChaosEngineGl.bindTexture2D(resolveTextureId(run.texture()));
-            ChaosEngineGl.drawTriangleRunsIndirect(
-                    (long) run.firstSlot() * COMMAND_BYTES, run.slotCount(), COMMAND_BYTES);
+            ChaosEngineGl.drawElementRunsIndirect(
+                    commandOffset(run.firstSlot(), 0), run.slotCount() * LODS, COMMAND_BYTES);
             renderType.clearRenderState();
         }
     }
@@ -539,7 +522,7 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
     }
 
     private void rebuildLayout() {
-        int requiredCommandBytes = Math.max(1, this.slots.size()) * COMMAND_BYTES;
+        int requiredCommandBytes = Math.max(1, this.slots.size()) * LODS * COMMAND_BYTES;
         if (this.commandMirror.capacity() < requiredCommandBytes) {
             MemoryUtil.memFree(this.commandMirror);
             this.commandMirror = MemoryUtil.memAlloc(requiredCommandBytes).order(ByteOrder.nativeOrder());
@@ -552,13 +535,16 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         for (int index = 0; index < this.slots.size(); index++) {
             DrawSlot slot = this.slots.get(index);
             slot.baseInstance = baseInstance;
-            baseInstance += slot.instanceCount;
+            baseInstance += slot.instanceCount * LODS;
 
-            int offset = index * COMMAND_BYTES;
-            this.commandMirror.putInt(offset, slot.vertexCount);
-            this.commandMirror.putInt(offset + 4, 0);
-            this.commandMirror.putInt(offset + 8, slot.firstVertex);
-            this.commandMirror.putInt(offset + 12, slot.baseInstance);
+            for (int level = 0; level < LODS; level++) {
+                int offset = (int) commandOffset(index, level);
+                this.commandMirror.putInt(offset, slot.mesh.indexCount(level));
+                this.commandMirror.putInt(offset + 4, 0);
+                this.commandMirror.putInt(offset + 8, slot.mesh.firstIndex());
+                this.commandMirror.putInt(offset + 12, slot.mesh.baseVertex());
+                this.commandMirror.putInt(offset + 16, slot.baseInstance + level * slot.instanceCount);
+            }
         }
 
         ensureVisibleCapacity(baseInstance);
@@ -607,13 +593,13 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
     }
 
     private void uploadCommandTemplate() {
-        int slotCount = this.slots.size();
-        for (int index = 0; index < slotCount; index++) {
+        int commandCount = this.slots.size() * LODS;
+        for (int index = 0; index < commandCount; index++) {
             this.commandMirror.putInt(index * COMMAND_BYTES + 4, 0);
         }
 
         ByteBuffer slice = this.commandMirror.duplicate().order(ByteOrder.nativeOrder());
-        slice.position(0).limit(slotCount * COMMAND_BYTES);
+        slice.position(0).limit(commandCount * COMMAND_BYTES);
         ChaosEngineGl.uploadStorageRange(this.commandBufferId, 0L, slice);
     }
 
@@ -627,6 +613,7 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         ChaosEngineGl.deleteBuffer(this.commandBufferId);
         ChaosEngineGl.deleteBuffer(this.visibleBufferId);
         ChaosEngineGl.deleteProgram(this.cullProgram);
+        this.sectionVisibility.close();
         for (DrawProgram program : this.effectPrograms.values()) {
             if (program != this.baseProgram) {
                 ChaosEngineGl.deleteProgram(program.id);
@@ -644,7 +631,6 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         this.drawRuns.clear();
     }
 
-    /** Baked pose/bone fields of a draw slot, handed to a concrete table's {@code write} method. */
     protected record DrawSlotInfo(int poseBase, int bucketCount, int boneCount, float boundingRadius) {
     }
 
@@ -661,14 +647,11 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
             ResourceLocation texture, RenderType renderType, DrawProgram program, int firstSlot, int slotCount) {
     }
 
-    /** A linked draw program and its uniform locations; one per shader effect plus the base. */
     protected static final class DrawProgram {
         private final int id;
         private final DrawUniforms uniforms;
 
-        /** The effect's mask texture bound to {@link #MASK_UNIT}, or {@code null}. */
         private final @Nullable ResourceLocation mask;
-        /** Last {@code drawFrame} its uniforms were set in; each program is primed once per frame. */
         private int primedFrame;
 
         private DrawProgram(int id, @Nullable ResourceLocation mask) {
@@ -682,8 +665,7 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         private final ResourceLocation texture;
         private final RenderType renderType;
         private final DrawProgram program;
-        private final int firstVertex;
-        private final int vertexCount;
+        private final ChaosEngineMeshArena.ArenaMesh mesh;
         private final int poseBase;
         private final int bucketCount;
         private final int boneCount;
@@ -695,8 +677,7 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
                 ResourceLocation texture,
                 RenderType renderType,
                 DrawProgram program,
-                int firstVertex,
-                int vertexCount,
+                ChaosEngineMeshArena.ArenaMesh mesh,
                 int poseBase,
                 int bucketCount,
                 int boneCount,
@@ -705,8 +686,7 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
             this.texture = texture;
             this.renderType = renderType;
             this.program = program;
-            this.firstVertex = firstVertex;
-            this.vertexCount = vertexCount;
+            this.mesh = mesh;
             this.poseBase = poseBase;
             this.bucketCount = bucketCount;
             this.boneCount = boneCount;
@@ -719,23 +699,25 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         private final int cameraBlock;
         private final int cameraFrac;
         private final int maxDistance;
+        private final int lodDistances;
         private final int frustumPlanes;
+        private final int sectionCullEnabled;
+        private final int sectionGridOrigin;
+        private final int sectionGridSize;
 
         private CullUniforms(int program) {
+            this.sectionCullEnabled = ChaosEngineGl.uniformLocation(program, "SectionCullEnabled");
+            this.sectionGridOrigin = ChaosEngineGl.uniformLocation(program, "SectionGridOrigin");
+            this.sectionGridSize = ChaosEngineGl.uniformLocation(program, "SectionGridSize");
             this.instanceCount = ChaosEngineGl.uniformLocation(program, "InstanceCount");
             this.cameraBlock = ChaosEngineGl.uniformLocation(program, "CameraBlock");
             this.cameraFrac = ChaosEngineGl.uniformLocation(program, "CameraFrac");
             this.maxDistance = ChaosEngineGl.uniformLocation(program, "MaxDistance");
+            this.lodDistances = ChaosEngineGl.uniformLocation(program, "LodDistances");
             this.frustumPlanes = ChaosEngineGl.uniformLocation(program, "FrustumPlanes");
         }
     }
 
-    /**
-     * {@code partialTick} is looked up on every draw program, block included. A shader that does not
-     * declare the uniform (the block path has no tick-to-tick interpolation) resolves it to {@code -1},
-     * and the OpenGL spec defines {@code glUniform*} on a {@code -1} location as a silent no-op - so one
-     * shared uniform set covers both without a capability branch.
-     */
     private static final class DrawUniforms {
         private final int projectionMatrix;
         private final int modelViewMatrix;
@@ -773,4 +755,5 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
             this.light1Direction = ChaosEngineGl.uniformLocation(program, "Light1Direction");
         }
     }
+
 }

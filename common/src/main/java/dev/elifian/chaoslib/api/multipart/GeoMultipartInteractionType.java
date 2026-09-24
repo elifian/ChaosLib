@@ -12,6 +12,5 @@ public enum GeoMultipartInteractionType {
     PROJECTILE,
     /** Damage forwarded from a part to the owner. */
     DAMAGE,
-    /** Use interactions forwarded from a part to the owner. */
     INTERACTION
 }

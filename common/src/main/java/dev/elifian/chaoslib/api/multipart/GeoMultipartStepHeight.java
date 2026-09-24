@@ -19,22 +19,18 @@ public record GeoMultipartStepHeight(Mode mode, double value) {
         }
     }
 
-    /** Uses the entity's normal vanilla step height. */
     public static GeoMultipartStepHeight vanilla() {
         return VANILLA;
     }
 
-    /** Uses a percentage of the stepping entity's current collision-box height. */
     public static GeoMultipartStepHeight hitboxPercent(double percent) {
         return new GeoMultipartStepHeight(Mode.HITBOX_PERCENT, percent);
     }
 
-    /** Uses an exact number of Minecraft model voxels, where 16 voxels equal one block. */
     public static GeoMultipartStepHeight voxels(double voxels) {
         return new GeoMultipartStepHeight(Mode.VOXELS, voxels);
     }
 
-    /** Resolves this setting into world blocks. */
     public double resolve(double vanillaStepHeight, double hitboxHeight) {
         return switch (this.mode) {
             case VANILLA -> Math.max(0.0d, vanillaStepHeight);

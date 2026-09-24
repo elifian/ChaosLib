@@ -10,10 +10,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/**
- * Substitutes the particle vanilla builds for block particle effects -- running across a block,
- * landing on it, cracking it -- when the block provides its own texture.
- */
 @Mixin(TerrainParticle.Provider.class)
 abstract class TerrainParticleProviderMixin {
     @Inject(method = "createParticle", at = @At("HEAD"), cancellable = true)

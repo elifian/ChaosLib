@@ -74,7 +74,7 @@ public final class MolangWorldQueryProvider implements MolangQueryProvider {
             case MolangQueryNames.EFFECT_EMITTER_COUNT,
                  MolangQueryNames.EFFECT_PARTICLE_COUNT,
                  MolangQueryNames.TOTAL_EMITTER_COUNT,
-                 MolangQueryNames.TOTAL_PARTICLE_COUNT -> MolangRuntime.MolangValue.ZERO; // No stable Java client particle/emitter counters here.
+                 MolangQueryNames.TOTAL_PARTICLE_COUNT -> MolangRuntime.MolangValue.ZERO;
             default -> null;
         };
     }

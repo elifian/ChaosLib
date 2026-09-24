@@ -10,6 +10,5 @@ public enum GeoMultipartPoseSource {
     SERVER_ANIMATION,
     /** An external server system writes poses through {@link GeoMultipartPoseProvider}. */
     EXTERNAL_SERVER,
-    /** Parts are visual only and never participate in authoritative server queries. */
     CLIENT_VISUAL_ONLY
 }

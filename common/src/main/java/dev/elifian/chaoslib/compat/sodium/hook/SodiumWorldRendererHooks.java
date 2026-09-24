@@ -14,17 +14,11 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 
 import java.util.SortedSet;
 
-/** Entry points used by the Sodium world renderer mixin, so every injection stays a single call. */
 @ClientOnly
 public final class SodiumWorldRendererHooks {
     private SodiumWorldRendererHooks() {
     }
 
-    /**
-     * Renders a ChaosLib block entity through the dispatcher directly, skipping Sodium's own path.
-     *
-     * @return whether the block entity was rendered here and Sodium must not render it again
-     */
     public static boolean renderBlockEntity(PoseStack matrices,
             Long2ObjectMap<SortedSet<BlockDestructionProgress>> blockBreakingProgressions, float tickDelta,
             MultiBufferSource.BufferSource immediate, double cameraX, double cameraY, double cameraZ,

@@ -20,7 +20,6 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Spawns block break particles that sample a standalone texture. */
 @ClientOnly
 public final class ChaosBreakParticles {
     private static final Map<ResourceLocation, ParticleRenderType> RENDER_TYPES = new ConcurrentHashMap<>();
@@ -65,10 +64,6 @@ public final class ChaosBreakParticles {
         });
     }
 
-    /**
-     * One render type per texture, cached because the particle engine buckets particles by their
-     * render type and compares them by identity.
-     */
     static ParticleRenderType renderTypeFor(ResourceLocation texture) {
         return RENDER_TYPES.computeIfAbsent(texture, id -> new ParticleRenderType() {
             @Override

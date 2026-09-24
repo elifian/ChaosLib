@@ -27,7 +27,6 @@ import java.util.Optional;
 /** Creates block particles that sample a texture of the block's own choosing instead of the block atlas. */
 @ClientOnly
 public final class ChaosBlockParticles {
-    /** Source texture -> generated break texture id, or {@code null} when the source has nothing to sample. */
     private static final Map<ResourceLocation, @Nullable ResourceLocation> BREAK_TEXTURES = new HashMap<>();
 
     private ChaosBlockParticles() {

@@ -201,7 +201,6 @@ public final class GeoMultipartPartManager<T extends Entity & GeoMultipartEntity
         return this.cachedDefinition;
     }
 
-    /** Replaces client-side fallback parts with a verified server definition. */
     public void applyDefinition(GeoMultipartDefinition definition) {
         if (!definition.id().equals(this.owner.getMultipartDefinitionId())) {
             throw new IllegalArgumentException("Multipart definition id does not match owner");
@@ -390,10 +389,6 @@ public final class GeoMultipartPartManager<T extends Entity & GeoMultipartEntity
         this.serverActivatedThisTick = false;
     }
 
-    /**
-     * Returns the yaw multipart offsets are measured from: body yaw for living owners, plain yaw for
-     * everything else.
-     */
     public float getOwnerBodyYaw() {
         return this.owner instanceof LivingEntity livingOwner ? livingOwner.yBodyRot : this.owner.getYRot();
     }

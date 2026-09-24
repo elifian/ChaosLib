@@ -33,9 +33,6 @@ import dev.elifian.chaoslib.compat.sodium.ChaosSodiumDebugOverlay;
 //$$ import dev.elifian.chaoslib.gpu.backend.ChaosGpuBoneResolveDispatcher;
 //#endif
 
-/**
- * Everything ChaosLib sets up, in the order it must happen.
- */
 public final class ChaosLibBootstrap {
     private ChaosLibBootstrap() {
     }

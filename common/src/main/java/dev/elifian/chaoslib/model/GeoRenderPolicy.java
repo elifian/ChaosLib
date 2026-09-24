@@ -9,11 +9,7 @@ import org.joml.Matrix4f;
 
 import java.util.Set;
 
-/**
- * Groups render-time policy decisions for a geo model.
- */
 public interface GeoRenderPolicy<T extends GeoAnimatable> {
-
     Matrix4f getBlockEntityRootTransform(T animatable);
 
     Matrix4f getEntityRootTransform(T animatable);
@@ -24,9 +20,7 @@ public interface GeoRenderPolicy<T extends GeoAnimatable> {
 
     boolean shouldRenderEmissive(T animatable);
 
-
     AnimatedBoneSelection getLiveRenderBones(T animatable);
-
 
     AnimatedBoneSelection getEmissiveBoneSelection(T animatable);
 
@@ -43,6 +37,5 @@ public interface GeoRenderPolicy<T extends GeoAnimatable> {
     boolean sharePoseCacheAcrossInstances(T animatable);
 
     boolean useEnclosedVisibilityCulling();
-
 
 }

@@ -17,7 +17,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import net.minecraft.world.level.chunk.storage.RegionStorageInfo;
 //#endif
 
-/** Stores block data inside the chunk's own NBT. */
 @Mixin(ChunkSerializer.class)
 abstract class ChunkSerializerBlockDataMixin {
     @Inject(method = "write", at = @At("RETURN"))

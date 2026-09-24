@@ -4,13 +4,6 @@ import dev.elifian.chaoslib.platform.ClientOnly;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GLCapabilities;
 
-/**
- * Hardware gate for the retained ChaosEngine path.
- *
- * <p>The engine requires OpenGL 4.3: shader storage buffers (instance table, pose bank, visibility lists),
- * compute shaders (culling) and {@code glMultiDrawArraysIndirect} (GPU-authored draw counts). When the gate
- * fails the caller keeps using the existing per-object ChaosLib pipeline.
- */
 @ClientOnly
 public final class ChaosEngineCapabilities {
     private static Boolean supported;
@@ -18,7 +11,6 @@ public final class ChaosEngineCapabilities {
     private ChaosEngineCapabilities() {
     }
 
-    /** Returns whether the current GL context can run the retained engine. */
     public static boolean isSupported() {
         Boolean cached = supported;
         if (cached != null) {
@@ -41,7 +33,6 @@ public final class ChaosEngineCapabilities {
         return result;
     }
 
-    /** Clears the cached probe so a new GL context is re-evaluated. */
     public static void invalidate() {
         supported = null;
     }

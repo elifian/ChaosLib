@@ -9,7 +9,6 @@ import dev.elifian.chaoslib.network.s2c.GeoMultipartDefinitionChunkS2CPacket;
 import dev.elifian.chaoslib.network.c2s.GeoMultipartDefinitionRequestC2SPacket;
 import dev.elifian.chaoslib.multipart.registry.GeoMultipartDefinitionServerSync;
 
-/** Every packet ChaosLib speaks, in one place. */
 public final class ChaosNetworkRegistrations {
     private ChaosNetworkRegistrations() {
     }

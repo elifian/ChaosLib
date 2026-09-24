@@ -7,20 +7,6 @@ import org.jetbrains.annotations.Nullable;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Weaves a {@link ChaosShaderEffect} into a shader pack's own entity program, so an effect draws the same
- * with a pack as through the engine's core program.
- *
- * <p>The caller submits model-space vertices (the posed model before the entity's own rotation and
- * placement) and supplies that transform as {@code chaos_EffectModelMat}. The vertex stage's attribute
- * reads are rewritten to go through the effect's vertex hook first and the transform second, so the pack
- * sees ordinary posed vertices. The pack's fragment {@code main} is renamed and wrapped: after it runs,
- * the effect's fragment hook edits the pack's first colour output (albedo in deferred packs), with the
- * effected UV and a world-oriented normal carried across by two extra varyings. {@code bone} comes from
- * the {@code chaos_EffectBone} uniform and {@code mask} from {@code chaos_EffectMask}. The pack lights the
- * ordinary program itself, so {@code emissive} is honoured by a second, glow variant woven into the pack's
- * glowing-entity program, which keeps only emissive pixels.
- */
 public final class ChaosShaderPackEffectInjector {
     private static final String EFFECT_API_PATH = "assets/chaoslib/shaders/internal/engine/effect_api.glsl";
     private static final String VERTEX_HOOK_STUB =
@@ -30,7 +16,6 @@ public final class ChaosShaderPackEffectInjector {
 
     private static final Pattern DIRECTIVE_PREFIX = Pattern.compile(
             "(?s)\\A(\\s*(?:#version[^\\n]*\\n|#extension[^\\n]*\\n|//[^\\n]*\\n|/\\*.*?\\*/|\\s)*)");
-    private static final Pattern VERSION = Pattern.compile("#version\\s+(\\d+)");
     private static final Pattern FTRANSFORM_CALL = Pattern.compile("\\bftransform\\s*\\(\\s*\\)");
     private static final Pattern MAIN = Pattern.compile("\\bvoid\\s+main\\s*\\(\\s*(?:void)?\\s*\\)");
     private static final Pattern LOCATION_ZERO_OUTPUT = Pattern.compile(
@@ -42,7 +27,6 @@ public final class ChaosShaderPackEffectInjector {
     private ChaosShaderPackEffectInjector() {
     }
 
-    /** @return the rewritten vertex stage, or {@code null} when it cannot host the effect */
     public static @Nullable String injectVertex(@Nullable String source, ChaosShaderEffect effect) {
         if (source == null || source.isBlank() || source.contains("chaos_EffectModelMat")) {
             return null;
@@ -53,17 +37,18 @@ public final class ChaosShaderPackEffectInjector {
                 && !FTRANSFORM_CALL.matcher(source).find()) {
             return null;
         }
-        boolean modern = isModern(source);
-
         StringBuilder declarations = new StringBuilder(effectApi())
                 .append(effect.vertexSource() == null ? VERTEX_HOOK_STUB : effect.vertexSource() + "\n")
-                .append("uniform mat4 chaos_EffectModelMat;\n")
-                .append("uniform mat3 chaos_EffectNormalMat;\n")
-                .append("uniform vec4 chaos_EffectParams;\n")
+                .append("uniform samplerBuffer chaos_EffectInstances;\n")
+                .append("uniform int chaos_EffectInstanceCount;\n")
                 .append("uniform float chaos_EffectTime;\n")
                 .append("uniform int chaos_EffectBone;\n")
-                .append(modern ? "out" : "varying").append(" vec2 chaos_effectUv;\n")
-                .append(modern ? "out" : "varying").append(" vec3 chaos_effectNormal;\n")
+                .append("mat4 chaos_EffectModelMat;\n")
+                .append("mat3 chaos_EffectNormalMat;\n")
+                .append("vec4 chaos_EffectParams;\n")
+                .append("out vec2 chaos_effectUv;\n")
+                .append("out vec3 chaos_effectNormal;\n")
+                .append("flat out vec4 chaos_effectParams;\n")
                 .append("ChaosEffectVertex chaos_effectVertex;\n")
                 .append("bool chaos_effectResolved = false;\n")
                 .append("vec4 chaos_effectPosition();\n")
@@ -72,10 +57,9 @@ public final class ChaosShaderPackEffectInjector {
                 .append("vec4 chaos_effectColorOut();\n")
                 .append("vec3 chaos_effectTangentAxis(vec3 axis);\n");
         if (names == Names.CORE) {
-            // The resolver reads every attribute; declare the ones this pack never mentions itself.
-            declareIfMissing(declarations, source, "vaNormal", "vec3", modern);
-            declareIfMissing(declarations, source, "vaUV0", "vec2", modern);
-            declareIfMissing(declarations, source, "vaColor", "vec4", modern);
+            declareIfMissing(declarations, source, "vaNormal", "vec3");
+            declareIfMissing(declarations, source, "vaUV0", "vec2");
+            declareIfMissing(declarations, source, "vaColor", "vec4");
         }
 
         String rewritten = FTRANSFORM_CALL.matcher(source).replaceAll("CHAOS_FTRANSFORM_PLACEHOLDER");
@@ -98,10 +82,29 @@ public final class ChaosShaderPackEffectInjector {
                 "vec4(chaos_effectTangentAxis(at_tangent.xyz), at_tangent.w)");
         rewritten = rewritten.replace("CHAOS_FTRANSFORM_PLACEHOLDER", "(gl_ModelViewProjectionMatrix * " + position + ")");
 
-        // Defined last so it sees every attribute the pack declares.
         String resolver = "\nvoid chaos_effectResolve() {\n"
                 + "    if (chaos_effectResolved) {\n        return;\n    }\n"
                 + "    chaos_effectResolved = true;\n"
+                + "    int chaos_lo = 0;\n"
+                + "    int chaos_hi = chaos_EffectInstanceCount - 1;\n"
+                + "    while (chaos_lo < chaos_hi) {\n"
+                + "        int chaos_mid = (chaos_lo + chaos_hi + 1) / 2;\n"
+                + "        if (int(texelFetch(chaos_EffectInstances, chaos_mid).x) <= gl_VertexID) {\n"
+                + "            chaos_lo = chaos_mid;\n"
+                + "        } else {\n"
+                + "            chaos_hi = chaos_mid - 1;\n"
+                + "        }\n"
+                + "    }\n"
+                + "    int chaos_record = chaos_EffectInstanceCount + chaos_lo * 8;\n"
+                + "    chaos_EffectModelMat = mat4(texelFetch(chaos_EffectInstances, chaos_record),\n"
+                + "            texelFetch(chaos_EffectInstances, chaos_record + 1),\n"
+                + "            texelFetch(chaos_EffectInstances, chaos_record + 2),\n"
+                + "            texelFetch(chaos_EffectInstances, chaos_record + 3));\n"
+                + "    chaos_EffectNormalMat = mat3(texelFetch(chaos_EffectInstances, chaos_record + 4).xyz,\n"
+                + "            texelFetch(chaos_EffectInstances, chaos_record + 5).xyz,\n"
+                + "            texelFetch(chaos_EffectInstances, chaos_record + 6).xyz);\n"
+                + "    chaos_EffectParams = texelFetch(chaos_EffectInstances, chaos_record + 7);\n"
+                + "    chaos_effectParams = chaos_EffectParams;\n"
                 + "    chaos_effectVertex = ChaosEffectVertex(" + names.rawPosition + ", " + names.rawNormal + ", "
                 + names.rawUv + ", " + names.rawColor + ", chaos_EffectBone);\n"
                 + "    chaosEffectVertex(chaos_effectVertex, chaos_EffectParams, chaos_EffectTime);\n"
@@ -114,18 +117,11 @@ public final class ChaosShaderPackEffectInjector {
                 + "    return normalize(mat3(chaos_EffectModelMat) * chaos_effectVertex.normal);\n}\n"
                 + "vec2 chaos_effectUvOut() {\n    chaos_effectResolve();\n    return chaos_effectVertex.uv;\n}\n"
                 + "vec4 chaos_effectColorOut() {\n    chaos_effectResolve();\n    return chaos_effectVertex.color;\n}\n"
-                + "vec3 chaos_effectTangentAxis(vec3 axis) {\n"
+                + "vec3 chaos_effectTangentAxis(vec3 axis) {\n    chaos_effectResolve();\n"
                 + "    return normalize(mat3(chaos_EffectModelMat) * axis);\n}\n";
         return insertAfterDirectives(rewritten, declarations.toString()) + resolver;
     }
 
-    /**
-     * @param hasGeometryStage whether the program has a geometry stage, which would drop the effect varyings
-     * @param glow whether this is the glowing-entity program: only pixels the hook marks emissive are kept,
-     *             their alpha scaled by {@code emissive}, since the pack lights the ordinary program itself
-     * @return the rewritten fragment stage, the source unchanged when the effect has no fragment hook, or
-     *         {@code null} when the stage cannot host it
-     */
     public static @Nullable String injectFragment(
             @Nullable String source, ChaosShaderEffect effect, boolean hasGeometryStage, boolean glow) {
         if (source == null || (effect.fragmentSource() == null && !glow)) {
@@ -150,24 +146,22 @@ public final class ChaosShaderPackEffectInjector {
         if (output == null) {
             return null;
         }
-        boolean modern = isModern(source);
 
         String declarations = effectApi() + effect.fragmentSource() + "\n"
-                + "uniform vec4 chaos_EffectParams;\n"
                 + "uniform float chaos_EffectTime;\n"
                 + "uniform int chaos_EffectBone;\n"
                 + "uniform sampler2D chaos_EffectMask;\n"
                 + "uniform int chaos_EffectHasMask;\n"
-                + (modern ? "in" : "varying") + " vec2 chaos_effectUv;\n"
-                + (modern ? "in" : "varying") + " vec3 chaos_effectNormal;\n";
+                + "in vec2 chaos_effectUv;\n"
+                + "in vec3 chaos_effectNormal;\n"
+                + "flat in vec4 chaos_effectParams;\n";
         String renamed = source.substring(0, mainStart) + "void chaos_packMain()" + source.substring(mainEnd);
         String wrapper = "\nvoid main() {\n"
                 + "    chaos_packMain();\n"
                 + "    ChaosEffectFragment chaos_fragment = ChaosEffectFragment("
                 + output + ", chaos_effectUv, normalize(chaos_effectNormal), 0.0, chaos_EffectBone,\n"
-                + "            chaos_EffectHasMask != 0 ? " + (modern ? "texture" : "texture2D")
-                + "(chaos_EffectMask, chaos_effectUv) : vec4(0.0));\n"
-                + "    chaosEffectFragment(chaos_fragment, chaos_EffectParams, chaos_EffectTime);\n"
+                + "            chaos_EffectHasMask != 0 ? texture(chaos_EffectMask, chaos_effectUv) : vec4(0.0));\n"
+                + "    chaosEffectFragment(chaos_fragment, chaos_effectParams, chaos_EffectTime);\n"
                 + (glow
                         ? "    float chaos_glow = clamp(chaos_fragment.emissive, 0.0, 1.0);\n"
                         + "    if (chaos_glow <= 0.0) {\n        discard;\n    }\n"
@@ -193,15 +187,9 @@ public final class ChaosShaderPackEffectInjector {
         return first.find() ? first.group(1) : null;
     }
 
-    private static boolean isModern(String source) {
-        Matcher version = VERSION.matcher(source);
-        return version.find() && Integer.parseInt(version.group(1)) >= 130;
-    }
-
-    private static void declareIfMissing(
-            StringBuilder declarations, String source, String name, String type, boolean modern) {
+    private static void declareIfMissing(StringBuilder declarations, String source, String name, String type) {
         if (!containsIdentifier(source, name)) {
-            declarations.append(modern ? "in " : "attribute ").append(type).append(' ').append(name).append(";\n");
+            declarations.append("in ").append(type).append(' ').append(name).append(";\n");
         }
     }
 

@@ -7,12 +7,10 @@ import dev.elifian.chaoslib.engine.block.ChaosRetainedBlockEntityManager;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
-/** Entry points used by the block entity mixin, so every injection stays a single call. */
 public final class BlockEntityHooks {
     private BlockEntityHooks() {
     }
 
-    /** Drops the client render caches a block state change invalidates. */
     public static void invalidateRenderCaches(BlockEntity blockEntity) {
         if (!(blockEntity instanceof GeoBlockEntity)) {
             return;

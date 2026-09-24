@@ -91,7 +91,6 @@ public final class ForgeRegistrationHelper implements RegistrationHelper {
     @Override
     public <T extends BlockEntity> void registerBlockEntityTypePerBlock(Predicate<Block> filter,
             ChaosBlockEntityFactory<T> factory, BiConsumer<Block, BlockEntityType<T>> bound) {
-        // Block-entity types register after blocks, so every mod's blocks exist by now.
         modEventBus.addListener((RegisterEvent event) -> {
             if (!event.getRegistryKey().equals(Registries.BLOCK_ENTITY_TYPE)) {
                 return;

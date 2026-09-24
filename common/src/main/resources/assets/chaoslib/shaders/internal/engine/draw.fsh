@@ -5,7 +5,6 @@
 
 uniform sampler2D Sampler0;
 uniform sampler2D Sampler2;
-// Effect mask texture; ChaosEffectHasMask is 0 when the effect has none.
 uniform sampler2D ChaosEffectMask;
 uniform int ChaosEffectHasMask;
 
@@ -35,7 +34,6 @@ void main() {
     }
 
     vec4 texel = texture(Sampler0, vTexCoord) * vColor;
-    // Hurt/death overlay, mixed before lighting like vanilla's entity shaders.
     texel.rgb = mix(texel.rgb, vOverlay.rgb, vOverlay.a);
 
     ChaosEffectFragment effectFragment = ChaosEffectFragment(texel, vTexCoord, normalize(vNormal), 0.0, vBone,

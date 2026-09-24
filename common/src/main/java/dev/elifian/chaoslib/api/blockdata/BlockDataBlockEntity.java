@@ -36,7 +36,6 @@ import net.minecraft.core.HolderLookup;
  * block entity holding its {@code NonNullList} for the lifetime of the chunk.
  */
 public final class BlockDataBlockEntity extends BlockEntity implements WorldlyContainer {
-    /** One type per block, registered under the block's own id so {@code /data get block} and mods see it. */
     private static final Map<Block, BlockEntityType<BlockDataBlockEntity>> TYPES = new IdentityHashMap<>();
 
     private final BlockDataContainerBlock owner;
@@ -104,7 +103,6 @@ public final class BlockDataBlockEntity extends BlockEntity implements WorldlyCo
 //$$     }
 //#endif
 
-    /** Accepts NBT writes ({@code /data merge block}, structure loads) straight into the stored slots. */
     private void readContents(CompoundTag tag) {
         if (!(level instanceof ServerLevel serverLevel)) {
             return;
@@ -121,7 +119,6 @@ public final class BlockDataBlockEntity extends BlockEntity implements WorldlyCo
         container = null;
     }
 
-    /** Copies the stored slot list out, so NBT readers see the same items the container serves. */
     private void writeContents(CompoundTag tag) {
         if (level instanceof ServerLevel serverLevel) {
             tag.merge(BlockData.get(serverLevel, worldPosition).get(owner.containerKey()));

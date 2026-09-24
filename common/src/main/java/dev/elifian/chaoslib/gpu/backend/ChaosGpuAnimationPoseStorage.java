@@ -834,7 +834,6 @@ public final class ChaosGpuAnimationPoseStorage {
         };
     }
 
-    /** Content hash of a pose-data array that only visits non-zero slots. */
     private static int sparsePoseHash(float[] poseData) {
         int hash = 1;
         for (int i = 0; i < poseData.length; i++) {

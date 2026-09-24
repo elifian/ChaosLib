@@ -18,7 +18,6 @@ abstract class ClientPlayerInteractionManagerMixin {
     @Final
     private Minecraft minecraft;
 
-    /** Only the vanilla local attack delay is still applied here; the server resolves the hit part. */
     @Inject(method = "attack", at = @At("HEAD"))
     private void applyVirtualMultipartAttackDelay(Player player, Entity target, CallbackInfo ci) {
         GeoMultipartClientHooks.sendAttackHint(this.minecraft);

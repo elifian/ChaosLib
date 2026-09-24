@@ -20,10 +20,6 @@ import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30C;
 
-/**
- * Blurs the scene already drawn into the main framebuffer behind a small GUI region (a debug panel),
- * cheaply and without a full-screen post pass.
- */
 @ClientOnly
 public final class ChaosGuiBlurRenderer {
     private static TextureTarget snapshot;
@@ -38,7 +34,6 @@ public final class ChaosGuiBlurRenderer {
         }
     }
 
-    /** Blurs the scene behind the GUI rectangle {@code (x, y, width, height)}. */
     public static boolean blur(GuiGraphics context, int x, int y, int width, int height) {
         ShaderInstance shader = ChaosGuiShaderManager.getGuiBlurShader();
         if (shader == null || width <= 0 || height <= 0) {
@@ -103,7 +98,6 @@ public final class ChaosGuiBlurRenderer {
             RenderSystem.enableCull();
             return true;
         } catch (Throwable throwable) {
-            // Never let a HUD blur break rendering; fall back to the plain darkened panel.
             return false;
         }
     }

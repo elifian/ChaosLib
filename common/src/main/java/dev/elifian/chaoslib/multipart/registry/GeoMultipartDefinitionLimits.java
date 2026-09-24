@@ -1,6 +1,5 @@
 package dev.elifian.chaoslib.multipart.registry;
 
-/** Network and parser budgets for server-provided multipart definitions. */
 public final class GeoMultipartDefinitionLimits {
     public static final int FORMAT_VERSION = 1;
     public static final int MAX_DEFINITION_BYTES = 512 * 1024;

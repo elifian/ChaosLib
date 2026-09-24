@@ -7,7 +7,6 @@ import net.caffeinemc.mods.sodium.client.gui.widgets.PageListWidget;
 import net.caffeinemc.mods.sodium.client.util.Dim2i;
 import net.minecraft.client.gui.screens.Screen;
 
-/** Entry points used by the Sodium video settings mixin, so every injection stays a single call. */
 @ClientOnly
 public final class VideoSettingsScreenHooks {
     private static final int RIGHT_MARGIN = 5;
@@ -15,7 +14,6 @@ public final class VideoSettingsScreenHooks {
     private VideoSettingsScreenHooks() {
     }
 
-    /** The screen bounds Sodium's video settings screen should use, wide layout included. */
     public record ScreenDimensions(Dim2i dim, boolean insetX, boolean insetY) {
     }
 

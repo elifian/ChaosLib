@@ -105,14 +105,11 @@ public class ItemPipeExample extends Block implements BlockNetworkNode, ChaosBre
      */
     public static final class Cursor {
         private final Map<BlockNetwork.Endpoint, Route> routes = new HashMap<>();
-        /** Distinct items (one-count templates) held by each container. */
         private final Long2ObjectOpenHashMap<List<ItemStack>> contents = new Long2ObjectOpenHashMap<>();
-        /** Containers holding at least one of each item. */
         private final Map<Item, LongOpenHashSet> holders = new HashMap<>();
         private final LongOpenHashSet stale = new LongOpenHashSet();
     }
 
-    /** Destinations of one extractor, nearest first by pipe length, with each container's best rank. */
     private record Route(List<BlockNetwork.Endpoint> ordered, Long2IntOpenHashMap rankByPos,
             Long2ObjectOpenHashMap<BlockNetwork.Endpoint> nearestByPos) {
     }
@@ -129,7 +126,6 @@ public class ItemPipeExample extends Block implements BlockNetworkNode, ChaosBre
     public @Nullable ResourceLocation getBreakParticleTexture(BlockState state, BlockGetter level, BlockPos pos) {
         return ChaosBlockParticles.breakTexture(TEXTURE);
     }
-
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
@@ -212,7 +208,6 @@ public class ItemPipeExample extends Block implements BlockNetworkNode, ChaosBre
         return cursor;
     }
 
-    /** One transfer per extracting endpoint, then sleep until a neighbouring container changes. */
     private static int tickNetwork(ServerLevel level, BlockNetwork<Cursor> network) {
         List<BlockNetwork.Endpoint> sources = new ArrayList<>();
         List<BlockNetwork.Endpoint> destinations = new ArrayList<>();
@@ -244,7 +239,6 @@ public class ItemPipeExample extends Block implements BlockNetworkNode, ChaosBre
                     || (from instanceof WorldlyContainer worldly && !worldly.canTakeItemThroughFace(slot, stack, source.side()))) {
                 continue;
             }
-            // Containers already holding this item get it first, then any container; nearest first in each pass.
             BlockNetwork.Endpoint target = insertIntoHolders(level, cursor, from, slot, stack, route);
             if (target == null) {
                 for (BlockNetwork.Endpoint destination : route.ordered()) {
@@ -255,7 +249,6 @@ public class ItemPipeExample extends Block implements BlockNetworkNode, ChaosBre
                 }
             }
             if (target != null) {
-                // Not every container reports its changes, so the ones this pipe touched are rescanned regardless.
                 cursor.stale.add(target.pos().asLong());
                 cursor.stale.add(source.pos().asLong());
                 return true;
@@ -304,7 +297,6 @@ public class ItemPipeExample extends Block implements BlockNetworkNode, ChaosBre
         return true;
     }
 
-    /** Rescans only the containers that changed since the last tick and updates the item index. */
     private static void refreshStale(ServerLevel level, Cursor cursor) {
         LongIterator iterator = cursor.stale.iterator();
         while (iterator.hasNext()) {
@@ -353,7 +345,6 @@ public class ItemPipeExample extends Block implements BlockNetworkNode, ChaosBre
         return false;
     }
 
-    /** Destinations of {@code source}, nearest first by pipe length (breadth-first over the network's pipes). */
     private static Route route(BlockNetwork<Cursor> network, BlockNetwork.Endpoint source) {
         return network.state().routes.computeIfAbsent(source, ignored -> {
             LongSet nodes = network.nodes();

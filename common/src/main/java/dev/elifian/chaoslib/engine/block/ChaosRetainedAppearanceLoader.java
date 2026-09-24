@@ -3,6 +3,7 @@ package dev.elifian.chaoslib.engine.block;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.elifian.chaoslib.ChaosLib;
+import dev.elifian.chaoslib.api.block.ChaosRetainedAppearance;
 import dev.elifian.chaoslib.loading.FileLoader;
 import dev.elifian.chaoslib.util.IdentifierUtil;
 import net.minecraft.resources.ResourceLocation;
@@ -14,43 +15,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * Reads {@code assets/&lt;namespace&gt;/myriad/&lt;path&gt;.json} resources, the data-driven counterpart of
- * {@link ChaosRetainedBlock#getAppearance(net.minecraft.world.level.block.state.BlockState)}.
- *
- * <p>Each file overrides the appearance of exactly one block: a resource at {@code retained/foo/bar.json} in
- * namespace {@code ns} overrides the block {@code ns:foo/bar}, mirroring how {@code blockstates/foo/bar.json}
- * targets the same block. Resource pack authors and modpack makers can therefore restyle a
- * {@link ChaosRetainedBlock} - swap its model, texture or animation clip - without touching Java, the same way
- * they already restyle any other block. A block with no matching file keeps whatever its Java implementation
- * returns; the file is a pure override layer, not a requirement.
- *
- * <h2>Format</h2>
- * <pre>{@code
- * {
- *   "model": "geo/example_animated_entity.geo.json",
- *   "texture": "textures/entity/example_animated_entity.png",
- *   "animation": "animations/example_animated_entity.animation.json",
- *   "clip": "animation.example_animated_entity.idle",
- *   "animation_speed": 1.0,
- *   "bounding_radius": 1.5,
- *   "tint": "#FFFFFFFF",
- *   "phase_by_position": true,
- *   "animate_in_hand": true,
- *   "occludes_neighbors": false
- * }
- * }</pre>
- * {@code model}, {@code texture} and {@code bounding_radius} are required. {@code animation}/{@code clip} are
- * either both present (looping or one-shot clip, selected by the clip's own {@code loop} flag) or both absent
- * (fixed pose). {@code model}, {@code texture} and {@code animation} accept a bare path, which resolves
- * against the file's own namespace rather than {@code minecraft}. {@code animate_in_hand} defaults to
- * whether a clip is present; set it to {@code false} to freeze the model at its rest pose when held, on the
- * ground, in an item frame or in a GUI slot while still animating in the world. Position, rotation and scale
- * for those item contexts are not configured here - they come from the item model's own {@code display}
- * entries, the same as any other item. {@code occludes_neighbors} defaults to {@code false}; set it to
- * {@code true} only for a full, axis-aligned unit cube model, to let touching faces between two such
- * blocks be culled instead of drawn.
- */
 public final class ChaosRetainedAppearanceLoader {
     private static final String FOLDER = "myriad";
     private static final String SUFFIX = ".json";
@@ -58,7 +22,6 @@ public final class ChaosRetainedAppearanceLoader {
     private ChaosRetainedAppearanceLoader() {
     }
 
-    /** Scans every registered resource pack for retained appearance overrides. */
     public static Map<ResourceLocation, ChaosRetainedAppearance> loadAll(ResourceManager resourceManager) {
         Map<ResourceLocation, ChaosRetainedAppearance> result = new HashMap<>();
         for (ResourceLocation resourceId : resourceManager.listResources(FOLDER, path -> path.getPath().endsWith(SUFFIX)).keySet()) {
@@ -116,7 +79,6 @@ public final class ChaosRetainedAppearanceLoader {
         String hex = raw.startsWith("#") ? raw.substring(1) : raw;
         long value = Long.parseLong(hex, 16);
         if (hex.length() <= 6) {
-            // No alpha channel supplied: treat the colour as fully opaque.
             value = (value << 8) | 0xFFL;
         }
         return (int) value;

@@ -13,7 +13,7 @@ import java.util.function.Consumer;
  * Extends a stateful block entity with ChaosLib animation and transient-sync hooks.
  *
  * <p>Block entities always use their live renderer. Stateless mass-rendered blocks should implement
- * {@link dev.elifian.chaoslib.engine.block.ChaosRetainedBlock} instead.
+ * {@link dev.elifian.chaoslib.api.block.ChaosRetainedBlock} instead.
  */
 public interface GeoBlockEntity extends GeoAnimatable {
     /** Returns whether this block entity is currently changing its live pose. */

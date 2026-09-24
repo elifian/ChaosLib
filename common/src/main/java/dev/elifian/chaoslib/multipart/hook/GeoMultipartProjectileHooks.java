@@ -17,18 +17,10 @@ import net.minecraft.world.phys.Vec3;
 import java.util.Optional;
 import java.util.function.Predicate;
 
-/**
- * Entry points used by the projectile multipart mixins, so every injection stays a single call.
- */
 public final class GeoMultipartProjectileHooks {
     private GeoMultipartProjectileHooks() {
     }
 
-    /**
-     * Merges the closest multipart hit into a vanilla entity ray trace result.
-     *
-     * @return the multipart hit when it beats the vanilla one, otherwise {@code vanillaHit}
-     */
     public static EntityHitResult mergeEntityHitResult(Level world, Entity source, Vec3 from, Vec3 to,
             AABB searchBox, Predicate<Entity> predicate, float margin, EntityHitResult vanillaHit) {
         Predicate<Entity> entityFilter = source instanceof Projectile projectile
@@ -39,11 +31,6 @@ public final class GeoMultipartProjectileHooks {
                 part -> part.canBeHitByProjectile(source));
     }
 
-    /**
-     * Merges the closest multipart hit into the arrow's own entity ray trace result.
-     *
-     * @return the multipart hit when it beats the vanilla one, otherwise {@code vanillaHit}
-     */
     public static EntityHitResult mergeArrowHitResult(AbstractArrow arrow, Vec3 from, Vec3 to,
             EntityHitResult vanillaHit, IntOpenHashSet piercingIgnoreEntityIds) {
         AABB searchBox = arrow.getBoundingBox().expandTowards(arrow.getDeltaMovement()).inflate(1.0d);
@@ -54,9 +41,6 @@ public final class GeoMultipartProjectileHooks {
                 part -> part.canBeHitByProjectile(arrow));
     }
 
-    /**
-     * Returns whether the given projectile may hit the given entity at all, mirroring vanilla's own filter.
-     */
     public static boolean canProjectileHit(Projectile projectile, Entity candidate) {
         if (!candidate.isAlive() || candidate == projectile) {
             return false;

@@ -47,8 +47,6 @@ void main() {
         float triggerTime = uintBitsToFloat(instance.pose.w);
         float startCycle = uintBitsToFloat(instance.faceLight.z);
         float targetCycle = (instance.misc.z & CHAOS_ENGINE_FLAG_ANIM_TARGET_OPEN) != 0u ? 1.0 : 0.0;
-        // Speed is a full end-to-end travel rate, so a transition starting mid-clip has to cover only its
-        // remaining distance: otherwise reversing a barely-started animation crawls back over the full time.
         float distance = max(abs(targetCycle - startCycle), 1.0e-4);
         float progress = clamp(max(EngineTime - triggerTime, 0.0) * speed / distance, 0.0, 1.0);
         cycle = mix(startCycle, targetCycle, progress);
@@ -56,8 +54,6 @@ void main() {
         float phase = uintBitsToFloat(instance.pose.w);
         cycle = fract(EngineTime * speed + phase);
     }
-    // Buckets are sampled at uniform clip times, so an eased clip moves several degrees per bucket early on:
-    // blend neighbours instead of snapping, or that shows up as stepping.
     bool triggered = (instance.misc.z & CHAOS_ENGINE_FLAG_ANIM_TRIGGERED) != 0u;
     float bucketPosition = cycle * float(bucketCount);
     uint bucket = min(uint(bucketPosition), bucketCount - 1u);
@@ -69,13 +65,12 @@ void main() {
 
     mat4 currentPose = poses[boneOffset + bucket * instance.pose.z];
     mat4 nextPose = poses[boneOffset + nextBucket * instance.pose.z];
-    // mix() has no matrix overload.
     mat4 boneMatrix = mat4(
         mix(currentPose[0], nextPose[0], bucketFraction),
         mix(currentPose[1], nextPose[1], bucketFraction),
         mix(currentPose[2], nextPose[2], bucketFraction),
         mix(currentPose[3], nextPose[3], bucketFraction));
-    vec3 local = (boneMatrix * vec4(Position, 1.0)).xyz;
+    vec3 local = (boneMatrix * vec4(Position, 1.0)).xyz * uintBitsToFloat(instance.faceLight.w);
     vec3 localNormal = mat3(boneMatrix) * Normal.xyz;
 
     ChaosEffectVertex effectVertex = ChaosEffectVertex(local, localNormal, UV0, Color, BoneIndex);
@@ -103,9 +98,6 @@ void main() {
     vTexCoord = effectVertex.uv;
     vNormal = normalize(localNormal);
 
-    // Per-face neighbour light and the occlusion mask describe the block's static axis-aligned cube. An
-    // animated bone carries its faces across face buckets mid-rotation, which pops the light and can cull
-    // seam faces outright, so animated instances fall back to the flat per-instance light.
     int faceBit = bucketCount > 1u ? -1 : chaosEngineFaceBit(vNormal);
     vFaceVisible = chaosEngineFaceOccluded(instance, faceBit) ? 0 : 1;
     vOverlay = vec4(0.0);

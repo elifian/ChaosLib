@@ -396,7 +396,6 @@ public final class ChaosGpuGeoRenderer {
         setupSunDirection(shader);
     }
 
-    /** Applies the level's interpolated sun direction to the shader's {@code SunDirection} uniform. */
     static void setupSunDirection(ShaderInstance shader) {
         Uniform sunDirection = shader.getUniform("SunDirection");
         Minecraft client = Minecraft.getInstance();
@@ -416,7 +415,6 @@ public final class ChaosGpuGeoRenderer {
 //#endif
     }
 
-    /** Applies the same directional entity lights as Mojang's standard entity render types. */
     static void setupVanillaShaderLights(ShaderInstance shader) {
         RenderSystem.setupShaderLights(shader);
     }

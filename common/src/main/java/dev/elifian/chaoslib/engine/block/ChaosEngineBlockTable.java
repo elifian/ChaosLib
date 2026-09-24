@@ -8,25 +8,14 @@ import org.lwjgl.system.MemoryUtil;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
-/**
- * The retained block instance table: one persistent GPU record per registered {@code ChaosRetainedBlock},
- * mutated only when the block itself changes.
- *
- * <p>Frames never rebuild this table. A stationary animated block is written once at section load and then
- * costs zero CPU work per frame; the culling pass and the vertex shader read the record directly.
- */
 @ClientOnly
 public final class ChaosEngineBlockTable implements ChaosEngineInstanceStorage {
-    /** Size of one instance record in bytes; must match {@code ChaosEngineInstance} in the engine shaders. */
     public static final int RECORD_BYTES = 96;
 
-    /** Instance is live and eligible for culling. */
     public static final int FLAG_ACTIVE = 1;
 
-    /** Instance uses triggered (event-driven, non-looping) animation sampling instead of clock looping. */
     public static final int FLAG_ANIM_TRIGGERED = 1 << 9;
 
-    /** Current trigger target is the "open" end of the clip (cycle 1.0) rather than the "closed" end. */
     public static final int FLAG_ANIM_TARGET_OPEN = 1 << 10;
 
     private static final int NO_SLOT = -1;
@@ -59,7 +48,6 @@ public final class ChaosEngineBlockTable implements ChaosEngineInstanceStorage {
         return this.highWater;
     }
 
-    /** Returns the currently allocated record capacity. */
     public int getCapacity() {
         return this.capacity;
     }
@@ -97,30 +85,6 @@ public final class ChaosEngineBlockTable implements ChaosEngineInstanceStorage {
         this.freeSlots[this.freeCount++] = slot;
     }
 
-    /**
-     * Writes a complete instance record.
-     *
-     * @param blockX        integer world position, kept exact so the shader can rebase against the camera
-     * @param offsetX       sub-block offset applied after the integer position
-     * @param radius        bounding sphere radius used by the culling pass
-     * @param poseBase      first matrix index of the model's baked pose buckets
-     * @param bucketCount   number of baked phase buckets
-     * @param boneCount     bones per bucket
-     * @param phase         per-instance animation phase in seconds, or the initial trigger time when
-     *                      {@link #FLAG_ANIM_TRIGGERED} is set in {@code flags}
-     * @param animSpeed     animation playback multiplier
-     * @param tint          packed RGBA8 tint
-     * @param packedLight   vanilla packed lightmap coordinates, used as the flat fallback for
-     *                      non-axis-aligned geometry
-     * @param flags         {@link #FLAG_ACTIVE}, two bits of yaw steps at bit 1, the six-bit per-face
-     *                      occlusion mask at bits 3-8, and optionally {@link #FLAG_ANIM_TRIGGERED} /
-     *                      {@link #FLAG_ANIM_TARGET_OPEN}
-     * @param faceLightWordA byte i (i=0..3) is the compact {@code (sky<<4)|block} light for face
-     *                       [+X,-X,+Y,-Y]
-     * @param faceLightWordB byte 0 is the compact light for face +Z, byte 1 for face -Z
-     * @param startCycle    resting animation cycle in {@code [0, 1]} used while
-     *                      {@link #FLAG_ANIM_TRIGGERED} is set; ignored otherwise
-     */
     public void write(
             int slot,
             int blockX,
@@ -141,7 +105,12 @@ public final class ChaosEngineBlockTable implements ChaosEngineInstanceStorage {
             int flags,
             int faceLightWordA,
             int faceLightWordB,
-            float startCycle
+            float startCycle,
+            float scale,
+            float effectX,
+            float effectY,
+            float effectZ,
+            float effectW
     ) {
         int base = slot * RECORD_BYTES;
         ByteBuffer buffer = this.mirror;
@@ -164,18 +133,14 @@ public final class ChaosEngineBlockTable implements ChaosEngineInstanceStorage {
         buffer.putInt(base + 64, faceLightWordA);
         buffer.putInt(base + 68, faceLightWordB);
         buffer.putFloat(base + 72, startCycle);
-        buffer.putInt(base + 76, 0);
-        buffer.putFloat(base + 80, 0.0f);
-        buffer.putFloat(base + 84, 0.0f);
-        buffer.putFloat(base + 88, 0.0f);
-        buffer.putFloat(base + 92, 0.0f);
+        buffer.putFloat(base + 76, scale);
+        buffer.putFloat(base + 80, effectX);
+        buffer.putFloat(base + 84, effectY);
+        buffer.putFloat(base + 88, effectZ);
+        buffer.putFloat(base + 92, effectW);
         markDirty(slot);
     }
 
-    /**
-     * Starts or reverses a triggered animation without reallocating the instance. The currently displayed
-     * cycle is preserved, so reversing a lid midway through its motion does not snap to either endpoint.
-     */
     public void retrigger(int slot, float nowSeconds, boolean targetOpen) {
         if (slot < 0 || slot >= this.highWater) {
             return;

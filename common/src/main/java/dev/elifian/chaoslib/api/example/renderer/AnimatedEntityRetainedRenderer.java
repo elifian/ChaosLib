@@ -20,7 +20,6 @@ public final class AnimatedEntityRetainedRenderer
         extends ChaosStatefulRetainedEntityRenderer<AnimatedEntityExample, Boolean> {
     private static final ChaosRenderPose ACTIVE = pose("animation.example_animated_entity.active");
     private static final ChaosRenderPose IDLE = pose("animation.example_animated_entity.idle");
-    /** The mask is opaque only over the orb's UV net, so the orb glows at full strength. */
     private static final ChaosShaderEffect.Applied ORB_GLOW = ChaosShaderEffects.glowMask(
             ChaosLib.id("example_animated_entity_glow"),
             ChaosLib.id("textures/entity/example_animated_entity_glow.png")).with(1.0f);

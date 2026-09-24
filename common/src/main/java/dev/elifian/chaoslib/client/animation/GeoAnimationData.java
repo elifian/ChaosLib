@@ -8,7 +8,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
-/** Side-neutral parsed animation data shared by render and server pose evaluation. */
 public record GeoAnimationData(Map<String, AnimationClip> animations, Format format) {
     public GeoAnimationData(Map<String, AnimationClip> animations) {
         this(animations, Format.BEDROCK);

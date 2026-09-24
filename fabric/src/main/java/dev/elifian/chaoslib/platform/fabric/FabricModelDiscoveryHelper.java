@@ -12,10 +12,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Fabric keeps no scan data, so it points at the mods that depend on ChaosLib and lets the shared
- * scanner read their classes.
- */
 public final class FabricModelDiscoveryHelper implements ModelDiscoveryHelper {
     @Override
     public List<String> knownGeoModelClassNames() {

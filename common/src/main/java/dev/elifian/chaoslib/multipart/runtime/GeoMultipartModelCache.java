@@ -11,15 +11,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Per-evaluator model and ancestor-bone cache, keyed by the last seen {@link ResourceManager}.
- * <p>
- * {@link GeoModelLoader#load(ResourceLocation, ResourceManager)} re-parses and rebuilds the model on every
- * call; this cache is what makes repeated headless evaluation cheap. {@link GeoMultipartServerAnimationRuntime}
- * and {@link GeoMultipartClientAnimationRuntime} each own a private instance rather than sharing one: the
- * server and client resource managers are different objects even in a single-player JVM, so a shared cache
- * would invalidate itself on every call as the two sides' evaluations interleave.
- */
 final class GeoMultipartModelCache {
     private volatile ResourceManager resourceManager;
     private volatile Map<ResourceLocation, BakedGeoModel> models = new ConcurrentHashMap<>();
@@ -34,7 +25,6 @@ final class GeoMultipartModelCache {
         return this.models.computeIfAbsent(id, key -> GeoModelLoader.load(key, resourceManager));
     }
 
-    /** Returns the bones whose local pose reaches a tracked bone: the tracked bones and their ancestors. */
     Set<String> posedBones(ResourceLocation modelResource, BakedGeoModel model, Set<String> trackedBones) {
         if (trackedBones.isEmpty()) {
             return Set.of();

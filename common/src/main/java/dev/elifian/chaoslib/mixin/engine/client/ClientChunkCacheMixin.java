@@ -16,12 +16,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.function.Consumer;
 
-/**
- * Bridges chunk lifecycle into the retained engine.
- *
- * <p>Minecraft marks sections dirty for block edits but not for chunks streaming in or out, so without this
- * hook a retained block that arrives with its chunk is never registered, and one that leaves keeps its GPU slot.
- */
 @Mixin(ClientChunkCache.class)
 public abstract class ClientChunkCacheMixin {
     @Inject(method = "replaceWithPacketData", at = @At("RETURN"))

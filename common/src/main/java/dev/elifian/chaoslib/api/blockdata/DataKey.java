@@ -80,10 +80,6 @@ public final class DataKey<T> {
         this.sparseDefault = sparseDefault;
     }
 
-    /**
-     * A dense unsigned integer field in {@code [0, maxValueInclusive]}, packed as a byte/short/int array
-     * depending on the requested range (never boxed on the hot path).
-     */
     @SuppressWarnings("unchecked")
     public static DataKey<Integer> denseInt(ResourceLocation id, int maxValueInclusive, int defaultValue) {
         if (maxValueInclusive < 0) {
@@ -145,7 +141,6 @@ public final class DataKey<T> {
         return sparseCodec;
     }
 
-    /** The value every unset position of this key reads back as. */
     @SuppressWarnings("unchecked")
     public T defaultValue() {
         return switch (kind) {

@@ -38,7 +38,10 @@
         //$$ ChaosSodiumOptionsStorage storage = new ChaosSodiumOptionsStorage();
         //$$ return OptionGroup.createBuilder()
                 //$$ .add(bool(storage, "debug_overlay", (o, v) -> o.sodium.showDebugOverlay = v,
-                        //$$ o -> o.sodium.showDebugOverlay, false)).build();
+                        //$$ o -> o.sodium.showDebugOverlay, false))
+                //$$ .add(bool(storage, "block_zones", (o, v) -> o.sodium.showBlockZones = v,
+                        //$$ o -> o.sodium.showBlockZones, true))
+                //$$ .add(bool(storage, "lod", (o, v) -> o.rendering.lod = v, o -> o.rendering.lod, false)).build();
     //$$ }
 //$$
     //$$ private static List<OptionGroup> individualGroups() {

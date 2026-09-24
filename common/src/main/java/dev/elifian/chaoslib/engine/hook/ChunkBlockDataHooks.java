@@ -11,7 +11,6 @@ import net.minecraft.world.level.chunk.ImposterProtoChunk;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.ProtoChunk;
 
-/** Entry points used by the chunk block data mixins: chunk NBT (de)serialization, promotion and load. */
 public final class ChunkBlockDataHooks {
     private ChunkBlockDataHooks() {
     }
@@ -29,12 +28,10 @@ public final class ChunkBlockDataHooks {
         }
     }
 
-    /** A generated or partially generated chunk becoming a full chunk keeps its block data. */
     public static void promote(ProtoChunk from, LevelChunk to) {
         holder(to).chaoslib$setBlockData(holder(from).chaoslib$blockData());
     }
 
-    /** A full chunk joining its level hands its network nodes to the networks. */
     public static void loaded(LevelChunk chunk) {
         if (!(chunk.getLevel() instanceof ServerLevel level)) {
             return;

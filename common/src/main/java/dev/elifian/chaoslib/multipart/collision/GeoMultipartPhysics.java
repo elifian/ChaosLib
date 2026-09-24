@@ -20,15 +20,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.WeakHashMap;
 
-/**
- * Post-movement multipart physics: carrying entities that stand on a moving hitbox, and pushing out
- * entities a hitbox has moved into.
- * <p>
- * Vanilla never has to do the first half for blocks, and does the second half outside the movement clip
- * as well - {@code Entity#push} for entities, {@code Entity#moveTowardsClosestSpace} for blocks that
- * appeared around an entity. Virtual hitboxes animate into standing entities every tick, so both are
- * mandatory here: the movement clip alone can only stop an entity that is still outside.
- */
 public final class GeoMultipartPhysics {
     private static final double MIN_DELTA_SQUARED = 1.0E-12d;
     private static final double SEARCH_MARGIN = 1.0d;
@@ -45,12 +36,6 @@ public final class GeoMultipartPhysics {
     private GeoMultipartPhysics() {
     }
 
-    /**
-     * Runs carry and push-out for every entity around the given multipart owner.
-     * <p>
-     * Each side simulates only the entities it owns: the server moves everything but players, the client
-     * moves only the player it predicts, so neither fights the other's corrections.
-     */
     public static void tick(GeoMultipartEntity multipart) {
         if (!((Object) multipart instanceof Entity owner) || owner.isRemoved()
                 || !multipart.hasMultipartCollisions()) {
@@ -93,10 +78,6 @@ public final class GeoMultipartPhysics {
         }
     }
 
-    /**
-     * Includes both ends of every part's tick movement. Looking only around the current pose lets a
-     * sufficiently fast part pass completely through an entity without either endpoint overlapping it.
-     */
     private static AABB sweptBroadPhase(
             GeoMultipartEntity multipart,
             List<? extends GeoMultipartPartState> states
@@ -124,11 +105,6 @@ public final class GeoMultipartPhysics {
         }
     }
 
-    /**
-     * Slides an entity off a hitbox surface too steep to stand on.
-     *
-     * @return whether the entity is sliding, in which case it is neither carried nor pushed this tick
-     */
     public static boolean applySlopeSliding(GeoMultipartEntity multipart, Entity entity) {
         if (!multipart.hasMultipartSlopeSliding()) {
             clearSlideState(entity, multipart);
@@ -255,14 +231,6 @@ public final class GeoMultipartPhysics {
         }
     }
 
-    /**
-     * Moves an entity standing on a hitbox along with that hitbox.
-     * <p>
-     * The surface delta is evaluated at the entity's current feet every tick. This preserves the
-     * entity's own walking instead of rigidly binding it to a stale local point on an interpolated part.
-     * The last supporting bone is retained briefly so a fast swing does not drop the entity when the
-     * support probe misses for a tick or two.
-     */
     public static void applyCarry(GeoMultipartEntity multipart, Entity entity) {
         Optional<GeoMultipartPartState> detected =
                 GeoMultipartCollisionSolver.findPreviousSupportingPart(multipart, entity, entity.getBoundingBox());
@@ -309,15 +277,6 @@ public final class GeoMultipartPhysics {
         entity.fallDistance = 0.0f;
     }
 
-    /**
-     * Catches a supporting face that crosses an entity completely between two poses.
-     * <p>
-     * Endpoint overlap and the ordinary support probe cannot see this case. Sweeping the entity in the
-     * opposite direction of the moving surface gives the exact contact time for translational movement;
-     * using the surface delta also accounts for the local motion produced by a rotating bone. Only an
-     * upward, standable face is handled here - side contacts remain governed by the configured push
-     * behaviour.
-     */
     private static boolean applySweptSupport(GeoMultipartEntity multipart, Entity entity) {
         AABB box = entity.getBoundingBox();
         Vec3 center = box.getCenter();
@@ -442,14 +401,6 @@ public final class GeoMultipartPhysics {
         }
     }
 
-    /**
-     * Pushes an entity out of any hitbox it currently overlaps.
-     * <p>
-     * Contact from below is treated as standing on the hitbox: the entity is placed on the surface and
-     * keeps its own vertical movement, so it can walk and jump on a part instead of being launched.
-     * Only sideways contact gets an impulse, which is also what vanilla's {@code Entity#push} does - it
-     * pushes on the horizontal plane only.
-     */
     public static void applyPushOut(GeoMultipartEntity multipart, Entity entity) {
         AABB box = entity.getBoundingBox();
         GeoMultipartCollisionSolver.Penetration penetration =
@@ -530,12 +481,6 @@ public final class GeoMultipartPhysics {
         tryMove(entity, correction.scale(0.5d));
     }
 
-    /**
-     * Returns how far an entity may be lifted this tick: no further than the hitbox itself rose.
-     * <p>
-     * Lifting by the whole overlap instead makes an entity standing on an animating bone hop upwards in
-     * steps of the push-out cap rather than riding the surface.
-     */
     private static double riseBudget(GeoMultipartPartState state) {
         return Math.max(MIN_RISE_BUDGET, state.deltaY() + SKIN_WIDTH);
     }

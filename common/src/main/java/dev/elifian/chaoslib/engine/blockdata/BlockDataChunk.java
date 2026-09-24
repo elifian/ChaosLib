@@ -11,17 +11,11 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.world.level.ChunkPos;
 import org.jetbrains.annotations.Nullable;
 
-/**
- * Block data of one chunk, keyed by section Y. Lives on the chunk itself, so it is loaded, unloaded and saved
- * together with that chunk's own region-file entry.
- */
 public final class BlockDataChunk {
-    /** Key of this data inside the chunk's NBT. */
     public static final String TAG = "chaoslib:block_data";
 
     private final Int2ObjectOpenHashMap<BlockDataSection> sections = new Int2ObjectOpenHashMap<>();
 
-    /** Existing section data, or {@code null} if this section holds no block data. */
     @Nullable
     public BlockDataSection sectionIfPresent(int sectionY) {
         return this.sections.get(sectionY);
@@ -36,7 +30,6 @@ public final class BlockDataChunk {
         return section;
     }
 
-    /** Drops a section once it holds no data, so empty sections cost nothing to keep or save. */
     public void evictIfEmpty(int sectionY) {
         BlockDataSection section = this.sections.get(sectionY);
         if (section != null && section.isEmpty()) {
@@ -44,7 +37,6 @@ public final class BlockDataChunk {
         }
     }
 
-    /** Adopts {@code section} unless this chunk already has data there; used by the legacy migration. */
     public void adopt(int sectionY, BlockDataSection section) {
         if (!section.isEmpty()) {
             this.sections.putIfAbsent(sectionY, section);
@@ -60,7 +52,6 @@ public final class BlockDataChunk {
         return true;
     }
 
-    /** Calls {@code action} with the packed {@code BlockPos} of every position in this chunk where {@code key} is set. */
     public void forEachTrue(ChunkPos chunk, DataKey<Boolean> key, LongConsumer action) {
         int originX = chunk.getMinBlockX();
         int originZ = chunk.getMinBlockZ();

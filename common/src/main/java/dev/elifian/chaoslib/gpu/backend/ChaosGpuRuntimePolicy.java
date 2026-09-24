@@ -45,10 +45,6 @@ public final class ChaosGpuRuntimePolicy {
         animationTransformFeedbackCapable = textureBuffers && capabilities.OpenGL31;
         resolvedTransformFeedbackCapable = textureBuffers && supportsGlsl150(capabilities);
 
-        // Only the hardware-fixed capability flags are cached here. The actual backend is
-        // resolved lazily in the getters so the configurable AMD safety mode can be toggled at
-        // runtime (Sodium/Chloride video settings) without a restart. AMD/ATI OpenGL drivers
-        // (atio6axx.dll) crash in the compute + SSBO path, hence the safety gate below.
         LOGGER.info("[ChaosLib GPU] vendor='{}' renderer='{}' version='{}' amdAtiRadeon={} computeCapable={} -> animationBackend={} resolvedBackend={}",
                 GL11.glGetString(GL11.GL_VENDOR),
                 GL11.glGetString(GL11.GL_RENDERER),
@@ -75,7 +71,6 @@ public final class ChaosGpuRuntimePolicy {
         return resolvedTransformFeedbackCapable ? ResolvedBackendMode.TRANSFORM_FEEDBACK : ResolvedBackendMode.NONE;
     }
 
-    /** Resolves whether the AMD-safe (non-compute) backend should be used. */
     public static boolean shouldUseAmdSafeBackend() {
         return switch (ChaosLibClientConfig.rendering().amdRenderingSafetyMode) {
             case FORCE_DEFAULT -> false;

@@ -16,15 +16,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import java.util.ArrayDeque;
 import java.util.Deque;
 
-/**
- * Wipes {@link BlockData} at a position when the block occupying it actually changes identity, from the
- * single choke point every placement/removal path funnels through: {@code removeBlock} itself delegates to
- * {@code setBlock} in vanilla, so one hook covers both.
- *
- * <p>Mixed into {@link Level} (not {@link ServerLevel}) because that's where {@code setBlock} is declared;
- * the {@link ServerLevel} guard in the hook keeps this a no-op on the client, where {@code BlockData} has no
- * backing storage.
- */
 @Mixin(Level.class)
 abstract class LevelBlockDataMixin {
     @Unique

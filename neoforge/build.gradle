@@ -21,6 +21,11 @@ neoForge {
         client {
             client()
             gameDirectory = rootProject.file("run/neoforge-${project.minecraft_version}")
+            // `-Prenderdoc` loads RenderDoc into the game JVM only; captures land in run/renderdoc.
+            if (project.hasProperty('renderdoc')) {
+                environment.put('LD_PRELOAD', '/usr/lib/librenderdoc.so')
+                environment.put('RENDERDOC_CAPFILE', rootProject.file('run/renderdoc/chaoslib').absolutePath)
+            }
         }
         server {
             server()

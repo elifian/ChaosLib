@@ -13,26 +13,14 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.Deque;
 
-/**
- * Entry points used by the block data mixin, so every injection stays a single call.
- *
- * <p>The old block is captured at method entry and compared against the new one at return: a same-block state
- * change (toggling a property) must not clear block data. A stack keeps this correct across reentrant
- * {@code setBlock} calls.
- */
 public final class LevelBlockDataHooks {
     private LevelBlockDataHooks() {
     }
 
-    /** Remembers the block currently occupying the position, before vanilla replaces it. */
     public static void captureOldBlock(Level level, Deque<Block> retainedOldBlocks, BlockPos pos) {
         retainedOldBlocks.push(level.getBlockState(pos).getBlock());
     }
 
-    /**
-     * After a successful server-side change: wipes block data when the block changed identity, starts ticking
-     * a newly placed {@link BlockDataTickingBlock} and reports the change to block networks.
-     */
     public static void onBlockChanged(Level level, Deque<Block> retainedOldBlocks, BlockPos pos,
             BlockState state, @Nullable Boolean changed) {
         Block oldBlock = retainedOldBlocks.pop();
@@ -50,7 +38,6 @@ public final class LevelBlockDataHooks {
                 }
             }
         }
-        // A node's connections may depend on its state, so its state changes count too.
         if (identityChanged || newBlock instanceof BlockNetworkNode) {
             BlockNetworks.of(serverLevel).onBlockChanged(pos, state);
         }

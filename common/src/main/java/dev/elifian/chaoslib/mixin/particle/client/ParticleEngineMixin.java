@@ -12,7 +12,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Routes the break burst of a block that provides its own particle texture. */
 @Mixin(ParticleEngine.class)
 abstract class ParticleEngineMixin {
     @Shadow

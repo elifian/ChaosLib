@@ -17,6 +17,7 @@ import dev.elifian.chaoslib.client.animation.GeoAnimationData;
 import dev.elifian.chaoslib.client.animation.GeoAnimationLoader;
 import dev.elifian.chaoslib.engine.ChaosEngineConfig;
 import dev.elifian.chaoslib.engine.ChaosEngine;
+import dev.elifian.chaoslib.engine.ChaosEngineSectionVisibility;
 import dev.elifian.chaoslib.engine.ChaosEnginePhase;
 import dev.elifian.chaoslib.cache.ChaosLibCacheRegistry;
 import dev.elifian.chaoslib.engine.render.ChaosMaterial;
@@ -48,23 +49,11 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
-/**
- * Client-side population index for retained entities.
- *
- * <p>Entities register from their client tick and thereafter update only their compact transform/light record.
- * Model drawing and multipart pose publication never depend on Minecraft invoking an individual model renderer.
- */
 @ClientOnly
 public final class ChaosRetainedEntityManager {
     private record DrawSlotBinding(int drawSlot, float clipLengthSeconds) {
     }
 
-    /**
-     * Mutable, not a record: {@link #clipAnchorSeconds} is re-derived and updated in place every tick for a
-     * multipart entity (see {@link #reanchorMultipartPhase}), so re-anchoring never allocates a new instance,
-     * a new pass list or a new {@link Registration} - important because a world can carry many multipart
-     * mobs, and this runs once per mob per client tick.
-     */
     private static final class InstanceRegistration {
         private final int drawSlot;
         private final int instanceSlot;
@@ -115,7 +104,6 @@ public final class ChaosRetainedEntityManager {
         }
     }
 
-    /** Cross-fade of one instance from the clip it left, sampled on the CPU into a transient pose slot. */
     private record Blend(
             BakedGeoModel model,
             GeoAnimationData animations,
@@ -145,31 +133,15 @@ public final class ChaosRetainedEntityManager {
         }
     }
 
-    /**
-     * {@code Entity.onClientRemoval()} fires for both the server-side and client-side copies of an entity
-     * under an integrated server - two distinct Java objects on two distinct threads (see {@link
-     * dev.elifian.chaoslib.mixin.render.client.EntityRemovalLifecycleMixin}). {@link #remove} is therefore
-     * reachable from the integrated-server thread concurrently with {@link #tick} on the render thread, so
-     * this map needs synchronized single-operation access even though every touch site is a plain
-     * get/put/remove/clear (no external iteration, no compound check-then-act across two different entities).
-     */
     private static final Map<Entity, Registration> INSTANCES = Collections.synchronizedMap(new IdentityHashMap<>());
-    /** Passes currently cross-fading; touched only on the client thread (entity tick and frame). */
     private static final List<InstanceRegistration> BLENDING = new ArrayList<>();
     private static final Map<DrawSlotKey, DrawSlotBinding> DRAW_SLOTS = new HashMap<>();
+
+    private static final double MOTION_MARGIN_BLOCKS = 1.0;
 
     private ChaosRetainedEntityManager() {
     }
 
-    /**
-     * Called from the entity's own tick. Registers the instance on first admission; on later ticks pushes
-     * the new position/yaw/light, re-registering under a new draw slot only when the entity's declared
-     * appearance actually changed (e.g. a state-driven clip swap).
-     */
-    /**
-     * Re-admits {@code entity} from its render call when it has no registration: a renderer reload (e.g.
-     * toggling a shader pack) drops every instance, and while the game is paused no tick would bring it back.
-     */
     public static void ensureRegistered(Entity entity) {
         if (!INSTANCES.containsKey(entity)) {
             tick(entity);
@@ -201,18 +173,8 @@ public final class ChaosRetainedEntityManager {
         float offsetX = (float) (entity.getX() - blockX);
         float offsetY = (float) (entity.getY() - blockY);
         float offsetZ = (float) (entity.getZ() - blockZ);
-        // Matches GeoMultipartServerAnimationRuntime.resolveBodyYaw so the mesh and any hitbox parts share
-        // one yaw source; a LivingEntity's raw getYRot() leads its damped yBodyRot during turns and the two
-        // would otherwise visibly diverge. The PI-minus-angle flip matches rootTransform's/rotateEntity's
-        // `180 - bodyYaw` convention (models face north by default); entity_draw.vsh's rigid yaw rotation
-        // is a generic rotateY-equivalent, so it must receive that same already-flipped angle, not the raw
-        // body yaw, or the mesh spins opposite and 180 degrees off from the tracked multipart hitboxes.
         float yaw = (float) Math.PI
                 - GeoMultipartServerAnimationRuntime.resolveBodyYaw(entity) * ((float) Math.PI / 180.0f);
-        // Root pitch has no analogous "flip" the way yaw does: rootTransform/buildWorldPoses apply it as a
-        // plain rotateX(toRadians(pitchDegrees)) with no adjustment, so the raw degrees-to-radians
-        // conversion is enough. Only GeoMultipartEntity exposes a root pitch; plain retained entities have
-        // none and stay level, matching buildWorldPoses' 0-degree default for non-multipart callers.
         float pitch = entity instanceof GeoMultipartEntity multipart
                 ? multipart.getMultipartRootPitchDegrees() * ((float) Math.PI / 180.0f)
                 : 0.0f;
@@ -250,7 +212,6 @@ public final class ChaosRetainedEntityManager {
             return;
         }
 
-
         float clipAnchorSeconds = resolveClipAnchorSeconds(entity, ChaosEngineConfig.currentAnimationSeconds());
         ArrayList<InstanceRegistration> admittedPasses = new ArrayList<>(appearances.size());
         for (ChaosRetainedEntityAppearance resolved : appearances) {
@@ -278,10 +239,6 @@ public final class ChaosRetainedEntityManager {
         publishMultipartPoses(entity, admitted.primary());
     }
 
-    /**
-     * Mirrors vanilla's hurt overlay ({@code hurtTime} or {@code deathTime} above zero) and death tip-over
-     * onto every pass, with colour and angle taken from the renderer. Only living entities get either.
-     */
     @SuppressWarnings({"rawtypes", "unchecked"})
     private static void writeEffects(
             ChaosEngineEntityScene scene, Entity entity, ChaosRetainedRenderer<Entity, Object> renderer,
@@ -295,7 +252,6 @@ public final class ChaosRetainedEntityManager {
             }
             if (living.deathTime > 0) {
                 deathRoll = entityRenderer.deathRotation(living) * ((float) Math.PI / 180.0f);
-                // Vanilla eases from (deathTime - 1 + partialTick), so the fall starts at the first dying tick.
                 deathStartSeconds = ChaosEngineConfig.currentAnimationSeconds() - (living.deathTime - 1) / 20.0f;
             }
         }
@@ -310,7 +266,6 @@ public final class ChaosRetainedEntityManager {
         }
     }
 
-    /** The renderer's {@link ChaosRetainedEntityRenderer#shaderEffect}; {@code null} for other renderers. */
     @SuppressWarnings({"rawtypes", "unchecked"})
     private static ChaosShaderEffect.@Nullable Applied shaderEffect(
             Entity entity, ChaosRetainedRenderer<Entity, Object> renderer) {
@@ -319,7 +274,6 @@ public final class ChaosRetainedEntityManager {
                 : null;
     }
 
-    /** The renderer's {@link ChaosRetainedEntityRenderer#opacity}, clamped to 0-100; 100 for other renderers. */
     @SuppressWarnings({"rawtypes", "unchecked"})
     private static int opacityPercent(Entity entity, ChaosRetainedRenderer<Entity, Object> renderer) {
         return renderer instanceof ChaosRetainedEntityRenderer entityRenderer
@@ -327,7 +281,6 @@ public final class ChaosRetainedEntityManager {
                 : 100;
     }
 
-    /** Same appearance drawn with blending, so a per-instance alpha below 1 shows through. */
     private static ChaosRetainedEntityAppearance asTranslucent(ChaosRetainedEntityAppearance appearance) {
         if (appearance.materialMode() == ChaosMaterial.Mode.TRANSLUCENT) {
             return appearance;
@@ -379,7 +332,6 @@ public final class ChaosRetainedEntityManager {
         writeBlendPose(scene, to, to.blend.startSeconds());
     }
 
-    /** Re-samples every cross-fading instance's pose for this frame; finished blends return to baked buckets. */
     public static void updateBlends(ChaosEngineEntityScene scene) {
         if (BLENDING.isEmpty()) {
             return;
@@ -426,18 +378,6 @@ public final class ChaosRetainedEntityManager {
         return ((elapsed % length) + length) % length;
     }
 
-    /**
-     * A multipart entity's collision hitbox is driven by {@link AnimationRuntimeSide#CLIENT_PREDICTED_HITBOX},
-     * a tick-clocked {@link AnimationController} that independently decides "elapsed time in this clip" from
-     * game ticks, while the GPU mesh's own clock ({@link ChaosEngineConfig#currentAnimationSeconds()}) free-runs
-     * on wall-clock seconds. Real tick rate is never exactly 20/s (GC pauses, tick catch-up, server load), so
-     * anchoring the GPU clock to the hitbox controller only once - at admission - lets the two drift apart
-     * without bound the longer the clip keeps looping. {@link #tick} therefore calls {@link
-     * #reanchorMultipartPhase} every tick to re-derive this anchor from the hitbox controller's latest
-     * decided elapsed time, bounding the drift to under one tick instead of letting it grow forever. Falls
-     * back to the render-frame anchor when there is no such controller yet (first tick after admission, or a
-     * non-multipart retained entity, which has nothing to synchronize with).
-     */
     private static float resolveClipAnchorSeconds(Entity entity, float renderFrameAnchorSeconds) {
         if (!(entity instanceof GeoMultipartEntity) || !(entity instanceof GeoAnimatable animatable)) {
             return renderFrameAnchorSeconds;
@@ -458,10 +398,6 @@ public final class ChaosRetainedEntityManager {
         return renderFrameAnchorSeconds - (float) (elapsedTicks / 20.0d);
     }
 
-    /**
-     * Re-derives {@code pass}'s GPU clip anchor from the hitbox controller's current elapsed time and pushes
-     * it to the GPU record, replacing the frozen admission-time anchor. See {@link #resolveClipAnchorSeconds}.
-     */
     private static void reanchorMultipartPhase(
             ChaosEngineEntityScene scene, Entity entity, InstanceRegistration pass) {
         float clipAnchorSeconds = resolveClipAnchorSeconds(entity, ChaosEngineConfig.currentAnimationSeconds());
@@ -478,10 +414,6 @@ public final class ChaosRetainedEntityManager {
             return;
         }
 
-        // GeoMultipartClientAnimationRuntime has already evaluated and published this exact tick's
-        // controller-driven pose from LivingEntity.tick's tail. Re-evaluating the retained appearance clip
-        // here duplicates the dominant client-tick cost for every multipart entity. Keep the direct path
-        // below only as fallback for retained multipart entities without local prediction.
         if (GeoMultipartClientPoseStore.hasCurrentPredictedPose(entity)) {
             return;
         }
@@ -517,15 +449,6 @@ public final class ChaosRetainedEntityManager {
                 multipart.getMultipartRootPitchDegrees()));
     }
 
-    /**
-     * Draws a retained entity through ordinary {@code MultiBufferSource} geometry, posed on the CPU. Used
-     * while a shader pack is active: the pack must see entities in its own gbuffer and shadow passes, which
-     * the engine's core-program draw bypasses. Pose, blend, hurt overlay and death roll mirror the GPU path;
-     * a custom {@link ChaosRetainedEntityRenderer#damageTint} colour falls back to vanilla's red overlay,
-     * since shader packs only read the vanilla overlay texture.
-     *
-     * @return whether the entity had a registration to draw
-     */
     @SuppressWarnings({"rawtypes", "unchecked"})
     public static boolean renderImmediate(
             Entity entity, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight) {
@@ -539,8 +462,6 @@ public final class ChaosRetainedEntityManager {
         if (scene == null) {
             return false;
         }
-        // Same sources as the GPU record: yaw from resolveBodyYaw, pitch from the tick-to-tick pair the
-        // table keeps, both interpolated by partialTick so movement stays smooth between ticks.
         float bodyYaw = entity instanceof LivingEntity living
                 ? Mth.rotLerp(partialTick, living.yBodyRotO, living.yBodyRot)
                 : entity.getViewYRot(partialTick);
@@ -606,28 +527,24 @@ public final class ChaosRetainedEntityManager {
             ShaderInstance effectShader = applied == null
                     ? null
                     : IrisCompatInternal.getEffectShader(renderType, applied.effect(), false);
-            // The pack program runs the effect's own GLSL, so the approximation tint is not stacked on it.
-            int tint = effectShader == null ? multiplyTint(appearance.tint(), fallbackTint) : appearance.tint();
-            if (opacity < 100) {
-                tint = (tint & 0xFFFFFF00) | ((tint & 0xFF) * opacity / 100);
-            }
+            int packTint = scaleAlpha(appearance.tint(), opacity);
             if (effectShader != null) {
                 PoseStack.Pose last = poseStack.last();
-                ChaosShaderPackEffectDraw.draw(effectShader, renderType, model,
-                        new Matrix4f(last.pose()), new Matrix3f(last.normal()), applied, now,
-                        packedLight, overlay, tint);
-                // The pack lights the ordinary program itself; emissive pixels are drawn again through
-                // its glowing-entity program, which the pack renders unlit and feeds to its bloom.
-                ShaderInstance glowShader = !applied.effect().emissive()
-                        ? null
-                        : IrisCompatInternal.getEffectShader(renderType, applied.effect(), true);
-                if (glowShader != null) {
-                    ChaosShaderPackEffectDraw.draw(glowShader, RenderType.eyes(appearance.texture()), model,
-                            new Matrix4f(last.pose()), new Matrix3f(last.normal()), applied, now,
-                            packedLight, overlay, tint);
+                Matrix4f modelMatrix = new Matrix4f(last.pose());
+                Matrix3f normalMatrix = new Matrix3f(last.normal());
+                if (ChaosShaderPackEffectDraw.submit(effectShader, renderType, model, modelMatrix, normalMatrix,
+                        applied, packedLight, overlay, packTint)) {
+                    ShaderInstance glowShader = !applied.effect().emissive()
+                            ? null
+                            : IrisCompatInternal.getEffectShader(renderType, applied.effect(), true);
+                    if (glowShader != null) {
+                        ChaosShaderPackEffectDraw.submit(glowShader, RenderType.eyes(appearance.texture()), model,
+                                modelMatrix, normalMatrix, applied, packedLight, overlay, packTint);
+                    }
+                    continue;
                 }
-                continue;
             }
+            int tint = scaleAlpha(multiplyTint(appearance.tint(), fallbackTint), opacity);
             VertexConsumer buffer = bufferSource.getBuffer(renderType);
             GeoImmediateRenderer.renderModel(model, poseStack, buffer, packedLight, overlay, tint);
         }
@@ -635,7 +552,10 @@ public final class ChaosRetainedEntityManager {
         return true;
     }
 
-    /** Called from the entity's client-side removal. Releases its table slot, if it had one. */
+    private static int scaleAlpha(int tint, int opacityPercent) {
+        return opacityPercent >= 100 ? tint : (tint & 0xFFFFFF00) | ((tint & 0xFF) * opacityPercent / 100);
+    }
+
     public static void remove(Entity entity) {
         Registration registration = INSTANCES.remove(entity);
         if (registration == null) {
@@ -649,12 +569,21 @@ public final class ChaosRetainedEntityManager {
     }
 
     @Nullable
+    static void markOccupiedSections(ChaosEngineSectionVisibility visibility) {
+        synchronized (INSTANCES) {
+            for (Map.Entry<Entity, Registration> entry : INSTANCES.entrySet()) {
+                Entity entity = entry.getKey();
+                double radius = entry.getValue().primary().appearance().boundingRadius() + MOTION_MARGIN_BLOCKS;
+                visibility.markSphere(entity.getX(), entity.getY(), entity.getZ(), radius);
+            }
+        }
+    }
+
     static ChaosRetainedEntityAppearance currentAppearance(Entity entity) {
         Registration registration = INSTANCES.get(entity);
         return registration == null ? null : registration.primary().appearance();
     }
 
-    /** Component-wise product of two RGBA8 colours. */
     private static int multiplyTint(int a, int b) {
         if (b == ChaosShaderEffect.NO_TINT) {
             return a;
@@ -667,7 +596,6 @@ public final class ChaosRetainedEntityManager {
         return result;
     }
 
-    /** Drops every tracked entity without releasing GPU storage; called when the scene itself is torn down. */
     public static void clear() {
         INSTANCES.clear();
         BLENDING.clear();
@@ -704,10 +632,6 @@ public final class ChaosRetainedEntityManager {
         DRAW_SLOTS.put(key, binding);
         return binding;
     }
-    /**
-     * Retained entities are closed cuboid meshes. Back-face culling prevents the two opposite faces at a
-     * coplanar voxel joint from competing in the depth buffer; the immediate item path uses the same state.
-     */
     public static RenderType retainedRenderType(ResourceLocation texture) {
         return RenderType.entityCutout(texture);
     }

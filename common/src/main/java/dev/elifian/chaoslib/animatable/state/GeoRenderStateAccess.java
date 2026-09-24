@@ -3,7 +3,6 @@ package dev.elifian.chaoslib.animatable.state;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** Client render caches attached to vanilla block entities. */
 public interface GeoRenderStateAccess {
     BlockState getGeoCachedFacingState();
 

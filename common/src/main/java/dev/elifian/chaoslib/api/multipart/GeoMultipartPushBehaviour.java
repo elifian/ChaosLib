@@ -14,10 +14,5 @@ public enum GeoMultipartPushBehaviour {
      * entities. Positions are never edited directly.
      */
     VANILLA,
-    /**
-     * Vanilla's impulse plus a direct position correction along the shortest separating axis, the way
-     * {@code Entity#moveTowardsClosestSpace} frees an entity a block appeared around. Use for hitboxes
-     * that must never keep anything trapped inside.
-     */
     PUSH_OUT
 }

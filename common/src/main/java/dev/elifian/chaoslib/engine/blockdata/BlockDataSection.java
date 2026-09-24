@@ -20,18 +20,6 @@ import java.util.Map;
 import java.util.function.IntConsumer;
 import net.minecraft.nbt.LongArrayTag;
 
-/**
- * Per-16<sup>3</sup>-section storage for every {@link DataKey}, indexed by the position's
- * {@linkplain #localIndex(int, int, int) local index} (0..4095).
- *
- * <p>Dense keys are backed by a lazily-allocated primitive array (or bitset for booleans): nothing is
- * allocated for a key until the first {@link #set} call touches this section, and reading an unset key
- * returns its {@linkplain DataKey#defaultValue() default} without touching any array. Sparse keys are backed
- * by a per-key {@code Int2ObjectOpenHashMap} holding only the positions that actually have a value.
- *
- * <p>Not thread-safe: all mutation is expected to happen on the owning level's main thread, matching the rest
- * of world/chunk state.
- */
 public final class BlockDataSection {
     private static final String BYTE_TAG = "byte";
     private static final String SHORT_TAG = "short";
@@ -47,7 +35,6 @@ public final class BlockDataSection {
     private final Map<DataKey<?>, long[]> boolBitsets = new HashMap<>();
     private final Map<DataKey<?>, Int2ObjectOpenHashMap<Object>> sparseMaps = new HashMap<>();
 
-    /** Packs a block's in-section coordinates (each 0..15) into its 0..4095 local index. */
     public static int localIndex(int x, int y, int z) {
         return ((y & 0xF) << 8) | ((z & 0xF) << 4) | (x & 0xF);
     }
@@ -57,7 +44,6 @@ public final class BlockDataSection {
                 && boolBitsets.isEmpty() && sparseMaps.isEmpty();
     }
 
-    /** Calls {@code action} with the local index of every position where the boolean {@code key} is set. */
     public void forEachTrue(DataKey<Boolean> key, IntConsumer action) {
         long[] bits = boolBitsets.get(key);
         if (bits == null) {
@@ -90,7 +76,6 @@ public final class BlockDataSection {
         }
     }
 
-    /** True if this position holds a value that differs from {@link DataKey#defaultValue()}. */
     public <T> boolean contains(DataKey<T> key, int localIndex) {
         return switch (key.kind()) {
             case DENSE_INT -> getDenseInt(key, localIndex) != key.denseIntDefault();
@@ -99,7 +84,6 @@ public final class BlockDataSection {
         };
     }
 
-    /** Resets a single key at a single position back to its default (frees a sparse entry if present). */
     public <T> void remove(DataKey<T> key, int localIndex) {
         set(key, localIndex, key.defaultValue());
         if (key.kind() == DataKey.Kind.SPARSE) {
@@ -113,10 +97,6 @@ public final class BlockDataSection {
         }
     }
 
-    /**
-     * Wipes every key at one position (used when the block occupying it stops being retained-managed).
-     * Returns whether anything was actually cleared.
-     */
     public boolean clear(int localIndex) {
         boolean changed = false;
         for (Map.Entry<DataKey<?>, byte[]> entry : byteArrays.entrySet()) {
@@ -243,10 +223,6 @@ public final class BlockDataSection {
     }
 
     private static final Int2ObjectOpenHashMap<Object> EMPTY_SPARSE = new Int2ObjectOpenHashMap<>();
-
-    // -----------------------------------------------------------------------------------------------------
-    // Persistence
-    // -----------------------------------------------------------------------------------------------------
 
     public CompoundTag write() {
         CompoundTag root = new CompoundTag();

@@ -1,6 +1,7 @@
 package dev.elifian.chaoslib.engine.block;
 
 import com.google.gson.JsonParser;
+import dev.elifian.chaoslib.api.block.ChaosRetainedAppearance;
 import net.minecraft.core.Direction;
 import org.junit.jupiter.api.Test;
 

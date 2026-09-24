@@ -6,7 +6,6 @@ import net.minecraft.resources.ResourceLocation;
 
 import java.util.function.Consumer;
 
-/** Sink handed to common code during core shader registration. */
 public interface ChaosShaderRegistry {
     void register(ResourceLocation id, VertexFormat vertexFormat, Consumer<ShaderInstance> onLoaded);
 }

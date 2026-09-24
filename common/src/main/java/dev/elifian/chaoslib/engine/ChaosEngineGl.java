@@ -18,15 +18,10 @@ import org.lwjgl.opengl.GL43;
 
 import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
+import java.nio.IntBuffer;
 import org.joml.Matrix4fc;
 import org.lwjgl.system.MemoryStack;
 
-/**
- * Minimal OpenGL helpers shared by the retained ChaosEngine passes.
- *
- * <p>The engine deliberately owns raw GL programs instead of Minecraft {@code ShaderInstance}s: it needs
- * shader storage blocks, compute dispatch and indirect draw parameters, none of which vanilla exposes.
- */
 @ClientOnly
 public final class ChaosEngineGl {
     private ChaosEngineGl() {
@@ -69,7 +64,6 @@ public final class ChaosEngineGl {
         }
     }
 
-    /** Creates a shader storage buffer object sized to {@code bytes} with undefined content. */
     public static int createStorageBuffer(long bytes, BufferUsage usage) {
         int buffer = GL15.glGenBuffers();
         GL15.glBindBuffer(GL43.GL_SHADER_STORAGE_BUFFER, buffer);
@@ -79,7 +73,6 @@ public final class ChaosEngineGl {
         return buffer;
     }
 
-    /** Uploads {@code data} into an existing buffer object at {@code byteOffset}. */
     public static void uploadStorageRange(int buffer, long byteOffset, ByteBuffer data) {
         GL15.glBindBuffer(GL43.GL_SHADER_STORAGE_BUFFER, buffer);
         GL15.glBufferSubData(GL43.GL_SHADER_STORAGE_BUFFER, byteOffset, data);
@@ -87,7 +80,13 @@ public final class ChaosEngineGl {
         ChaosGlDebug.check("ChaosEngineGl.uploadStorageRange");
     }
 
-    /** Reallocates {@code buffer} to {@code bytes}, preserving its first {@code preservedBytes} bytes. */
+    public static void uploadStorageRange(int buffer, long byteOffset, IntBuffer data) {
+        GL15.glBindBuffer(GL43.GL_SHADER_STORAGE_BUFFER, buffer);
+        GL15.glBufferSubData(GL43.GL_SHADER_STORAGE_BUFFER, byteOffset, data);
+        GL15.glBindBuffer(GL43.GL_SHADER_STORAGE_BUFFER, 0);
+        ChaosGlDebug.check("ChaosEngineGl.uploadStorageRange");
+    }
+
     public static void growStorageBuffer(int buffer, long bytes, long preservedBytes, BufferUsage usage) {
         int staging = 0;
         if (preservedBytes > 0L) {
@@ -114,7 +113,6 @@ public final class ChaosEngineGl {
         ChaosGlDebug.check("ChaosEngineGl.growStorageBuffer");
     }
 
-    /** Creates immutable-use vertex storage; capacity may still be replaced explicitly when an arena grows. */
     public static int createVertexBuffer(long bytes) {
         int buffer = GL15.glGenBuffers();
         GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, buffer);
@@ -124,7 +122,6 @@ public final class ChaosEngineGl {
         return buffer;
     }
 
-    /** Replaces vertex storage after callers have preserved the used prefix. */
     public static void allocateVertexBuffer(int buffer, long bytes) {
         GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, buffer);
         GL15.glBufferData(GL15.GL_ARRAY_BUFFER, bytes, GL15.GL_STATIC_DRAW);
@@ -135,6 +132,17 @@ public final class ChaosEngineGl {
         GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, buffer);
         GL15.glBufferSubData(GL15.GL_ARRAY_BUFFER, byteOffset, data);
         GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
+    }
+
+    public static void readBufferRange(int buffer, long byteOffset, ByteBuffer target) {
+        GL15.glBindBuffer(GL31.GL_COPY_READ_BUFFER, buffer);
+        GL15.glGetBufferSubData(GL31.GL_COPY_READ_BUFFER, byteOffset, target);
+        GL15.glBindBuffer(GL31.GL_COPY_READ_BUFFER, 0);
+        ChaosGlDebug.check("ChaosEngineGl.readBufferRange");
+    }
+
+    public static void bindElementBuffer(int buffer) {
+        GL15.glBindBuffer(GL15.GL_ELEMENT_ARRAY_BUFFER, buffer);
     }
 
     public static int createVertexArray() {
@@ -223,7 +231,6 @@ public final class ChaosEngineGl {
         RenderSystem.bindTexture(texture);
     }
 
-    /** Deletes a buffer object when it is a live name. */
     public static void deleteBuffer(int buffer) {
         if (buffer != 0) {
             GL15.glDeleteBuffers(buffer);
@@ -255,6 +262,10 @@ public final class ChaosEngineGl {
         GL20.glUniform1f(location, value);
     }
 
+    public static void uniformFloat2(int location, float x, float y) {
+        GL20.glUniform2f(location, x, y);
+    }
+
     public static void uniformInt3(int location, int x, int y, int z) {
         GL20.glUniform3i(location, x, y, z);
     }
@@ -271,6 +282,10 @@ public final class ChaosEngineGl {
         GL20.glUniform4fv(location, values);
     }
 
+    public static void uniformInt2(int location, int x, int y) {
+        GL20.glUniform2i(location, x, y);
+    }
+
     public static void uniformMatrix4(int location, Matrix4fc matrix) {
         try (MemoryStack stack = MemoryStack.stackPush()) {
             GL20.glUniformMatrix4fv(location, false, matrix.get(stack.mallocFloat(16)));
@@ -281,10 +296,6 @@ public final class ChaosEngineGl {
         GL30.glBindBufferBase(GL43.GL_SHADER_STORAGE_BUFFER, binding, buffer);
     }
 
-    /**
-     * Dispatches visibility work and exposes its storage, indirect-command, vertex-attribute and texture
-     * results to the following draw without a CPU round-trip.
-     */
     public static void dispatchVisibility(int groups) {
         GL43.glDispatchCompute(Math.max(groups, 1), 1, 1);
         GL42.glMemoryBarrier(GL43.GL_SHADER_STORAGE_BARRIER_BIT
@@ -301,16 +312,15 @@ public final class ChaosEngineGl {
         GL15.glBindBuffer(GL40.GL_DRAW_INDIRECT_BUFFER, 0);
     }
 
-    public static void drawTrianglesIndirect(long byteOffset) {
-        GL40.glDrawArraysIndirect(GL11.GL_TRIANGLES, byteOffset);
+    public static void drawElementsIndirect(long byteOffset) {
+        GL40.glDrawElementsIndirect(GL11.GL_TRIANGLES, GL11.GL_UNSIGNED_INT, byteOffset);
     }
 
-    public static void drawTriangleRunsIndirect(long byteOffset, int drawCount, int stride) {
-        GL43.glMultiDrawArraysIndirect(GL11.GL_TRIANGLES, byteOffset, drawCount, stride);
+    public static void drawElementRunsIndirect(long byteOffset, int drawCount, int stride) {
+        GL43.glMultiDrawElementsIndirect(GL11.GL_TRIANGLES, GL11.GL_UNSIGNED_INT, byteOffset, drawCount, stride);
     }
 
 
-    /** Compiles a compute program from a classpath shader resource. */
     public static int createComputeProgram(String resourcePath) {
         int shader = compileShader(GL43.GL_COMPUTE_SHADER, resourcePath);
         int program = GL20.glCreateProgram();
@@ -321,7 +331,6 @@ public final class ChaosEngineGl {
         return program;
     }
 
-    /** Compiles a vertex/fragment program pair from classpath shader resources. */
     public static int createDrawProgram(String vertexResourcePath, String fragmentResourcePath) {
         int vertexShader = compileShader(GL20.GL_VERTEX_SHADER, vertexResourcePath);
         int fragmentShader = compileShader(GL20.GL_FRAGMENT_SHADER, fragmentResourcePath);
@@ -335,7 +344,6 @@ public final class ChaosEngineGl {
         return program;
     }
 
-    /** Links a draw program from already-loaded GLSL sources; {@code label} names it in errors. */
     public static int createDrawProgramFromSources(String vertexSource, String fragmentSource, String label) {
         int vertexShader = compileShaderSource(GL20.GL_VERTEX_SHADER, vertexSource, label);
         int fragmentShader;
@@ -379,14 +387,12 @@ public final class ChaosEngineGl {
         }
     }
 
-    /** Deletes a program object when it is a live name. */
     public static void deleteProgram(int program) {
         if (program != 0) {
             GL20.glDeleteProgram(program);
         }
     }
 
-    /** Deletes a vertex array object when it is a live name. */
     public static void deleteVertexArray(int vertexArray) {
         if (vertexArray != 0) {
             GL30.glDeleteVertexArrays(vertexArray);

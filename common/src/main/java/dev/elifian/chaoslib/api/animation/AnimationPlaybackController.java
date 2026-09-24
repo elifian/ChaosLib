@@ -14,7 +14,6 @@ public interface AnimationPlaybackController<T extends GeoAnimatable> {
         AVERAGE,
         /** Adds position, rotation, and scale deltas to the pose produced by lower-priority controllers. */
         ADDITIVE,
-        /** Replaces lower-priority contributions for every channel animated by this controller. */
         OVERRIDE
     }
 

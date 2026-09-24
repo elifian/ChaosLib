@@ -6,9 +6,6 @@ import java.util.Collections;
 import java.util.Map;
 import java.util.WeakHashMap;
 
-/**
- * Stores lazily created instance caches for animatable objects.
- */
 public final class AnimatableInstanceCacheStore {
     private static final Map<GeoAnimatable, AnimatableInstanceCache> CACHES =
             Collections.synchronizedMap(new WeakHashMap<>());
@@ -17,9 +14,6 @@ public final class AnimatableInstanceCacheStore {
     private AnimatableInstanceCacheStore() {
     }
 
-    /**
-     * Returns the runtime cache for the given animatable instance.
-     */
     public static AnimatableInstanceCache get(GeoAnimatable animatable) {
         CacheAccess lastAccess = LAST_ACCESS.get();
         if (lastAccess.animatable == animatable && lastAccess.cache != null) {

@@ -2,7 +2,6 @@ package dev.elifian.chaoslib.multipart.interaction;
 
 import net.minecraft.world.entity.player.Player;
 
-/** The attack strength of the swing currently being resolved. */
 public final class GeoMultipartAttackStrength {
     private static final ThreadLocal<Float> CURRENT = new ThreadLocal<>();
 
@@ -17,10 +16,6 @@ public final class GeoMultipartAttackStrength {
         CURRENT.remove();
     }
 
-    /**
-     * Returns the strength of the swing being resolved, falling back to the player's current value
-     * for damage that does not come from a melee attack.
-     */
     public static float resolve(Player player) {
         Float captured = CURRENT.get();
         return captured != null ? captured : player.getAttackStrengthScale(0.5f);

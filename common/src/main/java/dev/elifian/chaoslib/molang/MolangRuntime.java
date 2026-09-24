@@ -123,17 +123,14 @@ public final class MolangRuntime {
 
         Context branch(@Nullable MolangValue thisValue);
 
-        /** Reads a path the caller already normalized, so the lookup skips normalization. */
         default MolangValue getNormalized(String normalizedPath) {
             return this.get(normalizedPath);
         }
 
-        /** Assigns to a path the caller already normalized. */
         default void setNormalized(String normalizedPath, MolangValue value) {
             this.set(normalizedPath, value);
         }
 
-        /** Calls a name the caller already normalized. */
         default MolangValue callNormalized(String normalizedName, List<MolangValue> args) {
             return this.call(normalizedName, args);
         }
@@ -385,7 +382,6 @@ public final class MolangRuntime {
             return alias + lower.substring(dot);
         }
 
-        /** Cache key for a resolved query call. {@link #reset} rebinds it for a lookup, {@link #detach} copies it for storage. */
         private static final class QueryCallKey {
             private String normalizedName = "";
             private MolangValue.Type[] types = new MolangValue.Type[0];
@@ -746,7 +742,6 @@ public final class MolangRuntime {
             this.tokens = new Tokenizer(source).tokenize();
         }
 
-        /** Returns whether the source names anything a context could resolve, so it cannot be folded. */
         private boolean readsExternalState() {
             for (Token token : this.tokens) {
                 if (token.type == TokenType.IDENTIFIER || token.type == TokenType.ARROW) {

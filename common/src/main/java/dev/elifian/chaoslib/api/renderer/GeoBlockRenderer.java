@@ -111,10 +111,6 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
         return (identity << 32) ^ animatable.getBlockPos().hashCode();
     }
 
-    /**
-     * Returns a reusable {@link AnimationState} for the current block entity render, avoiding a fresh
-     * allocation per visible block entity each frame.
-     */
     private AnimationState<T> acquireAnimationState(T animatable, float partialTick) {
         AnimationState<T> state = this.reusableAnimationState;
         if (state == null) {
@@ -140,11 +136,6 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
         return IrisCompatInternal.wrapBlockEntityRenderLayer(this.model.getRenderPolicy().getRenderType(animatable, texture));
     }
 
-
-    /**
-     * Returns whether ChaosLib should dispatch this renderer directly instead of letting Minecraft's
-     * block entity dispatcher call it.
-     */
     @SuppressWarnings("unchecked")
     public final boolean shouldUseChaosBlockEntityDispatch(BlockEntity blockEntity) {
         try {
@@ -182,7 +173,6 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
         if (animatable == null) {
             throw new IllegalStateException("GeoBlockRenderer requires BlockEntity instances to implement GeoBlockEntity");
         }
-
 
         if (shouldSkipEnclosedRender(animatable)) {
             return;
@@ -254,10 +244,6 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
         return enclosed;
     }
 
-    /**
-     * Whether the animated GPU pass must be skipped because we are rendering outside ChaosLib's own
-     * world render pass.
-     */
     private boolean shouldSkipForeignContextGpuRender(T animatable) {
         if (!ChaosGpuRuntimePolicy.shouldUseAmdSafeBackend()) {
             return false;
@@ -432,7 +418,6 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
         RenderUtils.prepMatrixForBone(poseStack, bone);
     }
 
-
     /**
      * Hook invoked before the main recursive geo render starts.
      */
@@ -522,7 +507,6 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
         captureTrackedBonePositions(poseStack, animatable, model, null, null);
     }
 
-
     private void captureTrackedBonePositions(PoseStack poseStack, T animatable, BakedGeoModel model, ChaosGpuGeoMesh mesh, Object poseToken) {
         if (!(animatable instanceof GeoBoneTrackingAnimatable trackedAnimatable)) {
             return;
@@ -573,7 +557,6 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
     private Set<String> resolveEmissiveBones(BakedGeoModel model, T animatable) {
         return this.model.getResolvedEmissiveBones(animatable, model, this.dynamicRenderBones);
     }
-
 
     /**
      * Applies block-facing rotation to the matrix stack before rendering.
@@ -667,7 +650,6 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
     protected int resolveRenderLight(T animatable, int fallbackLight) {
         return fallbackLight;
     }
-
 
     private void validateVisibleBlockRenderType(T animatable) {
         BlockState state = animatable.getBlockState();

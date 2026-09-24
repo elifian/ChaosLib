@@ -9,7 +9,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import org.jetbrains.annotations.Nullable;
 
-/** Client registry of retained renderer definitions for real block entities. */
 @ClientOnly
 public final class ChaosRetainedBlockEntityRenderers {
     private static final Map<BlockEntityType<?>, ChaosRetainedRenderer<?, ?>> RENDERERS = new IdentityHashMap<>();

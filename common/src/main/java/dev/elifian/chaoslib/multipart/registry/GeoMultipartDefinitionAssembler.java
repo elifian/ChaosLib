@@ -11,10 +11,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 
-/**
- * Bounded, timeout-aware client assembly of server definition chunks. Timestamps are monotonic
- * milliseconds, not game time.
- */
 public final class GeoMultipartDefinitionAssembler {
     private final Map<Key, Pending> pending = new LinkedHashMap<>();
 

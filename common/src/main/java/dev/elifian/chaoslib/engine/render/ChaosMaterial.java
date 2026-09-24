@@ -3,7 +3,6 @@ package dev.elifian.chaoslib.engine.render;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
 
-/** Shared material declaration; render types are resolved once when a draw population is registered. */
 public record ChaosMaterial(ResourceLocation texture, Mode mode) {
     public enum Mode {
         CUTOUT,

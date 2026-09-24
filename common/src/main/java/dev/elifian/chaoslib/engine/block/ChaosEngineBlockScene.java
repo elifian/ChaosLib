@@ -2,6 +2,7 @@ package dev.elifian.chaoslib.engine.block;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.elifian.chaoslib.compat.iris.IrisCompatInternal;
+import dev.elifian.chaoslib.engine.ChaosEngine;
 import dev.elifian.chaoslib.engine.ChaosEngineConfig;
 import dev.elifian.chaoslib.engine.ChaosEngineGl;
 import dev.elifian.chaoslib.engine.ChaosEngineInstanceStorage;
@@ -18,19 +19,10 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-/**
- * The retained ChaosEngine block scene: {@link ChaosRetainedBlock} instances live in a persistent
- * {@link ChaosEngineBlockTable} slot, written once at section load and touched again only when the block
- * itself changes (state, relight, removal). Everything shared with the entity scene - GPU visibility, the
- * indirect draw loop, pose baking - is inherited from {@link ChaosEngineRetainedScene}.
- *
- * <p>The one thing genuinely block-specific beyond the instance record is the Iris shader-pack fast path:
- * blocks are stationary, so the pack program reads instance data through texture-buffer views instead of
- * SSBOs, matching how a shader pack samples a chunk's own vertex data.
- */
 @ClientOnly
 public final class ChaosEngineBlockScene extends ChaosEngineRetainedScene implements ChaosRetainedRenderBackend {
     private static final String CULL_SHADER = "assets/chaoslib/shaders/internal/engine/cull.comp";
@@ -39,8 +31,6 @@ public final class ChaosEngineBlockScene extends ChaosEngineRetainedScene implem
     private static final int INITIAL_ARENA_VERTICES = 65536;
     private static final int INITIAL_POSE_BANK_CAPACITY = 4096;
 
-    // Kept in the same high-unit range as ChaosGpuShaderPackRenderer. Iris has already populated its own
-    // samplers before these engine-only texture-buffer views are bound.
     private static final int PACK_VERTEX_DATA_UNIT = 20;
     private static final int PACK_INSTANCES_INT_UNIT = 21;
     private static final int PACK_INSTANCES_FLOAT_UNIT = 22;
@@ -74,11 +64,12 @@ public final class ChaosEngineBlockScene extends ChaosEngineRetainedScene implem
         return this.instances;
     }
 
-    /**
-     * Adds a persistent instance to a draw slot and returns its stable table slot.
-     *
-     * <p>The record is written once here; no per-frame CPU work follows for a stationary block.
-     */
+    @Override
+    protected boolean usesSectionVisibility() {
+        return false;
+    }
+
+
     @Override
     public int addInstance(
             int drawSlot,
@@ -88,6 +79,7 @@ public final class ChaosEngineBlockScene extends ChaosEngineRetainedScene implem
             float offsetX,
             float offsetY,
             float offsetZ,
+            float scale,
             float phaseSeconds,
             float animationSpeed,
             int tint,
@@ -96,7 +88,11 @@ public final class ChaosEngineBlockScene extends ChaosEngineRetainedScene implem
             int[] faceLight,
             int cullMask,
             boolean triggered,
-            float restingCycle
+            float restingCycle,
+            float effectX,
+            float effectY,
+            float effectZ,
+            float effectW
     ) {
         DrawSlotInfo info = drawSlotInfo(drawSlot);
         int instanceSlot = this.instances.allocate();
@@ -123,7 +119,12 @@ public final class ChaosEngineBlockScene extends ChaosEngineRetainedScene implem
                 flags,
                 faceLightWordA,
                 faceLightWordB,
-                restingCycle);
+                restingCycle,
+                scale,
+                effectX,
+                effectY,
+                effectZ,
+                effectW);
 
         onInstanceAdded(drawSlot);
         return instanceSlot;
@@ -163,6 +164,11 @@ public final class ChaosEngineBlockScene extends ChaosEngineRetainedScene implem
     }
 
     @Override
+    protected float maxRenderDistanceBlocks() {
+        return ChaosEngineConfig.getBlockRenderDistanceBlocks();
+    }
+
+    @Override
     protected boolean tryDrawShaderPack(
             ChaosWorldRenderContext context,
             Matrix4f modelView,
@@ -180,12 +186,27 @@ public final class ChaosEngineBlockScene extends ChaosEngineRetainedScene implem
             return false;
         }
 
-        for (DrawRun run : drawRuns()) {
-            RenderType renderType = IrisCompatInternal.wrapBlockEntityRenderLayer(run.renderType());
-            renderType.setupRenderState();
+        List<DrawRun> runs = drawRuns();
+        int groupStart = 0;
+        while (groupStart < runs.size()) {
+            DrawRun first = runs.get(groupStart);
+            RenderType renderType = IrisCompatInternal.wrapBlockEntityRenderLayer(first.renderType());
             ShaderInstance shader = Objects.requireNonNull(
                     IrisCompatInternal.getEngineShader(renderType), "preflighted engine shader");
+            int stateKey = stateKeyIgnoringTexture(first);
+            int groupEnd = groupStart + 1;
+            while (groupEnd < runs.size()) {
+                DrawRun candidate = runs.get(groupEnd);
+                if (stateKey < 0 || stateKeyIgnoringTexture(candidate) != stateKey
+                        || IrisCompatInternal.getEngineShader(
+                                IrisCompatInternal.wrapBlockEntityRenderLayer(candidate.renderType())) != shader) {
+                    break;
+                }
+                groupEnd++;
+            }
 
+            renderType.setupRenderState();
+            RenderSystem.enableCull();
             setupShaderPackProgram(shader, context.projectionMatrix(), modelView);
             ChaosEngineGl.useProgram(shader.getId());
             shader.apply();
@@ -193,8 +214,6 @@ public final class ChaosEngineBlockScene extends ChaosEngineRetainedScene implem
             EngineShaderUniforms uniforms =
                     this.engineShaderUniforms.computeIfAbsent(shader.getId(), EngineShaderUniforms::new);
 
-            ChaosEngineGl.activateTextureUnit(0);
-            ChaosEngineGl.bindTexture2D(resolveTextureId(run.texture()));
             ChaosEngineGl.bindTextureBuffer(PACK_VERTEX_DATA_UNIT, boundArena.getVertexDataTextureId());
             ChaosEngineGl.bindTextureBuffer(PACK_INSTANCES_INT_UNIT, this.instancesIntTextureId);
             ChaosEngineGl.bindTextureBuffer(PACK_INSTANCES_FLOAT_UNIT, this.instancesFloatTextureId);
@@ -214,10 +233,17 @@ public final class ChaosEngineBlockScene extends ChaosEngineRetainedScene implem
             ChaosEngineGl.uniformFloat(uniforms.engineTime, ChaosEngineConfig.currentAnimationSeconds());
 
             boundArena.bindPackLayout();
-            for (int offset = 0; offset < run.slotCount(); offset++) {
-                int slotIndex = run.firstSlot() + offset;
-                ChaosEngineGl.uniformInt(uniforms.instanceBase, baseInstanceOf(slotIndex));
-                ChaosEngineGl.drawTrianglesIndirect((long) slotIndex * 4 * Integer.BYTES);
+            for (int runIndex = groupStart; runIndex < groupEnd; runIndex++) {
+                DrawRun run = runs.get(runIndex);
+                ChaosEngineGl.activateTextureUnit(0);
+                ChaosEngineGl.bindTexture2D(resolveTextureId(run.texture()));
+                for (int offset = 0; offset < run.slotCount(); offset++) {
+                    int slotIndex = run.firstSlot() + offset;
+                    for (int level = 0; level < ChaosEngineMeshArena.LOD_LEVELS; level++) {
+                        ChaosEngineGl.uniformInt(uniforms.instanceBase, baseInstanceOf(slotIndex, level));
+                        ChaosEngineGl.drawElementsIndirect(commandOffset(slotIndex, level));
+                    }
+                }
             }
 
             ChaosEngineGl.unbindTextureBuffer(PACK_VERTEX_DATA_UNIT);
@@ -227,9 +253,25 @@ public final class ChaosEngineBlockScene extends ChaosEngineRetainedScene implem
             ChaosEngineGl.unbindTextureBuffer(PACK_VISIBLE_UNIT);
             shader.clear();
             renderType.clearRenderState();
+            groupStart = groupEnd;
         }
         ChaosEngineGl.activateTextureUnit(0);
         return true;
+    }
+
+    private static int stateKeyIgnoringTexture(DrawRun run) {
+        RenderType renderType = run.renderType();
+        ResourceLocation texture = run.texture();
+        if (renderType == RenderType.entityCutout(texture)) {
+            return 0;
+        }
+        if (renderType == RenderType.entityCutoutNoCull(texture)) {
+            return 1;
+        }
+        if (renderType == RenderType.entityTranslucent(texture)) {
+            return 2;
+        }
+        return -1;
     }
 
     private boolean canDrawShaderPack() {

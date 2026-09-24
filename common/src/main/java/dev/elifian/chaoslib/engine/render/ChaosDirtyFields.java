@@ -2,7 +2,6 @@ package dev.elifian.chaoslib.engine.render;
 
 import java.util.EnumSet;
 
-/** Allocation-free dirty mask for retained instance updates. */
 public final class ChaosDirtyFields {
     private int bits;
 

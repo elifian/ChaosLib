@@ -13,7 +13,6 @@ public final class ChaosLibFabric implements ModInitializer {
     public void onInitialize() {
         ChaosLibBootstrap.init();
         ChaosExampleRegistrations.publish();
-        // Block-data inventories have no block entity, so pipes reach them through this lookup instead.
         ItemStorage.SIDED.registerFallback((level, pos, state, blockEntity, side) -> {
             if (!(state.getBlock() instanceof BlockDataContainerBlock block)) {
                 return null;

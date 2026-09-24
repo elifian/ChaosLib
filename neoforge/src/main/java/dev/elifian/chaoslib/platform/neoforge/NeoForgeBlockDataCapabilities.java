@@ -12,7 +12,6 @@ import net.neoforged.neoforge.items.wrapper.SidedInvWrapper;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Exposes block-data inventories as item handlers, so pipes find them without a block entity. */
 final class NeoForgeBlockDataCapabilities {
     private NeoForgeBlockDataCapabilities() {
     }

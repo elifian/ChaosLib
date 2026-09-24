@@ -23,7 +23,6 @@ import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 
-/** Embeddium 1.20.1 adapter for the shared ChaosLib client configuration. */
 public final class ChaosEmbeddiumOptions {
     private ChaosEmbeddiumOptions() {
     }
@@ -52,6 +51,12 @@ public final class ChaosEmbeddiumOptions {
                 .add(bool(storage, "debug_overlay", "chaoslib.embeddium.option.debug_overlay",
                         "chaoslib.embeddium.option.debug_overlay.tooltip",
                         (o, v) -> o.sodium.showDebugOverlay = v, o -> o.sodium.showDebugOverlay, false))
+                .add(bool(storage, "block_zones", "chaoslib.embeddium.option.block_zones",
+                        "chaoslib.embeddium.option.block_zones.tooltip",
+                        (o, v) -> o.sodium.showBlockZones = v, o -> o.sodium.showBlockZones, true))
+                .add(bool(storage, "lod", "chaoslib.embeddium.option.lod",
+                        "chaoslib.embeddium.option.lod.tooltip",
+                        (o, v) -> o.rendering.lod = v, o -> o.rendering.lod, false))
                 .build());
     }
 

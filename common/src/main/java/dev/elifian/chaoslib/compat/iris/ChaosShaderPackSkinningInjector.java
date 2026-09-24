@@ -37,20 +37,10 @@ public final class ChaosShaderPackSkinningInjector {
     private ChaosShaderPackSkinningInjector() {
     }
 
-    /**
-     * Rewrites a shader pack vertex stage so its attribute reads flow through the ChaosLib skinning module.
-     *
-     * @return the rewritten vertex source, or {@code null} when the stage cannot host the module
-     */
     public static @Nullable String inject(@Nullable String vertexSource) {
         return inject(vertexSource, skinningModule(), "skinning");
     }
 
-    /**
-     * Rewrites a shader pack vertex stage so its attribute reads flow through the retained engine module.
-     *
-     * @return the rewritten vertex source, or {@code null} when the stage cannot host the module
-     */
     public static @Nullable String injectEngine(@Nullable String vertexSource) {
         return inject(vertexSource, engineModule(), "engine");
     }

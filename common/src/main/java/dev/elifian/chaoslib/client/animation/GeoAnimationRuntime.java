@@ -66,10 +66,6 @@ public final class GeoAnimationRuntime {
         applyAnimations(animationData, controllers, animationState.getAnimationTick(), animationState, boneResolver);
     }
 
-    /**
-     * Evaluates controllers through the same sampler as rendering and returns the resulting local bone
-     * channels without mutating a render model.
-     */
     public static <T extends GeoAnimatable> Map<String, EvaluatedBonePose> evaluateBonePoses(
             GeoAnimationData animationData,
             Iterable<? extends AnimationPlaybackController<T>> controllers,
@@ -80,10 +76,6 @@ public final class GeoAnimationRuntime {
         return evaluateBonePoses(animationData, controllers, animationTick, animationState, boneResolver, null);
     }
 
-    /**
-     * Evaluates the controllers for {@code requiredBones} only, or for every animated bone when the set
-     * is {@code null}.
-     */
     public static <T extends GeoAnimatable> Map<String, EvaluatedBonePose> evaluateBonePoses(
             GeoAnimationData animationData,
             Iterable<? extends AnimationPlaybackController<T>> controllers,
@@ -98,10 +90,6 @@ public final class GeoAnimationRuntime {
         );
     }
 
-    /**
-     * Allocation-bounded evaluator for immediate consumers. The returned map is thread-local and remains
-     * valid only until the next transient evaluation on the same thread.
-     */
     public static <T extends GeoAnimatable> Map<String, EvaluatedBonePose> evaluateBonePosesTransient(
             GeoAnimationData animationData,
             Iterable<? extends AnimationPlaybackController<T>> controllers,
@@ -238,13 +226,6 @@ public final class GeoAnimationRuntime {
         }
     }
 
-    /**
-     * Applies a single named clip sampled at {@code animTimeSeconds} directly onto the resolved bones,
-     * bypassing controllers and animation state.
-     *
-     * <p>Used by the retained ChaosEngine pose baker, which needs deterministic clip poses at registration
-     * time rather than a live controller evaluation.
-     */
     public static void applyClipPose(
             GeoAnimationData animationData,
             String clipName,
@@ -268,15 +249,6 @@ public final class GeoAnimationRuntime {
         }
     }
 
-    /**
-     * Applies a weighted blend of two named clips directly onto the resolved bones, bypassing controllers
-     * and animation state - the same bone-resolver contract as {@link #applyClipPose}, but mixing a second
-     * clip in at a given weight instead of fully replacing the pose.
-     *
-     * <p>Used by the retained ChaosEngine pose baker to cross-fade a transitioning instance's transient
-     * pose slot between the clip it is leaving and the clip it is entering, reusing the exact per-bone
-     * lerp/weight accumulation {@link #applyAnimations} already uses to blend live controllers.
-     */
     public static void applyBlendedClipPose(
             GeoAnimationData animationData,
             String previousClipName,
@@ -307,10 +279,6 @@ public final class GeoAnimationRuntime {
         }
     }
 
-    /**
-     * Resolves a named clip into immutable local bone transforms without mutating a renderer-owned model.
-     * Retained entity ticks use this to publish multipart poses from the same clip clock used by the GPU.
-     */
     public static Map<String, EvaluatedBonePose> evaluateClipPose(
             GeoAnimationData animationData,
             String clipName,

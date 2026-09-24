@@ -7,7 +7,6 @@ import dev.elifian.chaoslib.network.s2c.GeoMultipartPoseSnapshotS2CPacket;
 
 import java.util.function.Consumer;
 
-/** Common-side packet endpoints whose physical-client handlers are installed during client init. */
 public final class GeoClientPacketDispatcher {
     private static Consumer<GeoMultipartDefinitionManifestS2CPacket> manifestHandler = ignored -> {
     };

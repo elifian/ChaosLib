@@ -110,8 +110,6 @@ public final class MolangBlockQueryProvider implements MolangQueryProvider {
             return null;
         }
 
-        // Bedrock relative/neighbor tag queries are only implemented for block tags; biome/context-
-        // dependent placement queries still require extra Java-side context not available here.
         return switch (normalizedName) {
             case MolangQueryNames.BLOCK_STATE -> blockStateValue(firstArg(args));
             case MolangQueryNames.HAS_BLOCK_STATE -> bool(blockStateValue(firstArg(args)) != null);

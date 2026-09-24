@@ -3,23 +3,19 @@ package dev.elifian.chaoslib.engine;
 import dev.elifian.chaoslib.gpu.debug.ChaosGlDebug;
 import dev.elifian.chaoslib.gpu.mesh.ChaosGpuGeoMesh;
 import dev.elifian.chaoslib.platform.ClientOnly;
+import org.lwjgl.system.MemoryUtil;
 
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.IntBuffer;
+import java.util.Arrays;
 import java.util.IdentityHashMap;
 import java.util.Map;
 
-/**
- * A single growable vertex buffer holding every engine model, plus the vertex array used by all engine draws.
- *
- * <p>Sharing one buffer is what makes {@code glMultiDrawArraysIndirect} usable: many different models can be
- * drawn by one GL call as long as they live in the same vertex array. Geometry is never rebuilt on the CPU;
- * it is copied buffer-to-buffer out of the existing {@link ChaosGpuGeoMesh} upload.
- */
 @ClientOnly
 public final class ChaosEngineMeshArena implements AutoCloseable {
-    /** Vertex attribute slot carrying the per-instance table index produced by the culling pass. */
     public static final int INSTANCE_ID_ATTRIBUTE = 7;
 
-    /** Byte offset of the bone index inside an arena vertex; the shader pack path reads it through a TBO. */
     public static final int BONE_INDEX_OFFSET = 24;
 
     private static final int POSITION_OFFSET = 0;
@@ -29,9 +25,6 @@ public final class ChaosEngineMeshArena implements AutoCloseable {
     private static final int MID_TEX_COORD_OFFSET = 32;
     private static final int TANGENT_OFFSET = 40;
 
-    // Attribute slots of an Iris shader pack program, in VertexFormat element order. Overlay, lightmap and
-    // the entity id triple are constants: the injected engine module supplies light itself, and the retained
-    // path has no per-object Iris identity.
     private static final int PACK_POSITION_ATTRIBUTE = 0;
     private static final int PACK_COLOR_ATTRIBUTE = 1;
     private static final int PACK_UV0_ATTRIBUTE = 2;
@@ -42,14 +35,21 @@ public final class ChaosEngineMeshArena implements AutoCloseable {
     private static final int PACK_MID_TEX_COORD_ATTRIBUTE = 12;
     private static final int PACK_TANGENT_ATTRIBUTE = 13;
 
-    private final Map<ChaosGpuGeoMesh, Integer> uploadedMeshes = new IdentityHashMap<>();
+    public static final int LOD_LEVELS = 3;
+    private static final float LOD1_SIDE_FRACTION = 0.3f;
+    private static final float LOD2_SIDE_FRACTION = 0.5f;
+
+    private final Map<ChaosGpuGeoMesh, ArenaMesh> uploadedMeshes = new IdentityHashMap<>();
     private final int vertexArrayId;
     private final int packVertexArrayId;
     private final int vertexBufferId;
     private final int vertexDataTextureId;
     private final int stride;
+    private final int indexBufferId;
     private int capacityVertices;
     private int usedVertices;
+    private int capacityIndices;
+    private int usedIndices;
 
     public ChaosEngineMeshArena(int initialVertexCapacity, int vertexStride, int visibleIdBufferId) {
         this.stride = vertexStride;
@@ -58,6 +58,9 @@ public final class ChaosEngineMeshArena implements AutoCloseable {
         this.packVertexArrayId = ChaosEngineGl.createVertexArray();
         this.vertexBufferId =
                 ChaosEngineGl.createVertexBuffer((long) this.capacityVertices * this.stride);
+        this.capacityIndices = this.capacityVertices * 2;
+        this.indexBufferId = ChaosEngineGl.createStorageBuffer(
+                (long) this.capacityIndices * Integer.BYTES, ChaosEngineGl.BufferUsage.STATIC);
         this.vertexDataTextureId = ChaosEngineGl.createTextureBuffer(
                 this.vertexBufferId, ChaosEngineGl.TextureBufferFormat.SIGNED_INT);
 
@@ -65,12 +68,14 @@ public final class ChaosEngineMeshArena implements AutoCloseable {
         ChaosEngineGl.bindVertexBuffer(this.vertexBufferId);
         configureGeometryAttributes(this.stride);
         bindInstanceIdAttribute(visibleIdBufferId);
+        ChaosEngineGl.bindElementBuffer(this.indexBufferId);
         ChaosEngineGl.unbindVertexBuffer();
         ChaosEngineGl.unbindVertexArray();
 
         ChaosEngineGl.bindVertexArray(this.packVertexArrayId);
         ChaosEngineGl.bindVertexBuffer(this.vertexBufferId);
         configurePackAttributes(this.stride);
+        ChaosEngineGl.bindElementBuffer(this.indexBufferId);
         ChaosEngineGl.unbindVertexBuffer();
         ChaosEngineGl.unbindVertexArray();
         ChaosGlDebug.check("ChaosEngineMeshArena.<init>");
@@ -94,11 +99,6 @@ public final class ChaosEngineMeshArena implements AutoCloseable {
                 INSTANCE_ID_ATTRIBUTE, 1, ChaosEngineGl.AttributeType.UNSIGNED_INT, Integer.BYTES, 0L);
     }
 
-    /**
-     * Vertex array matching the attribute layout an Iris shader pack program is linked with: position,
-     * colour and UV0 come from the arena, overlay, lightmap and entity ids are constants, and the geometry
-     * extras Iris adds sit at their own slots.
-     */
     private static void configurePackAttributes(int stride) {
         ChaosEngineGl.vertexAttribute(
                 PACK_POSITION_ATTRIBUTE, 3, ChaosEngineGl.AttributeType.FLOAT, false, stride, POSITION_OFFSET);
@@ -123,32 +123,24 @@ public final class ChaosEngineMeshArena implements AutoCloseable {
         ChaosEngineGl.constantIntegerAttribute3(PACK_ENTITY_ID_ATTRIBUTE, 0, 0, 0);
     }
 
-    /** Number of {@code int}s between two arena vertices, used by the shader pack bone index fetch. */
     public int getVertexStrideInts() {
         return this.stride / Integer.BYTES;
     }
 
-    /** Texture buffer exposing the arena as {@code R32I}, so pack programs can read interleaved fields. */
     public int getVertexDataTextureId() {
         return this.vertexDataTextureId;
     }
 
-    /** True when the arena can be addressed as a stream of {@code int}s. */
     public boolean supportsPackTextureView() {
         return this.stride % Integer.BYTES == 0;
     }
 
-    /** Binds the vertex array laid out for Iris shader pack programs. */
     public void bindPackLayout() {
         ChaosEngineGl.bindVertexArray(this.packVertexArrayId);
     }
 
-    /**
-     * Copies {@code mesh}'s vertices into the arena once and returns the first vertex index of the copy.
-     * Repeated calls for the same mesh reuse the existing range.
-     */
-    public int upload(ChaosGpuGeoMesh mesh) {
-        Integer existing = this.uploadedMeshes.get(mesh);
+    public ArenaMesh upload(ChaosGpuGeoMesh mesh) {
+        ArenaMesh existing = this.uploadedMeshes.get(mesh);
         if (existing != null) {
             return existing;
         }
@@ -158,50 +150,141 @@ public final class ChaosEngineMeshArena implements AutoCloseable {
                     + this.stride + " but mesh uses " + mesh.getVertexStride());
         }
 
-        int vertexCount = mesh.getInstancedVertexCount();
-        ensureCapacity(this.usedVertices + vertexCount);
+        int sourceVertices = mesh.getInstancedVertexCount();
+        ByteBuffer source = MemoryUtil.memAlloc(Math.max(1, sourceVertices * this.stride))
+                .order(ByteOrder.nativeOrder());
+        ByteBuffer vertices = MemoryUtil.memAlloc(Math.max(1, sourceVertices * this.stride))
+                .order(ByteOrder.nativeOrder());
+        IntBuffer indices = MemoryUtil.memAllocInt(Math.max(1, sourceVertices * 2));
+        try {
+            if (sourceVertices > 0) {
+                source.limit(sourceVertices * this.stride);
+                ChaosEngineGl.readBufferRange(mesh.getVertexBufferId(), 0L, source);
+            }
+            ArenaMesh created = index(mesh.getCubeRanges(), source, vertices, indices);
+            vertices.position(0).limit(created.vertexCount() * this.stride);
+            indices.flip();
+            if (created.vertexCount() > 0) {
+                ensureVertexCapacity(this.usedVertices + created.vertexCount());
+                ensureIndexCapacity(this.usedIndices + indices.remaining());
+                ChaosEngineGl.uploadVertexRange(
+                        this.vertexBufferId, (long) this.usedVertices * this.stride, vertices);
+                ChaosEngineGl.uploadStorageRange(
+                        this.indexBufferId, (long) this.usedIndices * Integer.BYTES, indices);
+            }
+            ChaosGlDebug.check("ChaosEngineMeshArena.upload");
 
-        ChaosEngineGl.copyBufferRange(
-                mesh.getVertexBufferId(),
-                this.vertexBufferId,
-                0L,
-                (long) this.usedVertices * this.stride,
-                (long) vertexCount * this.stride);
-        ChaosGlDebug.check("ChaosEngineMeshArena.upload");
-
-        int firstVertex = this.usedVertices;
-        this.usedVertices += vertexCount;
-        this.uploadedMeshes.put(mesh, firstVertex);
-        return firstVertex;
+            ArenaMesh placed = created.placedAt(this.usedIndices, this.usedVertices);
+            this.usedVertices += created.vertexCount();
+            this.usedIndices += created.indexCount(0);
+            this.uploadedMeshes.put(mesh, placed);
+            return placed;
+        } finally {
+            MemoryUtil.memFree(source);
+            MemoryUtil.memFree(vertices);
+            MemoryUtil.memFree(indices);
+        }
     }
 
-    private void ensureCapacity(int requiredVertices) {
+    private ArenaMesh index(
+            ChaosGpuGeoMesh.CubeRanges cubes, ByteBuffer source, ByteBuffer vertices, IntBuffer indices) {
+        Integer[] order = new Integer[cubes.count()];
+        float largest = 0.0f;
+        for (int cube = 0; cube < order.length; cube++) {
+            order[cube] = cube;
+            largest = Math.max(largest, cubes.largestSide(cube));
+        }
+        Arrays.sort(order, (a, b) -> Float.compare(cubes.largestSide(b), cubes.largestSide(a)));
+
+        float[] minSides = {0.0f, largest * LOD1_SIDE_FRACTION, largest * LOD2_SIDE_FRACTION};
+        int[] indexCounts = new int[LOD_LEVELS];
+        int vertexCount = 0;
+        for (int cube : order) {
+            int first = cubes.firstVertex(cube);
+            int count = cubes.vertexCount(cube);
+            int cubeFirstIndex = indices.position();
+            int cubeFirstUnique = vertexCount;
+            for (int corner = 0; corner < count; corner++) {
+                int sourceOffset = (first + corner) * this.stride;
+                int unique = findVertex(vertices, cubeFirstUnique, vertexCount, source, sourceOffset);
+                if (unique < 0) {
+                    unique = vertexCount++;
+                    copyVertex(source, sourceOffset, vertices, unique * this.stride);
+                }
+                indices.put(unique);
+            }
+            if (cubes.isFlat(cube)) {
+                int end = indices.position();
+                for (int triangle = cubeFirstIndex; triangle < end; triangle += 3) {
+                    indices.put(indices.get(triangle));
+                    indices.put(indices.get(triangle + 2));
+                    indices.put(indices.get(triangle + 1));
+                }
+            }
+            for (int level = 0; level < LOD_LEVELS; level++) {
+                if (cubes.largestSide(cube) >= minSides[level]) {
+                    indexCounts[level] = indices.position();
+                }
+            }
+        }
+        return new ArenaMesh(0, 0, vertexCount, indexCounts);
+    }
+
+    private int findVertex(ByteBuffer vertices, int from, int to, ByteBuffer source, int sourceOffset) {
+        for (int candidate = from; candidate < to; candidate++) {
+            int offset = candidate * this.stride;
+            boolean same = true;
+            for (int word = 0; word < this.stride; word += Integer.BYTES) {
+                if (vertices.getInt(offset + word) != source.getInt(sourceOffset + word)) {
+                    same = false;
+                    break;
+                }
+            }
+            if (same) {
+                return candidate;
+            }
+        }
+        return -1;
+    }
+
+    private void copyVertex(ByteBuffer source, int sourceOffset, ByteBuffer target, int targetOffset) {
+        for (int word = 0; word < this.stride; word += Integer.BYTES) {
+            target.putInt(targetOffset + word, source.getInt(sourceOffset + word));
+        }
+    }
+
+    private void ensureVertexCapacity(int requiredVertices) {
         if (requiredVertices <= this.capacityVertices) {
             return;
         }
-
         int newCapacity = this.capacityVertices;
         while (newCapacity < requiredVertices) {
             newCapacity = newCapacity + (newCapacity >> 1) + 1024;
         }
-
         ChaosEngineGl.growStorageBuffer(
                 this.vertexBufferId,
                 (long) newCapacity * this.stride,
                 (long) this.usedVertices * this.stride,
                 ChaosEngineGl.BufferUsage.STATIC);
-        ChaosEngineGl.retargetTextureBuffer(
-                this.vertexDataTextureId,
-                this.vertexBufferId,
-                ChaosEngineGl.TextureBufferFormat.SIGNED_INT);
-        ChaosGlDebug.check("ChaosEngineMeshArena.ensureCapacity");
         this.capacityVertices = newCapacity;
     }
 
-    /**
-     * Re-points the per-instance attribute at a reallocated visibility buffer. Called when the scene grows
-     * past the current visible-index capacity.
-     */
+    private void ensureIndexCapacity(int requiredIndices) {
+        if (requiredIndices <= this.capacityIndices) {
+            return;
+        }
+        int newCapacity = this.capacityIndices;
+        while (newCapacity < requiredIndices) {
+            newCapacity = newCapacity + (newCapacity >> 1) + 1024;
+        }
+        ChaosEngineGl.growStorageBuffer(
+                this.indexBufferId,
+                (long) newCapacity * Integer.BYTES,
+                (long) this.usedIndices * Integer.BYTES,
+                ChaosEngineGl.BufferUsage.STATIC);
+        this.capacityIndices = newCapacity;
+    }
+
     public void rebindVisibleIdBuffer(int visibleIdBufferId) {
         ChaosEngineGl.bindVertexArray(this.vertexArrayId);
         bindInstanceIdAttribute(visibleIdBufferId);
@@ -210,14 +293,24 @@ public final class ChaosEngineMeshArena implements AutoCloseable {
         ChaosGlDebug.check("ChaosEngineMeshArena.rebindVisibleIdBuffer");
     }
 
-    /** Binds the shared vertex array used by every engine draw. */
     public void bind() {
         ChaosEngineGl.bindVertexArray(this.vertexArrayId);
     }
 
-    /** Unbinds the shared vertex array. */
     public void unbind() {
         ChaosEngineGl.unbindVertexArray();
+    }
+
+    public record ArenaMesh(
+            int firstIndex, int baseVertex, int vertexCount, int[] indexCounts) {
+        public int indexCount(int level) {
+            return this.indexCounts[level];
+        }
+
+        private ArenaMesh placedAt(int firstIndex, int baseVertex) {
+            return new ArenaMesh(
+                    firstIndex, baseVertex, this.vertexCount, this.indexCounts);
+        }
     }
 
     @Override
@@ -226,8 +319,11 @@ public final class ChaosEngineMeshArena implements AutoCloseable {
         ChaosEngineGl.deleteVertexArray(this.packVertexArrayId);
         ChaosEngineGl.deleteTexture(this.vertexDataTextureId);
         ChaosEngineGl.deleteBuffer(this.vertexBufferId);
+        ChaosEngineGl.deleteBuffer(this.indexBufferId);
         this.uploadedMeshes.clear();
         this.usedVertices = 0;
         this.capacityVertices = 0;
+        this.usedIndices = 0;
+        this.capacityIndices = 0;
     }
 }

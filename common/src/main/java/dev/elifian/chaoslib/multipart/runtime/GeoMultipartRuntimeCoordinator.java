@@ -19,9 +19,6 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.Map;
 
-/**
- * Explicit multipart runtime coordinator used by mixin integration and entity facades.
- */
 public final class GeoMultipartRuntimeCoordinator {
     private GeoMultipartRuntimeCoordinator() {
     }

@@ -51,10 +51,6 @@ public interface BakedModelFactory {
         return quads;
     }
 
-    /**
-     * A zero-thickness cube keeps only one of its two faces: geo models render without back-face culling, so
-     * the second face 0.001 away would z-fight with the first. The kept face is visible from both sides.
-     */
     private static void dropFlatBackFace(Cube cube, GeoQuad[] quads) {
         double[] size = cube.size();
         int front = size[0] == 0.0d ? 0 : size[1] == 0.0d ? 4 : size[2] == 0.0d ? 2 : -1;
@@ -63,11 +59,6 @@ public interface BakedModelFactory {
         }
     }
 
-    /**
-     * Removes faces that another unrotated cube of the same bone covers on the same plane. Such faces either
-     * coincide with a visible face (and z-fight with it) or sit sealed between two touching cubes.
-     * Identical same-facing faces keep the first; identical opposite-facing faces are an internal seam and both go.
-     */
     static void dropCoplanarFaces(List<GeoCube> cubes) {
         for (int a = 0; a < cubes.size(); a++) {
             GeoCube cubeA = cubes.get(a);
@@ -112,7 +103,6 @@ public interface BakedModelFactory {
 
     float PLANE_EPSILON = 1.0e-4f;
 
-    /** @return {plane, min1, max1, min2, max2}: the face's position on its axis and its extent on the other two */
     private static float[] faceBounds(GeoQuad quad) {
         Direction.Axis axis = quad.direction().getAxis();
         float[] bounds = {0.0f, Float.MAX_VALUE, -Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE};

@@ -40,7 +40,6 @@ public final class BlockNetworks {
     private final ServerLevel level;
     private final Long2ObjectOpenHashMap<BlockNetwork<?>> byNode = new Long2ObjectOpenHashMap<>();
     private final LongOpenHashSet dirty = new LongOpenHashSet();
-    /** Nodes whose discovery stopped at an unloaded chunk, keyed by that chunk. */
     private final Long2ObjectOpenHashMap<LongArrayList> pendingByChunk = new Long2ObjectOpenHashMap<>();
     private final ObjectArrayList<BlockNetwork<?>> awake = new ObjectArrayList<>();
 
@@ -180,7 +179,6 @@ public final class BlockNetworks {
         LongOpenHashSet seeds = new LongOpenHashSet(dirty);
         dirty.clear();
 
-        // Dissolve every network touching a seed; all its nodes are rediscovered below.
         List<BlockNetwork<?>> dissolved = new ArrayList<>();
         LongIterator seedIterator = new LongArrayList(seeds).iterator();
         while (seedIterator.hasNext()) {
@@ -279,8 +277,6 @@ public final class BlockNetworks {
             byNode.put(node, network);
             BlockNetwork<?> owner = previousOwner.remove(node);
             if (owner != null && owner.type() == type) {
-                // A dissolved network hands its state to one successor only, so a split never duplicates
-                // stored resources; the other halves start from a fresh state.
                 @SuppressWarnings("unchecked")
                 S state = ((BlockNetwork<S>) owner).state();
                 previous.add(state);

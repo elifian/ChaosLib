@@ -10,10 +10,6 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Owns ChaosLib's GUI-side core shaders, kept separate from the geo/instancing GPU pipeline
- * ({@link ChaosGpuShaderManager}) since they have an unrelated lifecycle and vertex format.
- */
 @ClientOnly
 public final class ChaosGuiShaderManager {
     private static final Logger LOGGER = LoggerFactory.getLogger("ChaosLib/GuiShaders");

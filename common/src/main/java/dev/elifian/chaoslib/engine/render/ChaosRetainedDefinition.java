@@ -9,7 +9,6 @@ import java.util.function.Function;
 import java.util.function.ToIntFunction;
 import java.util.function.ToDoubleFunction;
 
-/** Immutable renderer definition built once at registration, never once per visible object. */
 public record ChaosRetainedDefinition<E, S>(
         ChaosRetainedModel model,
         ChaosInstanceLayout instanceLayout,
@@ -40,7 +39,6 @@ public record ChaosRetainedDefinition<E, S>(
     public static <E, S> Builder<E, S> builder(ChaosRetainedModel model) {
         return new Builder<>(model);
     }
-
 
     public ChaosRetainedEntityAppearance appearance(S state, ChaosRenderPass<S> pass) {
         ChaosRenderPose selected = this.pose.apply(state);
@@ -90,24 +88,20 @@ public record ChaosRetainedDefinition<E, S>(
             return this;
         }
 
-        /** Selects a model only when dirty state is admitted or refreshed. */
         public Builder<E, S> modelResource(Function<S, ResourceLocation> modelResource) {
             this.modelResource = Objects.requireNonNull(modelResource, "modelResource");
             return this;
         }
 
-        /** Selects an animation resource only when dirty state is admitted or refreshed. */
         public Builder<E, S> animationResource(Function<S, ResourceLocation> animationResource) {
             this.animationResource = Objects.requireNonNull(animationResource, "animationResource");
             return this;
         }
 
-        /** Selects culling bounds only when dirty state is admitted or refreshed. */
         public Builder<E, S> boundingRadius(ToDoubleFunction<S> boundingRadius) {
             this.boundingRadius = Objects.requireNonNull(boundingRadius, "boundingRadius");
             return this;
         }
-
 
         public Builder<E, S> phaseByPosition(boolean phaseByPosition) {
             this.phaseByPosition = phaseByPosition;

@@ -11,6 +11,5 @@ public enum IrisRenderPhase {
     /** Block-entity geometry rendered outside the vanilla block-entity buffer path. */
     BLOCK_ENTITIES,
 
-    /** Outline-only geometry. */
     OUTLINE
 }

@@ -10,11 +10,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Side-local registry of multipart definitions, keyed by definition id and content hash. Server entries
- * are authoritative; client entries are verified network copies. Only {@link #registerServerOverride}
- * claims an id on its own.
- */
 public final class GeoMultipartDefinitionRegistry {
     private static final int MAX_ENTRIES_PER_SIDE = 512;
     private static final Map<Key, Entry> SERVER_ENTRIES = boundedEntries();
@@ -38,10 +33,6 @@ public final class GeoMultipartDefinitionRegistry {
         return register(SERVER_ENTRIES, definition, encoded, GeoMultipartDefinitionCodec.hash(encoded));
     }
 
-    /**
-     * Registers a definition that replaces whatever rig an owner of this id built for itself. Only one
-     * rig per id can hold the override.
-     */
     public static Entry registerServerOverride(GeoMultipartDefinition definition) {
         Entry entry = registerServer(definition);
         SERVER_OVERRIDES.compute(definition.id(), (id, previous) ->

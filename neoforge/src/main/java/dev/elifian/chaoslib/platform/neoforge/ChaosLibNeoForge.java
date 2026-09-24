@@ -9,9 +9,6 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.fml.loading.FMLEnvironment;
 
-/**
- * Hands the mod event bus to the services, then lets shared code decide what to set up.
- */
 @Mod(ChaosLib.MOD_ID)
 public final class ChaosLibNeoForge {
     public ChaosLibNeoForge(IEventBus modEventBus) {

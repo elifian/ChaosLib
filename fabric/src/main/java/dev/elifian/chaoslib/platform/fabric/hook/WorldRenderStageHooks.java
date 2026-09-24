@@ -6,7 +6,6 @@ import dev.elifian.chaoslib.platform.render.ChaosWorldRenderStageDispatcher;
 import net.minecraft.client.Camera;
 import org.joml.Matrix4f;
 
-/** Entry points used by the world render stage mixin, so every injection stays a single call. */
 public final class WorldRenderStageHooks {
     private WorldRenderStageHooks() {
     }

@@ -9,19 +9,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
-/**
- * Entry points used by the terrain particle mixin, so every injection stays a single call.
- */
 public final class TerrainParticleProviderHooks {
     private TerrainParticleProviderHooks() {
     }
 
-    /**
-     * Substitutes the particle vanilla builds for block particle effects -- running across a block,
-     * landing on it, cracking it -- when the block provides its own texture.
-     *
-     * @return the replacement particle, or {@code null} to keep vanilla behaviour
-     */
     public static @Nullable Particle createParticle(BlockParticleOption options, ClientLevel level,
             double x, double y, double z, double xSpeed, double ySpeed, double zSpeed) {
         BlockState state = options.getState();
@@ -38,7 +29,6 @@ public final class TerrainParticleProviderHooks {
         return ChaosBlockParticles.create(level, x, y, z, xSpeed, ySpeed, zSpeed, state, pos, texture);
     }
 
-    /** Locates the block the effect came from. */
     private static @Nullable BlockPos sourcePos(BlockState state, ClientLevel level, double x, double y, double z) {
         BlockPos pos = BlockPos.containing(x, y, z);
         if (level.getBlockState(pos) == state) {

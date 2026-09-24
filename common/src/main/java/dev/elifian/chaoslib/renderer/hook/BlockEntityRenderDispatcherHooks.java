@@ -20,7 +20,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** Entry points used by the block entity render dispatcher mixin, so every injection stays a single call. */
 @ClientOnly
 public final class BlockEntityRenderDispatcherHooks {
     private static BlockEntityType<?> lastSupportedType;
@@ -30,11 +29,6 @@ public final class BlockEntityRenderDispatcherHooks {
     private BlockEntityRenderDispatcherHooks() {
     }
 
-    /**
-     * Routes a geo block entity through the ChaosLib dispatch path, or culls it.
-     *
-     * @return whether the vanilla world render call must be cancelled
-     */
     public static <E extends BlockEntity> boolean render(BlockEntityRenderDispatcher dispatcher, E blockEntity, float tickDelta, PoseStack matrices, MultiBufferSource vertexConsumers) {
         if (!(blockEntity instanceof GeoBlockEntity)) {
             return false;
@@ -85,11 +79,6 @@ public final class BlockEntityRenderDispatcherHooks {
         return false;
     }
 
-    /**
-     * Routes a geo block entity item through the ChaosLib dispatch path.
-     *
-     * @return whether the vanilla item render call must return {@code false} instead of running
-     */
     public static <E extends BlockEntity> boolean renderItem(BlockEntityRenderDispatcher dispatcher, E blockEntity, PoseStack matrices, MultiBufferSource vertexConsumers, int light, int overlay) {
         if (!(blockEntity instanceof GeoBlockEntity)) {
             return false;

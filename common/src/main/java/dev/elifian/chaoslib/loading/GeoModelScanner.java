@@ -14,7 +14,6 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Stream;
 
-/** Finds every direct {@link GeoModel} subclass visible to the active loader. */
 @ClientOnly
 public final class GeoModelScanner {
     private static final String GEO_MODEL_INTERNAL_NAME = GeoModel.class.getName().replace('.', '/');

@@ -117,8 +117,6 @@ public final class MolangItemQueryProvider implements MolangQueryProvider {
             return null;
         }
 
-        // Bone-mapping queries remain unresolved here because Java runtime does not expose
-        // Bedrock-style slot->bone conventions.
         return switch (normalizedPath) {
             case MolangQueryNames.ITEM_MAX_USE_DURATION -> number(maxUseDuration(this.access.getActiveItem()));
             case MolangQueryNames.ITEM_IN_USE_DURATION -> number(itemUseDuration());
@@ -146,7 +144,7 @@ public final class MolangItemQueryProvider implements MolangQueryProvider {
             case MolangQueryNames.IS_ITEM_NAME_ANY -> bool(itemNameMatchesAny(resolveHand(args), args.size() > 1 ? args.subList(1, args.size()) : args));
             case MolangQueryNames.EQUIPPED_ITEM_ALL_TAGS -> bool(itemHasAllTags(resolveSlot(args), args.subList(1, args.size())));
             case MolangQueryNames.EQUIPPED_ITEM_ANY_TAG -> bool(itemHasAnyTag(resolveSlot(args), args.subList(1, args.size())));
-            case MolangQueryNames.EQUIPPED_ITEM_IS_ATTACHABLE -> bool(false); // No Bedrock attachable system on Java.
+            case MolangQueryNames.EQUIPPED_ITEM_IS_ATTACHABLE -> bool(false);
             case MolangQueryNames.ARMOR_COLOR_SLOT -> armorColor(args);
             case MolangQueryNames.ARMOR_DAMAGE_SLOT -> armorDamage(args);
             case MolangQueryNames.ARMOR_MATERIAL_SLOT -> armorMaterial(args);

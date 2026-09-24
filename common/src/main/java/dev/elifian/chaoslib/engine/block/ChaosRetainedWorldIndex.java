@@ -1,5 +1,8 @@
 package dev.elifian.chaoslib.engine.block;
 
+import dev.elifian.chaoslib.api.block.ChaosRetainedAppearance;
+import dev.elifian.chaoslib.api.block.ChaosRetainedBlock;
+import dev.elifian.chaoslib.api.shader.ChaosShaderEffect;
 import dev.elifian.chaoslib.client.animation.GeoAnimationData;
 import dev.elifian.chaoslib.client.animation.GeoAnimationLoader;
 import dev.elifian.chaoslib.engine.ChaosEnginePhase;
@@ -28,28 +31,9 @@ import java.util.Arrays;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
 
-/**
- * Client-side replacement for per-block {@code BlockEntity} storage.
- *
- * <p>Instead of one heap object, one chunk-map entry and one renderer call per animated block, a section
- * holds two parallel {@code int} arrays: the engine instance slot and the draw slot of each retained block it
- * contains. That is eight bytes per block with no ticking, no NBT and no dispatch.
- *
- * <p>Sections are rescanned only when Minecraft marks them dirty, and only a bounded number per frame, so
- * registration cost never scales with the number of rendered blocks.
- *
- * <p>Each instance samples one vanilla packed light per face, at the position one block into the direction
- * that face points (matching {@code ModelBlockRenderer}'s flat-lighting convention), instead of a single
- * flat light for the whole block. This is what keeps a lit face and its unlit neighbour from meeting at a
- * hard seam. When an appearance opts into {@link ChaosRetainedAppearance#occludesNeighbors()}, a face is also
- * skipped entirely once the touching neighbour occludes it too, matching how vanilla drops the shared face
- * between two solid blocks. Both values are recomputed on section invalidation; authoritative block changes
- * also invalidate an axis-adjacent section when the changed block lies on a section boundary.
- */
 @ClientOnly
 public final class ChaosRetainedWorldIndex {
     private static final int SECTION_SIZE = 16;
-    private static final float BLOCK_CENTRE = 0.5f;
     private static final Direction[] FACE_DIRECTIONS = {
             Direction.EAST, Direction.WEST, Direction.UP, Direction.DOWN, Direction.SOUTH, Direction.NORTH
     };
@@ -58,19 +42,16 @@ public final class ChaosRetainedWorldIndex {
     private final Long2ObjectOpenHashMap<SectionEntry> sections = new Long2ObjectOpenHashMap<>();
     private final LongLinkedOpenHashSet dirtySections = new LongLinkedOpenHashSet();
     private final LongLinkedOpenHashSet urgentSections = new LongLinkedOpenHashSet();
-    private final Map<ChaosRetainedAppearance, Integer> drawSlotsByAppearance = new HashMap<>();
+    private final Map<DrawSlotKey, Integer> drawSlotsByAppearance = new HashMap<>();
     private @Nullable ClientLevel level;
     private boolean fullRescanPending;
 
-    // Positions with a client-side prediction currently armed; see #predictAnimation. Independent of
-    // dirtySections/sections above, which track authoritative world content, not predicted client state.
     private final Long2ObjectOpenHashMap<PredictedAnimation> predictedAnimations = new Long2ObjectOpenHashMap<>();
 
     public ChaosRetainedWorldIndex(ChaosRetainedRenderBackend backend) {
         this.backend = backend;
     }
 
-    /** Binds the index to a client level, dropping all state when the level changes. */
     public void setLevel(@Nullable ClientLevel newLevel) {
         if (this.level == newLevel) {
             return;
@@ -80,24 +61,15 @@ public final class ChaosRetainedWorldIndex {
         clear();
     }
 
-    /** Queues a section for rescanning, addressed in section coordinates. */
     public void markSectionDirty(int sectionX, int sectionY, int sectionZ) {
         this.dirtySections.add(SectionPos.asLong(sectionX, sectionY, sectionZ));
     }
 
-    /**
-     * Queues a section changed by an authoritative client-world mutation. Urgent sections are rebuilt before
-     * the next draw and removed from the background discovery queue, so one bulk update appears atomically.
-     */
     public void markSectionChanged(int sectionX, int sectionY, int sectionZ) {
         long key = SectionPos.asLong(sectionX, sectionY, sectionZ);
         this.dirtySections.remove(key);
         this.urgentSections.add(key);
     }
-    /**
-     * Queues a changed block's section and every directly adjacent section whose boundary face depends on
-     * that block. The set deduplicates bulk edits, while urgent processing keeps the culling result atomic.
-     */
     public void markBlockChanged(int blockX, int blockY, int blockZ) {
         int sectionX = SectionPos.blockToSectionCoord(blockX);
         int sectionY = SectionPos.blockToSectionCoord(blockY);
@@ -110,6 +82,35 @@ public final class ChaosRetainedWorldIndex {
         if ((blockY & 15) == 15) markSectionChanged(sectionX, sectionY + 1, sectionZ);
         if ((blockZ & 15) == 0) markSectionChanged(sectionX, sectionY, sectionZ - 1);
         if ((blockZ & 15) == 15) markSectionChanged(sectionX, sectionY, sectionZ + 1);
+    }
+
+    /**
+     * Visits every currently rendered retained-block instance with its world position and {@link
+     * BlockState}. Intended for debug visualisation; the {@link BlockPos} passed to {@code consumer} is
+     * reused between calls and must not be retained.
+     */
+    public void forEachTracked(java.util.function.BiConsumer<BlockPos, BlockState> consumer) {
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        for (Long2ObjectMap.Entry<SectionEntry> entry : this.sections.long2ObjectEntrySet()) {
+            long key = entry.getLongKey();
+            int baseX = SectionPos.x(key) << 4;
+            int baseY = SectionPos.y(key) << 4;
+            int baseZ = SectionPos.z(key) << 4;
+            SectionEntry section = entry.getValue();
+            int[] slots = section.instanceSlotsByLocal();
+            BlockState[] states = section.statesByLocal();
+            for (int localIndex = 0; localIndex < slots.length; localIndex++) {
+                if (slots[localIndex] < 0) {
+                    continue;
+                }
+                BlockState state = states[localIndex];
+                if (state == null) {
+                    continue;
+                }
+                cursor.set(baseX | (localIndex & 15), baseY | ((localIndex >> 8) & 15), baseZ | ((localIndex >> 4) & 15));
+                consumer.accept(cursor, state);
+            }
+        }
     }
 
     private void retriggerChangedBlock(
@@ -133,13 +134,6 @@ public final class ChaosRetainedWorldIndex {
         triggerWithPartners(retainedBlock, state, blockX, blockY, blockZ, sectionX, sectionY, sectionZ, cycle);
     }
 
-    /**
-     * Immediately retriggers a triggered block's GPU animation (and its multiblock partners') to an explicit
-     * cycle, without reading it back from block state - the caller (e.g. a {@code Level.blockEvent} handler)
-     * fires before the slower, eventually consistent block-state-change packet, so that state may still be
-     * stale here. Structural lookups (appearance, partner offsets) still read the live state, since those
-     * never change between trigger and state-change.
-     */
     public void triggerBlockAnimation(int blockX, int blockY, int blockZ, float cycle) {
         ClientLevel currentLevel = this.level;
         if (currentLevel == null) {
@@ -163,13 +157,6 @@ public final class ChaosRetainedWorldIndex {
                 Math.max(0.0f, Math.min(1.0f, cycle)));
     }
 
-    /**
-     * Registers (or replaces) a client-side prediction for this position: every frame, {@code isActive} is
-     * polled, and the instant it flips, {@code activeCycle} or {@code idleCycle} is triggered - not at some
-     * earlier guessed moment, so the animation and whatever {@code isActive} itself observes (a menu screen
-     * opening, a toggled state being applied, ...) can never visibly drift apart. Stays registered until
-     * this position predicts again; evaluating one cheap predicate per frame is negligible.
-     */
     public void predictAnimation(int blockX, int blockY, int blockZ, float activeCycle, float idleCycle, BooleanSupplier isActive) {
         boolean activeNow = isActive.getAsBoolean();
         this.predictedAnimations.put(
@@ -224,13 +211,6 @@ public final class ChaosRetainedWorldIndex {
         }
     }
 
-    /**
-     * Applies one already-computed animation cycle to whichever position it names, skipping recomputation
-     * of that position's own state - the caller (either the changed block itself, or one of its multiblock
-     * partners via {@link ChaosRetainedBlock#getMultiblockPartnerOffsets}) has already decided the target.
-     * A later, separately-arriving update for that same position that resolves to the identical cycle then
-     * becomes a no-op here, so this and that position's own trigger never fight each other.
-     */
     private void applyTrigger(long sectionKey, int blockX, int blockY, int blockZ, float cycle) {
         SectionEntry entry = this.sections.get(sectionKey);
         if (entry == null) {
@@ -246,11 +226,6 @@ public final class ChaosRetainedWorldIndex {
         entry.preserveByLocal[localIndex] = true;
     }
 
-
-    /**
-     * Queues every section of a chunk. Minecraft does not mark sections dirty when a chunk streams in or out,
-     * so chunk lifecycle has to enqueue them explicitly or the blocks it carries are never registered.
-     */
     public void markChunkDirty(int chunkX, int chunkZ) {
         ClientLevel currentLevel = this.level;
         if (currentLevel == null) {
@@ -278,21 +253,15 @@ public final class ChaosRetainedWorldIndex {
         }
     }
 
-    /**
-     * Requests a rescan of every loaded chunk. Used after a renderer reload, which drops all instances but
-     * produces no per-section invalidation to rebuild them from.
-     */
     public void requestFullRescan() {
         this.fullRescanPending = true;
     }
 
-    /** Drops every tracked section and its engine instances. */
     public void clear() {
         this.dirtySections.clear();
         this.urgentSections.clear();
         for (Long2ObjectMap.Entry<SectionEntry> entry : this.sections.long2ObjectEntrySet()) {
             releaseSection(entry.getValue());
-            // Rebuild sections already known to contain retained blocks before the broad loaded-chunk scan.
             this.dirtySections.add(entry.getLongKey());
         }
 
@@ -302,16 +271,10 @@ public final class ChaosRetainedWorldIndex {
         this.fullRescanPending = true;
     }
 
-    /** Returns the number of sections currently holding retained blocks. */
     public int getTrackedSectionCount() {
         return this.sections.size();
     }
 
-    /**
-     * Rebuilds all authoritative world mutations, then consumes at most {@code budget} background discovery
-     * sections. Bulk updates are deliberately unbounded here: showing half of one {@code /fill} for several
-     * frames is both slower perceptually and inconsistent with the already-committed client chunk state.
-     */
     public void processDirtySections(int budget) {
         pollPredictedAnimations();
         if (this.level == null) {
@@ -334,10 +297,6 @@ public final class ChaosRetainedWorldIndex {
         }
     }
 
-    /**
-     * Enqueues every chunk currently held by the client chunk cache. The per-section early-outs make this
-     * cheap, and it only runs on a renderer reload rather than per frame.
-     */
     private void enqueueLoadedChunks() {
         ClientLevel currentLevel = this.level;
         if (currentLevel == null) {
@@ -439,7 +398,8 @@ public final class ChaosRetainedWorldIndex {
                     int worldZ = (sectionZ << 4) + localZ;
                     cursor.set(worldX, worldY, worldZ);
 
-                    int drawSlot = resolveDrawSlot(appearance);
+                    ChaosShaderEffect.Applied appliedEffect = retainedBlock.getShaderEffect(state);
+                    int drawSlot = resolveDrawSlot(appearance, appliedEffect == null ? null : appliedEffect.effect());
                     int packedLight = LevelRenderer.getLightColor(currentLevel, cursor);
                     int cullMask = 0;
                     for (Direction direction : FACE_DIRECTIONS) {
@@ -456,9 +416,6 @@ public final class ChaosRetainedWorldIndex {
                     float animationCycle = Math.max(0.0f,
                             Math.min(1.0f, retainedBlock.getAnimationCycle(state)));
                     int instanceSlot = -1;
-                    // A preserved triggered instance records the live cycle, not the state-derived one: a
-                    // multiblock partner's state packet can lag the trigger that already moved it, and the
-                    // stale record would make its later identical trigger miss deduplication and restart.
                     float recordedCycle = animationCycle;
                     if (previous != null && appearance.triggered()) {
                         int previousSlot = previous.instanceSlotsByLocal[localIndex];
@@ -487,18 +444,23 @@ public final class ChaosRetainedWorldIndex {
                                 worldX,
                                 worldY,
                                 worldZ,
-                                BLOCK_CENTRE,
+                                retainedBlock.getOffsetX(state),
                                 retainedBlock.getOffsetY(state),
-                                BLOCK_CENTRE,
+                                retainedBlock.getOffsetZ(state),
+                                retainedBlock.getScale(state),
                                 phase,
                                 appearance.animationSpeed(),
-                                appearance.tint(),
+                                multiplyTint(appearance.tint(), retainedBlock.getTint(state)),
                                 packedLight,
                                 retainedBlock.getYawSteps(state),
                                 faceLight,
                                 cullMask,
                                 appearance.triggered(),
-                                animationCycle);
+                                animationCycle,
+                                appliedEffect == null ? 0.0f : appliedEffect.x(),
+                                appliedEffect == null ? 0.0f : appliedEffect.y(),
+                                appliedEffect == null ? 0.0f : appliedEffect.z(),
+                                appliedEffect == null ? 0.0f : appliedEffect.w());
                     }
                     instanceSlots.add(instanceSlot);
                     drawSlots.add(drawSlot);
@@ -506,12 +468,6 @@ public final class ChaosRetainedWorldIndex {
                     drawSlotsByLocal[localIndex] = drawSlot;
                     animationCyclesByLocal[localIndex] = recordedCycle;
                     statesByLocal[localIndex] = state;
-                    // Triggered appearances are driven exclusively by explicit retrigger events (chest
-                    // open/close and its multiblock partners), never by state recomputed here - without
-                    // this, the flag set on the *previous* SectionEntry by applyTrigger() is discarded the
-                    // moment this fresh array replaces it, so the very next rescan (scheduled urgently by
-                    // every markBlockChanged) falls through to addInstance() and allocates a brand-new GPU
-                    // slot instead of reusing the one already mid-animation, visibly resetting/desyncing it.
                     preserveByLocal[localIndex] = appearance.triggered();
                 }
             }
@@ -561,8 +517,9 @@ public final class ChaosRetainedWorldIndex {
         }
     }
 
-    private int resolveDrawSlot(ChaosRetainedAppearance appearance) {
-        Integer existing = this.drawSlotsByAppearance.get(appearance);
+    private int resolveDrawSlot(ChaosRetainedAppearance appearance, @Nullable ChaosShaderEffect effect) {
+        DrawSlotKey key = new DrawSlotKey(appearance, effect);
+        Integer existing = this.drawSlotsByAppearance.get(key);
         if (existing != null) {
             return existing;
         }
@@ -576,10 +533,25 @@ public final class ChaosRetainedWorldIndex {
                 appearance.clip(),
                 appearance.texture(),
                 RenderType.entityCutoutNoCull(appearance.texture()),
-                null,
+                effect,
                 appearance.boundingRadius());
-        this.drawSlotsByAppearance.put(appearance, drawSlot);
+        this.drawSlotsByAppearance.put(key, drawSlot);
         return drawSlot;
+    }
+
+    private static int multiplyTint(int a, int b) {
+        if (b == ChaosRetainedAppearance.NO_TINT) {
+            return a;
+        }
+        int result = 0;
+        for (int shift = 0; shift < 32; shift += 8) {
+            int product = ((a >>> shift) & 0xFF) * ((b >>> shift) & 0xFF) / 255;
+            result |= product << shift;
+        }
+        return result;
+    }
+
+    private record DrawSlotKey(ChaosRetainedAppearance appearance, @Nullable ChaosShaderEffect effect) {
     }
 
     private record SectionEntry(

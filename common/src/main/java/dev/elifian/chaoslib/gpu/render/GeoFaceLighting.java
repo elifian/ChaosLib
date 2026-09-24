@@ -3,7 +3,6 @@ package dev.elifian.chaoslib.gpu.render;
 import dev.elifian.chaoslib.platform.ClientOnly;
 import net.minecraft.world.phys.Vec3;
 
-/** Computes stable directional light for a rendered geometric face. */
 @ClientOnly
 public final class GeoFaceLighting {
     public static final float AMBIENT = 0.28f;
@@ -14,7 +13,6 @@ public final class GeoFaceLighting {
     private GeoFaceLighting() {
     }
 
-    /** Returns ambient plus clamped Lambertian contributions from both level lights. */
     public static float shade(Vec3 normal, Vec3 light0, Vec3 light1) {
         Vec3 unitNormal = normalizeOrZero(normal);
         float direct0 = (float) Math.max(0.0d, unitNormal.dot(normalizeOrZero(light0)));

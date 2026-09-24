@@ -47,11 +47,6 @@ public final class GpuProceduralPoseLayer {
         return this.bones;
     }
 
-    /**
-     * Resets every pose back to "no transform applied" while keeping the {@link BonePose} objects and
-     * the bone map intact, so a per-model layer can be reused across frames/instances instead of being
-     * reallocated.
-     */
     public void reset() {
         for (BonePose pose : this.bones.values()) {
             pose.reset();

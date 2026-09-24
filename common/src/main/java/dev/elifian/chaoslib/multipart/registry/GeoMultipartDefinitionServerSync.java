@@ -13,7 +13,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Server-only sender with a per-player byte budget and per-window request de-duplication. */
 public final class GeoMultipartDefinitionServerSync {
     private static final long MAX_BYTES_PER_WINDOW = 2L * GeoMultipartDefinitionLimits.MAX_DEFINITION_BYTES;
     private static final long WINDOW_TICKS = 200L;
@@ -45,7 +44,6 @@ public final class GeoMultipartDefinitionServerSync {
         }
     }
 
-    /** Drops the rate-limit state of a player who left. */
     public static void forget(ServerPlayer player) {
         REQUEST_WINDOWS.remove(player.getUUID());
     }

@@ -132,8 +132,6 @@ public final class BlockDataContainer implements WorldlyContainer {
             //#endif
             data.set(key, tag);
         }
-        // Vanilla containers get this from BlockEntity#setChanged; a block-data mutation changes no BlockState,
-        // so nothing else would ever wake an attached comparator.
         level.updateNeighbourForOutputSignal(pos, owner);
         BlockDataTickingBlock.wake(level, pos);
         BlockNetworks.of(level).wakeAround(pos);

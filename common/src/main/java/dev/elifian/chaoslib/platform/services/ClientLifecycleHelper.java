@@ -10,10 +10,6 @@ import net.minecraft.server.packs.resources.ResourceManager;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
-/**
- * Client-side hooks whose timing the loader owns: core shader registration, resource reloads and
- * the debug overlay layer.
- */
 public interface ClientLifecycleHelper {
     void onRegisterShaders(Consumer<ChaosShaderRegistry> callback);
 

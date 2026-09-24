@@ -19,7 +19,6 @@ import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.UUID;
 
-/** Server-to-client pose replication. Server collision never reads this network state. */
 public final class GeoMultipartServerPoseSync {
     private static final Map<Entity, State> STATES = new WeakHashMap<>();
 

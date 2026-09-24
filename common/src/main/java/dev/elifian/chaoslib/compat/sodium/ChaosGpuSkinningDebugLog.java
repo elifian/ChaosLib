@@ -7,6 +7,7 @@
 //$$ import dev.elifian.chaoslib.api.renderer.GeoBlockRenderer;
 //$$ import dev.elifian.chaoslib.api.renderer.GeoEntityRenderer;
 //$$ import dev.elifian.chaoslib.cache.object.BakedGeoModel;
+//$$ import dev.elifian.chaoslib.client.block.ChaosRetainedBlockZoneDebugRenderer;
 //$$ import dev.elifian.chaoslib.client.render.ChaosGuiBlurRenderer;
 //$$ import dev.elifian.chaoslib.config.ChaosLibClientConfig;
 //$$ import dev.elifian.chaoslib.gpu.mesh.ChaosGpuGeoMesh;
@@ -86,6 +87,7 @@
     //$$ }
 //$$
     //$$ public static void renderOverlay(GuiGraphics graphics, float partialTick) {
+        //$$ ChaosRetainedBlockZoneDebugRenderer.renderOverlay(graphics, partialTick);
         //$$ boolean enabled = ChaosLibClientConfig.sodium().showDebugOverlay;
         //$$ ChaosBlockEntityRenderDispatch.setDiagnosticsEnabled(enabled);
         //$$ if (!enabled) {

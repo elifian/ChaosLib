@@ -18,7 +18,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Drives ChaosLib's world render stages. */
 @Mixin(LevelRenderer.class)
 abstract class WorldRenderStageMixin {
     @Inject(method = "renderLevel", at = @At(value = "CONSTANT", args = "stringValue=blockentities"))

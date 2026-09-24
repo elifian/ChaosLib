@@ -62,7 +62,6 @@ public final class ChaosShaderEffects {
                 float s = Math.max(0.0f, Math.min(1.0f, strength));
                 float hue = time * speed;
                 hue -= (float) Math.floor(hue);
-                // Same hue wheel as rainbow.glsl's chaosRainbowHue.
                 return channel(1.0f + (hueChannel(hue) - 1.0f) * s) << 24
                         | channel(1.0f + (hueChannel(hue + 2.0f / 3.0f) - 1.0f) * s) << 16
                         | channel(1.0f + (hueChannel(hue + 1.0f / 3.0f) - 1.0f) * s) << 8

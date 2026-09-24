@@ -27,10 +27,6 @@ public final class FileLoader {
         }
     }
 
-    /**
-     * Opens a resource, falling back to the mod classpath when the manager cannot serve it, which is how
-     * a dedicated server reads assets. Resource pack overrides therefore apply on the client only.
-     */
     public static InputStream openResource(ResourceLocation id, ResourceManager resourceManager) {
         try {
             Resource resource = resourceManager.getResource(id).orElse(null);

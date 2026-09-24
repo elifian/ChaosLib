@@ -2,7 +2,6 @@ package dev.elifian.chaoslib.engine.blockdata;
 
 import org.jetbrains.annotations.Nullable;
 
-/** Implemented on every {@code ChunkAccess} by mixin: the chunk's block data, or {@code null} if it has none. */
 public interface BlockDataChunkHolder {
     @Nullable
     BlockDataChunk chaoslib$blockData();

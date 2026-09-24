@@ -7,6 +7,7 @@ import dev.elifian.chaoslib.api.model.GeoModel;
 import dev.elifian.chaoslib.api.renderer.GeoBlockRenderer;
 import dev.elifian.chaoslib.api.renderer.GeoEntityRenderer;
 import dev.elifian.chaoslib.cache.object.BakedGeoModel;
+import dev.elifian.chaoslib.client.block.ChaosRetainedBlockZoneDebugRenderer;
 import dev.elifian.chaoslib.client.render.ChaosGuiBlurRenderer;
 import dev.elifian.chaoslib.compat.chloride.ChlorideCompat;
 import dev.elifian.chaoslib.config.ChaosLibClientConfig;
@@ -78,6 +79,7 @@ public final class ChaosSodiumDebugOverlay {
     }
 
     public static void renderOverlay(GuiGraphics graphics, DeltaTracker deltaTracker) {
+        ChaosRetainedBlockZoneDebugRenderer.renderOverlay(graphics, deltaTracker);
         boolean showDebugOverlay = ChaosLibClientConfig.sodium().showDebugOverlay;
         ChaosBlockEntityRenderDispatch.setDiagnosticsEnabled(showDebugOverlay);
         if (!showDebugOverlay) {
@@ -191,6 +193,7 @@ public final class ChaosSodiumDebugOverlay {
         if (client.level == null || client.player == null) {
             return null;
         }
+
 
         BlockEntity blockEntity = resolveTargetedBlockEntity(client);
         if (blockEntity instanceof GeoBlockEntity) {

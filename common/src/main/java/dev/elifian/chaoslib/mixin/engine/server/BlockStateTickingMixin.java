@@ -11,7 +11,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Routes scheduled ticks of {@code BlockDataTickingBlock}s to {@code tickData}. */
 @Mixin(BlockBehaviour.BlockStateBase.class)
 abstract class BlockStateTickingMixin {
     @Inject(method = "tick", at = @At("HEAD"), cancellable = true)

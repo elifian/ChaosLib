@@ -100,9 +100,6 @@ public final class GeoAnimationLoader {
         }
     }
 
-    /**
-     * Preloads only the provided animation IDs (no resource manager scanning).
-     */
     public static void preload(ResourceManager resourceManager, Iterable<ResourceLocation> ids) {
         for (ResourceLocation id : ids) {
             if (id != null) {
@@ -111,9 +108,6 @@ public final class GeoAnimationLoader {
         }
     }
 
-    /**
-     * Preloads only animations that have been requested via {@link #load(ResourceLocation)} so far.
-     */
     public static void preloadUsed(ResourceManager resourceManager) {
         preload(resourceManager, List.copyOf(USED));
     }
