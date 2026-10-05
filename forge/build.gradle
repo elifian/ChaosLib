@@ -1,28 +1,9 @@
-buildscript {
-    repositories {
-        maven { url = 'https://maven.minecraftforge.net/' }
-        maven { url = 'https://repo.spongepowered.org/repository/maven-public/' }
-        mavenCentral()
-    }
-    dependencies {
-        classpath group: 'net.minecraftforge.gradle', name: 'ForgeGradle',
-                version: project.forgegradle_version, changing: true
-        classpath group: 'org.spongepowered', name: 'mixingradle',
-                version: project.mixingradle_version
-    }
-}
+// Applied to every :<version>:forge node (MinecraftForge via ModDevGradle Legacy).
+apply plugin: 'net.neoforged.moddev.legacyforge'
 
-apply plugin: 'net.minecraftforge.gradle'
-apply plugin: 'org.spongepowered.mixin'
-apply plugin: 'maven-publish'
+def mc = project.minecraft_version
 
-jarJar.enable()
-
-base {
-    archivesName = "${project.archives_name}-forge-${project.minecraft_version}"
-}
-
-// Mixin configs shipped by :common under resources/mixins/.
+// Mixin configs shipped by the common and forge resources under mixins/.
 def mixinConfigs = [
         'mixins/chaoslib.mixins.json',
         'mixins/chaoslib.iris.mixins.json',
@@ -30,30 +11,32 @@ def mixinConfigs = [
         'mixins/chaoslib.forge.mixins.json'
 ]
 
-minecraft {
-    mappings channel: project.mapping_channel, version: project.mapping_version
-    copyIdeResources = true
+legacyForge {
+    version = project.forge_version
+
+    parchment {
+        minecraftVersion = project.parchment_minecraft_version
+        mappingsVersion = project.parchment_mappings_version
+    }
+
+    accessTransformers = [rootProject.file('forge/src/main/resources/META-INF/accesstransformer.cfg')]
 
     runs {
         client {
-            workingDirectory rootProject.file("run/forge-${project.minecraft_version}")
-            property 'forge.logging.console.level', 'debug'
-            mixinConfigs.each { arg "-mixin.config=${it}" }
-            mods {
-                chaoslib {
-                    source sourceSets.main
-                }
-            }
+            client()
+            gameDirectory = rootProject.file("run/forge-${mc}")
+            systemProperty 'forge.logging.console.level', 'debug'
         }
         server {
-            workingDirectory rootProject.file("run/forge-server-${project.minecraft_version}")
-            property 'forge.logging.console.level', 'debug'
-            mixinConfigs.each { arg "-mixin.config=${it}" }
-            mods {
-                chaoslib {
-                    source sourceSets.main
-                }
-            }
+            server()
+            gameDirectory = rootProject.file("run/forge-server-${mc}")
+            systemProperty 'forge.logging.console.level', 'debug'
+        }
+    }
+
+    mods {
+        chaoslib {
+            sourceSet sourceSets.main
         }
     }
 }
@@ -64,14 +47,14 @@ mixin {
 }
 
 dependencies {
-    minecraft "net.minecraftforge:forge:${project.forge_version}"
-
     compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:0.3.6"))
-    implementation "io.github.llamalad7:mixinextras-forge:0.3.6"
-    jarJar("io.github.llamalad7:mixinextras-forge:0.3.6") {
-        jarJar.ranged(it, "[0.3.6,0.6)")
+    implementation(jarJar("io.github.llamalad7:mixinextras-forge:0.3.6")) {
+        version {
+            strictly '[0.3.6,0.6)'
+            prefer '0.3.6'
+        }
     }
-    annotationProcessor "org.spongepowered:mixin:0.8.5"
+    annotationProcessor "org.spongepowered:mixin:0.8.5:processor"
     annotationProcessor "org.ow2.asm:asm:9.8"
     annotationProcessor "org.ow2.asm:asm-analysis:9.8"
     annotationProcessor "org.ow2.asm:asm-commons:9.8"
@@ -81,15 +64,17 @@ dependencies {
     annotationProcessor "com.google.guava:guava:31.1-jre"
 
     // On Forge 1.20.1 the Sodium/Iris compat surface targets Embeddium and Oculus.
-    compileOnly fg.deobf("curse.maven:embeddium-908741:${project.embeddium_file}")
-    compileOnly fg.deobf("curse.maven:oculus-581495:${project.oculus_file}")
-    compileOnly fg.deobf("curse.maven:chloride-931925:${project.chloride_file}")
+    modCompileOnly "curse.maven:embeddium-908741:${project.embeddium_file}"
+    modCompileOnly "curse.maven:oculus-581495:${project.oculus_file}"
+    modCompileOnly "curse.maven:chloride-931925:${project.chloride_file}"
 }
 
-// The reobfuscated jar (production SRG names) is what ChaosMerge consumes.
 tasks.named('jar', Jar) {
-    destinationDirectory = rootProject.layout.buildDirectory.dir('raw-libs/forge')
-    finalizedBy 'reobfJar'
+    manifest.attributes('MixinConfigs': mixinConfigs.join(','))
+}
+
+tasks.named('reobfJar') {
+    destinationDirectory = shippedLibs
 }
 
 processResources {
@@ -97,12 +82,8 @@ processResources {
     filesMatching('META-INF/mods.toml') {
         expand version: inputs.properties.version
     }
-    filesMatching([
-            'mixins/chaoslib.mixins.json',
-            'mixins/chaoslib.iris.mixins.json',
-            'mixins/chaoslib.embeddium.mixins.json',
-            'mixins/chaoslib.forge.mixins.json'
-    ]) {
+    // Every Forge mixin config resolves its injection targets through the SRG refmap.
+    filesMatching(mixinConfigs) {
         filter { line -> line.startsWith('  "package"')
                 ? line + System.lineSeparator() + '  "refmap": "chaoslib.refmap.json",'
                 : line }

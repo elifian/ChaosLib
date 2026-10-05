@@ -1,17 +1,12 @@
-plugins {
-    id 'fabric-loom'
-    id 'maven-publish'
-}
+// Applied to every :<version>:fabric node.
+apply plugin: 'fabric-loom'
 
 def legacy = project.minecraft_version == '1.20.1'
-
-base {
-    archivesName = "${project.archives_name}-fabric-${project.minecraft_version}"
-}
+def mc = project.minecraft_version
 
 loom {
     if (legacy) {
-        accessWidenerPath = project(':common').file('src/main/resources/chaoslib.accesswidener')
+        accessWidenerPath = project.rootProject.file('common/src/main/resources/chaoslib.accesswidener')
     }
     mixin {
         useLegacyMixinAp = false
@@ -19,11 +14,11 @@ loom {
     runs {
         client {
             client()
-            runDir "../run/fabric-${project.minecraft_version}"
+            runDir project.relativePath(project.rootProject.file("run/fabric-${mc}"))
         }
         server {
             server()
-            runDir "../run/fabric-server-${project.minecraft_version}"
+            runDir project.relativePath(project.rootProject.file("run/fabric-server-${mc}"))
         }
     }
 }
@@ -44,7 +39,7 @@ if (legacy) {
 }
 
 dependencies {
-    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    minecraft "com.mojang:minecraft:${mc}"
     mappings loom.layered {
         officialMojangMappings()
         parchment("org.parchmentmc.data:parchment-${project.parchment_minecraft_version}:${project.parchment_mappings_version}@zip")
@@ -60,9 +55,7 @@ dependencies {
         modCompileOnly "maven.modrinth:sodium:${project.sodium_fabric_version}"
     } else {
         compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:0.4.1"))
-        compileOnly project(':common').files(project(':common').ext.sodiumModJar) {
-            builtBy project(':common').ext.extractSodiumMod
-        }
+        compileOnly sodiumModJar
         compileOnly "maven.modrinth:iris:${project.iris_version}"
         compileOnly "curse.maven:chloride-931925:${project.chloride_file}"
     }
@@ -76,7 +69,7 @@ tasks.register('installCompatMods', Sync) {
     from(fileTree(rootProject.file('libs'))) {
         include '*.jar'
     }
-    into rootProject.layout.projectDirectory.dir("run/fabric-${project.minecraft_version}/mods")
+    into rootProject.file("run/fabric-${mc}/mods")
 }
 
 tasks.matching { it.name in ['runClient', 'runServer'] }.configureEach {
@@ -84,7 +77,11 @@ tasks.matching { it.name in ['runClient', 'runServer'] }.configureEach {
 }
 
 tasks.named('remapJar') {
-    destinationDirectory = rootProject.layout.buildDirectory.dir('raw-libs/fabric')
+    destinationDirectory = shippedLibs
+}
+
+tasks.named('remapSourcesJar') {
+    destinationDirectory = shippedLibs
 }
 
 processResources {

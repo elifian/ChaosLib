@@ -1,0 +1,15 @@
+{
+  "required": false,
+  "package": "dev.elifian.chaoslib.fabric.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "minVersion": "0.8",
+  "plugin": "dev.elifian.chaoslib.common.mixin.compat.ChaosLibCompatMixinPlugin",
+  "client": [
+    "compat.sodium.LegacyShaderLoaderSourceInjectorMixin",
+    "compat.sodium.SodiumOptionsGuiMixin",
+    "compat.sodium.SodiumWorldRendererMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

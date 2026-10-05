@@ -1,7 +1,7 @@
 modLoader = "javafml"
 loaderVersion = "[4,)"
 #issueTrackerURL = ""
-license = "All Rights Reserved"
+license = "CC BY-NC-SA 4.0"
 
 
 [[mods]]
@@ -12,7 +12,7 @@ authors = "Elifian"
 contact.email = "main@elifian.ru"
 contact.homepage = "https://elifian.ru"
 description = "ChaosLib is a library focused on GPU-oriented computation and optimization, with the highest priority placed on minimizing server-side logic work. That performance model is the core goal and primary task of this library."
-logoFile = "icon.png"
+logoFile = "assets/chaoslib/icon/128.png"
 displayTest = "IGNORE_ALL_VERSION"
 
 [[mixins]]

@@ -29,7 +29,7 @@ EDGE = -18  # darker 1px outline so every face reads as its own rectangle
 FACE_SHADE = {"up": 22, "down": -30, "north": 8, "south": -4, "east": 0, "west": -12}
 FACES = ("north", "south", "east", "west", "up", "down")
 
-# (kind, model files relative to ASSETS, texture relative to ASSETS)
+# (kind, model files relative to ASSETS, texture relative to ASSETS[, explicit RGB base colour])
 JOBS = [
     ("geo", ["geo/example_animated_entity.geo.json"], "textures/entity/example_animated_entity.png"),
     ("geo", ["geo/example_multipart_entity.geo.json"], "textures/entity/example_multipart_entity.png"),
@@ -37,6 +37,8 @@ JOBS = [
     ("geo", ["geo/example_retained_chest.geo.json"], "textures/block/example_retained_chest.png"),
     ("geo", ["geo/example_retained_chest_left.geo.json"], "textures/block/example_retained_chest_left.png"),
     ("geo", ["geo/example_retained_chest_right.geo.json"], "textures/block/example_retained_chest_right.png"),
+    ("geo", ["geo/example_retained_lamp.geo.json"], "textures/block/example_retained_lamp.png"),
+    ("geo", ["geo/example_retained_lamp.geo.json"], "textures/block/example_retained_white_lamp.png", (226, 228, 232)),
     ("block", [
         "models/block/example_item_pipe_core.json",
         "models/block/example_item_pipe_extract.json",
@@ -219,7 +221,7 @@ def paint(size, regions, seed):
     return image
 
 
-def run(kind, model_paths, texture_path):
+def run(kind, model_paths, texture_path, color=None):
     texture_file = ASSETS / texture_path
     old = Image.open(texture_file).convert("RGBA") if texture_file.exists() else None
     if kind == "particle":
@@ -233,7 +235,7 @@ def run(kind, model_paths, texture_path):
     for model in models.values():
         found = geo_regions(model) if kind == "geo" else block_regions(model, old.width if old else 16)
         for r in found:
-            r.color = average_color(old, r)
+            r.color = color or average_color(old, r)
         regions += found
     width, height = pack(regions, square=kind == "block")
     for r in regions:

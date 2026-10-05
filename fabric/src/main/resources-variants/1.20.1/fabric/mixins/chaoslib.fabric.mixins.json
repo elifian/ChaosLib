@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "package": "dev.elifian.chaoslib.fabric.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "minVersion": "0.8",
+  "client": [
+    "render.client.WorldRenderStageMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

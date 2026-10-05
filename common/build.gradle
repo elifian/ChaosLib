@@ -1,13 +1,13 @@
+// Applied to every :<version>:common node; compiles common/src against vanilla Minecraft of that version.
 def legacy = project.minecraft_version == '1.20.1'
 apply plugin: legacy ? 'fabric-loom' : 'net.neoforged.moddev'
 
-base {
-    archivesName = "${project.archives_name}-common-${project.minecraft_version}"
-}
-
 if (legacy) {
     loom {
-        accessWidenerPath = file('src/main/resources/chaoslib.accesswidener')
+        accessWidenerPath = project.rootProject.file('common/src/main/resources/chaoslib.accesswidener')
+        runConfigs.configureEach {
+            ideConfigGenerated = false
+        }
     }
 } else {
     neoForge {
@@ -20,26 +20,6 @@ if (legacy) {
 
         addModdingDependenciesTo sourceSets.test
     }
-}
-
-configurations {
-    compatMods
-}
-
-if (!legacy) {
-    def sodiumModJar = layout.buildDirectory.file('compat/sodium-mod.jar')
-    def extractSodiumMod = tasks.register('extractSodiumMod', Copy) {
-        from(zipTree(configurations.compatMods.fileCollection {
-            it.name.startsWith('sodium')
-        }.singleFile)) {
-            include 'META-INF/jarjar/net.caffeinemc.sodium-*-mod.jar'
-        }
-        into sodiumModJar.get().asFile.parentFile
-        includeEmptyDirs = false
-        eachFile { it.relativePath = new RelativePath(true, 'sodium-mod.jar') }
-    }
-    ext.sodiumModJar = sodiumModJar
-    ext.extractSodiumMod = extractSodiumMod
 }
 
 dependencies {
@@ -55,10 +35,7 @@ dependencies {
         compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:0.3.6"))
     } else {
         compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:0.4.1"))
-        compatMods "curse.maven:sodium-394468:${project.sodium_file}"
-        compileOnly files(project.ext.sodiumModJar) {
-            builtBy project.ext.extractSodiumMod
-        }
+        compileOnly sodiumModJar
         compileOnly "maven.modrinth:iris:${project.iris_version}"
         compileOnly "curse.maven:chloride-931925:${project.chloride_file}"
     }
@@ -71,19 +48,15 @@ dependencies {
     testImplementation "org.junit.jupiter:junit-jupiter-params"
 }
 
-tasks.named('build') {
-    finalizedBy mcPreprocess.loaders()
-            .findAll { it != 'common' }
-            .collect { ":${it}:build" }
-}
-
 tasks.named('test', Test).configure {
     useJUnitPlatform()
     if (!legacy) {
-        workingDir = file("$buildDir/test-runtime")
-        systemProperty 'log4j.configurationFile', file('src/test/resources/log4j2-test.xml').absolutePath
+        def runtimeDir = layout.buildDirectory.dir('test-runtime')
+        workingDir = runtimeDir.get().asFile
+        systemProperty 'log4j.configurationFile',
+                rootProject.file('common/src/test/resources/log4j2-test.xml').absolutePath
         doFirst {
-            workingDir.mkdirs()
+            runtimeDir.get().asFile.mkdirs()
         }
     }
 }

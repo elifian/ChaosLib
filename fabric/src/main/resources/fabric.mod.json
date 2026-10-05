@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "id": "chaoslib",
+  "version": "${version}",
+  "name": "ChaosLib",
+  "description": "ChaosLib is a library focused on GPU-oriented computation and optimization, with the highest priority placed on minimizing server-side logic work. That performance model is the core goal and primary task of this library.",
+  "authors": ["Elifian"],
+  "contact": {
+    "homepage": "https://elifian.ru",
+    "email": "main@elifian.ru"
+  },
+  "license": "CC-BY-NC-SA-4.0",
+  "icon": "assets/chaoslib/icon/128.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["dev.elifian.chaoslib.fabric.ChaosLibFabric"],
+    "client": ["dev.elifian.chaoslib.fabric.ChaosLibFabricClient"],
+    "sodium:config_api_user": ["dev.elifian.chaoslib.common.compat.sodium.ChaosSodiumConfigEntryPoint"]
+  },
+  "mixins": [
+    "mixins/chaoslib.mixins.json",
+    {
+      "config": "mixins/chaoslib.fabric.mixins.json",
+      "environment": "client"
+    },
+    {
+      "config": "mixins/chaoslib.sodium.mixins.json",
+      "environment": "client"
+    },
+    {
+      "config": "mixins/chaoslib.iris.mixins.json",
+      "environment": "client"
+    },
+    {
+      "config": "mixins/chaoslib.additional.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "fabric-api": "*",
+    "minecraft": "~1.21.1",
+    "java": ">=21"
+  }
+}

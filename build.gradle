@@ -1,64 +1,20 @@
-import dev.elifian.gradle.chaosmerge.ChaosMergeDevJarTask
-import dev.elifian.gradle.chaosmerge.ChaosMergeJarTask
-
-buildscript {
-    dependencies {
-        classpath files('gradle/plugins/chaos-merge-0.3.0.jar')
-        classpath files('gradle/plugins/mc-preprocess-0.1.0.jar')
-    }
-}
-
 plugins {
     id 'base'
     id 'net.neoforged.moddev' apply false
+    id 'net.neoforged.moddev.legacyforge' apply false
     id 'fabric-loom' apply false
 }
 
-apply plugin: 'dev.elifian.mcpreprocess'
-apply plugin: 'dev.elifian.chaosmerge'
-
-tasks.named('chaosMergeJar') {
-    destinationDirectory = layout.buildDirectory.dir('libs/universal')
-}
-
-tasks.matching {
-    it.name.startsWith('chaosMerge') && it.name.endsWith('DevJar')
-}.configureEach { task ->
-    def loader = task.name
-            .substring('chaosMerge'.length(), task.name.length() - 'DevJar'.length())
-            .toLowerCase(Locale.ROOT)
-    task.with {
-        outputJar = layout.buildDirectory.file(
-                "libs/dev/${project.archives_name}-${project.minecraft_version}-${project.mod_version}-${loader}-dev.jar")
-    }
-}
-
-def universalJarTask = tasks.named('chaosMergeJar', ChaosMergeJarTask)
-def relocatedLoaderJars = mcPreprocess.loaders()
-        .findAll { it != 'common' }
-        .collect { loader ->
-            def taskSuffix = loader.split(/[^A-Za-z0-9]+/)
-                    .findAll { !it.isEmpty() }
-                    .collect { it.capitalize() }
-                    .join()
-            tasks.register("chaosMerge${taskSuffix}LoaderJar", ChaosMergeDevJarTask) {
-                group = 'build'
-                description = "Builds the relocated ${loader} distribution JAR"
-                dependsOn universalJarTask
-                universalJar.set(universalJarTask.flatMap { it.archiveFile })
-                loaderViewPath.set(loader == 'fabric'
-                        ? ''
-                        : "META-INF/chaosmerge/${loader}-view.jar")
-                outputJar.set(layout.buildDirectory.file(
-                        "libs/${loader}/${project.archives_name}-${loader}-${project.minecraft_version}-${project.mod_version}.jar"))
-            }
-        }
-
-subprojects {
+// Every node: :<version>:common and :<version>:<loader>. Node build logic lives in <module>/build.gradle.
+configure(mcPreprocess.nodes) {
     apply plugin: 'java'
 
     group = project.maven_group
     version = project.mod_version
+
+    base {
+        archivesName = "${project.archives_name}-${chaosNode.loader}-${project.minecraft_version}"
+    }
 
     repositories {
         flatDir {
@@ -105,72 +61,82 @@ subprojects {
         options.addBooleanOption('quiet', true)
         options.addStringOption('Xdoclint:none', '-quiet')
     }
+
+    // assets/minecraft/shaders/include/chaoslib_layout.glsl is generated from this node's ChaosGpuLayout.
+    def gpuLayoutClasses = layout.buildDirectory.dir('generated/gpu-layout/classes')
+    def gpuLayoutResources = layout.buildDirectory.dir('generated/gpu-layout/resources')
+    def compileGpuLayout = tasks.register('compileGpuLayout', JavaCompile) {
+        source sourceSets.main.java.matching { include 'dev/elifian/chaoslib/common/engine/gpu/ChaosGpuLayout.java' }
+        classpath = files()
+        destinationDirectory = gpuLayoutClasses
+        javaCompiler = javaToolchains.compilerFor {
+            languageVersion = JavaLanguageVersion.of(project.java_version as int)
+        }
+    }
+    def generateGpuLayout = tasks.register('generateGpuLayout', JavaExec) {
+        dependsOn compileGpuLayout
+        classpath = files(gpuLayoutClasses)
+        mainClass = 'dev.elifian.chaoslib.common.engine.gpu.ChaosGpuLayout'
+        javaLauncher = javaToolchains.launcherFor {
+            languageVersion = JavaLanguageVersion.of(project.java_version as int)
+        }
+        def output = gpuLayoutResources.map { it.file('assets/minecraft/shaders/include/chaoslib_layout.glsl') }
+        inputs.files(compileGpuLayout)
+        outputs.dir(gpuLayoutResources)
+        args output.get().asFile.absolutePath
+    }
+    tasks.named('processResources') {
+        dependsOn generateGpuLayout
+        from gpuLayoutResources
+    }
+
+    // Sodium's CurseForge jar nests the Mojang-mapped mod jar the common code compiles against.
+    if (project.hasProperty('sodium_file')) {
+        def sodiumArchive = configurations.create('sodiumArchive') {
+            canBeConsumed = false
+            transitive = false
+        }
+        dependencies.add(sodiumArchive.name, "curse.maven:sodium-394468:${project.sodium_file}")
+        def extractSodiumMod = tasks.register('extractSodiumMod', Sync) {
+            from({ zipTree(sodiumArchive.singleFile) }) {
+                include 'META-INF/jarjar/net.caffeinemc.sodium-*-mod.jar'
+                eachFile { it.relativePath = new RelativePath(true, 'sodium-mod.jar') }
+            }
+            into layout.buildDirectory.dir('compat/sodium')
+            includeEmptyDirs = false
+        }
+        ext.sodiumModJar = files(layout.buildDirectory.file('compat/sodium/sodium-mod.jar')) {
+            builtBy extractSodiumMod
+        }
+    }
 }
 
-evaluationDependsOn(':common')
-mcPreprocess.loaders()
-        .findAll { it != 'common' }
-        .each { evaluationDependsOn(":${it}") }
+// Loader nodes ship: build/libs/<loader>/<archives_name>-<loader>-<mc>-<mod_version>[-sources].jar and one Maven
+// publication <maven_group>:<archives_name>-<loader>-<mc>:<mod_version>.
+configure(mcPreprocess.loaderNodes) {
+    apply plugin: 'maven-publish'
 
-def explicitVersion = gradle.startParameter.projectProperties.containsKey('ver')
-def matrixChild = providers.gradleProperty('matrixChild')
-        .map { it.toBoolean() }
-        .getOrElse(false)
+    ext.shippedLibs = rootProject.layout.buildDirectory.dir("libs/${chaosNode.loader}")
 
-if (explicitVersion || matrixChild) {
-    tasks.named('build') {
-        dependsOn tasks.named('chaosMergeJar')
-        dependsOn relocatedLoaderJars
-    }
-} else {
-    def previous = null
-    def matrixBuilds = mcPreprocess.ranges().all().collect { range ->
-        def taskSuffix = range.name()
-                .split(/[^A-Za-z0-9]+/)
-                .findAll { !it.isEmpty() }
-                .collect { it.capitalize() }
-                .join()
-        def matrixBuild = tasks.register("buildMatrix${taskSuffix}", Exec) {
-            group = 'build'
-            description = "Builds every artifact for the ${range.name()} matrix row"
-            workingDir = rootProject.projectDir
-            def wrapper = System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('windows')
-                    ? rootProject.file('gradlew.bat')
-                    : rootProject.file('gradlew')
-            def arguments = [
-                    wrapper.absolutePath,
-                    "-Pver=${range.name()}",
-                    '-PmatrixChild=true',
-                    'build',
-                    '--no-daemon'
-            ]
-            if (gradle.startParameter.offline) {
-                arguments.add('--offline')
-            }
-            commandLine arguments
+    tasks.withType(Jar).configureEach {
+        from(rootProject.file('LICENSE')) {
+            into 'META-INF'
         }
-        def predecessor = previous
-        if (predecessor != null) {
-            matrixBuild.configure {
-                mustRunAfter predecessor
-            }
-        }
-        previous = matrixBuild
-        return matrixBuild
     }
 
-    tasks.named('build') {
-        setDependsOn(matrixBuilds)
+    java {
+        withSourcesJar()
     }
-    gradle.projectsEvaluated {
-        tasks.named('build') {
-            setFinalizedBy([])
-        }
-        subprojects.each { target ->
-            target.tasks.named('build') {
-                setDependsOn([])
-                setFinalizedBy([])
-                enabled = false
+
+    tasks.named('sourcesJar', Jar) {
+        destinationDirectory = shippedLibs
+    }
+
+    publishing {
+        publications {
+            register('mavenJava', MavenPublication) {
+                artifactId = "${project.archives_name}-${chaosNode.loader}-${project.minecraft_version}"
+                from components.java
             }
         }
     }

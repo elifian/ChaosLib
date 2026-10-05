@@ -150,3 +150,9 @@ scripts
 # Local binary Gradle plugins
 !gradle/plugins/
 !gradle/plugins/*.jar
+
+# Node project directories (build output only)
+versions/*/
+
+# Python bytecode
+__pycache__/

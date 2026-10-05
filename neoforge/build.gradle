@@ -1,13 +1,7 @@
-plugins {
-    id 'net.neoforged.moddev'
-    id 'maven-publish'
-}
+// Applied to every :<version>:neoforge node.
+apply plugin: 'net.neoforged.moddev'
 
-base {
-    archivesName = "${project.archives_name}-neoforge-${project.minecraft_version}"
-}
-
-evaluationDependsOn(':common')
+def mc = project.minecraft_version
 
 neoForge {
     version = project.neoforge_version
@@ -20,7 +14,7 @@ neoForge {
     runs {
         client {
             client()
-            gameDirectory = rootProject.file("run/neoforge-${project.minecraft_version}")
+            gameDirectory = rootProject.file("run/neoforge-${mc}")
             // `-Prenderdoc` loads RenderDoc into the game JVM only; captures land in run/renderdoc.
             if (project.hasProperty('renderdoc')) {
                 environment.put('LD_PRELOAD', '/usr/lib/librenderdoc.so')
@@ -29,7 +23,7 @@ neoForge {
         }
         server {
             server()
-            gameDirectory = rootProject.file("run/neoforge-server-${project.minecraft_version}")
+            gameDirectory = rootProject.file("run/neoforge-server-${mc}")
         }
     }
 
@@ -44,29 +38,16 @@ configurations {
     compatMods
 }
 
-def sodiumModJar = layout.buildDirectory.file('compat/sodium-mod.jar')
-def extractSodiumMod = tasks.register('extractSodiumMod', Copy) {
-    from(zipTree(configurations.compatMods.fileCollection {
-        it.name.startsWith('sodium')
-    }.singleFile)) {
-        include 'META-INF/jarjar/net.caffeinemc.sodium-*-mod.jar'
-    }
-    into sodiumModJar.get().asFile.parentFile
-    includeEmptyDirs = false
-    eachFile { it.relativePath = new RelativePath(true, 'sodium-mod.jar') }
-}
-
 dependencies {
     compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:0.4.1"))
-    compatMods "curse.maven:sodium-394468:${project.sodium_file}"
-    compileOnly files(sodiumModJar) {
-        builtBy extractSodiumMod
-    }
+    compileOnly sodiumModJar
     compileOnly "maven.modrinth:iris:${project.iris_version}"
-    compatMods "maven.modrinth:iris:${project.iris_version}"
     compileOnly "curse.maven:chloride-931925:${project.chloride_file}"
+
+    compatMods "curse.maven:sodium-394468:${project.sodium_file}"
+    compatMods "maven.modrinth:iris:${project.iris_version}"
     compatMods "curse.maven:chloride-931925:${project.chloride_file}"
-    implementation "curse.maven:spark-361579:6225208"
+    compatMods "curse.maven:spark-361579:6225208"
 }
 
 tasks.register('installCompatMods', Sync) {
@@ -74,11 +55,15 @@ tasks.register('installCompatMods', Sync) {
     from(fileTree(rootProject.file('libs'))) {
         include '*.jar'
     }
-    into rootProject.layout.projectDirectory.dir("run/neoforge-${project.minecraft_version}/mods")
+    into rootProject.file("run/neoforge-${mc}/mods")
 }
 
 tasks.matching { it.name in ['runClient', 'runServer'] }.configureEach {
     dependsOn 'installCompatMods'
+}
+
+tasks.named('jar', Jar) {
+    destinationDirectory = shippedLibs
 }
 
 processResources {
@@ -86,17 +71,4 @@ processResources {
     filesMatching('META-INF/neoforge.mods.toml') {
         expand version: inputs.properties.version
     }
-}
-
-java {
-    withSourcesJar()
-    withJavadocJar()
-}
-
-tasks.named('jar', Jar) {
-    destinationDirectory = rootProject.layout.buildDirectory.dir('raw-libs/neoforge')
-}
-
-tasks.matching { it.name in ['sourcesJar', 'javadocJar'] }.configureEach {
-    destinationDirectory = rootProject.layout.buildDirectory.dir('libs/neoforge')
 }
