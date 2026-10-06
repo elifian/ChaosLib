@@ -1,9 +1,9 @@
-package dev.elifian.chaoslib.config;
+package dev.elifian.chaoslib.common.config;
 
 import com.google.gson.annotations.SerializedName;
 import net.minecraft.network.chat.Component;
 
-import dev.elifian.chaoslib.platform.ClientOnly;
+import dev.elifian.chaoslib.common.platform.ClientOnly;
 
 @ClientOnly
 public enum ChaosAmdRenderingSafetyMode {

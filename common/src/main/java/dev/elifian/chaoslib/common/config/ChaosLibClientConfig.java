@@ -1,29 +1,23 @@
-package dev.elifian.chaoslib.config;
+package dev.elifian.chaoslib.common.config;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-import dev.elifian.chaoslib.ChaosLib;
-import dev.elifian.chaoslib.compat.sodium.ChaosSodiumBlockEntitySettings;
-import dev.elifian.chaoslib.compat.sodium.ChaosSodiumGpuSkinningMode;
-import dev.elifian.chaoslib.gpu.backend.ChaosGpuBoneResolveDispatcher;
-import dev.elifian.chaoslib.gpu.render.ChaosGpuShaderPackRenderer;
-import dev.elifian.chaoslib.renderer.block.ChaosBlockEntityRenderDispatch;
+import dev.elifian.chaoslib.common.compat.sodium.ChaosSodiumBlockEntitySettings;
+import dev.elifian.chaoslib.common.compat.sodium.ChaosSodiumGpuSkinningMode;
+import dev.elifian.chaoslib.common.gpu.backend.ChaosGpuBoneResolveDispatcher;
+import dev.elifian.chaoslib.common.gpu.render.ChaosGpuShaderPackRenderer;
+import dev.elifian.chaoslib.common.renderer.block.ChaosBlockEntityRenderDispatch;
 import net.minecraft.client.Minecraft;
 
-import dev.elifian.chaoslib.platform.ClientOnly;
-import dev.elifian.chaoslib.platform.Services;
-import java.io.IOException;
-import java.io.Reader;
-import java.io.Writer;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import dev.elifian.chaoslib.common.platform.ClientOnly;
+import dev.elifian.chaoslib.common.platform.Services;
 import java.util.LinkedHashMap;
 import java.util.Objects;
 
 @ClientOnly
 public final class ChaosLibClientConfig {
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static final Path CONFIG_PATH = Services.PLATFORM.configDirectory().resolve("chaoslib").resolve("chaoslib-client.json");
+    private static final ChaosJson5Config<ChaosLibClientOptions> FILE = new ChaosJson5Config<>(
+            Services.PLATFORM.configDirectory().resolve("chaoslib"), "chaoslib-client",
+            "ChaosLib client settings: rendering, Sodium options, per-object overrides.",
+            ChaosLibClientOptions.class, ChaosLibClientOptions::new);
     private static ChaosLibClientOptions options = new ChaosLibClientOptions();
     private static boolean loaded;
     private static long version;
@@ -37,20 +31,8 @@ public final class ChaosLibClientConfig {
         }
 
         loaded = true;
-        if (Files.exists(CONFIG_PATH)) {
-            try (Reader reader = Files.newBufferedReader(CONFIG_PATH)) {
-                ChaosLibClientOptions loadedOptions = GSON.fromJson(reader, ChaosLibClientOptions.class);
-                options = sanitize(loadedOptions == null ? new ChaosLibClientOptions() : loadedOptions);
-                save();
-                return;
-            } catch (IOException exception) {
-                ChaosLib.LOGGER.warn("Failed to load ChaosLib client config, using defaults", exception);
-                options = new ChaosLibClientOptions();
-            }
-        }
-
-        sanitize(options);
-        save();
+        options = sanitize(FILE.load());
+        FILE.save(options);
     }
 
     public static ChaosLibClientOptions get() {
@@ -80,19 +62,8 @@ public final class ChaosLibClientConfig {
     public static void apply(ChaosLibClientOptions updatedOptions) {
         options = sanitize(updatedOptions.copy());
         version++;
-        save();
+        FILE.save(options);
         invalidateRuntimeState();
-    }
-
-    private static void save() {
-        try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            try (Writer writer = Files.newBufferedWriter(CONFIG_PATH)) {
-                GSON.toJson(options, writer);
-            }
-        } catch (IOException exception) {
-            ChaosLib.LOGGER.warn("Failed to save ChaosLib client config", exception);
-        }
     }
 
     private static ChaosLibClientOptions sanitize(ChaosLibClientOptions value) {
@@ -102,6 +73,11 @@ public final class ChaosLibClientConfig {
         if (value.rendering.amdRenderingSafetyMode == null) {
             value.rendering.amdRenderingSafetyMode = ChaosAmdRenderingSafetyMode.AUTO;
         }
+        value.rendering.lightVolumeRadiusSections = Math.max(2, Math.min(16, value.rendering.lightVolumeRadiusSections));
+        value.rendering.lightVolumeUpdateBudgetMicros = Math.max(250, Math.min(20_000, value.rendering.lightVolumeUpdateBudgetMicros));
+        value.rendering.coloredLightBudgetMicros = Math.max(250, Math.min(20_000, value.rendering.coloredLightBudgetMicros));
+        value.rendering.blockRenderDistance = Math.max(ChaosLibRenderingOptions.BLOCK_RENDER_DISTANCE_STEP,
+                Math.min(ChaosLibRenderingOptions.BLOCK_RENDER_DISTANCE_UNLIMITED, value.rendering.blockRenderDistance));
 
         if (value.sodium == null) {
             value.sodium = new ChaosLibSodiumOptions();

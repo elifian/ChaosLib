@@ -1,13 +1,16 @@
-package dev.elifian.chaoslib.config;
+package dev.elifian.chaoslib.common.config;
 
 
-import dev.elifian.chaoslib.platform.ClientOnly;
+import dev.elifian.chaoslib.common.platform.ClientOnly;
 
 @ClientOnly
 public final class ChaosLibClientOptions {
+    @ChaosConfigComment("Rendering of ChaosLib models and lights.")
     public ChaosLibRenderingOptions rendering = new ChaosLibRenderingOptions();
+    @ChaosConfigComment("Options shown on the ChaosLib page of Sodium video settings.")
     public ChaosLibSodiumOptions sodium = new ChaosLibSodiumOptions();
 //#if MC >= 1.21.1
+    @ChaosConfigComment("Interface tweaks.")
     public ChaosLibAdditionalOptions additional = new ChaosLibAdditionalOptions();
 //#endif
 

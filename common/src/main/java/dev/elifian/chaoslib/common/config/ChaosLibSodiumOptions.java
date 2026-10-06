@@ -1,14 +1,17 @@
-package dev.elifian.chaoslib.config;
+package dev.elifian.chaoslib.common.config;
 
-import dev.elifian.chaoslib.platform.ClientOnly;
+import dev.elifian.chaoslib.common.platform.ClientOnly;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 @ClientOnly
 public final class ChaosLibSodiumOptions {
+    @ChaosConfigComment("Show resolved animation and GPU state of the ChaosLib object under the crosshair.")
     public boolean showDebugOverlay;
+    @ChaosConfigComment("With hitboxes shown (F3+B), outline interaction zones of ChaosLib blocks.")
     public boolean showBlockZones = true;
+    @ChaosConfigComment("Per-object settings keyed by object class name.")
     public Map<String, ChaosLibObjectOverride> objectOverrides = new LinkedHashMap<>();
 
     public ChaosLibObjectOverride getOrCreateObjectOverride(String key) {
