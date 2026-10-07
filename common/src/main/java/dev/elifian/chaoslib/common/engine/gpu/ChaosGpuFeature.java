@@ -1,0 +1,21 @@
+package dev.elifian.chaoslib.common.engine.gpu;
+
+public enum ChaosGpuFeature {
+    TEXTURE_BUFFER,
+    INSTANCED_DRAW,
+    INSTANCED_ARRAYS,
+    TRANSFORM_FEEDBACK,
+    GLSL_150,
+    GLSL_330,
+    GLSL_430,
+    UNIFORM_BUFFER,
+    SHADER_STORAGE,
+    SHADER_IMAGE,
+    COMPUTE,
+    MEMORY_BARRIER,
+    MULTI_DRAW_INDIRECT,
+    PER_ATTACHMENT_BLEND,
+    TESSELLATION,
+    FLOAT_RENDER_TARGET,
+    TIMER_QUERY
+}
