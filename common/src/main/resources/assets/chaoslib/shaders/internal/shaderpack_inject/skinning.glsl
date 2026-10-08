@@ -6,6 +6,7 @@ uniform isamplerBuffer chaos_InstancePoseBaseSampler;
 uniform isamplerBuffer chaos_InstancePackedLightSampler;
 uniform isamplerBuffer chaos_InstanceLightBaseSampler;
 uniform int chaos_Instanced;
+uniform int chaos_InstanceBase;
 uniform isamplerBuffer chaos_BoneLightSampler;
 uniform isamplerBuffer chaos_BlockLightVolumeSampler;
 uniform isamplerBuffer chaos_SkyLightVolumeSampler;
@@ -53,8 +54,12 @@ mat4 chaos_rotationZMatrix(float angle) {
     return mat4(c, s, 0.0, 0.0, -s, c, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0);
 }
 
+int chaos_instanceIndex() {
+    return chaos_InstanceBase + gl_InstanceID;
+}
+
 int chaos_poseBase() {
-    return chaos_Instanced != 0 ? texelFetch(chaos_InstancePoseBaseSampler, gl_InstanceID).r : chaos_PoseBase;
+    return chaos_Instanced != 0 ? texelFetch(chaos_InstancePoseBaseSampler, chaos_instanceIndex()).r : chaos_PoseBase;
 }
 
 mat4 chaos_modelMatrix() {
@@ -62,7 +67,7 @@ mat4 chaos_modelMatrix() {
         return mat4(1.0);
     }
 
-    int base = gl_InstanceID * 4;
+    int base = chaos_instanceIndex() * 4;
     return mat4(
         texelFetch(chaos_InstanceMatrixSampler, base),
         texelFetch(chaos_InstanceMatrixSampler, base + 1),
@@ -143,6 +148,13 @@ vec4 chaos_skinTangent(vec4 tangent) {
     return vec4(normalize(mat3(chaos_modelMatrix()) * (mat3(chaos_boneMatrix()) * tangent.xyz)), tangent.w);
 }
 
+int chaosLightVolumeIndex(ivec3 world, ivec3 size) {
+    ivec3 sections = size >> 4;
+    ivec3 ring = ((world >> 4) + sections * 262144) % sections;
+    ivec3 inner = world & 15;
+    return ((ring.y + sections.y * (ring.x + sections.x * ring.z)) << 12) | inner.x | (inner.z << 4) | (inner.y << 8);
+}
+
 bool chaos_readWorldLightCell(ivec3 blockPos, out vec2 lightLevels) {
     ivec3 local = blockPos - chaos_LightVolumeBlockOrigin;
     if (any(lessThan(local, ivec3(0))) || any(greaterThanEqual(local, chaos_LightVolumeSize))) {
@@ -150,7 +162,7 @@ bool chaos_readWorldLightCell(ivec3 blockPos, out vec2 lightLevels) {
         return false;
     }
 
-    int index = local.x + chaos_LightVolumeSize.x * (local.y + chaos_LightVolumeSize.y * local.z);
+    int index = chaosLightVolumeIndex(blockPos, chaos_LightVolumeSize);
     int blockLight = texelFetch(chaos_BlockLightVolumeSampler, index).r;
     int skyLight = texelFetch(chaos_SkyLightVolumeSampler, index).r;
     if (blockLight < 0 || blockLight > 15 || skyLight < 0 || skyLight > 15) {
@@ -165,8 +177,8 @@ bool chaos_readWorldLightCell(ivec3 blockPos, out vec2 lightLevels) {
 ivec2 chaos_boneLightUv() {
     if (chaos_Instanced != 0) {
         int packedLight = chaos_UseBoneLightSampler != 0
-            ? texelFetch(chaos_BoneLightSampler, texelFetch(chaos_InstanceLightBaseSampler, gl_InstanceID).r + chaos_boneIndex()).r
-            : texelFetch(chaos_InstancePackedLightSampler, gl_InstanceID).r;
+            ? texelFetch(chaos_BoneLightSampler, texelFetch(chaos_InstanceLightBaseSampler, chaos_instanceIndex()).r + chaos_boneIndex()).r
+            : texelFetch(chaos_InstancePackedLightSampler, chaos_instanceIndex()).r;
         return ivec2(packedLight & 0xFFFF, (packedLight >> 16) & 0xFFFF);
     }
 

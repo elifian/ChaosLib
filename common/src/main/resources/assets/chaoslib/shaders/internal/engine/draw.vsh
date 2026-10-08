@@ -13,11 +13,11 @@ layout(location = 5) in vec2 MidTexCoord;
 layout(location = 6) in vec4 Tangent;
 layout(location = 7) in uint InstanceId;
 
-layout(std430, binding = 0) readonly buffer ChaosEngineInstances {
+layout(std430, binding = CHAOS_BINDING_ENGINE_INSTANCES) readonly buffer ChaosEngineInstances {
     ChaosEngineInstance instances[];
 };
 
-layout(std430, binding = 4) readonly buffer ChaosEnginePoseBank {
+layout(std430, binding = CHAOS_BINDING_ENGINE_POSES) readonly buffer ChaosEnginePoseBank {
     mat4 poses[];
 };
 
@@ -35,7 +35,7 @@ flat out ivec2 vLightCoord;
 out float vFogDistance;
 out vec3 vNormal;
 flat out vec4 vOverlay;
-flat out int vFaceVisible;
+out vec3 vRelative;
 
 void main() {
     ChaosEngineInstance instance = instances[InstanceId];
@@ -46,7 +46,7 @@ void main() {
     if ((instance.misc.z & CHAOS_ENGINE_FLAG_ANIM_TRIGGERED) != 0u) {
         float triggerTime = uintBitsToFloat(instance.pose.w);
         float startCycle = uintBitsToFloat(instance.faceLight.z);
-        float targetCycle = (instance.misc.z & CHAOS_ENGINE_FLAG_ANIM_TARGET_OPEN) != 0u ? 1.0 : 0.0;
+        float targetCycle = float(instance.misc.z >> CHAOS_ENGINE_TARGET_SHIFT) / 65535.0;
         float distance = max(abs(targetCycle - startCycle), 1.0e-4);
         float progress = clamp(max(EngineTime - triggerTime, 0.0) * speed / distance, 0.0, 1.0);
         cycle = mix(startCycle, targetCycle, progress);
@@ -70,7 +70,7 @@ void main() {
         mix(currentPose[1], nextPose[1], bucketFraction),
         mix(currentPose[2], nextPose[2], bucketFraction),
         mix(currentPose[3], nextPose[3], bucketFraction));
-    vec3 local = (boneMatrix * vec4(Position, 1.0)).xyz * uintBitsToFloat(instance.faceLight.w);
+    vec3 local = (boneMatrix * vec4(Position, 1.0)).xyz * unpackHalf2x16(instance.faceLight.w).x;
     vec3 localNormal = mat3(boneMatrix) * Normal.xyz;
 
     ChaosEffectVertex effectVertex = ChaosEffectVertex(local, localNormal, UV0, Color, BoneIndex);
@@ -80,8 +80,7 @@ void main() {
     vEffectParams = instance.effectParams;
     vBone = BoneIndex;
 
-    uint yawSteps = (instance.misc.z >> 1) & 3u;
-    float angle = float(yawSteps) * 1.57079632679;
+    float angle = float(instance.faceLight.w >> 16) * (6.28318530718 / 65536.0);
     float sinAngle = sin(angle);
     float cosAngle = cos(angle);
     local = vec3(cosAngle * local.x + sinAngle * local.z, local.y, -sinAngle * local.x + cosAngle * local.z);
@@ -94,12 +93,18 @@ void main() {
     vec4 viewPosition = ModelViewMat * vec4(relative, 1.0);
 
     gl_Position = ProjMat * viewPosition;
+    vRelative = relative;
     vFogDistance = length(viewPosition.xyz);
     vTexCoord = effectVertex.uv;
     vNormal = normalize(localNormal);
 
-    int faceBit = bucketCount > 1u ? -1 : chaosEngineFaceBit(vNormal);
-    vFaceVisible = chaosEngineFaceOccluded(instance, faceBit) ? 0 : 1;
+    int faceBit = chaosEngineFaceBit(vNormal);
+    bool occluded = bucketCount > 1u
+        ? chaosEngineBoundaryFaceOccluded(instance, faceBit, instance.offsetAndRadius.xyz + local, vNormal)
+        : chaosEngineFaceOccluded(instance, faceBit);
+    if (occluded) {
+        gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
+    }
     vOverlay = vec4(0.0);
 
     vec4 tint = vec4(
@@ -109,5 +114,5 @@ void main() {
         float(instance.misc.x & 0xFFu)) / 255.0;
     vColor = effectVertex.color * tint;
 
-    vLightCoord = chaosEngineFaceLightCoord(instance, faceBit);
+    vLightCoord = chaosEngineFaceLightCoord(instance, bucketCount > 1u ? -1 : faceBit);
 }

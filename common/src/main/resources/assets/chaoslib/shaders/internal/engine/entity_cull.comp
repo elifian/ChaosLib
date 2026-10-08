@@ -5,31 +5,38 @@
 
 layout(local_size_x = 64) in;
 
-layout(std430, binding = 0) readonly buffer ChaosEngineEntityInstances {
+layout(std430, binding = CHAOS_BINDING_ENGINE_INSTANCES) readonly buffer ChaosEngineEntityInstances {
     ChaosEngineEntityInstance instances[];
 };
 
-layout(std430, binding = 1) buffer ChaosEngineDrawCommands {
+layout(std430, binding = CHAOS_BINDING_ENGINE_COMMANDS) buffer ChaosEngineDrawCommands {
     uint commands[];
 };
 
-layout(std430, binding = 2) writeonly buffer ChaosEngineVisibleIds {
+layout(std430, binding = CHAOS_BINDING_ENGINE_VISIBLE) writeonly buffer ChaosEngineVisibleIds {
     uint visibleIds[];
 };
 
 uniform int InstanceCount;
+uniform int SlotCount;
 uniform ivec3 CameraBlock;
 uniform vec3 CameraFrac;
 uniform float MaxDistance;
-uniform vec2 LodDistances;
+uniform vec3 LodDistances;
 uniform vec4 FrustumPlanes[6];
 
 const float MOTION_MARGIN = 1.0;
 
-const uint CHAOS_ENGINE_LODS = 3u;
+const uint CHAOS_ENGINE_LODS = 4u;
 
-uint chaosEngineLod(float distance) {
-    return distance >= LodDistances.y ? 2u : distance >= LodDistances.x ? 1u : 0u;
+uint chaosEngineLod(float distance, uint slot) {
+    vec3 thresholds = LodDistances;
+    uint entry = uint(SlotCount) * 160u + slot * 3u;
+    float first = uintBitsToFloat(commands[entry]);
+    if (first >= 0.0 && !isinf(thresholds.x)) {
+        thresholds = vec3(first, uintBitsToFloat(commands[entry + 1u]), uintBitsToFloat(commands[entry + 2u])) * MaxDistance;
+    }
+    return distance >= thresholds.z ? 3u : distance >= thresholds.y ? 2u : distance >= thresholds.x ? 1u : 0u;
 }
 
 void main() {
@@ -63,7 +70,7 @@ void main() {
 
 
     uint slot = uint(instance.prevBlockAndSlot.w);
-    uint command = (slot * CHAOS_ENGINE_LODS + chaosEngineLod(length(centre))) * 5u;
+    uint command = ((slot * 4u + chaosEngineLod(length(centre), slot)) * 8u + 7u) * 5u;
     uint baseInstance = commands[command + 4u];
     uint localIndex = atomicAdd(commands[command + 1u], 1u);
     visibleIds[baseInstance + localIndex] = id;

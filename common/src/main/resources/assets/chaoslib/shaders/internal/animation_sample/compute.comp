@@ -1,6 +1,6 @@
 #version 430
 
-layout(local_size_x = 64) in;
+layout(local_size_x = CHAOS_WORKGROUP_ANIMATION) in;
 
 uniform samplerBuffer ClipSampler;
 uniform samplerBuffer ChannelSampler;
@@ -17,11 +17,11 @@ uniform int ControllerStateStride;
 uniform int TransitionPoseStride;
 uniform int RuntimeChannelStride;
 
-layout(std430, binding = 0) buffer SampledPoseBuffer {
+layout(std430, binding = CHAOS_BINDING_ANIMATION_SAMPLED_POSES) buffer SampledPoseBuffer {
     vec4 poseData[];
 };
 
-layout(std430, binding = 1) buffer PoseRequestBuffer {
+layout(std430, binding = CHAOS_BINDING_ANIMATION_POSE_REQUESTS) buffer PoseRequestBuffer {
     ivec4 poseRequests[];
 };
 
@@ -41,7 +41,7 @@ void main() {
     gRuntimeChannelBase = requestIndex * RuntimeChannelStride;
     gControllerStateCount = request.y;
 
-    int base = request.x + int(boneIndex) * 4;
+    int base = request.x + int(boneIndex) * CHAOS_MAT4_TEXELS;
     vec4 pose0;
     vec4 pose1;
     vec4 pose2;

@@ -30,6 +30,7 @@
     { "name": "UseWorldLightVolume", "type": "int", "count": 1, "values": [ 0 ] },
     { "name": "BoneCount", "type": "int", "count": 1, "values": [ 0 ] },
     { "name": "BoneDataResolved", "type": "int", "count": 1, "values": [ 0 ] },
+    { "name": "ChaosInstanceBase", "type": "int", "count": 1, "values": [ 0 ] },
     { "name": "CameraWorldPos", "type": "float", "count": 3, "values": [ 0.0, 0.0, 0.0 ] },
     { "name": "LightVolumeBlockOrigin", "type": "int", "count": 3, "values": [ 0, 0, 0 ] },
     { "name": "LightVolumeSize", "type": "int", "count": 3, "values": [ 0, 0, 0 ] },

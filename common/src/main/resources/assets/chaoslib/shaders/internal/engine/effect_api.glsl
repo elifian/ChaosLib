@@ -1,4 +1,3 @@
-// Types seen by ChaosShaderEffect hooks; see that class for the contract.
 struct ChaosEffectVertex {
     vec3 position;
     vec3 normal;

@@ -10,7 +10,7 @@ struct ChaosEngineInstance {
 
 const uint CHAOS_ENGINE_FLAG_ACTIVE = 1u;
 const uint CHAOS_ENGINE_FLAG_ANIM_TRIGGERED = 1u << 9u;
-const uint CHAOS_ENGINE_FLAG_ANIM_TARGET_OPEN = 1u << 10u;
+const uint CHAOS_ENGINE_TARGET_SHIFT = 16u;
 
 const int CHAOS_ENGINE_FACE_POS_X = 0;
 const int CHAOS_ENGINE_FACE_NEG_X = 1;
@@ -35,6 +35,27 @@ bool chaosEngineFaceOccluded(ChaosEngineInstance instance, int faceBit) {
     }
     uint mask = (instance.misc.z >> 3) & 0x3Fu;
     return ((mask >> uint(faceBit)) & 1u) != 0u;
+}
+
+bool chaosEngineBoundaryFaceOccluded(ChaosEngineInstance instance, int faceBit, vec3 cellPosition, vec3 normal) {
+    if (!chaosEngineFaceOccluded(instance, faceBit)) {
+        return false;
+    }
+    int axis = faceBit / 2;
+    if (abs(normal[axis]) < 0.999) {
+        return false;
+    }
+    float plane = faceBit % 2 == 0 ? 1.0 : 0.0;
+    return abs(cellPosition[axis] - plane) < 1.0e-3;
+}
+
+bool chaosEngineSealed(ChaosEngineInstance instance) {
+    if (((instance.misc.z >> 3) & 0x3Fu) != 0x3Fu) {
+        return false;
+    }
+    vec3 centre = instance.offsetAndRadius.xyz;
+    float radius = instance.offsetAndRadius.w;
+    return all(greaterThanEqual(centre - radius, vec3(0.0))) && all(lessThanEqual(centre + radius, vec3(1.0)));
 }
 
 ivec2 chaosEngineFaceLightCoord(ChaosEngineInstance instance, int faceBit) {

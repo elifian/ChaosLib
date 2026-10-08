@@ -13,11 +13,11 @@ layout(location = 5) in vec2 MidTexCoord;
 layout(location = 6) in vec4 Tangent;
 layout(location = 7) in uint InstanceId;
 
-layout(std430, binding = 0) readonly buffer ChaosEngineEntityInstances {
+layout(std430, binding = CHAOS_BINDING_ENGINE_INSTANCES) readonly buffer ChaosEngineEntityInstances {
     ChaosEngineEntityInstance instances[];
 };
 
-layout(std430, binding = 4) readonly buffer ChaosEnginePoseBank {
+layout(std430, binding = CHAOS_BINDING_ENGINE_POSES) readonly buffer ChaosEnginePoseBank {
     mat4 poses[];
 };
 
@@ -35,8 +35,8 @@ out vec4 vColor;
 flat out ivec2 vLightCoord;
 out float vFogDistance;
 out vec3 vNormal;
-flat out int vFaceVisible;
 flat out vec4 vOverlay;
+out vec3 vRelative;
 
 void main() {
     ChaosEngineEntityInstance instance = instances[InstanceId];
@@ -102,10 +102,10 @@ void main() {
     vec4 viewPosition = ModelViewMat * vec4(relative, 1.0);
 
     gl_Position = ProjMat * viewPosition;
+    vRelative = relative;
     vFogDistance = length(viewPosition.xyz);
     vTexCoord = effectVertex.uv;
     vNormal = normalize(localNormal);
-    vFaceVisible = 1;
 
     vec4 tint = vec4(
         float((instance.pose.w >> 24) & 0xFFu),

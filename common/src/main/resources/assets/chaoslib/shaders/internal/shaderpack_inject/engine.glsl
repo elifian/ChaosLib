@@ -1,11 +1,13 @@
-
+#extension GL_ARB_shader_draw_parameters : enable
 
 uniform isamplerBuffer chaos_EngineVertexData;
 uniform isamplerBuffer chaos_EngineInstancesI;
 uniform samplerBuffer chaos_EngineInstancesF;
 uniform samplerBuffer chaos_EnginePoses;
 uniform isamplerBuffer chaos_EngineVisible;
+#ifndef GL_ARB_shader_draw_parameters
 uniform int chaos_EngineInstanceBase;
+#endif
 uniform int chaos_EngineVertexStrideInts;
 uniform int chaos_EngineBoneOffsetInts;
 uniform ivec3 chaos_EngineCameraBlock;
@@ -13,7 +15,11 @@ uniform vec3 chaos_EngineCameraFrac;
 uniform float chaos_EngineTime;
 
 int chaos_engineInstanceId() {
+#ifdef GL_ARB_shader_draw_parameters
+    return texelFetch(chaos_EngineVisible, gl_BaseInstanceARB + gl_InstanceID).r;
+#else
     return texelFetch(chaos_EngineVisible, chaos_EngineInstanceBase + gl_InstanceID).r;
+#endif
 }
 
 int chaos_engineBoneIndex() {
@@ -31,7 +37,7 @@ mat4 chaos_engineBoneMatrix(int instanceId) {
     float cycle;
     if ((misc.z & (1 << 9)) != 0) {
         float startCycle = texelFetch(chaos_EngineInstancesF, instanceId * 6 + 4).z;
-        float targetCycle = (misc.z & (1 << 10)) != 0 ? 1.0 : 0.0;
+        float targetCycle = float((misc.z >> 16) & 0xFFFF) / 65535.0;
         float distance = max(abs(targetCycle - startCycle), 1.0e-4);
         float progress =
             clamp(max(chaos_EngineTime - phaseOrTriggerTime, 0.0) * speed / distance, 0.0, 1.0);
@@ -58,9 +64,22 @@ mat4 chaos_engineBoneMatrix(int instanceId) {
     );
 }
 
+float chaos_engineHalf(int bits) {
+    int exponent = (bits >> 10) & 31;
+    float mantissa = float(bits & 1023);
+    float value = exponent == 0
+        ? mantissa * exp2(-24.0)
+        : (1.0 + mantissa / 1024.0) * exp2(float(exponent - 15));
+    return (bits & 0x8000) != 0 ? -value : value;
+}
+
 float chaos_engineYawAngle(int instanceId) {
-    int flags = texelFetch(chaos_EngineInstancesI, instanceId * 6 + 3).z;
-    return float((flags >> 1) & 3) * 1.57079632679;
+    int yawScale = texelFetch(chaos_EngineInstancesI, instanceId * 6 + 4).w;
+    return float((yawScale >> 16) & 0xFFFF) * (6.28318530718 / 65536.0);
+}
+
+float chaos_engineScale(int instanceId) {
+    return chaos_engineHalf(texelFetch(chaos_EngineInstancesI, instanceId * 6 + 4).w & 0xFFFF);
 }
 
 vec3 chaos_engineApplyYaw(vec3 value, float angle) {
@@ -83,6 +102,7 @@ vec3 chaos_engineRelativeCentre(int instanceId) {
 int chaos_engineCachedInstance = -1;
 mat4 chaos_engineCachedBone = mat4(1.0);
 float chaos_engineCachedYaw = 0.0;
+float chaos_engineCachedScale = 1.0;
 
 void chaos_engineResolve() {
     if (chaos_engineCachedInstance >= 0) {
@@ -92,11 +112,12 @@ void chaos_engineResolve() {
     chaos_engineCachedInstance = chaos_engineInstanceId();
     chaos_engineCachedBone = chaos_engineBoneMatrix(chaos_engineCachedInstance);
     chaos_engineCachedYaw = chaos_engineYawAngle(chaos_engineCachedInstance);
+    chaos_engineCachedScale = chaos_engineScale(chaos_engineCachedInstance);
 }
 
 vec4 chaos_skinPosition(vec4 position) {
     chaos_engineResolve();
-    vec3 local = chaos_engineApplyYaw((chaos_engineCachedBone * position).xyz, chaos_engineCachedYaw);
+    vec3 local = chaos_engineApplyYaw((chaos_engineCachedBone * position).xyz * chaos_engineCachedScale, chaos_engineCachedYaw);
     return vec4(chaos_engineRelativeCentre(chaos_engineCachedInstance) + local, 1.0);
 }
 

@@ -1,4 +1,4 @@
-layout(std430, binding = 5) readonly buffer ChaosEngineHiddenSections {
+layout(std430, binding = CHAOS_BINDING_ENGINE_HIDDEN_SECTIONS) readonly buffer ChaosEngineHiddenSections {
     uint hiddenSections[];
 };
 

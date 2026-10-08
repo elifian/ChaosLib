@@ -5,29 +5,114 @@
 
 layout(local_size_x = 64) in;
 
-layout(std430, binding = 0) readonly buffer ChaosEngineInstances {
+layout(std430, binding = CHAOS_BINDING_ENGINE_INSTANCES) readonly buffer ChaosEngineInstances {
     ChaosEngineInstance instances[];
 };
 
-layout(std430, binding = 1) buffer ChaosEngineDrawCommands {
+layout(std430, binding = CHAOS_BINDING_ENGINE_COMMANDS) buffer ChaosEngineDrawCommands {
     uint commands[];
 };
 
-layout(std430, binding = 2) writeonly buffer ChaosEngineVisibleIds {
+layout(std430, binding = CHAOS_BINDING_ENGINE_VISIBLE) writeonly buffer ChaosEngineVisibleIds {
     uint visibleIds[];
 };
 
+layout(std430, binding = CHAOS_BINDING_ENGINE_HISTORY) buffer ChaosEngineVisibilityHistory {
+    uint history[];
+};
+
 uniform int InstanceCount;
+uniform int SlotCount;
 uniform ivec3 CameraBlock;
 uniform vec3 CameraFrac;
 uniform float MaxDistance;
-uniform vec2 LodDistances;
+uniform vec3 LodDistances;
 uniform vec4 FrustumPlanes[6];
+uniform int HiZEnabled;
+uniform int HiZLevels;
+uniform vec2 HiZScale;
+uniform mat4 HiZViewProj;
+uniform sampler2D HiZSampler;
+uniform int CullPhase;
 
-const uint CHAOS_ENGINE_LODS = 3u;
+const uint CHAOS_ENGINE_FACE_GROUPS = 8u;
+const uint CHAOS_ENGINE_ALWAYS_GROUP = 6u;
 
-uint chaosEngineLod(float distance) {
-    return distance >= LodDistances.y ? 2u : distance >= LodDistances.x ? 1u : 0u;
+uint chaosEngineLod(float distance, uint slot) {
+    vec3 thresholds = LodDistances;
+    uint entry = uint(SlotCount) * 160u + slot * 3u;
+    float first = uintBitsToFloat(commands[entry]);
+    if (first >= 0.0 && !isinf(thresholds.x)) {
+        thresholds = vec3(first, uintBitsToFloat(commands[entry + 1u]), uintBitsToFloat(commands[entry + 2u])) * MaxDistance;
+    }
+    return distance >= thresholds.z ? 3u : distance >= thresholds.y ? 2u : distance >= thresholds.x ? 1u : 0u;
+}
+
+vec3 chaosEngineYaw(vec3 value, uint steps) {
+    if (steps == 1u) return vec3(value.z, value.y, -value.x);
+    if (steps == 2u) return vec3(-value.x, value.y, -value.z);
+    if (steps == 3u) return vec3(-value.z, value.y, value.x);
+    return value;
+}
+
+void chaosEngineEmit(uint command, uint id) {
+    command *= 5u;
+    if (commands[command] == 0u) {
+        return;
+    }
+    uint localIndex = atomicAdd(commands[command + 1u], 1u);
+    visibleIds[commands[command + 4u] + localIndex] = id;
+}
+
+bool chaosEngineHiZOccluded(vec3 centre, float radius) {
+    if (HiZEnabled == 0 || dot(centre, centre) <= 4.0 * radius * radius) {
+        return false;
+    }
+    vec2 low = vec2(1.0);
+    vec2 high = vec2(-1.0);
+    float nearest = 1.0;
+    for (int corner = 0; corner < 8; corner++) {
+        vec3 offset = vec3((corner & 1) != 0 ? radius : -radius,
+                           (corner & 2) != 0 ? radius : -radius,
+                           (corner & 4) != 0 ? radius : -radius);
+        vec4 clip = HiZViewProj * vec4(centre + offset, 1.0);
+        if (clip.w <= 0.05) {
+            return false;
+        }
+        vec3 ndc = clip.xyz / clip.w;
+        low = min(low, ndc.xy);
+        high = max(high, ndc.xy);
+        nearest = min(nearest, ndc.z * 0.5 + 0.5);
+    }
+    if (nearest <= 0.0) {
+        return false;
+    }
+    low = clamp(low * 0.5 + 0.5, 0.0, 1.0) * HiZScale - 1.0;
+    high = clamp(high * 0.5 + 0.5, 0.0, 1.0) * HiZScale + 1.0;
+    vec2 extent = high - low;
+    int level = clamp(int(ceil(log2(max(max(extent.x, extent.y), 1.0)))), 0, HiZLevels - 1);
+    ivec2 first;
+    ivec2 last;
+    for (;;) {
+        ivec2 size = textureSize(HiZSampler, level);
+        float scale = 1.0 / float(1 << level);
+        first = clamp(ivec2(floor(low * scale)), ivec2(0), size - 1);
+        last = clamp(ivec2(floor(high * scale)), ivec2(0), size - 1);
+        if (all(lessThanEqual(last - first, ivec2(1)))) {
+            break;
+        }
+        level++;
+        if (level >= HiZLevels) {
+            return false;
+        }
+    }
+    float farthest = 0.0;
+    for (int y = first.y; y <= last.y; y++) {
+        for (int x = first.x; x <= last.x; x++) {
+            farthest = max(farthest, texelFetch(HiZSampler, ivec2(x, y), level).r);
+        }
+    }
+    return nearest > farthest;
 }
 
 void main() {
@@ -58,9 +143,51 @@ void main() {
         return;
     }
 
+    if (chaosEngineSealed(instance)) {
+        return;
+    }
+
+    if (CullPhase == 1) {
+        if (history[id] == 0u) {
+            return;
+        }
+    } else if (CullPhase == 2) {
+        bool occluded = chaosEngineHiZOccluded(centre, radius);
+        bool drawn = history[id] != 0u;
+        history[id] = occluded ? 0u : 1u;
+        if (occluded || drawn) {
+            return;
+        }
+    } else if (chaosEngineHiZOccluded(centre, radius)) {
+        return;
+    }
+
     uint slot = uint(instance.blockPosAndSlot.w);
-    uint command = (slot * CHAOS_ENGINE_LODS + chaosEngineLod(length(centre))) * 5u;
-    uint baseInstance = commands[command + 4u];
-    uint localIndex = atomicAdd(commands[command + 1u], 1u);
-    visibleIds[baseInstance + localIndex] = id;
+    uint laneBase = (slot * 4u + chaosEngineLod(length(centre), slot)) * CHAOS_ENGINE_FACE_GROUPS;
+    chaosEngineEmit(laneBase + CHAOS_ENGINE_ALWAYS_GROUP, id);
+
+    uint yawSteps = (instance.misc.z >> 1) & 3u;
+    float angle = -float(instance.faceLight.w >> 16) * (6.28318530718 / 65536.0);
+    float sinAngle = sin(angle);
+    float cosAngle = cos(angle);
+    vec3 modelCamera = vec3(
+        -(cosAngle * centre.x + sinAngle * centre.z),
+        -centre.y,
+        -(-sinAngle * centre.x + cosAngle * centre.z));
+    bool staticPose = instance.pose.y <= 1u;
+    for (uint group = 0u; group < 6u; group++) {
+        uint axis = group >> 1;
+        float sign = (group & 1u) == 0u ? 1.0 : -1.0;
+        if (sign * modelCamera[axis] <= -radius) {
+            continue;
+        }
+        if (staticPose) {
+            vec3 modelNormal = vec3(0.0);
+            modelNormal[axis] = sign;
+            if (chaosEngineFaceOccluded(instance, chaosEngineFaceBit(chaosEngineYaw(modelNormal, yawSteps)))) {
+                continue;
+            }
+        }
+        chaosEngineEmit(laneBase + group, id);
+    }
 }

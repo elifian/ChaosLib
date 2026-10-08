@@ -6,7 +6,7 @@ uniform samplerBuffer LocalBonePoseSampler;
 uniform int BoneCount;
 uniform int LocalPoseBase;
 
-layout(std430, binding = 0) buffer ResolvedBoneBuffer {
+layout(std430, binding = CHAOS_BINDING_BONE_RESOLVED) buffer ResolvedBoneBuffer {
     vec4 resolvedData[];
 };
 

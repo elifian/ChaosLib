@@ -6,7 +6,7 @@ uniform samplerBuffer ResolvedBoneSampler;
 uniform samplerBuffer LocatorDefinitionSampler;
 uniform int LocatorCount;
 
-layout(std430, binding = 0) buffer ResolvedLocatorBuffer {
+layout(std430, binding = CHAOS_BINDING_LOCATOR_RESOLVED) buffer ResolvedLocatorBuffer {
     vec4 locatorData[];
 };
 

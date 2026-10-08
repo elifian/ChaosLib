@@ -1,5 +1,3 @@
-const int CHANNEL_TEXEL_STRIDE = 3;
-const int KEYFRAME_TEXEL_STRIDE = 5;
 const int MAX_BONE_DEPTH = 256;
 const int TARGET_POSITION = 0;
 const int TARGET_ROTATION = 1;
@@ -79,27 +77,27 @@ vec4 readControllerStateTexel(int index) {
 }
 
 vec4 readClip(int clipIndex) {
-    return readClipTexel(clipIndex);
+    return readClipTexel(clipIndex * CHAOS_ANIMATION_CLIP_TEXELS);
 }
 
 vec4 readChannelMeta(int channelIndex) {
-    return readChannelTexel(channelIndex * CHANNEL_TEXEL_STRIDE);
+    return readChannelTexel(channelIndex * CHAOS_ANIMATION_CHANNEL_TEXELS);
 }
 
 vec4 readChannelConstant(int channelIndex) {
-    return readChannelTexel(channelIndex * CHANNEL_TEXEL_STRIDE + 1);
+    return readChannelTexel(channelIndex * CHAOS_ANIMATION_CHANNEL_TEXELS + 1);
 }
 
 vec4 readChannelExtra(int channelIndex) {
-    return readChannelTexel(channelIndex * CHANNEL_TEXEL_STRIDE + 2);
+    return readChannelTexel(channelIndex * CHAOS_ANIMATION_CHANNEL_TEXELS + 2);
 }
 
 vec4 readKeyframeMeta(int keyframeIndex) {
-    return readKeyframeTexel(keyframeIndex * KEYFRAME_TEXEL_STRIDE);
+    return readKeyframeTexel(keyframeIndex * CHAOS_ANIMATION_KEYFRAME_TEXELS);
 }
 
 vec3 readKeyframeVector(int keyframeIndex, int vectorIndex) {
-    return readKeyframeTexel(keyframeIndex * KEYFRAME_TEXEL_STRIDE + 1 + vectorIndex).xyz;
+    return readKeyframeTexel(keyframeIndex * CHAOS_ANIMATION_KEYFRAME_TEXELS + 1 + vectorIndex).xyz;
 }
 
 vec3 sampleLinear(vec3 a, vec3 b, float t) {
@@ -363,11 +361,11 @@ vec3 matrixToEulerZYX(mat3 matrix) {
 }
 
 int boneParentIndex(int boneIndex) {
-    return int(round(readBoneDefinitionTexel(boneIndex * 4).w));
+    return int(round(readBoneDefinitionTexel(boneIndex * CHAOS_ANIMATION_BONE_DEFINITION_TEXELS).w));
 }
 
 vec3 readBoneBaseRotation(int boneIndex) {
-    return readBoneDefinitionTexel(boneIndex * 4 + 2).xyz;
+    return readBoneDefinitionTexel(boneIndex * CHAOS_ANIMATION_BONE_DEFINITION_TEXELS + 2).xyz;
 }
 
 int findChannelIndex(int clipIndex, int boneIndex, int target) {
@@ -523,7 +521,7 @@ vec4 resolveLocalScaleContribution(int boneIndex, vec4 activeState) {
 }
 
 void sampleBonePose(int boneIndex, out vec4 pose0, out vec4 pose1, out vec4 pose2, out vec4 pose3) {
-    int boneTexelBase = boneIndex * 4;
+    int boneTexelBase = boneIndex * CHAOS_ANIMATION_BONE_DEFINITION_TEXELS;
     vec4 boneMeta = readBoneDefinitionTexel(boneTexelBase);
     vec4 bonePivot = readBoneDefinitionTexel(boneTexelBase + 1);
     vec4 boneRotation = readBoneDefinitionTexel(boneTexelBase + 2);
@@ -551,7 +549,7 @@ void sampleBonePose(int boneIndex, out vec4 pose0, out vec4 pose1, out vec4 pose
         int stateCount = int(controllerState.y);
         bool overrideBlend = controllerState.z > 0.5 && controllerState.z < 1.5;
         bool additiveBlend = controllerState.z > 1.5;
-        int transitionBase = (controllerIndex * BoneCount + boneIndex) * 3;
+        int transitionBase = (controllerIndex * BoneCount + boneIndex) * CHAOS_ANIMATION_TRANSITION_POSE_TEXELS;
         vec4 transitionPosition = readTransitionPoseTexel(transitionBase);
         vec4 transitionRotation = readTransitionPoseTexel(transitionBase + 1);
         vec4 transitionScale = readTransitionPoseTexel(transitionBase + 2);

@@ -33,6 +33,13 @@ int packWorldLight(int blockLight, int skyLight) {
     return ((blockLight & 15) << 4) | ((skyLight & 15) << 20);
 }
 
+int chaosLightVolumeIndex(ivec3 world, ivec3 size) {
+    ivec3 sections = size >> 4;
+    ivec3 ring = ((world >> 4) + sections * 262144) % sections;
+    ivec3 inner = world & 15;
+    return ((ring.y + sections.y * (ring.x + sections.x * ring.z)) << 12) | inner.x | (inner.z << 4) | (inner.y << 8);
+}
+
 bool readWorldLightCell(ivec3 blockPos, out vec2 lightLevels) {
     ivec3 local = blockPos - LightVolumeBlockOrigin;
     if (any(lessThan(local, ivec3(0))) || any(greaterThanEqual(local, LightVolumeSize))) {
@@ -40,7 +47,7 @@ bool readWorldLightCell(ivec3 blockPos, out vec2 lightLevels) {
         return false;
     }
 
-    int index = local.x + LightVolumeSize.x * (local.y + LightVolumeSize.y * local.z);
+    int index = chaosLightVolumeIndex(blockPos, LightVolumeSize);
     int blockLight = texelFetch(BlockLightVolumeSampler, index).r;
     int skyLight = texelFetch(SkyLightVolumeSampler, index).r;
     if (blockLight < 0 || blockLight > 15 || skyLight < 0 || skyLight > 15) {
