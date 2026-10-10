@@ -1,0 +1,15 @@
+package dev.elifian.chaoslib.common.api.iris;
+
+/** Iris pipeline phase used while custom geometry is submitted. */
+public enum IrisRenderPhase {
+    /** No entity-specific pipeline state. Intended for generic or already-managed draws. */
+    NONE,
+
+    /** Entity and item geometry, including custom entity models and dropped-item renderers. */
+    ENTITIES,
+
+    /** Block-entity geometry rendered outside the vanilla block-entity buffer path. */
+    BLOCK_ENTITIES,
+
+    OUTLINE
+}

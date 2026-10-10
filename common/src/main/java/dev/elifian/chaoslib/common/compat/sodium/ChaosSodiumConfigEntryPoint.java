@@ -1,0 +1,35 @@
+//#if MC >= 1.21.1
+package dev.elifian.chaoslib.common.compat.sodium;
+
+import dev.elifian.chaoslib.common.ChaosLib;
+import dev.elifian.chaoslib.common.config.ChaosLibClientConfig;
+import net.caffeinemc.mods.sodium.api.config.ConfigEntryPoint;
+import net.caffeinemc.mods.sodium.api.config.ConfigEntryPointForge;
+import net.caffeinemc.mods.sodium.api.config.structure.ConfigBuilder;
+import net.caffeinemc.mods.sodium.api.config.structure.ModOptionsBuilder;
+import net.caffeinemc.mods.sodium.api.config.structure.OptionPageBuilder;
+import net.minecraft.resources.ResourceLocation;
+
+@ConfigEntryPointForge(ChaosLib.MOD_ID)
+public class ChaosSodiumConfigEntryPoint implements ConfigEntryPoint {
+    public static final ResourceLocation ICON = ChaosLib.id("icon/38.png");
+    public static final ResourceLocation HEADER_ICON = ChaosLib.id("icon/20.png");
+
+    @Override
+    public void registerConfigLate(ConfigBuilder builder) {
+        ChaosLibClientConfig.load();
+
+        ChaosSodiumOptionsStorage storage = new ChaosSodiumOptionsStorage();
+        ModOptionsBuilder options = builder.registerOwnModOptions()
+                .setName("ChaosLib")
+                .setNonTintedIcon(ICON)
+                .addPage(ChaosSodiumOptionGroupFactory.createGlobalPage(builder, storage))
+                .addPage(ChaosSodiumOptionGroupFactory.createAdditionalPage(builder, storage));
+
+        OptionPageBuilder individualPage = ChaosSodiumOptionGroupFactory.createIndividualPage(builder, storage);
+        if (individualPage != null) {
+            options.addPage(individualPage);
+        }
+    }
+}
+//#endif

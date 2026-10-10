@@ -1,0 +1,86 @@
+package dev.elifian.chaoslib.common.api.iris;
+
+import com.mojang.blaze3d.vertex.VertexFormat;
+import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.ResourceProvider;
+import org.jetbrains.annotations.Nullable;
+
+import java.io.IOException;
+import java.util.Objects;
+
+/** Vanilla-compatible core shader with automatic Iris shadow-program delegation. */
+public class IrisCompatibleShaderInstance extends ShaderInstance {
+    private final IrisRenderPhase phase;
+    private @Nullable ShaderInstance shadowDelegate;
+    private boolean framebufferBound;
+
+    /**
+     * Creates an entity-phase compatible shader.
+     *
+     * @param resourceProvider provider used to load the core shader resources
+     * @param shaderLocation shader id, resolved as {@code shaders/core/<namespace>:<path>.json}
+     * @param vertexFormat vertex format consumed by the shader
+     * @throws IOException when the core shader resources cannot be loaded or compiled
+     */
+    public IrisCompatibleShaderInstance(
+            ResourceProvider resourceProvider, ResourceLocation shaderLocation, VertexFormat vertexFormat)
+            throws IOException {
+        this(resourceProvider, shaderLocation, vertexFormat, IrisRenderPhase.ENTITIES);
+    }
+
+    /**
+     * Creates a compatible shader for an explicit Iris pipeline phase.
+     *
+     * @param resourceProvider provider used to load the core shader resources
+     * @param shaderLocation shader id, passed to vanilla as its {@code namespace:path} string
+     * @param vertexFormat vertex format consumed by the shader
+     * @param phase Iris phase whose shader-pack program should be used during shadow rendering
+     * @throws IOException when the core shader resources cannot be loaded or compiled
+     */
+    public IrisCompatibleShaderInstance(
+            ResourceProvider resourceProvider,
+            ResourceLocation shaderLocation,
+            VertexFormat vertexFormat,
+            IrisRenderPhase phase
+    ) throws IOException {
+        super(resourceProvider, shaderLocation.toString(), vertexFormat);
+        this.phase = Objects.requireNonNull(phase, "phase");
+    }
+
+    @Override
+    public void apply() {
+        ShaderInstance delegate = IrisCompat.shadowShader(this.phase);
+        this.shadowDelegate = delegate;
+        if (delegate != null) {
+            delegate.apply();
+        } else {
+            super.apply();
+            IrisCompat.unlockDepthColorState();
+            this.framebufferBound = IrisCompat.bindDefaultFramebuffer();
+        }
+    }
+
+    @Override
+    public void clear() {
+        ShaderInstance delegate = this.shadowDelegate;
+        this.shadowDelegate = null;
+        if (delegate != null) {
+            delegate.clear();
+        } else {
+            try {
+                super.clear();
+            } finally {
+                if (this.framebufferBound) {
+                    this.framebufferBound = false;
+                    IrisCompat.restoreFramebuffer();
+                }
+            }
+        }
+    }
+
+    @SuppressWarnings("unused")
+    public boolean iris$shouldSkipThis() {
+        return false;
+    }
+}

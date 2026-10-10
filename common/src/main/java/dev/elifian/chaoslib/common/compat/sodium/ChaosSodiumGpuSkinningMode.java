@@ -1,0 +1,22 @@
+package dev.elifian.chaoslib.common.compat.sodium;
+
+import net.minecraft.network.chat.Component;
+
+import dev.elifian.chaoslib.common.platform.ClientOnly;
+
+@ClientOnly
+public enum ChaosSodiumGpuSkinningMode {
+    AUTO("auto"),
+    FORCE_GPU("force_gpu"),
+    FORCE_CPU("force_cpu");
+
+    private final String translationSuffix;
+
+    ChaosSodiumGpuSkinningMode(String translationSuffix) {
+        this.translationSuffix = translationSuffix;
+    }
+
+    public Component displayText() {
+        return Component.translatable("chaoslib.sodium.option.skinning_mode.value." + this.translationSuffix);
+    }
+}
