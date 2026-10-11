@@ -1,0 +1,7 @@
+{
+  "model": "geo/example_retained_lamp.geo.json",
+  "texture": "textures/block/example_retained_lamp.png",
+  "bounding_radius": 0.9,
+  "tint": "#FFFFFFFF",
+  "occludes_neighbors": true
+}
