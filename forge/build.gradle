@@ -1,9 +1,7 @@
-// Applied to every :<version>:forge node (MinecraftForge via ModDevGradle Legacy).
 apply plugin: 'net.neoforged.moddev.legacyforge'
 
 def mc = project.minecraft_version
 
-// Mixin configs shipped by the common and forge resources under mixins/.
 def mixinConfigs = [
         'mixins/chaoslib.mixins.json',
         'mixins/chaoslib.iris.mixins.json',
@@ -63,7 +61,7 @@ dependencies {
     annotationProcessor "com.google.code.gson:gson:2.10"
     annotationProcessor "com.google.guava:guava:31.1-jre"
 
-    // On Forge 1.20.1 the Sodium/Iris compat surface targets Embeddium and Oculus.
+    // Forge 1.20.1 has Embeddium and Oculus instead of Sodium and Iris.
     modCompileOnly "curse.maven:embeddium-908741:${project.embeddium_file}"
     modCompileOnly "curse.maven:oculus-581495:${project.oculus_file}"
     modCompileOnly "curse.maven:chloride-931925:${project.chloride_file}"

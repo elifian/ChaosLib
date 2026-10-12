@@ -5,11 +5,16 @@
   "minVersion": "0.8",
   "plugin": "dev.elifian.chaoslib.common.mixin.compat.ChaosLibCompatMixinPlugin",
   "client": [
+    "compat.sodium.BooleanOptionDefaultMixin",
     "compat.sodium.ConsoleActiveMessageAccessor",
     "compat.sodium.ConsoleRendererAccessor",
+    "compat.sodium.ControlElementHighlightMixin",
     "compat.sodium.DefaultShaderInterfaceMixin",
+    "compat.sodium.EnumOptionDefaultMixin",
+    "compat.sodium.IntegerOptionDefaultMixin",
     "compat.sodium.ModHeaderWidgetMixin",
     "compat.sodium.ShaderLoaderSourceInjectorMixin",
+    "compat.sodium.SodiumOptionAccessor",
     "compat.sodium.SodiumWorldRendererMixin"
   ],
   "injectors": {
