@@ -1,5 +1,7 @@
 #version 150
 
+#include "/assets/minecraft/shaders/include/chaos_bone_transform.glsl"
+
 in int BoneIndex;
 in int BoneDepth;
 
@@ -37,67 +39,8 @@ mat4 readResolvedPose(int boneIndex) {
     );
 }
 
-mat4 translationMatrix(vec3 offset) {
-    mat4 matrix = mat4(1.0);
-    matrix[3] = vec4(offset, 1.0);
-    return matrix;
-}
-
-mat4 scaleMatrix(vec3 amount) {
-    mat4 matrix = mat4(1.0);
-    matrix[0][0] = amount.x;
-    matrix[1][1] = amount.y;
-    matrix[2][2] = amount.z;
-    return matrix;
-}
-
-mat4 rotationXMatrix(float angle) {
-    float c = cos(angle);
-    float s = sin(angle);
-    return mat4(
-        1.0, 0.0, 0.0, 0.0,
-        0.0, c, s, 0.0,
-        0.0, -s, c, 0.0,
-        0.0, 0.0, 0.0, 1.0
-    );
-}
-
-mat4 rotationYMatrix(float angle) {
-    float c = cos(angle);
-    float s = sin(angle);
-    return mat4(
-        c, 0.0, -s, 0.0,
-        0.0, 1.0, 0.0, 0.0,
-        s, 0.0, c, 0.0,
-        0.0, 0.0, 0.0, 1.0
-    );
-}
-
-mat4 rotationZMatrix(float angle) {
-    float c = cos(angle);
-    float s = sin(angle);
-    return mat4(
-        c, s, 0.0, 0.0,
-        -s, c, 0.0, 0.0,
-        0.0, 0.0, 1.0, 0.0,
-        0.0, 0.0, 0.0, 1.0
-    );
-}
-
 mat4 buildLocalMatrix(int boneIndex) {
-    mat4 pose = readLocalPose(boneIndex);
-    vec3 position = pose[0].xyz / 16.0;
-    vec3 pivot = pose[1].xyz / 16.0;
-    vec3 rotation = pose[2].xyz;
-    vec3 scale = pose[3].xyz;
-
-    return translationMatrix(vec3(-position.x, position.y, position.z))
-        * translationMatrix(pivot)
-        * rotationZMatrix(rotation.z)
-        * rotationYMatrix(rotation.y)
-        * rotationXMatrix(rotation.x)
-        * scaleMatrix(scale)
-        * translationMatrix(-pivot);
+    return chaos_boneLocalMatrix(readLocalPose(boneIndex));
 }
 
 void main() {

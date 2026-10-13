@@ -49,7 +49,8 @@ void main() {
 
     vec3 emissiveColor = vec3(0.0);
     float emissiveFactor = 0.0;
-    if (UseEmissiveLayer != 0 && boneIndexValue >= 0 && boneIndexValue < BoneCount && emissiveBoneTexelIndex >= 0 && texelFetch(EmissiveBoneMaskSampler, emissiveBoneTexelIndex).r > 0.5) {
+    if (UseEmissiveLayer != 0 && boneIndexValue >= 0 && boneIndexValue < BoneCount && emissiveBoneTexelIndex >= 0
+            && texelFetch(EmissiveBoneMaskSampler, emissiveBoneTexelIndex).r > 0.5) {
         vec4 emissiveSample = texture(Sampler1, texCoord0);
         emissiveColor = emissiveSample.rgb * ColorModulator.rgb * tintColorValue.rgb;
         emissiveFactor = emissiveSample.a * emissiveStrengthValue * tintColorValue.a;
