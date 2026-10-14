@@ -3,6 +3,7 @@ package dev.elifian.chaoslib.common.compat.sodium;
 
 import dev.elifian.chaoslib.common.ChaosLib;
 import dev.elifian.chaoslib.common.config.ChaosAmdRenderingSafetyMode;
+import dev.elifian.chaoslib.common.config.ChaosGraphicsApi;
 import dev.elifian.chaoslib.common.config.ChaosLibClientOptions;
 import dev.elifian.chaoslib.common.config.ChaosLibObjectOverride;
 import dev.elifian.chaoslib.common.config.ChaosLibRenderingOptions;
@@ -30,6 +31,7 @@ final class ChaosSodiumOptionGroupFactory {
     private static final ResourceLocation BLOCK_RENDER_DISTANCE_ID = ChaosLib.id("rendering/block_render_distance");
     private static final ResourceLocation AMD_RENDERING_SAFETY_MODE_ID =
             ChaosLib.id("rendering/amd_rendering_safety_mode");
+    private static final ResourceLocation GRAPHICS_API_ID = ChaosLib.id("rendering/graphics_api");
     private static final ResourceLocation WIDE_VIDEO_SETTINGS_ID =
             ChaosLib.id("additional/wide_sodium_video_settings");
     private static final ResourceLocation REMEMBER_SCROLL_POSITION_ID =
@@ -40,6 +42,7 @@ final class ChaosSodiumOptionGroupFactory {
 
     static OptionPageBuilder createGlobalPage(ConfigBuilder builder, ChaosSodiumOptionsStorage storage) {
         ChaosLibClientOptions opts = storage.getData();
+        ChaosSodiumHighlightedRow.highlight(GRAPHICS_API_ID);
 
         OptionGroupBuilder group = builder.createOptionGroup()
                 .addOption(builder.createBooleanOption(DEBUG_OVERLAY_ID)
@@ -76,7 +79,7 @@ final class ChaosSodiumOptionGroupFactory {
                 .addOption(builder.createIntegerOption(BLOCK_RENDER_DISTANCE_ID)
                         .setName(Component.translatable("chaoslib.sodium.option.block_render_distance"))
                         .setTooltip(Component.translatable("chaoslib.sodium.option.block_render_distance.tooltip"))
-                        .setDefaultValue(64)
+                        .setDefaultValue(ChaosLibRenderingOptions.DEFAULT_BLOCK_RENDER_DISTANCE)
                         .setRange(ChaosLibRenderingOptions.BLOCK_RENDER_DISTANCE_STEP,
                                 ChaosLibRenderingOptions.BLOCK_RENDER_DISTANCE_UNLIMITED,
                                 ChaosLibRenderingOptions.BLOCK_RENDER_DISTANCE_STEP)
@@ -97,13 +100,21 @@ final class ChaosSodiumOptionGroupFactory {
                         .setName(Component.translatable("chaoslib.config.option.amd_rendering_safety_mode"))
                         .setTooltip(Component.translatable("chaoslib.config.option.amd_rendering_safety_mode.tooltip"))
                         .setElementNameProvider(ChaosAmdRenderingSafetyMode::displayText)
-                        .setDefaultValue(ChaosAmdRenderingSafetyMode.values()[0])
+                        .setDefaultValue(ChaosAmdRenderingSafetyMode.AUTO)
                         .setBinding(value -> opts.rendering.amdRenderingSafetyMode = value,
                                 () -> opts.rendering.amdRenderingSafetyMode)
                         .setStorageHandler(storage::save)
                         .setEnabled(ChaosGpuDriverInfo.isAmdAtiRadeon())
                         .setImpact(OptionImpact.HIGH)
-                        .setFlags(OptionFlag.REQUIRES_RENDERER_UPDATE));
+                        .setFlags(OptionFlag.REQUIRES_RENDERER_UPDATE))
+                .addOption(builder.createEnumOption(GRAPHICS_API_ID, ChaosGraphicsApi.class)
+                        .setName(Component.translatable("chaoslib.config.option.graphics_api"))
+                        .setTooltip(Component.translatable("chaoslib.config.option.graphics_api.tooltip"))
+                        .setElementNameProvider(ChaosGraphicsApi::displayText)
+                        .setDefaultValue(ChaosLibRenderingOptions.DEFAULT_GRAPHICS_API)
+                        .setBinding(value -> opts.rendering.graphicsApi = value, () -> opts.rendering.graphicsApi)
+                        .setStorageHandler(storage::save)
+                        .setImpact(OptionImpact.MEDIUM));
 
         return builder.createOptionPage()
                 .setName(Component.translatable("chaoslib.sodium.page.block_entity_rendering"))

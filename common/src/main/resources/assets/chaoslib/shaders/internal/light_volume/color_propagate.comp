@@ -1,0 +1,125 @@
+#version 430 core
+
+layout(local_size_x = CHAOS_WORKGROUP_LIGHT_VOLUME) in;
+
+layout(std430, binding = CHAOS_BINDING_LIGHT_VOLUME_COLOR) writeonly buffer ColorVolume {
+    uint colors[];
+};
+
+layout(std430, binding = CHAOS_BINDING_LIGHT_VOLUME_MEDIUM) readonly buffer Medium {
+    uint medium[];
+};
+
+layout(std430, binding = CHAOS_BINDING_LIGHT_VOLUME_LEVELS) buffer Levels {
+    uint levels[];
+};
+
+layout(std430, binding = CHAOS_BINDING_LIGHT_VOLUME_PAGES) readonly buffer Pages {
+    int pages[];
+};
+
+layout(std430, binding = CHAOS_BINDING_LIGHT_VOLUME_REGION) readonly buffer Region {
+    ivec4 region[];
+};
+
+uniform int Phase;
+uniform ivec3 VolumeSections;
+uniform ivec3 VolumeRing;
+
+const uint VOXELS = uint(CHAOS_LIGHT_VOLUME_SECTION_VOXELS);
+const ivec3 DIRECTIONS[6] = ivec3[6](ivec3(1, 0, 0), ivec3(-1, 0, 0), ivec3(0, 1, 0), ivec3(0, -1, 0),
+        ivec3(0, 0, 1), ivec3(0, 0, -1));
+
+uint innerIndex(ivec3 local) {
+    ivec3 inner = local & 15;
+    return uint(inner.x | (inner.z << 4) | (inner.y << 8));
+}
+
+int slotOf(ivec3 section) {
+    ivec3 ring = (VolumeRing + section) % VolumeSections;
+    return ring.y + VolumeSections.y * (ring.x + VolumeSections.x * ring.z);
+}
+
+int pageAt(ivec3 local) {
+    if (any(lessThan(local, ivec3(0))) || any(greaterThanEqual(local, VolumeSections * 16))) {
+        return -1;
+    }
+    return pages[slotOf(local >> 4)];
+}
+
+uint levelAt(ivec3 local) {
+    int page = pageAt(local);
+    return page < 0 ? 0u : levels[uint(page) * VOXELS + innerIndex(local)];
+}
+
+uint emissionAt(ivec3 local) {
+    int page = pageAt(local);
+    return page < 0 ? 0u : (medium[uint(page) * VOXELS + innerIndex(local)] >> 16) & 0xFFFu;
+}
+
+uint channel(uint value, uint shift) {
+    return (value >> shift) & 15u;
+}
+
+uint brightest(uint value) {
+    return max(channel(value, 8u), max(channel(value, 4u), channel(value, 0u)));
+}
+
+uint brighter(uint a, uint b) {
+    return max(a & 0xF00u, b & 0xF00u) | max(a & 0x0F0u, b & 0x0F0u) | max(a & 0x00Fu, b & 0x00Fu);
+}
+
+uint attenuate(uint request, uint blocked, uint limit) {
+    uint level = brightest(request);
+    if (level <= blocked) {
+        return 0u;
+    }
+    uint remaining = level - blocked;
+    uint divisor = level * 15u;
+    uint rounding = divisor / 2u;
+    return (((channel(request, 8u) * remaining * channel(limit, 8u) + rounding) / divisor) << 8)
+            | (((channel(request, 4u) * remaining * channel(limit, 4u) + rounding) / divisor) << 4)
+            | ((channel(request, 0u) * remaining * channel(limit, 0u) + rounding) / divisor);
+}
+
+void main() {
+    ivec4 entry = region[gl_WorkGroupID.y];
+    uint inner = gl_GlobalInvocationID.x;
+    if (entry.w < 0) {
+        if (Phase == 2) {
+            colors[uint(slotOf(entry.xyz)) * VOXELS + inner] = 0u;
+        }
+        return;
+    }
+    ivec3 local = (entry.xyz << 4) + ivec3(int(inner & 15u), int(inner >> 8), int((inner >> 4) & 15u));
+    uint base = uint(entry.w) * VOXELS + inner;
+    uint here = medium[base];
+    uint emission = (here >> 16) & 0xFFFu;
+    if (Phase == 0) {
+        levels[base] = emission;
+        return;
+    }
+    if (Phase == 1) {
+        uint blocked = (here >> 12) & 15u;
+        uint limit = here & 0xFFFu;
+        uint level = levels[base];
+        for (int direction = 0; direction < 6; direction++) {
+            level = brighter(level, attenuate(levelAt(local + DIRECTIONS[direction]), blocked, limit));
+        }
+        levels[base] = level;
+        return;
+    }
+    uint level = levels[base];
+    if (emission != 0u) {
+        level = 0u;
+        for (int direction = 0; direction < 6; direction++) {
+            ivec3 neighbour = local + DIRECTIONS[direction];
+            if (emissionAt(neighbour) == 0u) {
+                level = brighter(level, levelAt(neighbour));
+            }
+        }
+    }
+    uint color = level == 0u ? 0u : channel(level, 8u) * 17u | (channel(level, 4u) * 17u << 8)
+            | (channel(level, 0u) * 17u << 16) | (0xFFu << 24);
+    colors[uint(slotOf(entry.xyz)) * VOXELS + inner] = color;
+}

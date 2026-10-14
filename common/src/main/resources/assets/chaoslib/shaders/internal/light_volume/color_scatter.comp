@@ -1,0 +1,29 @@
+#version 430 core
+
+layout(local_size_x = CHAOS_WORKGROUP_LIGHT_VOLUME) in;
+
+layout(std430, binding = CHAOS_BINDING_LIGHT_VOLUME_COLOR) buffer ColorVolume {
+    uint voxels[];
+};
+
+layout(std430, binding = CHAOS_BINDING_LIGHT_VOLUME_CHANGES) readonly buffer ColorChanges {
+    uint changes[];
+};
+
+uniform int ClearCount;
+uniform int WriteCount;
+uniform int Phase;
+
+void main() {
+    if (Phase == 0) {
+        uint slot = changes[gl_WorkGroupID.y];
+        voxels[slot * CHAOS_LIGHT_VOLUME_SECTION_VOXELS + gl_GlobalInvocationID.x] = 0u;
+        return;
+    }
+    uint write = gl_GlobalInvocationID.x;
+    if (write >= uint(WriteCount)) {
+        return;
+    }
+    uint base = uint(ClearCount) + write * 2u;
+    voxels[changes[base]] = changes[base + 1u];
+}

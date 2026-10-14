@@ -183,8 +183,10 @@
                 //$$ Component.translatable("chaoslib.sodium.debug.title"),
                 //$$ Component.translatable("chaoslib.sodium.debug.target", entity.getDisplayName()),
                 //$$ Component.translatable("chaoslib.sodium.debug.preparation_path", pathText(state)),
-                //$$ Component.translatable("chaoslib.sodium.debug.gpu_path_supported", yesNo(state.gpuPathSupported())),
-                //$$ Component.translatable("chaoslib.sodium.debug.gpu_live_path_available", yesNo(state.gpuLiveCapable()))
+                //$$ Component.translatable("chaoslib.sodium.debug.gpu_path_supported",
+                        //$$ yesNo(state.gpuPathSupported())),
+                //$$ Component.translatable("chaoslib.sodium.debug.gpu_live_path_available",
+                        //$$ yesNo(state.gpuLiveCapable()))
         //$$ };
         //$$ return new OverlayState(state.shouldShowReason() ? appendReason(lines, state.reasonKey()) : lines);
     //$$ }
@@ -204,10 +206,13 @@
                 //$$ Component.translatable("chaoslib.sodium.debug.render_backend",
                         //$$ ChaosBlockEntityRenderDispatch.get(blockEntity).backend().displayText()),
                 //$$ Component.translatable("chaoslib.sodium.debug.skinning",
-                        //$$ Component.translatable("chaoslib.sodium.debug.skinning_effective", mode.displayText(), pathText(state))),
+                        //$$ Component.translatable("chaoslib.sodium.debug.skinning_effective", mode.displayText(),
+                                //$$ pathText(state))),
                 //$$ Component.translatable("chaoslib.sodium.debug.preparation_path", pathText(state)),
-                //$$ Component.translatable("chaoslib.sodium.debug.gpu_path_supported", yesNo(state.gpuPathSupported())),
-                //$$ Component.translatable("chaoslib.sodium.debug.gpu_live_path_available", yesNo(state.gpuLiveCapable()))
+                //$$ Component.translatable("chaoslib.sodium.debug.gpu_path_supported",
+                        //$$ yesNo(state.gpuPathSupported())),
+                //$$ Component.translatable("chaoslib.sodium.debug.gpu_live_path_available",
+                        //$$ yesNo(state.gpuLiveCapable()))
         //$$ };
         //$$ return new OverlayState(state.shouldShowReason() ? appendReason(lines, state.reasonKey()) : lines);
     //$$ }
@@ -242,7 +247,8 @@
             //$$ return snapshotToDiagnostic(snapshot);
         //$$ }
 //$$
-        //$$ BlockEntityRenderer renderer = Minecraft.getInstance().getBlockEntityRenderDispatcher().getRenderer(blockEntity);
+        //$$ BlockEntityRenderer renderer = Minecraft.getInstance().getBlockEntityRenderDispatcher()
+                //$$ .getRenderer(blockEntity);
         //$$ if (!(renderer instanceof GeoBlockRenderer geoRenderer)) {
             //$$ return new DiagnosticState("UNSEEN", false, false, "renderer_not_geo");
         //$$ }
@@ -283,7 +289,8 @@
             //$$ case "NONE" -> "no_animation";
             //$$ default -> snapshot.reasonKey();
         //$$ };
-        //$$ return new DiagnosticState(snapshot.path(), snapshot.gpuPathSupported(), snapshot.gpuLiveCapable(), reason);
+        //$$ return new DiagnosticState(snapshot.path(), snapshot.gpuPathSupported(), snapshot.gpuLiveCapable(),
+                //$$ reason);
     //$$ }
 //$$
     //$$ private static Component pathText(DiagnosticState state) {
@@ -310,7 +317,8 @@
     //$$ private record OverlayState(Component[] lines) {
     //$$ }
 //$$
-    //$$ private record DiagnosticState(String path, boolean gpuPathSupported, boolean gpuLiveCapable, String reasonKey) {
+    //$$ private record DiagnosticState(String path, boolean gpuPathSupported, boolean gpuLiveCapable,
+            //$$ String reasonKey) {
         //$$ private boolean shouldShowReason() {
             //$$ return !"runtime".equals(this.reasonKey) && !"gpu_animation".equals(this.reasonKey);
         //$$ }
