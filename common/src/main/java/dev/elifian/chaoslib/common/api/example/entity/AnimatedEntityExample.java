@@ -19,12 +19,10 @@ import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 
-/**
- * Reference entity animated from an animation file, spawnable with {@code /summon
- * chaoslib:example_animated_entity}.
- */
+/** Entity animated from an animation file: /summon chaoslib:example_animated_entity. */
 public class AnimatedEntityExample extends PathfinderMob implements ChaosRetainedEntity {
-    private static final EntityDataAccessor<Boolean> ACTIVE = SynchedEntityData.defineId(AnimatedEntityExample.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> ACTIVE = SynchedEntityData.defineId(AnimatedEntityExample.class,
+            EntityDataSerializers.BOOLEAN);
 
     public AnimatedEntityExample(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);

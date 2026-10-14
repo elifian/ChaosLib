@@ -7,8 +7,10 @@ import dev.elifian.chaoslib.common.cache.object.BakedGeoModel;
 import dev.elifian.chaoslib.common.client.animation.GeoAnimationData;
 import dev.elifian.chaoslib.common.client.animation.GeoAnimationRuntime;
 import dev.elifian.chaoslib.common.engine.ChaosEngineConfig;
+import dev.elifian.chaoslib.common.engine.ChaosEngineSpaces;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpu;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuHostGlobals;
+import dev.elifian.chaoslib.common.engine.render.ChaosTints;
 import dev.elifian.chaoslib.common.gpu.backend.ChaosGpuAnimationPoseStorage;
 import dev.elifian.chaoslib.common.gpu.mesh.ChaosGpuGeoMesh;
 import dev.elifian.chaoslib.common.gpu.render.ChaosGpuPoseDataCache;
@@ -18,12 +20,15 @@ import dev.elifian.chaoslib.common.gpu.render.ChaosShaderRenderPhase;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import dev.elifian.chaoslib.common.platform.render.ChaosWorldRenderContext;
 import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 import org.joml.FrustumIntersection;
+import org.joml.Matrix4dc;
 import org.joml.Matrix4f;
+import org.joml.Vector3d;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -40,10 +45,14 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
     private final FrustumIntersection frustum = new FrustumIntersection();
     private final Matrix4f combinedMatrix = new Matrix4f();
     private final Matrix4f poseMatrix = new Matrix4f();
+    private final Matrix4f spaceRotation = new Matrix4f();
+    private final Vector3d spacePosition = new Vector3d();
+    private final ChaosEngineSpaces spaces = new ChaosEngineSpaces();
 
     private int[] blockX = new int[INITIAL_CAPACITY];
     private int[] blockY = new int[INITIAL_CAPACITY];
     private int[] blockZ = new int[INITIAL_CAPACITY];
+    private int[] space = new int[INITIAL_CAPACITY];
     private int[] drawSlot = new int[INITIAL_CAPACITY];
     private int[] tint = new int[INITIAL_CAPACITY];
     private int[] packedLight = new int[INITIAL_CAPACITY];
@@ -145,6 +154,7 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
         this.blockX[slot] = blockX;
         this.blockY[slot] = blockY;
         this.blockZ[slot] = blockZ;
+        this.space[slot] = this.spaces.acquire(Minecraft.getInstance().level, blockX, blockY, blockZ);
         this.drawSlot[slot] = drawSlot;
         this.offsetX[slot] = offsetX;
         this.offsetY[slot] = offsetY;
@@ -201,6 +211,8 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
             return;
         }
         this.drawSlot[instanceSlot] = -1;
+        this.spaces.release(this.space[instanceSlot]);
+        this.space[instanceSlot] = ChaosEngineSpaces.WORLD;
         if (this.freeCount == this.freeSlots.length) {
             this.freeSlots = Arrays.copyOf(this.freeSlots, this.freeSlots.length * 2);
         }
@@ -210,10 +222,16 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
     @Override
     public void clear() {
         Arrays.fill(this.drawSlot, 0, this.highWater, -1);
+        Arrays.fill(this.space, 0, this.highWater, ChaosEngineSpaces.WORLD);
+        this.spaces.clear();
         this.groups.clear();
         this.groupByKey.clear();
         this.highWater = 0;
         this.freeCount = 0;
+    }
+
+    @Override
+    public void prepare(ChaosWorldRenderContext context) {
     }
 
     @Override
@@ -238,6 +256,7 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
         float maxDistanceSquared = maxDistance * maxDistance;
         float animationTime = ChaosEngineConfig.currentAnimationSeconds();
         float[] previousColor = host.shaderColor().clone();
+        this.spaces.update(context.partialTick());
 
         for (DrawGroup group : this.groups) {
             for (int bucket = 0; bucket < group.rawPoses.length; bucket++) {
@@ -257,9 +276,15 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
             }
 
             DrawGroup group = this.groups.get(groupIndex);
-            float relativeX = (float) (this.blockX[slot] + this.offsetX[slot] - cameraX);
-            float relativeY = (float) (this.blockY[slot] + this.offsetY[slot] - cameraY);
-            float relativeZ = (float) (this.blockZ[slot] + this.offsetZ[slot] - cameraZ);
+            Matrix4dc storageToWorld = this.spaces.plotToWorld(this.space[slot]);
+            Vector3d position = this.spacePosition.set(this.blockX[slot] + (double) this.offsetX[slot],
+                    this.blockY[slot] + (double) this.offsetY[slot], this.blockZ[slot] + (double) this.offsetZ[slot]);
+            if (storageToWorld != null) {
+                storageToWorld.transformPosition(position);
+            }
+            float relativeX = (float) (position.x - cameraX);
+            float relativeY = (float) (position.y - cameraY);
+            float relativeZ = (float) (position.z - cameraZ);
             float distanceSquared = relativeX * relativeX + relativeY * relativeY + relativeZ * relativeZ;
             if (distanceSquared > maxDistanceSquared
                     || !this.frustum.testSphere(relativeX, relativeY, relativeZ, group.boundingRadius)) {
@@ -270,7 +295,7 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
             if (group.effect != null) {
                 ChaosShaderEffect.Applied applied = group.effect.with(
                         this.effectX[slot], this.effectY[slot], this.effectZ[slot], this.effectW[slot]);
-                packedTint = multiplyTint(packedTint, group.effect.fallbackTint(applied, animationTime));
+                packedTint = ChaosTints.multiply(packedTint, group.effect.fallbackTint(applied, animationTime));
             }
             RenderSystem.setShaderColor(
                     ((packedTint >>> 24) & 0xFF) / 255.0f,
@@ -291,7 +316,11 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
             int bucket = Math.min((int) (cycle * group.poseTokens.length), group.poseTokens.length - 1);
             this.poseMatrix
                     .set(localView)
-                    .translate(relativeX, relativeY, relativeZ)
+                    .translate(relativeX, relativeY, relativeZ);
+            if (storageToWorld != null) {
+                this.poseMatrix.mul(this.spaceRotation.set(storageToWorld).setTranslation(0.0f, 0.0f, 0.0f));
+            }
+            this.poseMatrix
                     .rotateY(this.yawRadians[slot])
                     .scale(this.scale[slot]);
 
@@ -337,6 +366,7 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
         this.blockX = Arrays.copyOf(this.blockX, capacity);
         this.blockY = Arrays.copyOf(this.blockY, capacity);
         this.blockZ = Arrays.copyOf(this.blockZ, capacity);
+        this.space = Arrays.copyOf(this.space, capacity);
         this.drawSlot = Arrays.copyOf(this.drawSlot, capacity);
         Arrays.fill(this.drawSlot, oldCapacity, capacity, -1);
         this.tint = Arrays.copyOf(this.tint, capacity);
@@ -356,18 +386,6 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
         this.startCycle = Arrays.copyOf(this.startCycle, capacity);
         this.triggered = Arrays.copyOf(this.triggered, capacity);
         this.targetCycle = Arrays.copyOf(this.targetCycle, capacity);
-    }
-
-    private static int multiplyTint(int a, int b) {
-        if (b == ChaosShaderEffect.NO_TINT) {
-            return a;
-        }
-        int result = 0;
-        for (int shift = 0; shift < 32; shift += 8) {
-            int product = ((a >>> shift) & 0xFF) * ((b >>> shift) & 0xFF) / 255;
-            result |= product << shift;
-        }
-        return result;
     }
 
     private record DrawKey(

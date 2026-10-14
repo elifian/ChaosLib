@@ -3,6 +3,9 @@ package dev.elifian.chaoslib.common.engine;
 import dev.elifian.chaoslib.common.config.ChaosLibClientConfig;
 import dev.elifian.chaoslib.common.config.ChaosLibRenderingOptions;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
+import dev.elifian.chaoslib.common.api.tick.ChaosTicks;
+import dev.elifian.chaoslib.common.util.RenderUtils;
+import dev.elifian.chaoslib.common.tick.ChaosClientTicks;
 import net.minecraft.client.Minecraft;
 
 @ClientOnly
@@ -13,10 +16,13 @@ public final class ChaosEngineConfig {
     private static final float LOD3_DISTANCE_FRACTION = 0.85f;
     private static final int MAX_SECTION_REFRESHES_PER_FRAME = 8;
     private static final double CLOCK_WRAP_SECONDS = 1200.0d;
-    private static final double MAX_FRAME_DELTA_SECONDS = 0.25d;
+    private static final double MAX_FRAME_DELTA_TICKS = 2.0d;
     private static boolean enabled = true;
-    private static long lastClockNanos = -1L;
-    private static double animationClockSeconds;
+    private static boolean hasFrame;
+    private static double frameTicks;
+    private static double frameClientTicks;
+    private static double frameDeltaTicks;
+    private static double frameDeltaClientTicks;
 
     private ChaosEngineConfig() {
     }
@@ -60,7 +66,6 @@ public final class ChaosEngineConfig {
         return level == 1 ? LOD1_DISTANCE_FRACTION : level == 2 ? LOD2_DISTANCE_FRACTION : LOD3_DISTANCE_FRACTION;
     }
 
-
     public static int getMaxSectionRefreshesPerFrame() {
         return MAX_SECTION_REFRESHES_PER_FRAME;
     }
@@ -68,18 +73,35 @@ public final class ChaosEngineConfig {
     public static float currentAnimationSeconds() {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null) {
-            lastClockNanos = -1L;
             return 0.0f;
         }
+        double seconds = ChaosTicks.client(RenderUtils.partialTick(minecraft)) / 20.0d;
+        return (float) (seconds % CLOCK_WRAP_SECONDS);
+    }
 
-        long now = System.nanoTime();
-        if (lastClockNanos >= 0L && !minecraft.isPaused()) {
-            double deltaSeconds = (now - lastClockNanos) / 1.0e9d;
-            animationClockSeconds += Math.min(Math.max(deltaSeconds, 0.0d), MAX_FRAME_DELTA_SECONDS);
-            animationClockSeconds %= CLOCK_WRAP_SECONDS;
+    public static void beginFrame() {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.level == null) {
+            hasFrame = false;
+            return;
         }
-        lastClockNanos = now;
+        float partialTick = RenderUtils.partialTick(minecraft);
+        double ticks = ChaosTicks.client(partialTick);
+        double clientTicks = ChaosClientTicks.local() + partialTick;
+        boolean continuous = hasFrame && !minecraft.isPaused();
+        frameDeltaTicks = continuous ? Math.max(0.0d, Math.min(MAX_FRAME_DELTA_TICKS, ticks - frameTicks)) : 0.0d;
+        frameDeltaClientTicks = continuous
+                ? Math.max(0.0d, Math.min(1.0d, clientTicks - frameClientTicks)) : 0.0d;
+        frameTicks = ticks;
+        frameClientTicks = clientTicks;
+        hasFrame = true;
+    }
 
-        return (float) animationClockSeconds;
+    public static float previousAnimationSeconds() {
+        return currentAnimationSeconds() - (float) (frameDeltaTicks / 20.0d);
+    }
+
+    public static float previousPartialTick(float partialTick) {
+        return partialTick - (float) frameDeltaClientTicks;
     }
 }

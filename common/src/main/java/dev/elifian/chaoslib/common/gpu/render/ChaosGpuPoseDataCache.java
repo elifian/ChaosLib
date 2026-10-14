@@ -45,7 +45,8 @@ public final class ChaosGpuPoseDataCache {
 
         float[] cachedCopy = createIdentityBonePoseData(mesh.getIndexedBones().size());
         writeBonePoseData(model, mesh, cachedCopy);
-        POSE_CACHE.computeIfAbsent(model, ignored -> newPoseCache(MAX_POSE_CACHE_ENTRIES_PER_MODEL)).put(animatableCacheKey, cachedCopy);
+        POSE_CACHE.computeIfAbsent(model, ignored -> newPoseCache(MAX_POSE_CACHE_ENTRIES_PER_MODEL))
+                .put(animatableCacheKey, cachedCopy);
         trimCachesIfNeeded();
         lastPoseModel = model;
         lastPoseKey = animatableCacheKey;
@@ -63,12 +64,16 @@ public final class ChaosGpuPoseDataCache {
     public static float[] prepareEmissiveMaskData(ChaosGpuGeoMesh mesh, Set<String> emissiveBones) {
         int boneCount = mesh.getIndexedBones().size();
         if (emissiveBones == null) {
-            return EMISSIVE_MASK_CACHE.computeIfAbsent(mesh, ignored -> newPoseCache(MAX_EMISSIVE_MASK_ENTRIES_PER_MESH))
-                    .computeIfAbsent(FullEmissiveMaskKey.INSTANCE, ignored -> createFilledEmissiveMask(boneCount, 1.0f));
+            return EMISSIVE_MASK_CACHE.computeIfAbsent(mesh,
+                    ignored -> newPoseCache(MAX_EMISSIVE_MASK_ENTRIES_PER_MESH))
+                    .computeIfAbsent(FullEmissiveMaskKey.INSTANCE, ignored -> createFilledEmissiveMask(boneCount,
+                            1.0f));
         }
         if (emissiveBones.isEmpty()) {
-            return EMISSIVE_MASK_CACHE.computeIfAbsent(mesh, ignored -> newPoseCache(MAX_EMISSIVE_MASK_ENTRIES_PER_MESH))
-                    .computeIfAbsent(EmptyEmissiveMaskKey.INSTANCE, ignored -> createFilledEmissiveMask(boneCount, 0.0f));
+            return EMISSIVE_MASK_CACHE.computeIfAbsent(mesh,
+                    ignored -> newPoseCache(MAX_EMISSIVE_MASK_ENTRIES_PER_MESH))
+                    .computeIfAbsent(EmptyEmissiveMaskKey.INSTANCE, ignored -> createFilledEmissiveMask(boneCount,
+                            0.0f));
         }
 
         if (mesh == lastEmissiveMesh && emissiveBones == lastEmissiveKey && lastEmissiveData != null) {
@@ -95,7 +100,8 @@ public final class ChaosGpuPoseDataCache {
         }
 
         float[] cachedCopy = Arrays.copyOf(maskData, boneCount);
-        EMISSIVE_MASK_CACHE.computeIfAbsent(mesh, ignored -> newPoseCache(MAX_EMISSIVE_MASK_ENTRIES_PER_MESH)).put(emissiveBones, cachedCopy);
+        EMISSIVE_MASK_CACHE.computeIfAbsent(mesh, ignored -> newPoseCache(MAX_EMISSIVE_MASK_ENTRIES_PER_MESH))
+                .put(emissiveBones, cachedCopy);
         trimCachesIfNeeded();
         lastEmissiveMesh = mesh;
         lastEmissiveKey = emissiveBones;

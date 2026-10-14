@@ -1,21 +1,17 @@
 package dev.elifian.chaoslib.common.api.blockdata;
 
+import dev.elifian.chaoslib.common.api.ChaosApi;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * A block that runs server logic over time without a {@code BlockEntity}.
- *
- * <p>Ticks ride on vanilla's scheduled block ticks: they are persisted with the chunk, stop while the chunk is
- * unloaded and cost nothing while the block sleeps. A block is only ever on the schedule when it asked to be,
- * so a thousand idle machines cost nothing, unlike a thousand ticking block entities.
- *
- * <p>{@link #tickData} replaces {@code Block#tick} for implementing blocks. The first tick is scheduled when
- * the block is placed; anything else that changes what the block should do (its container was modified, a
- * neighbour produced input) calls {@link #wake}.
+ * Server logic over time without a block entity, on vanilla scheduled ticks: saved with the chunk, paused while it
+ * is unloaded and free while the block sleeps. {@link #tickData} replaces Block.tick; the first tick is scheduled on
+ * placement, and anything that gives the block work, such as a changed container, calls {@link #wake}.
  */
+@ChaosApi.Since("2.2.0")
 public interface BlockDataTickingBlock {
     /** Returned from {@link #tickData} to stop ticking until {@link #wake} is called. */
     int SLEEP = -1;
@@ -33,8 +29,8 @@ public interface BlockDataTickingBlock {
     }
 
     /**
-     * Schedules a tick next game tick for the ticking block at {@code pos}. A tick that is already pending
-     * keeps its time, so a block that polls on a long back-off should return short delays while busy.
+     * Schedules a tick for the next game tick. An already pending tick keeps its time, so a block polling with a
+     * long back-off should return short delays while busy.
      */
     static void wake(ServerLevel level, BlockPos pos) {
         Block block = level.getBlockState(pos).getBlock();

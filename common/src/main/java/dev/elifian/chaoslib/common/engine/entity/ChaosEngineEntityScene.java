@@ -1,11 +1,13 @@
 package dev.elifian.chaoslib.common.engine.entity;
 
+import dev.elifian.chaoslib.common.api.shader.ChaosShaderEffect;
 import dev.elifian.chaoslib.common.cache.object.BakedGeoModel;
 import dev.elifian.chaoslib.common.engine.ChaosEngineInstanceStorage;
 import dev.elifian.chaoslib.common.engine.ChaosEngineSectionVisibility;
 import dev.elifian.chaoslib.common.engine.ChaosEngineRetainedScene;
 import dev.elifian.chaoslib.common.gpu.mesh.ChaosGpuGeoMesh;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
+import org.jetbrains.annotations.Nullable;
 
 @ClientOnly
 public final class ChaosEngineEntityScene extends ChaosEngineRetainedScene {
@@ -31,6 +33,20 @@ public final class ChaosEngineEntityScene extends ChaosEngineRetainedScene {
     @Override
     protected void markOccupiedSections(ChaosEngineSectionVisibility visibility) {
         ChaosRetainedEntityManager.markOccupiedSections(visibility);
+    }
+
+    @Override
+    protected boolean usesEntityRecords() {
+        return true;
+    }
+
+    @Override
+    protected boolean drawsInShaderPack(@Nullable ChaosShaderEffect effect) {
+        return drawsEffectInShaderPack(effect);
+    }
+
+    static boolean drawsEffectInShaderPack(@Nullable ChaosShaderEffect effect) {
+        return effect == null || effect.vertexSource() == null;
     }
 
     public int addInstance(

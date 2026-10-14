@@ -32,7 +32,8 @@ public final class ChaosGpuLocatorDataStorage {
     private static final int MAX_CACHED_LOCATOR_POSES_PER_MESH = 16;
     private static final String COMPUTE_SHADER = "assets/chaoslib/shaders/internal/locator_resolve/compute.comp";
     private static final Map<ChaosGpuGeoMesh, MeshState> CACHE = Collections.synchronizedMap(new IdentityHashMap<>());
-    private static final ThreadLocal<UploadBuffer> DEFINITION_UPLOAD_BUFFER = ThreadLocal.withInitial(UploadBuffer::new);
+    private static final ThreadLocal<UploadBuffer> DEFINITION_UPLOAD_BUFFER =
+            ThreadLocal.withInitial(UploadBuffer::new);
     private static final ChaosGpuBindings BINDINGS = new ChaosGpuBindings();
     private static final ChaosGpuHostState HOST_STATE = new ChaosGpuHostState();
     private static ChaosGpuPipeline pipeline;
@@ -69,37 +70,12 @@ public final class ChaosGpuLocatorDataStorage {
         }
     }
 
-    public static boolean bindLocatorMatrices(ChaosGpuGeoMesh mesh, Object localPoseData) {
-        if (!isSupported() || mesh.getIndexedLocators().isEmpty()) {
-            return false;
-        }
-
-        ensureProgram();
-        if (pipeline == null || resolvedBoneSamplerLocation == -1 || locatorDefinitionSamplerLocation == -1 || locatorCountLocation == -1) {
-            return false;
-        }
-
-        ChaosGpuTexture resolvedBoneTexture = ChaosGpuBoneResolveDispatcher.resolveAndBind(mesh, localPoseData);
-        if (resolvedBoneTexture == null) {
-            return false;
-        }
-
-        MeshState state = CACHE.computeIfAbsent(mesh, ChaosGpuLocatorDataStorage::buildMeshState);
-        CachedLocatorPose cached = state.cacheByPoseRef.get(localPoseData);
-        if (cached == null) {
-            cached = state.acquirePose(localPoseData);
-            dispatchResolve(state, resolvedBoneTexture, cached);
-        }
-
-        ChaosGpu.executor().bindHost(BINDINGS.clear().textureBuffer(ChaosGpuLayout.UNIT_LOCATORS, cached.texture()));
-        return true;
-    }
-
     public static void unbindSampler() {
         ChaosGpu.executor().bindHost(BINDINGS.clear().textureBuffer(ChaosGpuLayout.UNIT_LOCATORS, null));
     }
 
-    private static void dispatchResolve(MeshState state, ChaosGpuTexture resolvedBoneTexture, CachedLocatorPose output) {
+    private static void dispatchResolve(MeshState state, ChaosGpuTexture resolvedBoneTexture,
+            CachedLocatorPose output) {
         ChaosGpuExecutor gpu = ChaosGpu.executor();
         gpu.captureHostState(HOST_STATE, ChaosGpuHostState.PIPELINE);
         try (ChaosGpuComputePass pass = gpu.beginComputePass("ChaosGpuLocatorDataStorage.dispatchResolve")) {
@@ -112,7 +88,8 @@ public final class ChaosGpuLocatorDataStorage {
                 pass.uniformInt(locatorDefinitionSamplerLocation, ChaosGpuLayout.UNIT_LOCATOR_DEFINITIONS);
                 pass.uniformInt(locatorCountLocation, state.locatorCount);
                 pass.bind(BINDINGS.clear().storage(0, output.buffer()));
-                pass.dispatch(Math.max(1, (state.locatorCount + ChaosGpuLayout.WORKGROUP_LOCATOR_RESOLVE - 1) / ChaosGpuLayout.WORKGROUP_LOCATOR_RESOLVE), 1, 1);
+                pass.dispatch(Math.max(1, (state.locatorCount + ChaosGpuLayout.WORKGROUP_LOCATOR_RESOLVE
+                        - 1) / ChaosGpuLayout.WORKGROUP_LOCATOR_RESOLVE), 1, 1);
                 pass.barrier(ChaosGpuBarrier.SHADER_STORAGE | ChaosGpuBarrier.TEXTURE_FETCH);
             } finally {
                 pass.bind(BINDINGS.clear()
@@ -201,8 +178,10 @@ public final class ChaosGpuLocatorDataStorage {
         private CachedLocatorPose createPose() {
             ChaosGpuExecutor gpu = ChaosGpu.executor();
             long byteSize = (long) this.locatorCount * 16L * Float.BYTES;
-            ChaosGpuBuffer buffer = gpu.createBuffer("ChaosGpuLocatorDataStorage.pose", byteSize, ChaosGpuBufferUsage.DYNAMIC);
-            ChaosGpuTexture texture = gpu.createTextureBuffer("ChaosGpuLocatorDataStorage.pose", buffer, ChaosGpuTextureBufferFormat.RGBA32F);
+            ChaosGpuBuffer buffer = gpu.createBuffer("ChaosGpuLocatorDataStorage.pose", byteSize,
+                    ChaosGpuBufferUsage.DYNAMIC);
+            ChaosGpuTexture texture = gpu.createTextureBuffer("ChaosGpuLocatorDataStorage.pose", buffer,
+                    ChaosGpuTextureBufferFormat.RGBA32F);
             return new CachedLocatorPose(buffer, texture);
         }
 

@@ -3,6 +3,7 @@ package dev.elifian.chaoslib.common.api.renderer.item;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import dev.elifian.chaoslib.common.api.ChaosApi;
 import dev.elifian.chaoslib.common.cache.object.BakedGeoModel;
 import dev.elifian.chaoslib.common.client.animation.GeoAnimationData;
 import dev.elifian.chaoslib.common.client.animation.GeoAnimationLoader;
@@ -20,18 +21,12 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Draws a {@link ChaosRetainedAppearance} with plain CPU immediate-mode geometry for the contexts the
- * retained GPU population engine cannot reach: item held in hand, sitting on the ground, in an item frame,
- * or in a GUI slot. Those contexts render one item at a time through ordinary {@link PoseStack} transforms,
- * not the batched per-frame world population the engine exists to serve - so there is no population cost
- * to avoid here, and re-walking the bone tree on the CPU is the same amount of work any vanilla block/item
- * model already does.
- *
- * <p>Model data is cached by resource id; the underlying {@link BakedGeoModel} is mutable (bones carry pose
- * state) but every render call happens on the render thread, so re-posing a shared instance between draws
- * is safe. Animation clips are resolved through {@link GeoAnimationLoader}, which caches parsed data itself.
+ * Draws a {@link ChaosRetainedAppearance} as an item, in hand, on the ground, in frames and GUI slots, with CPU
+ * immediate geometry; these draws are one at a time, so the retained engine gains nothing there. Models are cached
+ * per id and re-posed between draws, which is safe because every call is on the render thread.
  */
 @ClientOnly
+@ChaosApi.Since("2.2.0")
 public final class ChaosRetainedItemRenderer {
     private static final Map<ResourceLocation, BakedGeoModel> MODEL_CACHE = new ConcurrentHashMap<>();
 

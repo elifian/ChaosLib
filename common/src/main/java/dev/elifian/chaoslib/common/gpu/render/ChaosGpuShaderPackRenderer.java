@@ -56,14 +56,10 @@ import org.joml.Matrix4f;
 import org.lwjgl.system.MemoryUtil;
 
 import java.nio.IntBuffer;
-import java.util.ArrayDeque;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
-import java.util.Iterator;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 
 @ClientOnly
@@ -73,15 +69,18 @@ public final class ChaosGpuShaderPackRenderer {
     private static final int[] EMPTY_BONE_LIGHT_DATA = new int[]{0};
     private static final Matrix4f PROJECTION_MATRIX_SCRATCH = new Matrix4f();
     private static final Matrix4f TEXTURE_MATRIX_SCRATCH = new Matrix4f();
-    private static final int FLOAT_BYTES = Float.BYTES;
-    private static final String TRANSFORM_FEEDBACK_VERTEX_SHADER = "assets/chaoslib/shaders/internal/transform_feedback/shaderpack/default.vsh";
-    private static final String AMD_TRANSFORM_FEEDBACK_VERTEX_SHADER = "assets/chaoslib/shaders/internal/transform_feedback/shaderpack/amd.vsh";
-    private static final String TRANSFORM_FEEDBACK_FRAGMENT_SHADER = "assets/chaoslib/shaders/internal/transform_feedback/passthrough_150.fsh";
-    private static final Map<ChaosGpuGeoMesh, MeshTransformCache> TRANSFORMED_MESH_CACHE = Collections.synchronizedMap(new IdentityHashMap<>());
-    private static final int MAX_TRANSFORMED_MESHES_PER_MESH = 32;
+    private static final String TRANSFORM_FEEDBACK_VERTEX_SHADER =
+            "assets/chaoslib/shaders/internal/transform_feedback/shaderpack/default.vsh";
+    private static final String AMD_TRANSFORM_FEEDBACK_VERTEX_SHADER =
+            "assets/chaoslib/shaders/internal/transform_feedback/shaderpack/amd.vsh";
+    private static final String TRANSFORM_FEEDBACK_FRAGMENT_SHADER =
+            "assets/chaoslib/shaders/internal/transform_feedback/passthrough_150.fsh";
+    private static final Map<ChaosGpuGeoMesh, ChaosGpuMeshTransformCache> TRANSFORMED_MESH_CACHE =
+            Collections.synchronizedMap(new IdentityHashMap<>());
     private static final Map<ChaosGpuGeoMesh, InstancedSourceMesh> INSTANCED_SOURCE_MESH_CACHE =
             Collections.synchronizedMap(new IdentityHashMap<>());
-    private static final Map<ChaosGpuGeoMesh, SourceMesh> SOURCE_MESH_CACHE = Collections.synchronizedMap(new IdentityHashMap<>());
+    private static final Map<ChaosGpuGeoMesh, SourceMesh> SOURCE_MESH_CACHE =
+            Collections.synchronizedMap(new IdentityHashMap<>());
     private static final Map<Integer, SkinningUniforms> SKINNING_UNIFORM_CACHE = new HashMap<>();
     private static final Map<Integer, ChaosGpuPipeline> HOST_PIPELINE_CACHE = new HashMap<>();
     private static final ChaosGpuBindings BINDINGS = new ChaosGpuBindings();
@@ -107,7 +106,7 @@ public final class ChaosGpuShaderPackRenderer {
 
     public static void invalidateAll() {
         synchronized (TRANSFORMED_MESH_CACHE) {
-            for (MeshTransformCache cache : TRANSFORMED_MESH_CACHE.values()) {
+            for (ChaosGpuMeshTransformCache cache : TRANSFORMED_MESH_CACHE.values()) {
                 cache.close();
             }
             TRANSFORMED_MESH_CACHE.clear();
@@ -251,7 +250,8 @@ public final class ChaosGpuShaderPackRenderer {
         RenderType phasedRenderType = IrisCompatInternal.wrapRenderLayer(renderType, phase);
         RenderType phasedEmissiveRenderType = IrisCompatInternal.wrapRenderLayer(emissiveRenderType, phase);
 
-        ChaosGpuGeoMesh baseMesh = ChaosGpuGeoMesh.getOrCreate(model, includedBones, shouldNormalizeAnimatedTextureUv(texture, includedBones));
+        ChaosGpuGeoMesh baseMesh = ChaosGpuGeoMesh.getOrCreate(model, includedBones,
+                shouldNormalizeAnimatedTextureUv(texture, includedBones));
         if (baseMesh.getInstancedVertexCount() <= 0) {
             return true;
         }
@@ -264,7 +264,8 @@ public final class ChaosGpuShaderPackRenderer {
         Object bonePoseData = ChaosGpuAnimationPoseStorage.prepareRestPoseToken(baseMesh);
         if (bonePoseData == null) {
             float[] poseData = ChaosGpuPoseDataCache.prepareBonePoseData(REST_POSE_CPU_CACHE_KEY, model, baseMesh);
-            bonePoseData = ChaosGpuAnimationPoseStorage.prepareUploadedPoseToken(baseMesh, poseData, REST_POSE_CPU_CACHE_KEY, animatable);
+            bonePoseData = ChaosGpuAnimationPoseStorage.prepareUploadedPoseToken(baseMesh, poseData,
+                    REST_POSE_CPU_CACHE_KEY, animatable);
             if (bonePoseData == null) {
                 bonePoseData = poseData;
             }
@@ -287,11 +288,13 @@ public final class ChaosGpuShaderPackRenderer {
             return false;
         }
 
-        if (emissiveTexture == null || emissiveBones == null || emissiveBones.isEmpty() || phasedEmissiveRenderType == null) {
+        if (emissiveTexture == null || emissiveBones == null || emissiveBones.isEmpty()
+                || phasedEmissiveRenderType == null) {
             return true;
         }
 
-        ChaosGpuGeoMesh emissiveMesh = ChaosGpuGeoMesh.getOrCreate(model, emissiveBones, shouldNormalizeAnimatedTextureUv(emissiveTexture, emissiveBones));
+        ChaosGpuGeoMesh emissiveMesh = ChaosGpuGeoMesh.getOrCreate(model, emissiveBones,
+                shouldNormalizeAnimatedTextureUv(emissiveTexture, emissiveBones));
         if (emissiveMesh.getInstancedVertexCount() <= 0) {
             return true;
         }
@@ -462,7 +465,8 @@ public final class ChaosGpuShaderPackRenderer {
         RenderType phasedRenderType = IrisCompatInternal.wrapRenderLayer(renderType, phase);
         RenderType phasedEmissiveRenderType = IrisCompatInternal.wrapRenderLayer(emissiveRenderType, phase);
 
-        ChaosGpuGeoMesh baseMesh = ChaosGpuGeoMesh.getOrCreate(model, includedBones, shouldNormalizeAnimatedTextureUv(texture, includedBones));
+        ChaosGpuGeoMesh baseMesh = ChaosGpuGeoMesh.getOrCreate(model, includedBones,
+                shouldNormalizeAnimatedTextureUv(texture, includedBones));
         if (baseMesh.getInstancedVertexCount() <= 0) {
             return ChaosGpuRenderCapture.empty(includedBones);
         }
@@ -472,7 +476,8 @@ public final class ChaosGpuShaderPackRenderer {
             return null;
         }
 
-        Object bonePoseData = geoModel.prepareGpuBonePoseData(animatable, poseMeshForAnimation(model, baseMesh, includedBones), animationState, poseCacheKey);
+        Object bonePoseData = geoModel.prepareGpuBonePoseData(animatable, poseMeshForAnimation(model, baseMesh,
+                includedBones), animationState, poseCacheKey);
         if (!ChaosGpuWorldRenderDispatcher.enqueue(
                 phasedRenderType,
                 baseMesh,
@@ -493,11 +498,13 @@ public final class ChaosGpuShaderPackRenderer {
 
         ChaosGpuRenderCapture capture = new ChaosGpuRenderCapture(baseMesh, bonePoseData, includedBones);
 
-        if (emissiveTexture == null || emissiveBones == null || emissiveBones.isEmpty() || phasedEmissiveRenderType == null) {
+        if (emissiveTexture == null || emissiveBones == null || emissiveBones.isEmpty()
+                || phasedEmissiveRenderType == null) {
             return capture;
         }
 
-        ChaosGpuGeoMesh emissiveMesh = ChaosGpuGeoMesh.getOrCreate(model, emissiveBones, shouldNormalizeAnimatedTextureUv(emissiveTexture, emissiveBones));
+        ChaosGpuGeoMesh emissiveMesh = ChaosGpuGeoMesh.getOrCreate(model, emissiveBones,
+                shouldNormalizeAnimatedTextureUv(emissiveTexture, emissiveBones));
         if (emissiveMesh.getInstancedVertexCount() <= 0) {
             return capture;
         }
@@ -525,11 +532,13 @@ public final class ChaosGpuShaderPackRenderer {
         return capture;
     }
 
-    private static ChaosGpuGeoMesh poseMeshForAnimation(BakedGeoModel model, ChaosGpuGeoMesh renderMesh, Set<String> includedBones) {
+    private static ChaosGpuGeoMesh poseMeshForAnimation(BakedGeoModel model, ChaosGpuGeoMesh renderMesh,
+            Set<String> includedBones) {
         return includedBones == null ? renderMesh : ChaosGpuGeoMesh.getOrCreate(model);
     }
 
-    private static boolean renderMeshPass(ChaosGpuGeoMesh mesh, Object bonePoseData, Matrix4f modelViewMatrix, int packedLight, int[] boneLightData, RenderType renderType) {
+    private static boolean renderMeshPass(ChaosGpuGeoMesh mesh, Object bonePoseData, Matrix4f modelViewMatrix,
+            int packedLight, int[] boneLightData, RenderType renderType) {
         float[] shaderColor = ChaosGpu.executor().hostGlobals().shaderColor();
         ChaosShaderRenderPhase phase = ChaosShaderRenderPhase.NONE;
         ShaderInstance shader = beginWorldQueuedBatch(renderType, phase);
@@ -570,7 +579,8 @@ public final class ChaosGpuShaderPackRenderer {
             RenderType renderType,
             ChaosShaderRenderPhase phase
     ) {
-        return renderPreparedMeshPass(poseStack, mesh, bonePoseData, packedLight, boneLightData, renderType, phase, 1.0f);
+        return renderPreparedMeshPass(poseStack, mesh, bonePoseData, packedLight, boneLightData, renderType, phase,
+                1.0f);
     }
 
     public static boolean renderPreparedMeshPass(
@@ -715,7 +725,8 @@ public final class ChaosGpuShaderPackRenderer {
     }
 
     public static @Nullable ShaderInstance beginWorldQueuedBatch(RenderType renderType, ChaosShaderRenderPhase phase) {
-        if (!ChaosGpuRenderRuntime.isShaderPackPipelineActive() || !ChaosGpuRenderRuntime.isGpuPathSupported() || renderType == null) {
+        if (!ChaosGpuRenderRuntime.isShaderPackPipelineActive() || !ChaosGpuRenderRuntime.isGpuPathSupported()
+                || renderType == null) {
             return null;
         }
 
@@ -825,7 +836,8 @@ public final class ChaosGpuShaderPackRenderer {
                 return false;
             }
 
-            TransformedMesh transformedMesh = acquireTransformedMesh(mesh, bonePoseData, worldRelMatrix, packedLight, boneLightData);
+            ChaosGpuMeshTransformCache.TransformedMesh transformedMesh = acquireTransformedMesh(mesh, bonePoseData,
+                    worldRelMatrix, packedLight, boneLightData);
             if (transformedMesh == null) {
                 return false;
             }
@@ -846,7 +858,8 @@ public final class ChaosGpuShaderPackRenderer {
                     return false;
                 }
 
-                if (!transformedMesh.bind(pass, packedOverlay, renderedEntityId, renderedBlockEntityId, renderedItemId)) {
+                if (!transformedMesh.bind(pass, packedOverlay, renderedEntityId, renderedBlockEntityId,
+                        renderedItemId)) {
                     return false;
                 }
                 if (gpu.failIfErrored("ChaosGpuShaderPackRenderer.renderMeshPass.transformedMesh.bind")) {
@@ -908,7 +921,8 @@ public final class ChaosGpuShaderPackRenderer {
         BoneLightBatch boneLights = BoneLightBatch.of(boneLightData, instanceCount, mesh.getIndexedBones().size());
         float[] instanceMatrices = packWorldRelativeMatrices(modelViewMatrices, instanceCount);
 
-        ChaosGpuInstanceDataStorage.InstanceTextures instanceTextures = ChaosGpuInstanceDataStorage.uploadForInstancedShaders(
+        ChaosGpuInstanceDataStorage.InstanceTextures instanceTextures =
+                ChaosGpuInstanceDataStorage.uploadForInstancedShaders(
                 instanceCount,
                 packedLight,
                 poseBase,
@@ -925,14 +939,17 @@ public final class ChaosGpuShaderPackRenderer {
         ChaosGpuExecutor gpu = ChaosGpu.executor();
         gpu.captureHostState(DRAW_HOST_STATE, ChaosGpuHostState.VERTEX_INPUT);
         try {
-            InstancedSourceMesh instancedMesh = INSTANCED_SOURCE_MESH_CACHE.computeIfAbsent(mesh, InstancedSourceMesh::new);
-            if (!instancedMesh.upload(packedOverlay, renderedEntityIds, renderedBlockEntityIds, renderedItemIds, instanceCount)) {
+            InstancedSourceMesh instancedMesh = INSTANCED_SOURCE_MESH_CACHE.computeIfAbsent(mesh,
+                    InstancedSourceMesh::new);
+            if (!instancedMesh.upload(packedOverlay, renderedEntityIds, renderedBlockEntityIds, renderedItemIds,
+                    instanceCount)) {
                 return false;
             }
             if (ChaosGpuWorldLightVolumeStorage.shouldUseVolume(packedLight[0])) {
                 ChaosGpuWorldLightVolumeStorage.ensureColorVolumeReady();
             }
-            try (ChaosGpuRenderPass pass = gpu.beginRenderPass("ChaosGpuShaderPackRenderer.renderInstancedWorldQueuedBatch")) {
+            try (ChaosGpuRenderPass pass =
+                    gpu.beginRenderPass("ChaosGpuShaderPackRenderer.renderInstancedWorldQueuedBatch")) {
                 try {
                     setupShader(shader, new Matrix4f(gpu.hostGlobals().modelViewMatrix()),
                             shaderColor[0], shaderColor[1], shaderColor[2], shaderColor[3]);
@@ -943,13 +960,19 @@ public final class ChaosGpuShaderPackRenderer {
                     }
 
                     pass.bind(BINDINGS.clear()
-                            .textureBuffer(ChaosGpuLayout.UNIT_PACK_SKINNED_BONE_POSE, ChaosGpuInstancedPoseBatchStorage.getPoseTextureId())
+                            .textureBuffer(ChaosGpuLayout.UNIT_PACK_SKINNED_BONE_POSE,
+                                    ChaosGpuInstancedPoseBatchStorage.getPoseTextureId())
                             .textureBuffer(ChaosGpuLayout.UNIT_PACK_SKINNED_BONE_INDEX, boneIndexTexture)
-                            .textureBuffer(ChaosGpuLayout.UNIT_PACK_SKINNED_BONE_LIGHT, instanceTextures.boneLightTextureId())
-                            .textureBuffer(ChaosGpuLayout.UNIT_PACK_SKINNED_INSTANCE_MATRIX, instanceTextures.instanceMatrixTextureId())
-                            .textureBuffer(ChaosGpuLayout.UNIT_PACK_SKINNED_INSTANCE_POSE_BASE, instanceTextures.poseBaseTextureId())
-                            .textureBuffer(ChaosGpuLayout.UNIT_PACK_SKINNED_INSTANCE_PACKED_LIGHT, instanceTextures.packedLightTextureId())
-                            .textureBuffer(ChaosGpuLayout.UNIT_PACK_SKINNED_INSTANCE_LIGHT_BASE, instanceTextures.lightBaseTextureId()));
+                            .textureBuffer(ChaosGpuLayout.UNIT_PACK_SKINNED_BONE_LIGHT,
+                                    instanceTextures.boneLightTextureId())
+                            .textureBuffer(ChaosGpuLayout.UNIT_PACK_SKINNED_INSTANCE_MATRIX,
+                                    instanceTextures.instanceMatrixTextureId())
+                            .textureBuffer(ChaosGpuLayout.UNIT_PACK_SKINNED_INSTANCE_POSE_BASE,
+                                    instanceTextures.poseBaseTextureId())
+                            .textureBuffer(ChaosGpuLayout.UNIT_PACK_SKINNED_INSTANCE_PACKED_LIGHT,
+                                    instanceTextures.packedLightTextureId())
+                            .textureBuffer(ChaosGpuLayout.UNIT_PACK_SKINNED_INSTANCE_LIGHT_BASE,
+                                    instanceTextures.lightBaseTextureId()));
 
                     pass.uniformInt(uniforms.bonePoseSampler(), ChaosGpuLayout.UNIT_PACK_SKINNED_BONE_POSE);
                     pass.uniformInt(uniforms.boneIndexSampler(), ChaosGpuLayout.UNIT_PACK_SKINNED_BONE_INDEX);
@@ -960,9 +983,12 @@ public final class ChaosGpuShaderPackRenderer {
                     pass.uniformInt(uniforms.instanced(), 1);
                     pass.uniformInt(uniforms.instanceBase(), instanceTextures.instanceBase());
                     pass.uniformInt(uniforms.instanceMatrixSampler(), ChaosGpuLayout.UNIT_PACK_SKINNED_INSTANCE_MATRIX);
-                    pass.uniformInt(uniforms.instancePoseBaseSampler(), ChaosGpuLayout.UNIT_PACK_SKINNED_INSTANCE_POSE_BASE);
-                    pass.uniformInt(uniforms.instancePackedLightSampler(), ChaosGpuLayout.UNIT_PACK_SKINNED_INSTANCE_PACKED_LIGHT);
-                    pass.uniformInt(uniforms.instanceLightBaseSampler(), ChaosGpuLayout.UNIT_PACK_SKINNED_INSTANCE_LIGHT_BASE);
+                    pass.uniformInt(uniforms.instancePoseBaseSampler(),
+                            ChaosGpuLayout.UNIT_PACK_SKINNED_INSTANCE_POSE_BASE);
+                    pass.uniformInt(uniforms.instancePackedLightSampler(),
+                            ChaosGpuLayout.UNIT_PACK_SKINNED_INSTANCE_PACKED_LIGHT);
+                    pass.uniformInt(uniforms.instanceLightBaseSampler(),
+                            ChaosGpuLayout.UNIT_PACK_SKINNED_INSTANCE_LIGHT_BASE);
                     pass.uniformMatrix4(uniforms.modelWorldRelMatrix(), new Matrix4f());
                     if (uniforms.boneLightSampler() != -1) {
                         pass.uniformInt(uniforms.boneLightSampler(), ChaosGpuLayout.UNIT_PACK_SKINNED_BONE_LIGHT);
@@ -988,7 +1014,8 @@ public final class ChaosGpuShaderPackRenderer {
 
                     instancedMesh.bind(pass);
                     pass.drawInstanced(ChaosGpuPrimitive.TRIANGLES, 0, mesh.getInstancedVertexCount(), instanceCount);
-                    return !gpu.failIfErrored("ChaosGpuShaderPackRenderer.renderInstancedWorldQueuedBatch.glDrawArraysInstanced");
+                    return !gpu.failIfErrored(
+                            "ChaosGpuShaderPackRenderer.renderInstancedWorldQueuedBatch.glDrawArraysInstanced");
                 } finally {
                     pass.uniformInt(uniforms.instanced(), 0);
                     pass.bind(BINDINGS.clear()
@@ -999,7 +1026,9 @@ public final class ChaosGpuShaderPackRenderer {
                             .textureBuffer(ChaosGpuLayout.UNIT_PACK_SKINNED_INSTANCE_POSE_BASE, null)
                             .textureBuffer(ChaosGpuLayout.UNIT_PACK_SKINNED_INSTANCE_PACKED_LIGHT, null)
                             .textureBuffer(ChaosGpuLayout.UNIT_PACK_SKINNED_INSTANCE_LIGHT_BASE, null));
-                    ChaosGpuWorldLightVolumeStorage.unbindSamplers(pass, ChaosGpuLayout.UNIT_PACK_SKINNED_BLOCK_LIGHT_VOLUME, ChaosGpuLayout.UNIT_PACK_SKINNED_SKY_LIGHT_VOLUME);
+                    ChaosGpuWorldLightVolumeStorage.unbindSamplers(pass,
+                            ChaosGpuLayout.UNIT_PACK_SKINNED_BLOCK_LIGHT_VOLUME,
+                            ChaosGpuLayout.UNIT_PACK_SKINNED_SKY_LIGHT_VOLUME);
                 }
             }
         } finally {
@@ -1068,7 +1097,8 @@ public final class ChaosGpuShaderPackRenderer {
         gpu.captureHostState(DRAW_HOST_STATE, ChaosGpuHostState.VERTEX_INPUT);
         try (ChaosGpuRenderPass pass = gpu.beginRenderPass("ChaosGpuShaderPackRenderer.renderSkinnedMeshPass")) {
             try {
-                setupShader(shader, modelViewMatrix, shaderColorRed, shaderColorGreen, shaderColorBlue, shaderColorAlpha);
+                setupShader(shader, modelViewMatrix, shaderColorRed, shaderColorGreen, shaderColorBlue,
+                        shaderColorAlpha);
                 pass.setPipeline(hostPipeline(shader));
                 shader.apply();
                 if (gpu.failIfErrored("ChaosGpuShaderPackRenderer.renderSkinnedMeshPass.shader.bind")) {
@@ -1092,7 +1122,8 @@ public final class ChaosGpuShaderPackRenderer {
                     pass.uniformInt2(uniforms.lightUv(), packedLight & 0xFFFF, packedLight >>> 16 & 0xFFFF);
                 }
                 if (uniforms.boneLightSampler() != -1) {
-                    boolean useBoneLightSampler = ChaosGpuLightDataStorage.bindBoneLights(pass, boneLightData, ChaosGpuLayout.UNIT_PACK_SKINNED_BONE_LIGHT);
+                    boolean useBoneLightSampler = ChaosGpuLightDataStorage.bindBoneLights(pass, boneLightData,
+                            ChaosGpuLayout.UNIT_PACK_SKINNED_BONE_LIGHT);
                     pass.uniformInt(uniforms.boneLightSampler(), ChaosGpuLayout.UNIT_PACK_SKINNED_BONE_LIGHT);
                     if (uniforms.useBoneLightSampler() != -1) {
                         pass.uniformInt(uniforms.useBoneLightSampler(), useBoneLightSampler ? 1 : 0);
@@ -1115,7 +1146,8 @@ public final class ChaosGpuShaderPackRenderer {
                 }
 
                 SourceMesh sourceMesh = SOURCE_MESH_CACHE.computeIfAbsent(mesh, SourceMesh::new);
-                sourceMesh.bind(pass, packedLight, packedOverlay, renderedEntityId, renderedBlockEntityId, renderedItemId);
+                sourceMesh.bind(pass, packedLight, packedOverlay, renderedEntityId, renderedBlockEntityId,
+                        renderedItemId);
                 pass.draw(ChaosGpuPrimitive.TRIANGLES, 0, mesh.getInstancedVertexCount());
                 return !gpu.failIfErrored("ChaosGpuShaderPackRenderer.renderSkinnedMeshPass.glDrawArrays");
             } finally {
@@ -1123,7 +1155,9 @@ public final class ChaosGpuShaderPackRenderer {
                         .textureBuffer(ChaosGpuLayout.UNIT_PACK_SKINNED_BONE_POSE, null)
                         .textureBuffer(ChaosGpuLayout.UNIT_PACK_SKINNED_BONE_INDEX, null));
                 ChaosGpuLightDataStorage.unbindSampler(pass, ChaosGpuLayout.UNIT_PACK_SKINNED_BONE_LIGHT);
-                ChaosGpuWorldLightVolumeStorage.unbindSamplers(pass, ChaosGpuLayout.UNIT_PACK_SKINNED_BLOCK_LIGHT_VOLUME, ChaosGpuLayout.UNIT_PACK_SKINNED_SKY_LIGHT_VOLUME);
+                ChaosGpuWorldLightVolumeStorage.unbindSamplers(pass,
+                        ChaosGpuLayout.UNIT_PACK_SKINNED_BLOCK_LIGHT_VOLUME,
+                        ChaosGpuLayout.UNIT_PACK_SKINNED_SKY_LIGHT_VOLUME);
                 gpu.restoreHostState(DRAW_HOST_STATE);
             }
         }
@@ -1147,18 +1181,20 @@ public final class ChaosGpuShaderPackRenderer {
         return pipeline;
     }
 
-    private static @Nullable TransformedMesh acquireTransformedMesh(
+    private static @Nullable ChaosGpuMeshTransformCache.TransformedMesh acquireTransformedMesh(
             ChaosGpuGeoMesh mesh, Object bonePoseData, Matrix4f worldRelMatrix, int packedLight, int[] boneLightData) {
-        TransformKey key = new TransformKey(bonePoseData, packedLight, boneLightData, worldRelMatrix);
+        ChaosGpuMeshTransformCache.Key key = new ChaosGpuMeshTransformCache.Key(bonePoseData, packedLight,
+                boneLightData, worldRelMatrix);
         int frameId = ChaosBlockEntityRenderFrameClock.frameId();
 
-        MeshTransformCache cache = TRANSFORMED_MESH_CACHE.computeIfAbsent(mesh, ignored -> new MeshTransformCache());
-        TransformedMesh cached = cache.get(key, frameId);
+        ChaosGpuMeshTransformCache cache = TRANSFORMED_MESH_CACHE.computeIfAbsent(mesh,
+                ignored -> new ChaosGpuMeshTransformCache());
+        ChaosGpuMeshTransformCache.TransformedMesh cached = cache.get(key, frameId);
         if (cached != null) {
             return cached;
         }
 
-        TransformedMesh transformedMesh = cache.acquire(mesh, key, frameId);
+        ChaosGpuMeshTransformCache.TransformedMesh transformedMesh = cache.acquire(mesh, key, frameId);
         if (!runTransformFeedback(mesh, transformedMesh, bonePoseData, worldRelMatrix, packedLight, boneLightData)) {
             cache.discard(key);
             return null;
@@ -1171,7 +1207,9 @@ public final class ChaosGpuShaderPackRenderer {
         return new Matrix4f(ChaosGpu.executor().hostGlobals().modelViewMatrix()).invert().mul(modelViewMatrix);
     }
 
-    private static boolean runTransformFeedback(ChaosGpuGeoMesh mesh, TransformedMesh transformedMesh, Object bonePoseData, Matrix4f worldRelMatrix, int packedLight, int[] boneLightData) {
+    private static boolean runTransformFeedback(ChaosGpuGeoMesh mesh,
+            ChaosGpuMeshTransformCache.TransformedMesh transformedMesh, Object bonePoseData, Matrix4f worldRelMatrix,
+            int packedLight, int[] boneLightData) {
         if (ChaosGpuWorldLightVolumeStorage.shouldUseVolume(packedLight)) {
             ChaosGpuWorldLightVolumeStorage.ensureColorVolumeReady();
         }
@@ -1412,7 +1450,8 @@ public final class ChaosGpuShaderPackRenderer {
         }
     }
 
-    private record BoneLightBatch(int[] boneLightData, int boneLightCount, int[] lightBase, int lightBaseCount, boolean complete) {
+    private record BoneLightBatch(int[] boneLightData, int boneLightCount, int[] lightBase, int lightBaseCount,
+            boolean complete) {
         private static BoneLightBatch of(int[][] boneLightData, int instanceCount, int boneCount) {
             for (int i = 0; i < instanceCount; i++) {
                 if (boneLightData[i] == null || boneLightData[i].length < boneCount) {
@@ -1437,15 +1476,20 @@ public final class ChaosGpuShaderPackRenderer {
 
         private InstancedSourceMesh(ChaosGpuGeoMesh mesh) {
             ChaosGpuExecutor gpu = ChaosGpu.executor();
-            this.instanceBuffer = gpu.createBuffer("ChaosGpuShaderPackRenderer.instancedSourceMesh.instances", 0L, ChaosGpuBufferUsage.DYNAMIC);
-            this.vertexInput = gpu.createVertexInput(sourceAttributes(ChaosGpuVertexInputDescriptor.create("ChaosGpuShaderPackRenderer.instancedSourceMesh"), mesh)
-                    .integers(ChaosGpuLayout.ATTRIBUTE_PACK_OVERLAY, this.instanceBuffer, 2, ChaosGpuAttributeType.SHORT, INSTANCE_STRIDE, 0L)
+            this.instanceBuffer = gpu.createBuffer("ChaosGpuShaderPackRenderer.instancedSourceMesh.instances", 0L,
+                    ChaosGpuBufferUsage.DYNAMIC);
+            this.vertexInput = gpu.createVertexInput(sourceAttributes(ChaosGpuVertexInputDescriptor.create(
+                    "ChaosGpuShaderPackRenderer.instancedSourceMesh"), mesh)
+                    .integers(ChaosGpuLayout.ATTRIBUTE_PACK_OVERLAY, this.instanceBuffer, 2,
+                            ChaosGpuAttributeType.SHORT, INSTANCE_STRIDE, 0L)
                     .instanced(1)
-                    .integers(ChaosGpuLayout.ATTRIBUTE_PACK_ENTITY_ID, this.instanceBuffer, 3, ChaosGpuAttributeType.SIGNED_INT, INSTANCE_STRIDE, 2L * Integer.BYTES)
+                    .integers(ChaosGpuLayout.ATTRIBUTE_PACK_ENTITY_ID, this.instanceBuffer, 3,
+                            ChaosGpuAttributeType.SIGNED_INT, INSTANCE_STRIDE, 2L * Integer.BYTES)
                     .instanced(1));
         }
 
-        private boolean upload(int[] packedOverlay, int[] entityIds, int[] blockEntityIds, int[] itemIds, int instanceCount) {
+        private boolean upload(int[] packedOverlay, int[] entityIds, int[] blockEntityIds, int[] itemIds,
+                int instanceCount) {
             IntBuffer instanceData = MemoryUtil.memAllocInt(instanceCount * 5);
             try {
                 for (int i = 0; i < instanceCount; i++) {
@@ -1484,10 +1528,12 @@ public final class ChaosGpuShaderPackRenderer {
 
         private SourceMesh(ChaosGpuGeoMesh mesh) {
             this.vertexInput = ChaosGpu.executor().createVertexInput(
-                    sourceAttributes(ChaosGpuVertexInputDescriptor.create("ChaosGpuShaderPackRenderer.sourceMesh"), mesh));
+                    sourceAttributes(ChaosGpuVertexInputDescriptor.create("ChaosGpuShaderPackRenderer.sourceMesh"),
+                            mesh));
         }
 
-        private void bind(ChaosGpuRenderPass pass, int packedLight, int packedOverlay, int renderedEntityId, int renderedBlockEntityId, int renderedItemId) {
+        private void bind(ChaosGpuRenderPass pass, int packedLight, int packedOverlay, int renderedEntityId,
+                int renderedBlockEntityId, int renderedItemId) {
             pass.setVertexInput(this.vertexInput);
             pass.constantIntegerAttribute(3, packedOverlay & 0xFFFF, packedOverlay >>> 16 & 0xFFFF);
             pass.constantIntegerAttribute(4, packedLight & 0xFFFF, packedLight >>> 16 & 0xFFFF);
@@ -1500,183 +1546,26 @@ public final class ChaosGpuShaderPackRenderer {
         }
     }
 
-    private static final class MeshTransformCache implements AutoCloseable {
-        private final Map<TransformKey, Entry> entries = new HashMap<>();
-        private final ArrayDeque<TransformKey> order = new ArrayDeque<>();
-
-        private @Nullable TransformedMesh get(TransformKey key, int frameId) {
-            Entry entry = this.entries.get(key);
-            if (entry == null) {
-                return null;
-            }
-
-            entry.lastUsedFrame = frameId;
-            this.order.remove(key);
-            this.order.addLast(key);
-            return entry.transformedMesh;
-        }
-
-        private TransformedMesh acquire(ChaosGpuGeoMesh mesh, TransformKey key, int frameId) {
-            TransformedMesh reused = this.entries.size() < MAX_TRANSFORMED_MESHES_PER_MESH
-                    ? null
-                    : this.evictIdle(frameId);
-            TransformedMesh transformedMesh = reused != null ? reused : new TransformedMesh(mesh);
-
-            this.entries.put(key, new Entry(transformedMesh, frameId));
-            this.order.addLast(key);
-            return transformedMesh;
-        }
-
-        private void discard(TransformKey key) {
-            Entry entry = this.entries.remove(key);
-            if (entry != null) {
-                this.order.remove(key);
-                entry.transformedMesh.close();
-            }
-        }
-
-        private @Nullable TransformedMesh evictIdle(int frameId) {
-            for (Iterator<TransformKey> iterator = this.order.iterator(); iterator.hasNext(); ) {
-                TransformKey candidateKey = iterator.next();
-                Entry candidate = this.entries.get(candidateKey);
-                if (candidate == null) {
-                    iterator.remove();
-                    continue;
-                }
-                if (candidate.lastUsedFrame == frameId) {
-                    continue;
-                }
-
-                iterator.remove();
-                this.entries.remove(candidateKey);
-                return candidate.transformedMesh;
-            }
-
-            return null;
-        }
-
-        @Override
-        public void close() {
-            for (Entry entry : this.entries.values()) {
-                entry.transformedMesh.close();
-            }
-            this.entries.clear();
-            this.order.clear();
-        }
-
-        private static final class Entry {
-            private final TransformedMesh transformedMesh;
-            private int lastUsedFrame;
-
-            private Entry(TransformedMesh transformedMesh, int lastUsedFrame) {
-                this.transformedMesh = transformedMesh;
-                this.lastUsedFrame = lastUsedFrame;
-            }
-        }
-    }
-
-    private static final class TransformKey {
-        private final Object poseHandle;
-        private final float @Nullable [] poseValues;
-        private final int packedLight;
-        private final int @Nullable [] boneLightData;
-        private final float[] worldRelMatrix;
-        private final int hash;
-
-        private TransformKey(Object bonePoseData, int packedLight, int @Nullable [] boneLightData, Matrix4f worldRelMatrix) {
-            this.poseHandle = bonePoseData;
-            this.poseValues = bonePoseData instanceof float[] values ? values.clone() : null;
-            this.packedLight = packedLight;
-            this.boneLightData = boneLightData == null ? null : boneLightData.clone();
-            this.worldRelMatrix = worldRelMatrix.get(new float[16]);
-            this.hash = Objects.hash(
-                    this.poseValues != null ? Arrays.hashCode(this.poseValues) : System.identityHashCode(this.poseHandle),
-                    this.packedLight,
-                    Arrays.hashCode(this.boneLightData),
-                    Arrays.hashCode(this.worldRelMatrix)
-            );
-        }
-
-        @Override
-        public boolean equals(Object other) {
-            if (this == other) {
-                return true;
-            }
-            if (!(other instanceof TransformKey key) || this.hash != key.hash) {
-                return false;
-            }
-
-            boolean samePose = this.poseValues != null
-                    ? Arrays.equals(this.poseValues, key.poseValues)
-                    : this.poseHandle == key.poseHandle;
-            return samePose
-                    && this.packedLight == key.packedLight
-                    && Arrays.equals(this.boneLightData, key.boneLightData)
-                    && Arrays.equals(this.worldRelMatrix, key.worldRelMatrix);
-        }
-
-        @Override
-        public int hashCode() {
-            return this.hash;
-        }
-    }
-
-    private static final class TransformedMesh implements AutoCloseable {
-        private final ChaosGpuBuffer vertexBuffer;
-        private final ChaosGpuVertexInput vertexInput;
-        private final int vertexCount;
-
-        private TransformedMesh(ChaosGpuGeoMesh mesh) {
-            this.vertexCount = mesh.getInstancedVertexCount();
-            ChaosGpuExecutor gpu = ChaosGpu.executor();
-            this.vertexBuffer = gpu.createBuffer("ChaosGpuShaderPackRenderer.transformedMesh",
-                    (long) this.vertexCount * ChaosGpuLayout.TRANSFORMED_VERTEX_STRIDE, ChaosGpuBufferUsage.DYNAMIC);
-            ChaosGpuBuffer sourceBuffer = mesh.getVertexBufferId();
-            this.vertexInput = gpu.createVertexInput(ChaosGpuVertexInputDescriptor.create("ChaosGpuShaderPackRenderer.transformedMesh")
-                    .floats(0, this.vertexBuffer, 3, ChaosGpuAttributeType.FLOAT, ChaosGpuLayout.TRANSFORMED_VERTEX_STRIDE, ChaosGpuLayout.TRANSFORMED_VERTEX_POSITION_OFFSET)
-                    .integers(4, this.vertexBuffer, 2, ChaosGpuAttributeType.SHORT, ChaosGpuLayout.TRANSFORMED_VERTEX_STRIDE, ChaosGpuLayout.TRANSFORMED_VERTEX_UV2_OFFSET)
-                    .normalized(5, this.vertexBuffer, 4, ChaosGpuAttributeType.BYTE, ChaosGpuLayout.TRANSFORMED_VERTEX_STRIDE, ChaosGpuLayout.TRANSFORMED_VERTEX_NORMAL_OFFSET)
-                    .normalized(13, this.vertexBuffer, 4, ChaosGpuAttributeType.BYTE, ChaosGpuLayout.TRANSFORMED_VERTEX_STRIDE, ChaosGpuLayout.TRANSFORMED_VERTEX_TANGENT_OFFSET)
-                    .normalized(1, sourceBuffer, 4, ChaosGpuAttributeType.UNSIGNED_BYTE, ChaosGpuLayout.MESH_VERTEX_STRIDE, ChaosGpuLayout.MESH_VERTEX_COLOR_OFFSET)
-                    .floats(2, sourceBuffer, 2, ChaosGpuAttributeType.FLOAT, ChaosGpuLayout.MESH_VERTEX_STRIDE, ChaosGpuLayout.MESH_VERTEX_UV0_OFFSET)
-                    .floats(12, sourceBuffer, 2, ChaosGpuAttributeType.FLOAT, ChaosGpuLayout.MESH_VERTEX_STRIDE, ChaosGpuLayout.MESH_VERTEX_MID_TEX_COORD_OFFSET));
-        }
-
-        private ChaosGpuBuffer vertexBuffer() {
-            return this.vertexBuffer;
-        }
-
-        private int vertexCount() {
-            return this.vertexCount;
-        }
-
-        private boolean bind(ChaosGpuRenderPass pass, int packedOverlay, int renderedEntityId, int renderedBlockEntityId, int renderedItemId) {
-            pass.setVertexInput(this.vertexInput);
-            pass.constantIntegerAttribute(3, packedOverlay & 0xFFFF, packedOverlay >>> 16 & 0xFFFF);
-            pass.constantIntegerAttribute(11, renderedEntityId, renderedBlockEntityId, renderedItemId);
-            return true;
-        }
-
-        @Override
-        public void close() {
-            this.vertexInput.close();
-            this.vertexBuffer.close();
-        }
-    }
-
-    private static ChaosGpuVertexInputDescriptor sourceAttributes(ChaosGpuVertexInputDescriptor descriptor, ChaosGpuGeoMesh mesh) {
+    private static ChaosGpuVertexInputDescriptor sourceAttributes(ChaosGpuVertexInputDescriptor descriptor,
+            ChaosGpuGeoMesh mesh) {
         ChaosGpuBuffer vertexBuffer = mesh.getVertexBufferId();
         int stride = mesh.getVertexStride();
         return descriptor
-                .floats(0, vertexBuffer, 3, ChaosGpuAttributeType.FLOAT, stride, ChaosGpuLayout.MESH_VERTEX_POSITION_OFFSET)
-                .normalized(1, vertexBuffer, 4, ChaosGpuAttributeType.UNSIGNED_BYTE, stride, ChaosGpuLayout.MESH_VERTEX_COLOR_OFFSET)
+                .floats(0, vertexBuffer, 3, ChaosGpuAttributeType.FLOAT, stride,
+                        ChaosGpuLayout.MESH_VERTEX_POSITION_OFFSET)
+                .normalized(1, vertexBuffer, 4, ChaosGpuAttributeType.UNSIGNED_BYTE, stride,
+                        ChaosGpuLayout.MESH_VERTEX_COLOR_OFFSET)
                 .floats(2, vertexBuffer, 2, ChaosGpuAttributeType.FLOAT, stride, ChaosGpuLayout.MESH_VERTEX_UV0_OFFSET)
-                .normalized(5, vertexBuffer, 4, ChaosGpuAttributeType.BYTE, stride, ChaosGpuLayout.MESH_VERTEX_NORMAL_OFFSET)
-                .floats(12, vertexBuffer, 2, ChaosGpuAttributeType.FLOAT, stride, ChaosGpuLayout.MESH_VERTEX_MID_TEX_COORD_OFFSET)
-                .normalized(13, vertexBuffer, 4, ChaosGpuAttributeType.BYTE, stride, ChaosGpuLayout.MESH_VERTEX_TANGENT_OFFSET);
+                .normalized(5, vertexBuffer, 4, ChaosGpuAttributeType.BYTE, stride,
+                        ChaosGpuLayout.MESH_VERTEX_NORMAL_OFFSET)
+                .floats(12, vertexBuffer, 2, ChaosGpuAttributeType.FLOAT, stride,
+                        ChaosGpuLayout.MESH_VERTEX_MID_TEX_COORD_OFFSET)
+                .normalized(13, vertexBuffer, 4, ChaosGpuAttributeType.BYTE, stride,
+                        ChaosGpuLayout.MESH_VERTEX_TANGENT_OFFSET);
     }
 
     private static boolean shouldNormalizeAnimatedTextureUv(ResourceLocation texture, Set<String> includedBones) {
-        return includedBones != null && !includedBones.isEmpty() && AnimatedTextureSupport.requiresUvNormalization(texture);
+        return includedBones != null && !includedBones.isEmpty()
+                && AnimatedTextureSupport.requiresUvNormalization(texture);
     }
 }

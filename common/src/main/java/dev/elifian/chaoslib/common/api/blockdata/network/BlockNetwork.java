@@ -1,5 +1,6 @@
 package dev.elifian.chaoslib.common.api.blockdata.network;
 
+import dev.elifian.chaoslib.common.api.ChaosApi;
 import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
@@ -13,16 +14,12 @@ import java.util.List;
 import java.util.function.LongConsumer;
 
 /**
- * One connected set of {@link BlockNetworkNode} blocks of the same {@link BlockNetworkType}.
- *
- * <p>Built by the engine when nodes are placed, broken or loaded, and rebuilt only when the topology around
- * it changes. The instance is replaced on every rebuild: code must not keep it across ticks, and
- * {@link #isValid()} turns false once it is replaced.
- *
- * @param <S> the network state created by {@link BlockNetworkType.StateFactory}
+ * Connected {@link BlockNetworkNode} blocks of one {@link BlockNetworkType}, rebuilt when the topology changes.
+ * A rebuild replaces the instance, so do not keep it across ticks; {@link #isValid()} turns false once replaced.
  */
+@ChaosApi.Since("2.2.0")
 public final class BlockNetwork<S> {
-    /** A non-node block a node connects to; {@code side} is the face of {@code pos} that touches the node. */
+    /** Non-node block a node connects to; side is the face of pos that touches the node. */
     public record Endpoint(BlockPos pos, Direction side, BlockPos node) {
     }
 
@@ -82,11 +79,7 @@ public final class BlockNetwork<S> {
         }
     }
 
-    /**
-     * Hands every endpoint position whose contents changed since the last call to {@code action}, then forgets
-     * them. Lets a network keep per-endpoint caches (what a container holds, how full it is) and refresh only
-     * what actually changed instead of rescanning every endpoint each tick.
-     */
+    /** Endpoints whose contents changed since the last call, so per-endpoint caches refresh only what changed. */
     public void drainChangedEndpoints(LongConsumer action) {
         if (changedEndpoints.isEmpty()) {
             return;

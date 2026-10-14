@@ -1,5 +1,6 @@
 package dev.elifian.chaoslib.common.api.blockdata;
 
+import dev.elifian.chaoslib.common.api.ChaosApi;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -14,42 +15,25 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Opts a plain {@code Block} into vanilla container automation without giving it a {@code BlockEntity}.
- *
- * <p>Implement this on a {@code Block} that stores its inventory in {@link BlockData} and the block is
- * immediately visible to everything that consumes a {@code Container} through a block rather than through a
- * block entity:
- * <ul>
- *     <li><b>hoppers and droppers</b> - {@code HopperBlockEntity#getContainerAt} checks
- *     {@link WorldlyContainerHolder} <i>before</i> it looks for a block entity, which is the same door
- *     {@code ComposterBlock} uses;</li>
- *     <li><b>comparators</b> - override {@code hasAnalogOutputSignal}/{@code getAnalogOutputSignal} on the
- *     block and delegate to {@link #analogOutputSignal};</li>
- *     <li><b>drops on break</b> - call {@link #dropContents} from {@code onRemove} before {@code super}, while
- *     the position still holds its data.</li>
- * </ul>
- *
- * <p>The container view is created per call, which is the vanilla pattern for block-backed containers
- * ({@code ComposterBlock#getContainer} does exactly this); {@link BlockDataContainer} keeps that cheap by
- * deferring slot loading until a slot is touched.
+ * Vanilla container automation for a block without a block entity, its inventory stored in {@link BlockData}.
+ * Hoppers and droppers find it through {@link WorldlyContainerHolder} before looking for a block entity, as with
+ * the composter. For comparators, delegate getAnalogOutputSignal to {@link #analogOutputSignal}; for drops, call
+ * {@link #dropContents} from onRemove before super, while the position still holds its data.
  */
+@ChaosApi.Since("2.2.0")
 public interface BlockDataContainerBlock extends WorldlyContainerHolder {
     /** Storage field holding this block's inventory; create it once with {@link BlockDataContainer#key}. */
     DataKey<CompoundTag> containerKey();
 
-    /** Slot count of this block's inventory. */
     int containerSize();
 
-    /**
-     * Open/close callbacks for menus built over this block's container, or {@code null} when the block does
-     * not react to being opened.
-     */
+    /** Open/close callbacks of menus over this container, null when the block does not react to opening. */
     @Nullable
     default BlockDataContainer.Viewers containerViewers() {
         return null;
     }
 
-    /** The container at {@code pos}, or {@code null} off the server where block data does not exist. */
+    /** Container at the position, null off the server, where block data does not exist. */
     default BlockDataContainer containerAt(LevelAccessor level, BlockPos pos) {
         return level instanceof ServerLevel serverLevel
                 ? BlockDataContainer.of(serverLevel, pos, containerKey(), containerSize(), containerViewers())
@@ -67,7 +51,7 @@ public interface BlockDataContainerBlock extends WorldlyContainerHolder {
         return container == null ? 0 : AbstractContainerMenu.getRedstoneSignalFromContainer(container);
     }
 
-    /** Spills this position's inventory into the world; call from {@code onRemove} before {@code super}. */
+    /** Spills the inventory into the world; call from onRemove before super. */
     default void dropContents(Level level, BlockPos pos) {
         BlockDataContainer container = containerAt(level, pos);
         if (container != null) {

@@ -1,5 +1,6 @@
 package dev.elifian.chaoslib.common.api.blockdata;
 
+import dev.elifian.chaoslib.common.api.ChaosApi;
 import dev.elifian.chaoslib.common.engine.blockdata.BlockDataChunk;
 import dev.elifian.chaoslib.common.engine.blockdata.BlockDataChunkHolder;
 import dev.elifian.chaoslib.common.engine.blockdata.BlockDataSection;
@@ -10,18 +11,11 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Handle to every {@link DataKey} field stored at one block position, without requiring that position to have
- * its own {@code BlockEntity} instance, chunk-load-time allocation, or per-object Java overhead.
- *
- * <p>Values live on the chunk that holds the position and are saved in that chunk's own NBT. Backing storage is
- * server-authoritative only: a chunk section that has no block data allocates nothing,
- * and reading an unset key never touches disk or allocates. Getting a handle is O(1) and allocates nothing by
- * itself; call {@link #set} to actually create storage for a position.
- *
- * <p>Visual/client synchronization is out of scope here - callers that need clients to see a value should
- * mirror it into the block's own {@code BlockState} properties (or a custom sync packet), the same way vanilla
- * synchronizes block state today. {@code BlockData} only covers server-side authoritative storage.
+ * {@link DataKey} values stored at one block position without a block entity. Values are server-side only and saved
+ * in the chunk NBT; sections without data allocate nothing, and reading an unset key allocates nothing. Clients
+ * do not see these values: mirror what they need into block state properties or a packet.
  */
+@ChaosApi.Since("2.2.0")
 public final class BlockData {
     private final ServerLevel level;
     private final BlockPos pos;
@@ -46,17 +40,18 @@ public final class BlockData {
 
     public <T> void set(DataKey<T> key, T value) {
         LevelChunk chunk = chunk();
-        ((BlockDataChunkHolder) chunk).chaoslib$blockDataOrCreate().sectionOrCreate(sectionY).set(key, localIndex, value);
+        ((BlockDataChunkHolder) chunk).chaoslib$blockDataOrCreate().sectionOrCreate(sectionY).set(key, localIndex,
+                value);
         chunk.setUnsaved(true);
     }
 
-    /** True if this position holds a value for {@code key} that differs from {@link DataKey#defaultValue()}. */
+    /** Whether the position holds a value other than {@link DataKey#defaultValue()}. */
     public <T> boolean contains(DataKey<T> key) {
         BlockDataSection section = sectionIfPresent(chunk());
         return section != null && section.contains(key, localIndex);
     }
 
-    /** Resets one key at this position back to its default, freeing its storage if it was sparse. */
+    /** Resets the key to its default and frees sparse storage. */
     public <T> void remove(DataKey<T> key) {
         LevelChunk chunk = chunk();
         BlockDataSection section = sectionIfPresent(chunk);
@@ -67,10 +62,8 @@ public final class BlockData {
     }
 
     /**
-     * Wipes every {@link DataKey} at {@code pos}. Called by the engine when the block occupying a position
-     * changes identity (placed, broken, or replaced by a different block); not meant to be called by mod code
-     * directly - blocks that want to keep their own data across a state change simply don't trigger it (see
-     * {@link BlockDataSection#clear}).
+     * Engine hook, not for mod code: wipes the position's data when a different block is placed, broken or replaced
+     * there. Changing the state of the same block keeps the data.
      */
     public static void onBlockIdentityChanged(ServerLevel level, BlockPos pos) {
         BlockData data = new BlockData(level, pos);

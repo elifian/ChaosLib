@@ -1,20 +1,17 @@
 package dev.elifian.chaoslib.common.api.blockdata.network;
 
+import dev.elifian.chaoslib.common.api.ChaosApi;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 
 import java.util.List;
 
 /**
- * One kind of network (item pipes, energy cables, mana relays): how its shared state is built and how the
- * whole network advances in one tick.
- *
- * <p>Nodes of a network never tick. The network ticks once per call no matter how many nodes it has, so
- * running cost follows the number of networks and what their {@link Ticker} touches (usually endpoints),
- * not the number of pipe blocks.
- *
- * @param <S> per-network state, e.g. a buffer or round-robin cursor
+ * Kind of network, such as item pipes or energy cables: how its shared state is built and how it advances per tick.
+ * Nodes never tick, so the cost follows the number of networks and what the {@link Ticker} touches, not the number
+ * of pipe blocks.
  */
+@ChaosApi.Since("2.2.0")
 public final class BlockNetworkType<S> {
     /** Returned from {@link Ticker#tick} to stop ticking until the network is woken. */
     public static final int SLEEP = -1;

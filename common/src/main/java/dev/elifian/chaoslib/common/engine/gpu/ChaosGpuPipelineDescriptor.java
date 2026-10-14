@@ -26,12 +26,9 @@ public final class ChaosGpuPipelineDescriptor {
         this.compute = compute;
     }
 
-    public static ChaosGpuPipelineDescriptor draw(String label, ChaosGpuShaderSource vertex, ChaosGpuShaderSource fragment) {
+    public static ChaosGpuPipelineDescriptor draw(String label, ChaosGpuShaderSource vertex,
+            ChaosGpuShaderSource fragment) {
         return new ChaosGpuPipelineDescriptor(label, vertex, fragment, null);
-    }
-
-    public static ChaosGpuPipelineDescriptor vertexOnly(String label, ChaosGpuShaderSource vertex) {
-        return new ChaosGpuPipelineDescriptor(label, vertex, null, null);
     }
 
     public static ChaosGpuPipelineDescriptor compute(String label, ChaosGpuShaderSource compute) {

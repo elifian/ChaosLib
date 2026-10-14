@@ -1,6 +1,8 @@
 package dev.elifian.chaoslib.common.api.blockdata.network;
 
+import dev.elifian.chaoslib.common.api.tick.ChaosTicks;
 import dev.elifian.chaoslib.common.ChaosLib;
+import dev.elifian.chaoslib.common.api.ChaosApi;
 import dev.elifian.chaoslib.common.api.blockdata.BlockData;
 import dev.elifian.chaoslib.common.api.blockdata.DataKey;
 import dev.elifian.chaoslib.common.engine.hook.BlockNetworksHolder;
@@ -24,14 +26,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Per-level registry of {@link BlockNetwork}s: tracks which network owns each node, rebuilds networks when
- * their topology changes and ticks the awake ones.
- *
- * <p>Costs: a tick visits only awake networks; a block change costs up to seven hash lookups; a rebuild walks
- * only the affected components. Node positions are persisted as a {@link BlockData} flag, so networks are
- * rediscovered after a restart once their chunks load, without scanning chunks. Network state itself is not
- * persisted: a type that must keep it across restarts stores its share in node {@link BlockData}.
+ * {@link BlockNetwork}s of one level: owner of each node, rebuilds on topology changes, ticks of awake networks. A
+ * block change costs up to seven hash lookups. Nodes are saved as a {@link BlockData} flag, so networks come back
+ * when their chunks load; network state is not saved, types that need it store it in node block data.
  */
+@ChaosApi.Since("2.2.0")
 public final class BlockNetworks {
     /** Marks node positions so they can be rediscovered after a restart. */
     public static final DataKey<Boolean> NODE = DataKey.denseBoolean(ChaosLib.id("network_node"), false);
@@ -70,7 +69,6 @@ public final class BlockNetworks {
         return networks;
     }
 
-    /** The network owning the node at {@code pos}, or {@code null}. */
     @Nullable
     public BlockNetwork<?> networkAt(BlockPos pos) {
         processDirty();
@@ -97,7 +95,7 @@ public final class BlockNetworks {
         }
     }
 
-    /** Wakes every network with a node next to {@code pos}; called when a container there changed. */
+    /** Wakes the networks next to a position whose container changed. */
     public void wakeAround(BlockPos pos) {
         long key = pos.asLong();
         for (Direction direction : Direction.values()) {
@@ -110,7 +108,7 @@ public final class BlockNetworks {
     }
 
     void wake(BlockNetwork<?> network) {
-        long now = level.getGameTime();
+        long now = ChaosTicks.server();
         if (!network.awake) {
             network.awake = true;
             awake.add(network);
@@ -120,7 +118,7 @@ public final class BlockNetworks {
 
     /** Advances every due network; called once per level tick. */
     public void tick() {
-        long now = level.getGameTime();
+        long now = ChaosTicks.server();
         if (now % PENDING_RETRY_TICKS == 0) {
             promoteLoadedPending();
         }
@@ -163,7 +161,8 @@ public final class BlockNetworks {
         if (pendingByChunk.isEmpty()) {
             return;
         }
-        ObjectIterator<Long2ObjectMap.Entry<LongArrayList>> iterator = pendingByChunk.long2ObjectEntrySet().fastIterator();
+        ObjectIterator<Long2ObjectMap.Entry<LongArrayList>> iterator = pendingByChunk.long2ObjectEntrySet()
+                .fastIterator();
         while (iterator.hasNext()) {
             Long2ObjectMap.Entry<LongArrayList> entry = iterator.next();
             long chunk = entry.getLongKey();
@@ -262,7 +261,8 @@ public final class BlockNetworks {
                 }
                 BlockState neighbourState = level.getBlockState(cursor);
                 if (typeOf(neighbourState) == type
-                        && ((BlockNetworkNode) neighbourState.getBlock()).connects(neighbourState, direction.getOpposite())) {
+                        && ((BlockNetworkNode) neighbourState.getBlock()).connects(neighbourState,
+                                direction.getOpposite())) {
                     nodes.add(neighbour);
                     queue.add(neighbour);
                 } else if (!neighbourState.isAir()) {

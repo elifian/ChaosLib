@@ -110,10 +110,12 @@ public final class ChaosGpuBoneDataStorage {
     }
 
     public static boolean bindRawForInstancedShaders(float[] batchedLocalPoseData, float[] batchedEmissiveMaskData) {
-        return bindRawForInstancedShaders(batchedLocalPoseData, batchedLocalPoseData.length, batchedEmissiveMaskData, batchedEmissiveMaskData.length);
+        return bindRawForInstancedShaders(batchedLocalPoseData, batchedLocalPoseData.length, batchedEmissiveMaskData,
+                batchedEmissiveMaskData.length);
     }
 
-    public static boolean bindRawForInstancedShaders(float[] batchedLocalPoseData, int bonePoseLength, float[] batchedEmissiveMaskData, int emissiveMaskLength) {
+    public static boolean bindRawForInstancedShaders(float[] batchedLocalPoseData, int bonePoseLength,
+            float[] batchedEmissiveMaskData, int emissiveMaskLength) {
         if (!isSupported()) {
             return false;
         }
@@ -125,11 +127,13 @@ public final class ChaosGpuBoneDataStorage {
         return true;
     }
 
-    public static boolean bindPoseTextureForInstancedShaders(ChaosGpuTexture poseTexture, float[] batchedEmissiveMaskData) {
+    public static boolean bindPoseTextureForInstancedShaders(ChaosGpuTexture poseTexture,
+            float[] batchedEmissiveMaskData) {
         return bindPoseTextureForInstancedShaders(poseTexture, batchedEmissiveMaskData, batchedEmissiveMaskData.length);
     }
 
-    public static boolean bindPoseTextureForInstancedShaders(ChaosGpuTexture poseTexture, float[] batchedEmissiveMaskData, int emissiveMaskLength) {
+    public static boolean bindPoseTextureForInstancedShaders(ChaosGpuTexture poseTexture,
+            float[] batchedEmissiveMaskData, int emissiveMaskLength) {
         if (!isSupported()) {
             return false;
         }
@@ -150,14 +154,16 @@ public final class ChaosGpuBoneDataStorage {
     }
 
     private static ChaosGpuBindings samplerUnbindings() {
-        return BINDINGS.clear().textureBuffer(ChaosGpuLayout.UNIT_BONE_POSES, null).textureBuffer(ChaosGpuLayout.UNIT_EMISSIVE_MASK, null);
+        return BINDINGS.clear().textureBuffer(ChaosGpuLayout.UNIT_BONE_POSES,
+                null).textureBuffer(ChaosGpuLayout.UNIT_EMISSIVE_MASK, null);
     }
 
     private static void ensureInitialized() {
         ChaosGpuExecutor gpu = ChaosGpu.executor();
         if (boneBuffer == null) {
             boneBuffer = gpu.createBuffer("ChaosGpuBoneDataStorage.bone", 0L, ChaosGpuBufferUsage.DYNAMIC);
-            boneTexture = gpu.createTextureBuffer("ChaosGpuBoneDataStorage.bone", boneBuffer, ChaosGpuTextureBufferFormat.RGBA32F);
+            boneTexture = gpu.createTextureBuffer("ChaosGpuBoneDataStorage.bone", boneBuffer,
+                    ChaosGpuTextureBufferFormat.RGBA32F);
         }
 
         if (emissiveBuffer != null) {
@@ -165,7 +171,8 @@ public final class ChaosGpuBoneDataStorage {
         }
 
         emissiveBuffer = gpu.createBuffer("ChaosGpuBoneDataStorage.emissive", 0L, ChaosGpuBufferUsage.DYNAMIC);
-        emissiveTexture = gpu.createTextureBuffer("ChaosGpuBoneDataStorage.emissive", emissiveBuffer, ChaosGpuTextureBufferFormat.R32F);
+        emissiveTexture = gpu.createTextureBuffer("ChaosGpuBoneDataStorage.emissive", emissiveBuffer,
+                ChaosGpuTextureBufferFormat.R32F);
     }
 
     private static void uploadBonePoseDataIfNeeded(float[] bonePoseData) {

@@ -1,5 +1,6 @@
 package dev.elifian.chaoslib.common.api.blockdata;
 
+import dev.elifian.chaoslib.common.api.ChaosApi;
 import dev.elifian.chaoslib.common.api.blockdata.network.BlockNetworks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -16,26 +17,16 @@ import net.minecraft.world.level.block.Block;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * A full-fidelity vanilla {@link net.minecraft.world.Container} view over one position's {@link BlockData},
- * for blocks that have no {@code BlockEntity}.
- *
- * <p>This is the bridge every vanilla and third-party consumer already knows how to talk to: hoppers and
- * droppers ({@code HopperBlockEntity#getContainerAt} reaches it through {@link BlockDataContainerBlock}),
- * comparators ({@code AbstractContainerMenu#getRedstoneSignalFromContainer}), {@code Containers#dropContents},
- * and any menu built over a {@code Container}. Items keep their full NBT/components because they are stored
- * through vanilla's own {@link ContainerHelper} serialization, not as an item-id/count pair.
- *
- * <p>Cost model: constructing a view allocates the view and nothing else - the slot array is only materialised
- * on the first read or write, so the common "hopper polls a position every tick and finds nothing to do" path
- * never touches storage beyond a section lookup. Mutations write the whole slot list back through one
- * {@link BlockData#set} and notify comparators, mirroring what {@code BlockEntity#setChanged} does for vanilla
- * containers.
+ * Vanilla container view over one position's {@link BlockData}, for hoppers, comparators, drops and menus of blocks
+ * without a block entity. Items keep their full components through {@link ContainerHelper} serialization. Slots
+ * load on first access, so a hopper polling an empty position costs a section lookup; each change writes the slot
+ * list back with one {@link BlockData#set} and notifies comparators.
  */
+@ChaosApi.Since("2.2.0")
 public final class BlockDataContainer implements WorldlyContainer {
     /**
-     * Open/close callbacks for one container, replacing what vanilla keeps in {@code ContainerOpenersCounter}
-     * inside a block entity. A block that reacts to being opened (lid animation, sound, {@code OPEN} state)
-     * implements this; a purely automated storage block does not need it.
+     * Open/close callbacks that replace the openers counter of a vanilla block entity, for blocks that animate,
+     * play sounds or change state when opened.
      */
     public interface Viewers {
         void opened(ServerLevel level, BlockPos pos, Player player);
@@ -68,20 +59,16 @@ public final class BlockDataContainer implements WorldlyContainer {
         this.owner = level.getBlockState(this.pos).getBlock();
     }
 
-    /**
-     * Registers the storage field backing one kind of container. Call once from a {@code static final} field:
-     * the id is what ties persisted bytes back to this key on load.
-     */
+    /** Storage field of one kind of container. Create it once in a constant: the id maps saved data back to it. */
     public static DataKey<CompoundTag> key(ResourceLocation id) {
         return DataKey.sparse(id, CompoundTag.CODEC, new CompoundTag());
     }
 
-    /** An on-demand container view; allocates no slot storage until a slot is actually touched. */
     public static BlockDataContainer of(ServerLevel level, BlockPos pos, DataKey<CompoundTag> key, int size) {
         return new BlockDataContainer(level, pos, key, size, null);
     }
 
-    /** As {@link #of}, additionally reporting menu open/close to {@code viewers}. */
+    /** Also reports menu opening and closing to the viewers. */
     public static BlockDataContainer of(
             ServerLevel level, BlockPos pos, DataKey<CompoundTag> key, int size, @Nullable Viewers viewers
     ) {

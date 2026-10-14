@@ -1,5 +1,7 @@
 package dev.elifian.chaoslib.common.mixin.render.client;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.elifian.chaoslib.common.engine.block.ChaosColoredLightVolume;
@@ -10,11 +12,10 @@ import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
 
 @Mixin(ModelBlockRenderer.class)
 abstract class ModelBlockRendererMixin {
-    @Redirect(
+    @WrapOperation(
             method = "putQuadData",
             at = @At(
                     value = "INVOKE",
@@ -44,6 +45,7 @@ abstract class ModelBlockRendererMixin {
             int[] lightmap,
             int overlay,
             boolean readExistingColor,
+            Operation<Void> putBulkData,
             BlockAndTintGetter level,
             BlockState state,
             BlockPos pos
@@ -55,9 +57,10 @@ abstract class ModelBlockRendererMixin {
             blue *= (float) (tint & 0xFF) / 255.0F;
         }
 //#if MC >= 1.21.1
-        consumer.putBulkData(pose, quad, brightness, red, green, blue, alpha, lightmap, overlay, readExistingColor);
+        putBulkData.call(consumer, pose, quad, brightness, red, green, blue, alpha, lightmap, overlay, readExistingColor);
 //#else
-        //$$ consumer.putBulkData(pose, quad, brightness, red, green, blue, lightmap, overlay, readExistingColor);
+        //$$ putBulkData.call(consumer, pose, quad, brightness, red, green, blue, lightmap, overlay,
+                //$$ readExistingColor);
 //#endif
     }
 }

@@ -9,6 +9,7 @@ import dev.elifian.chaoslib.common.api.particle.ChaosBreakParticleProvider;
 import dev.elifian.chaoslib.common.engine.ChaosEngine;
 import dev.elifian.chaoslib.common.api.block.ChaosRetainedAppearance;
 import dev.elifian.chaoslib.common.api.block.ChaosRetainedBlock;
+import dev.elifian.chaoslib.common.api.block.ChaosWaterlogging;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -33,12 +34,14 @@ import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.DoubleBlockCombiner;
 import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.SimpleWaterloggedBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -48,26 +51,13 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 /**
- * Reference 27-slot chest that has no {@code BlockEntity}: its contents live entirely in
- * {@link dev.elifian.chaoslib.common.api.blockdata.BlockData}, so a chunk full of them costs nothing to load, tick,
- * or keep resident beyond the bytes of the slots that are actually non-empty - proving that block data is
- * enough to back an ordinary interactive inventory block, not just cosmetic state.
- *
- * <p>Vanilla automation works against it unchanged: {@link BlockDataContainerBlock} exposes the position as a
- * {@code WorldlyContainer}, which is what hoppers and droppers check first, and the comparator override below
- * reads the same container. Items keep their full NBT/components because {@link BlockDataContainer} stores
- * them through vanilla's own container serialization.
- *
- * <p>Sneak-placing against an existing single chest of matching facing merges the two into a double chest
- * (54 slots), mirroring {@code ChestBlock}/{@code DoubleBlockCombiner}: each half stays independently backed
- * by its own position's block data, and {@link net.minecraft.world.CompoundContainer} is the same
- * merge mechanism vanilla uses for its two independent {@code ChestBlockEntity} halves. Rendering uses one
- * retained GPU instance for a single chest and one wider retained instance for a double chest; the second
- * half is visually suppressed, so the pair has one continuous lid and one lock rather than two overlapping
- * single-chest models.
+ * 27-slot chest without a block entity: its slots live in block data, so hoppers, droppers and comparators work
+ * through {@link BlockDataContainerBlock} and a chunk full of chests costs only the bytes of non-empty slots.
+ * Sneak-placing against a single chest with the same facing makes a 54-slot double chest like vanilla; each half
+ * keeps its own data, they are joined with a CompoundContainer and drawn as one wide model.
  */
 public class RetainedChestExample extends Block implements ChaosRetainedBlock, BlockDataContainerBlock,
-        ChaosBreakParticleProvider {
+        ChaosBreakParticleProvider, SimpleWaterloggedBlock {
     private static final int SLOTS = 27;
     private static final int OPEN_EVENT = 1;
     private static final float LID_TRANSITION_SECONDS = 10.0f / 20.0f;
@@ -138,7 +128,8 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock, B
         registerDefaultState(getStateDefinition().any()
                 .setValue(FACING, Direction.NORTH)
                 .setValue(TYPE, ChestType.SINGLE)
-                .setValue(BlockStateProperties.OPEN, false));
+                .setValue(BlockStateProperties.OPEN, false)
+                .setValue(ChaosWaterlogging.WATERLOGGED, false));
     }
 
     @Override
@@ -152,7 +143,7 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock, B
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING, TYPE, BlockStateProperties.OPEN);
+        builder.add(FACING, TYPE, BlockStateProperties.OPEN, ChaosWaterlogging.WATERLOGGED);
     }
 
     @Override
@@ -197,9 +188,8 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock, B
     }
 
     /**
-     * Both halves of a double chest animate as one lid: the other half always replays this exact trigger
-     * rather than waiting for its own {@code OPEN} block-state update, which isn't guaranteed to land
-     * client-side in the same frame.
+     * The other half replays this trigger instead of waiting for its own OPEN state update, which may reach the
+     * client a frame later and split the lid.
      */
     @Override
     public BlockPos[] getMultiblockPartnerOffsets(BlockState state) {
@@ -231,10 +221,6 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock, B
         };
     }
 
-    /**
-     * Mirrors {@code ChestBlock.getStateForPlacement}: sneak-placing against an existing single chest with a
-     * matching facing pairs the two into a double chest.
-     */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         ChestType chestType = ChestType.SINGLE;
@@ -245,7 +231,8 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock, B
             Direction candidate = candidatePartnerFacing(context, clickedFace.getOpposite());
             if (candidate != null && candidate.getAxis() != clickedFace.getAxis()) {
                 direction = candidate;
-                chestType = candidate.getCounterClockWise() == clickedFace.getOpposite() ? ChestType.RIGHT : ChestType.LEFT;
+                chestType = candidate.getCounterClockWise() == clickedFace.getOpposite() ? ChestType.RIGHT
+                        : ChestType.LEFT;
             }
         }
         if (chestType == ChestType.SINGLE && !secondaryUse) {
@@ -255,10 +242,15 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock, B
                 chestType = ChestType.RIGHT;
             }
         }
-        return defaultBlockState()
+        return ChaosWaterlogging.placementState(defaultBlockState()
                 .setValue(FACING, direction)
                 .setValue(TYPE, chestType)
-                .setValue(BlockStateProperties.OPEN, false);
+                .setValue(BlockStateProperties.OPEN, false), context);
+    }
+
+    @Override
+    public FluidState getFluidState(BlockState state) {
+        return ChaosWaterlogging.fluidState(state);
     }
 
     @Nullable
@@ -269,11 +261,12 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock, B
                 : null;
     }
 
-    /** Mirrors {@code ChestBlock.updateShape}: keeps {@link #TYPE} in sync as neighbors are placed/removed. */
     @Override
     public BlockState updateShape(
-            BlockState state, Direction direction, BlockState neighborState, LevelAccessor level, BlockPos pos, BlockPos neighborPos
+            BlockState state, Direction direction, BlockState neighborState, LevelAccessor level, BlockPos pos,
+                    BlockPos neighborPos
     ) {
+        ChaosWaterlogging.scheduleFlow(state, level, pos);
         if (neighborState.is(this) && direction.getAxis().isHorizontal()) {
             ChestType neighborType = neighborState.getValue(TYPE);
             if (state.getValue(TYPE) == ChestType.SINGLE
@@ -301,7 +294,8 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock, B
         return type == ChestType.RIGHT ? DoubleBlockCombiner.BlockType.FIRST : DoubleBlockCombiner.BlockType.SECOND;
     }
 
-    private DoubleBlockCombiner.NeighborCombineResult<BlockPos> combine(BlockState state, LevelAccessor level, BlockPos pos) {
+    private DoubleBlockCombiner.NeighborCombineResult<BlockPos> combine(BlockState state, LevelAccessor level,
+            BlockPos pos) {
         DoubleBlockCombiner.BlockType blockType = getBlockType(state);
         if (blockType == DoubleBlockCombiner.BlockType.SINGLE) {
             return new DoubleBlockCombiner.NeighborCombineResult.Single<>(pos);
@@ -370,9 +364,11 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock, B
 
     @Override
     //#if MC >= 1.21.1
-    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
+            BlockHitResult hit) {
     //#else
-    //$$ public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+    //$$ public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand,
+            //$$ BlockHitResult hit) {
     //#endif
         if (level instanceof ServerLevel serverLevel) {
             DoubleBlockCombiner.NeighborCombineResult<BlockPos> combined = combine(state, serverLevel, pos.immutable());
@@ -390,10 +386,12 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock, B
                 }
             });
             player.openMenu(new SimpleMenuProvider(
-                    (containerId, inventory, menuPlayer) -> combined.apply(new DoubleBlockCombiner.Combiner<BlockPos, AbstractContainerMenu>() {
+                    (containerId, inventory, menuPlayer) -> combined.apply(new DoubleBlockCombiner.Combiner<BlockPos,
+                            AbstractContainerMenu>() {
                         public AbstractContainerMenu acceptDouble(BlockPos first, BlockPos second) {
                             return ChestMenu.sixRows(containerId, inventory,
-                                    new CompoundContainer(containerAt(serverLevel, first), containerAt(serverLevel, second)));
+                                    new CompoundContainer(containerAt(serverLevel, first), containerAt(serverLevel,
+                                            second)));
                         }
 
                         public AbstractContainerMenu acceptSingle(BlockPos single) {

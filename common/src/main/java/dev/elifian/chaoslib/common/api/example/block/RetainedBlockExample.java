@@ -5,6 +5,7 @@ import dev.elifian.chaoslib.common.api.particle.ChaosBlockParticles;
 import dev.elifian.chaoslib.common.api.particle.ChaosBreakParticleProvider;
 import dev.elifian.chaoslib.common.api.block.ChaosRetainedAppearance;
 import dev.elifian.chaoslib.common.api.block.ChaosRetainedBlock;
+import dev.elifian.chaoslib.common.api.block.ChaosWaterlogging;
 import dev.elifian.chaoslib.common.api.block.ChaosRetainedBlockInteraction;
 import dev.elifian.chaoslib.common.api.shader.ChaosShaderEffect;
 import dev.elifian.chaoslib.common.api.shader.ChaosShaderEffects;
@@ -18,19 +19,23 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.SimpleWaterloggedBlock;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
-/** Reference animated retained block, placeable as {@code chaoslib:example_retained_block}. */
-public class RetainedBlockExample extends Block implements ChaosRetainedBlock, ChaosBreakParticleProvider {
+/** Animated retained block: chaoslib:example_retained_block. */
+public class RetainedBlockExample extends Block
+        implements ChaosRetainedBlock, ChaosBreakParticleProvider, SimpleWaterloggedBlock {
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
 
     private static final ResourceLocation MODEL = ChaosLib.id("geo/example_animated_entity.geo.json");
@@ -48,7 +53,8 @@ public class RetainedBlockExample extends Block implements ChaosRetainedBlock, C
 
     public RetainedBlockExample(Properties properties) {
         super(properties);
-        this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH));
+        this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH)
+                .setValue(ChaosWaterlogging.WATERLOGGED, false));
     }
 
     @Override
@@ -58,12 +64,25 @@ public class RetainedBlockExample extends Block implements ChaosRetainedBlock, C
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING);
+        builder.add(FACING, ChaosWaterlogging.WATERLOGGED);
     }
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        return this.defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
+        return ChaosWaterlogging.placementState(
+                this.defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite()), context);
+    }
+
+    @Override
+    public FluidState getFluidState(BlockState state) {
+        return ChaosWaterlogging.fluidState(state);
+    }
+
+    @Override
+    public BlockState updateShape(BlockState state, Direction direction, BlockState neighborState,
+            LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+        ChaosWaterlogging.scheduleFlow(state, level, pos);
+        return super.updateShape(state, direction, neighborState, level, pos, neighborPos);
     }
 
     @Override
@@ -125,9 +144,11 @@ public class RetainedBlockExample extends Block implements ChaosRetainedBlock, C
 
     @Override
 //#if MC >= 1.21.1
-    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
+            BlockHitResult hit) {
 //#else
-    //$$ public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+    //$$ public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand,
+            //$$ BlockHitResult hit) {
 //#endif
         if (!level.isClientSide()) {
             String part = ChaosRetainedBlockInteraction.resolvePart(level, this, state, hit).orElse("(none)");

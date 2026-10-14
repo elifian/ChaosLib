@@ -1,3 +1,4 @@
+#include "/assets/minecraft/shaders/include/chaos_bone_transform.glsl"
 
 uniform samplerBuffer chaos_BonePoseSampler;
 uniform isamplerBuffer chaos_BoneIndexSampler;
@@ -21,38 +22,6 @@ uniform ivec3 chaos_LightVolumeBlockOrigin;
 uniform ivec3 chaos_LightVolumeSize;
 
 const float chaos_LIGHT_SAMPLE_EPSILON = 1.0 / 64.0;
-
-mat4 chaos_translationMatrix(vec3 offset) {
-    mat4 matrix = mat4(1.0);
-    matrix[3] = vec4(offset, 1.0);
-    return matrix;
-}
-
-mat4 chaos_scaleMatrix(vec3 amount) {
-    mat4 matrix = mat4(1.0);
-    matrix[0][0] = amount.x;
-    matrix[1][1] = amount.y;
-    matrix[2][2] = amount.z;
-    return matrix;
-}
-
-mat4 chaos_rotationXMatrix(float angle) {
-    float c = cos(angle);
-    float s = sin(angle);
-    return mat4(1.0, 0.0, 0.0, 0.0, 0.0, c, s, 0.0, 0.0, -s, c, 0.0, 0.0, 0.0, 0.0, 1.0);
-}
-
-mat4 chaos_rotationYMatrix(float angle) {
-    float c = cos(angle);
-    float s = sin(angle);
-    return mat4(c, 0.0, -s, 0.0, 0.0, 1.0, 0.0, 0.0, s, 0.0, c, 0.0, 0.0, 0.0, 0.0, 1.0);
-}
-
-mat4 chaos_rotationZMatrix(float angle) {
-    float c = cos(angle);
-    float s = sin(angle);
-    return mat4(c, s, 0.0, 0.0, -s, c, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0);
-}
 
 int chaos_instanceIndex() {
     return chaos_InstanceBase + gl_InstanceID;
@@ -87,19 +56,7 @@ mat4 chaos_readBonePoseData(int boneIndex) {
 }
 
 mat4 chaos_buildLocalMatrix(int boneIndex) {
-    mat4 pose = chaos_readBonePoseData(boneIndex);
-    vec3 position = pose[0].xyz / 16.0;
-    vec3 pivot = pose[1].xyz / 16.0;
-    vec3 rotation = pose[2].xyz;
-    vec3 scale = pose[3].xyz;
-
-    return chaos_translationMatrix(vec3(-position.x, position.y, position.z))
-        * chaos_translationMatrix(pivot)
-        * chaos_rotationZMatrix(rotation.z)
-        * chaos_rotationYMatrix(rotation.y)
-        * chaos_rotationXMatrix(rotation.x)
-        * chaos_scaleMatrix(scale)
-        * chaos_translationMatrix(-pivot);
+    return chaos_boneLocalMatrix(chaos_readBonePoseData(boneIndex));
 }
 
 mat4 chaos_resolveBoneMatrix(int boneIndex) {
@@ -177,7 +134,8 @@ bool chaos_readWorldLightCell(ivec3 blockPos, out vec2 lightLevels) {
 ivec2 chaos_boneLightUv() {
     if (chaos_Instanced != 0) {
         int packedLight = chaos_UseBoneLightSampler != 0
-            ? texelFetch(chaos_BoneLightSampler, texelFetch(chaos_InstanceLightBaseSampler, chaos_instanceIndex()).r + chaos_boneIndex()).r
+            ? texelFetch(chaos_BoneLightSampler, texelFetch(chaos_InstanceLightBaseSampler,
+                    chaos_instanceIndex()).r + chaos_boneIndex()).r
             : texelFetch(chaos_InstancePackedLightSampler, chaos_instanceIndex()).r;
         return ivec2(packedLight & 0xFFFF, (packedLight >> 16) & 0xFFFF);
     }

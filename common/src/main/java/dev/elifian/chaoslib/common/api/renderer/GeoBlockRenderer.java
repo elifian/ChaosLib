@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import dev.elifian.chaoslib.common.animatable.state.GeoRenderStateAccess;
+import dev.elifian.chaoslib.common.api.ChaosApi;
 import dev.elifian.chaoslib.common.api.animatable.GeoBlockEntity;
 import dev.elifian.chaoslib.common.api.animatable.GeoBoneTrackingAnimatable;
 import dev.elifian.chaoslib.common.api.animation.AnimationState;
@@ -46,7 +47,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
-import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -60,19 +60,11 @@ import java.util.function.Consumer;
 
 @ClientOnly
 /**
- * Immediate block-entity renderer for {@link GeoBlockEntity} implementations backed by a {@link GeoModel}.
- * <p>
- * This tier exposes the complete {@link BlockEntityRenderer} contract for inventory, NBT, ticking and
- * arbitrary per-instance Java rendering. Its flexibility necessarily performs Java dispatch once per
- * visible block entity and therefore has {@code O(visible instances)} CPU cost.
- * <p>
- * Use {@code dev.elifian.chaoslib.common.engine.render.ChaosRetainedRenderer} for retained populations.
- * Block entities that need mutable game state can publish dirty retained state through
- * {@code dev.elifian.chaoslib.common.engine.block.ChaosRetainedBlockEntity}; they do not need to give up their
- * {@link BlockEntity}.
- *
- * @param <T> block entity type rendered by this renderer
+ * Immediate renderer of a {@link GeoBlockEntity}, with the full {@link BlockEntityRenderer} contract at a CPU cost
+ * per visible block entity. Block entities can move to the retained engine through ChaosRetainedBlockEntity and
+ * keep their game state.
  */
+@ChaosApi.Since("2.2.0")
 public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements BlockEntityRenderer<T> {
     private static final float ANIMATION_EPSILON = 1.0e-4f;
     private static final int MAX_ENCLOSED_CULL_SHELL_BLOCKS = 64;
@@ -85,27 +77,16 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
     private final LinkedHashMap<LivePassBatchKey, LivePassBatch> reusableLivePassBatches = new LinkedHashMap<>();
     private AnimationState<T> reusableAnimationState;
     private BakedGeoModel currentRenderModel;
-    private final Map<BlockState, Boolean> visibleBlockRenderTypeCache = new WeakHashMap<>();
-    private BlockState lastInvisibleRenderTypeState;
-    private boolean lastInvisibleRenderTypeValue;
 
-    /**
-     * Creates a renderer backed by the supplied geo model.
-     */
     public GeoBlockRenderer(GeoModel<T> model) {
         this.model = model;
     }
 
-    /**
-     * Returns the geo model used by this renderer.
-     */
     public GeoModel<T> getGeoModel() {
         return this.model;
     }
 
-    /**
-     * Returns the stable render-instance id used for animation caching.
-     */
+    /** Stable instance id that keys the animation caches. */
     public long getInstanceId(T animatable) {
         long identity = (long) System.identityHashCode(animatable) & 0xFFFFFFFFL;
         return (identity << 32) ^ animatable.getBlockPos().hashCode();
@@ -122,18 +103,13 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
         return state;
     }
 
-    /**
-     * Resolves the primary texture used for rendering the given block entity.
-     */
     public ResourceLocation getTextureLocation(T animatable) {
         return this.model.getResourceSet().getTextureResource(animatable);
     }
 
-    /**
-     * Resolves the render layer used for the primary pass of the given block entity.
-     */
     protected RenderType getRenderType(T animatable, ResourceLocation texture) {
-        return IrisCompatInternal.wrapBlockEntityRenderLayer(this.model.getRenderPolicy().getRenderType(animatable, texture));
+        return IrisCompatInternal.wrapBlockEntityRenderLayer(this.model.getRenderPolicy().getRenderType(animatable,
+                texture));
     }
 
     @SuppressWarnings("unchecked")
@@ -149,10 +125,6 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
         return true;
     }
 
-    /**
-     * Returns whether the given block entity should still be rendered from the supplied camera
-     * position.
-     */
     @Override
     public boolean shouldRender(T animatable, Vec3 cameraPos) {
         double centerX = animatable.getBlockPos().getX() + 0.5d;
@@ -165,13 +137,12 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
         return dx * dx + dy * dy + dz * dz < renderDistance * renderDistance;
     }
 
-    /**
-     * Renders the given block entity through ChaosLib's live rendering pipeline.
-     */
     @Override
-    public void render(T animatable, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
+    public void render(T animatable, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource,
+            int packedLight, int packedOverlay) {
         if (animatable == null) {
-            throw new IllegalStateException("GeoBlockRenderer requires BlockEntity instances to implement GeoBlockEntity");
+            throw new IllegalStateException("GeoBlockRenderer requires BlockEntity instances to implement " +
+                    "GeoBlockEntity");
         }
 
         if (shouldSkipEnclosedRender(animatable)) {
@@ -206,14 +177,10 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
         this.animatable = null;
     }
 
-    /** Returns the box this renderer draws within. */
     public AABB getRenderBoundingBox(T animatable) {
         return new AABB(animatable.getBlockPos());
     }
 
-    /**
-     * Returns whether rendering should be skipped because the block entity is fully enclosed.
-     */
     protected boolean shouldSkipEnclosedRender(T animatable) {
         if (!this.model.useEnclosedVisibilityCulling()) {
             return false;
@@ -281,7 +248,8 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
                 && isFaceClosed(world, mutablePos, maxZ + 1, minX, maxX, minY, maxY, AxisPlane.XY);
     }
 
-    private boolean isFaceClosed(BlockAndTintGetter world, BlockPos.MutableBlockPos mutablePos, int fixed, int minA, int maxA, int minB, int maxB, AxisPlane plane) {
+    private boolean isFaceClosed(BlockAndTintGetter world, BlockPos.MutableBlockPos mutablePos, int fixed, int minA,
+            int maxA, int minB, int maxB, AxisPlane plane) {
         for (int a = minA; a <= maxA; a++) {
             for (int b = minB; b <= maxB; b++) {
                 switch (plane) {
@@ -299,25 +267,23 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
         return true;
     }
 
-    /**
-     * Performs the default live render path for the given block entity.
-     */
-    protected void defaultRender(PoseStack poseStack, T animatable, MultiBufferSource bufferSource, float partialTick, int packedLight, int packedOverlay) {
+    protected void defaultRender(PoseStack poseStack, T animatable, MultiBufferSource bufferSource, float partialTick,
+            int packedLight, int packedOverlay) {
         poseStack.pushPose();
         BakedGeoModel bakedModel = this.model.getBakedModel(this.model.getResourceSet().getModelResource(animatable));
         this.currentRenderModel = bakedModel;
         ResourceLocation texture = getTextureLocation(animatable);
 
-        preRender(poseStack, animatable, bakedModel, bufferSource, null, false, partialTick, packedLight, packedOverlay, 1.0f, 1.0f, 1.0f, 1.0f);
-        actuallyRender(poseStack, animatable, bakedModel, null, bufferSource, null, false, partialTick, packedLight, packedOverlay, 1.0f, 1.0f, 1.0f, 1.0f, texture);
-        postRender(poseStack, animatable, bakedModel, bufferSource, null, false, partialTick, packedLight, packedOverlay, 1.0f, 1.0f, 1.0f, 1.0f);
+        preRender(poseStack, animatable, bakedModel, bufferSource, null, false, partialTick, packedLight, packedOverlay,
+                1.0f, 1.0f, 1.0f, 1.0f);
+        actuallyRender(poseStack, animatable, bakedModel, null, bufferSource, null, false, partialTick, packedLight,
+                packedOverlay, 1.0f, 1.0f, 1.0f, 1.0f, texture);
+        postRender(poseStack, animatable, bakedModel, bufferSource, null, false, partialTick, packedLight,
+                packedOverlay, 1.0f, 1.0f, 1.0f, 1.0f);
         poseStack.popPose();
     }
 
-    /**
-     * Renders arbitrary immediate-mode additions after the geo model. This is the stable customization
-     * tier for inventory contents, overlays and geometry that cannot be represented by retained slots.
-     */
+    /** Immediate-mode additions drawn after the model, such as inventory contents and overlays. */
     protected void renderCustomAdditions(
             PoseStack poseStack,
             T animatable,
@@ -328,10 +294,7 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
     ) {
     }
 
-    /**
-     * Compatibility extension point for model-data additions. The retained path never invokes
-     * this callback; ordinary block-entity renderers invoke it once after their live model.
-     */
+    /** Called once after the live model; the retained path never calls it. */
     protected void renderModelDataAdditions(
             PoseStack poseStack,
             T animatable,
@@ -344,18 +307,15 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
         renderCustomAdditions(poseStack, animatable, bufferSource, partialTick, packedLight, packedOverlay);
     }
 
-    /**
-     * Declares whether a static hand-off may still need this immediate renderer for additional geometry.
-     * Retained rendering does not consult this hook.
-     */
+    /** Whether a block handed off to static rendering still needs this renderer for extra geometry. */
     protected boolean hasStaticAdditionsToRender(T animatable) {
         return true;
     }
 
-    /**
-     * Renders a fixed-display item at the current block-entity location.
-     */
-    protected final void renderFixedDisplayItem(PoseStack poseStack, MultiBufferSource bufferSource, BlockEntity blockEntity, ItemStack stack, float x, float y, float z, float scale, int packedLight, int packedOverlay) {
+    /** Item in fixed display mode, at a position relative to the block entity. */
+    protected final void renderFixedDisplayItem(PoseStack poseStack, MultiBufferSource bufferSource,
+            BlockEntity blockEntity, ItemStack stack, float x, float y, float z, float scale, int packedLight,
+            int packedOverlay) {
         if (stack.isEmpty()) {
             return;
         }
@@ -364,13 +324,12 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
         poseStack.pushPose();
         poseStack.translate(x, y, z);
         poseStack.scale(scale, scale, scale);
-        itemRenderer.renderStatic(stack, ItemDisplayContext.FIXED, packedLight, packedOverlay, poseStack, bufferSource, blockEntity.getLevel(), 0);
+        itemRenderer.renderStatic(stack, ItemDisplayContext.FIXED, packedLight, packedOverlay, poseStack, bufferSource,
+                blockEntity.getLevel(), 0);
         poseStack.popPose();
     }
 
-    /**
-     * Invokes a renderer callback with the transform of the named bone applied.
-     */
+    /** Runs the callback with the transform of the named bone applied. */
     protected final void renderForBone(PoseStack poseStack, String boneName, Consumer<GeoBone> renderer) {
         if (renderer == null) {
             return;
@@ -384,9 +343,6 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
         });
     }
 
-    /**
-     * Returns the currently active render bone with the given name.
-     */
     protected final Optional<GeoBone> getCurrentRenderBone(String boneName) {
         if (boneName == null || this.currentRenderModel == null) {
             return Optional.empty();
@@ -418,30 +374,28 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
         RenderUtils.prepMatrixForBone(poseStack, bone);
     }
 
-    /**
-     * Hook invoked before the main recursive geo render starts.
-     */
-    public void preRender(PoseStack poseStack, T animatable, BakedGeoModel model, MultiBufferSource bufferSource, VertexConsumer buffer, boolean isReRender, float partialTick, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
+    public void preRender(PoseStack poseStack, T animatable, BakedGeoModel model, MultiBufferSource bufferSource,
+            VertexConsumer buffer, boolean isReRender, float partialTick, int packedLight, int packedOverlay, float red,
+            float green, float blue, float alpha) {
         this.blockRenderTranslations.set(poseStack.last().pose());
     }
 
-    /**
-     * Hook invoked after the main recursive geo render completes.
-     */
-    public void postRender(PoseStack poseStack, T animatable, BakedGeoModel model, MultiBufferSource bufferSource, VertexConsumer buffer, boolean isReRender, float partialTick, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
+    public void postRender(PoseStack poseStack, T animatable, BakedGeoModel model, MultiBufferSource bufferSource,
+            VertexConsumer buffer, boolean isReRender, float partialTick, int packedLight, int packedOverlay, float red,
+            float green, float blue, float alpha) {
     }
 
-    /**
-     * Renders the baked model using the animatable's default texture.
-     */
-    public void actuallyRender(PoseStack poseStack, T animatable, BakedGeoModel model, RenderType renderType, MultiBufferSource bufferSource, VertexConsumer buffer, boolean isReRender, float partialTick, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
-        actuallyRender(poseStack, animatable, model, renderType, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, red, green, blue, alpha, getTextureLocation(animatable));
+    public void actuallyRender(PoseStack poseStack, T animatable, BakedGeoModel model, RenderType renderType,
+            MultiBufferSource bufferSource, VertexConsumer buffer, boolean isReRender, float partialTick,
+            int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
+        actuallyRender(poseStack, animatable, model, renderType, bufferSource, buffer, isReRender, partialTick,
+                packedLight, packedOverlay, red, green, blue, alpha, getTextureLocation(animatable));
     }
 
-    /**
-     * Renders the baked model using the supplied texture resource.
-     */
-    public void actuallyRender(PoseStack poseStack, T animatable, BakedGeoModel model, RenderType renderType, MultiBufferSource bufferSource, VertexConsumer buffer, boolean isReRender, float partialTick, int packedLight, int packedOverlay, float red, float green, float blue, float alpha, ResourceLocation texture) {
+    public void actuallyRender(PoseStack poseStack, T animatable, BakedGeoModel model, RenderType renderType,
+            MultiBufferSource bufferSource, VertexConsumer buffer, boolean isReRender, float partialTick,
+            int packedLight, int packedOverlay, float red, float green, float blue, float alpha,
+            ResourceLocation texture) {
         Object poseCacheKey = animatable.getPoseKey();
         AnimationState<T> animationState = acquireAnimationState(animatable, partialTick);
         if (!isReRender) {
@@ -457,7 +411,8 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
         PoseStack lightPoseStack = createBlockLightPoseStack(animatable);
         Vec3 worldOrigin = Vec3.atLowerCornerOf(animatable.getBlockPos());
         if (this.model.usesCustomRenderPasses()) {
-            renderCustomPasses(poseStack, lightPoseStack, worldOrigin, animatable, model, animationState, poseCacheKey, bufferSource, packedLight, packedOverlay, partialTick, red, green, blue, alpha);
+            renderCustomPasses(poseStack, lightPoseStack, worldOrigin, animatable, model, animationState, poseCacheKey,
+                    bufferSource, packedLight, packedOverlay, partialTick, red, green, blue, alpha);
             captureTrackedBonePositions(poseStack, animatable, model, null, null);
             return;
         }
@@ -507,7 +462,8 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
         captureTrackedBonePositions(poseStack, animatable, model, null, null);
     }
 
-    private void captureTrackedBonePositions(PoseStack poseStack, T animatable, BakedGeoModel model, ChaosGpuGeoMesh mesh, Object poseToken) {
+    private void captureTrackedBonePositions(PoseStack poseStack, T animatable, BakedGeoModel model,
+            ChaosGpuGeoMesh mesh, Object poseToken) {
         if (!(animatable instanceof GeoBoneTrackingAnimatable trackedAnimatable)) {
             return;
         }
@@ -516,7 +472,8 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
             return;
         }
 
-        float[] resolvedMatrices = trackedAnimatable.requiresGpuBoneTrackingReadback() && mesh != null && poseToken != null
+        float[] resolvedMatrices = trackedAnimatable.requiresGpuBoneTrackingReadback() && mesh != null
+                && poseToken != null
                 ? ChaosGpuBoneResolveDispatcher.resolveAndRead(mesh, poseToken)
                 : null;
         if (resolvedMatrices != null) {
@@ -541,10 +498,7 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
         }
     }
 
-    /**
-     * Resolves the emissive texture resource for the given block entity, or {@code null} if
-     * emissive rendering is disabled or the texture is missing.
-     */
+    /** Emissive texture, null when emissive rendering is off or the texture is missing. */
     public ResourceLocation resolveEmissiveTexture(T animatable) {
         if (!this.model.shouldRenderEmissive(animatable)) {
             return null;
@@ -558,9 +512,6 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
         return this.model.getResolvedEmissiveBones(animatable, model, this.dynamicRenderBones);
     }
 
-    /**
-     * Applies block-facing rotation to the matrix stack before rendering.
-     */
     public void rotateBlock(Direction facing, PoseStack poseStack) {
         switch (facing) {
             case SOUTH -> poseStack.mulPose(Axis.YP.rotationDegrees(180.0f));
@@ -616,9 +567,7 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
         }
     }
 
-    /**
-     * Resolves the facing used for block rotation, with per-state caching.
-     */
+    /** Facing used for the block rotation, cached per state. */
     public Direction getFacing(T block) {
         GeoRenderStateAccess access = (GeoRenderStateAccess) block;
         BlockState state = block.getBlockState();
@@ -644,53 +593,9 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
         return Direction.NORTH;
     }
 
-    /**
-     * Resolves packed light across the render bounding box of the block entity.
-     */
+    /** Packed light of the draw; override to sample light across a model larger than its block. */
     protected int resolveRenderLight(T animatable, int fallbackLight) {
         return fallbackLight;
-    }
-
-    private void validateVisibleBlockRenderType(T animatable) {
-        BlockState state = animatable.getBlockState();
-        Boolean cached = this.visibleBlockRenderTypeCache.get(state);
-        if (cached != null) {
-            if (cached) {
-                return;
-            }
-            throw invisibleBlockRenderException(animatable);
-        }
-
-        if (!isInvisibleBlockRenderType(state) || this.model.allowInvisibleBlockRender(animatable)) {
-            this.visibleBlockRenderTypeCache.put(state, true);
-            return;
-        }
-
-        this.visibleBlockRenderTypeCache.put(state, false);
-        throw invisibleBlockRenderException(animatable);
-    }
-
-    private IllegalStateException invisibleBlockRenderException(T animatable) {
-        return new IllegalStateException(
-                "ChaosLib blocks must not use RenderShape.INVISIBLE by default. " +
-                        "Switch the block to MODEL or explicitly opt in via GeoModel.allowInvisibleBlockRender(...): " +
-                        animatable.getClass().getName()
-        );
-    }
-
-    private boolean isInvisibleBlockRenderType(T animatable) {
-        return isInvisibleBlockRenderType(animatable.getBlockState());
-    }
-
-    private boolean isInvisibleBlockRenderType(BlockState state) {
-        if (state == this.lastInvisibleRenderTypeState) {
-            return this.lastInvisibleRenderTypeValue;
-        }
-
-        boolean invisible = state.getRenderShape() == RenderShape.INVISIBLE;
-        this.lastInvisibleRenderTypeState = state;
-        this.lastInvisibleRenderTypeValue = invisible;
-        return invisible;
     }
 
     private void renderCustomPasses(
@@ -724,12 +629,14 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
             }
             ResourceLocation renderTexture = AnimatedTextureSupport.resolveRenderTexture(texture);
 
-            Set<String> includedBones = this.model.resolveLiveRenderPassBones(pass, model, animatable, this.dynamicRenderBones);
+            Set<String> includedBones = this.model.resolveLiveRenderPassBones(pass, model, animatable,
+                    this.dynamicRenderBones);
             if (includedBones != null && includedBones.isEmpty()) {
                 continue;
             }
 
-            RenderType renderLayer = IrisCompatInternal.wrapBlockEntityRenderLayer(pass.getLiveRenderLayer(animatable, renderTexture));
+            RenderType renderLayer = IrisCompatInternal.wrapBlockEntityRenderLayer(pass.getLiveRenderLayer(animatable,
+                    renderTexture));
             int passPackedLight = pass.resolvePackedLight(animatable, packedLight);
             int passColor = pass.getLiveColor(animatable, partialTick);
             ResourceLocation passEmissiveTexture = pass.getLiveEmissiveTexture(animatable, texture);
@@ -740,7 +647,8 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
                 passEmissiveTexture = AnimatedTextureSupport.resolveRenderTexture(passEmissiveTexture);
             }
             float passEmissiveStrength = passEmissiveTexture != null ? pass.getLiveEmissiveStrength(animatable) : 0.0f;
-            LivePassBatchKey key = new LivePassBatchKey(renderLayer, renderTexture, passEmissiveTexture, passPackedLight, passColor, passEmissiveStrength);
+            LivePassBatchKey key = new LivePassBatchKey(renderLayer, renderTexture, passEmissiveTexture,
+                    passPackedLight, passColor, passEmissiveStrength);
             LivePassBatch batch = batches.get(key);
             if (batch == null) {
                 batches.put(key, new LivePassBatch(includedBones));
@@ -765,7 +673,8 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
             float shaderBlue = shaderColor[2];
             float shaderAlpha = shaderColor[3];
             Matrix4f previousTextureMatrix = AnimatedTextureSupport.pushTextureMatrix(key.texture());
-            RenderSystem.setShaderColor(shaderRed * passRed, shaderGreen * passGreen, shaderBlue * passBlue, shaderAlpha * passAlpha);
+            RenderSystem.setShaderColor(shaderRed * passRed, shaderGreen * passGreen, shaderBlue * passBlue,
+                    shaderAlpha * passAlpha);
             try {
                 renderWorldLitPass(
                         model,
@@ -802,7 +711,8 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
             }
         }
 
-        this.dynamicRenderBones = renderedAllBones ? null : (renderedBones.isEmpty() ? Set.of() : Set.copyOf(renderedBones));
+        this.dynamicRenderBones = renderedAllBones ? null : (renderedBones.isEmpty() ? Set.of()
+                : Set.copyOf(renderedBones));
     }
 
     private PoseStack createBlockLightPoseStack(T animatable) {
@@ -814,32 +724,42 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
     private BerAnimationPreparationDecision determineBerAnimationPreparation(T animatable, BakedGeoModel model) {
         ChaosSodiumGpuSkinningMode gpuSkinningMode = ChaosSodiumBlockEntitySettings.resolveGpuSkinningMode(animatable);
         if (gpuSkinningMode == ChaosSodiumGpuSkinningMode.FORCE_CPU) {
-            return recordBerDecision(animatable, gpuSkinningMode, BerAnimationPreparationPath.CPU, false, false, "forced_cpu");
+            return recordBerDecision(animatable, gpuSkinningMode, BerAnimationPreparationPath.CPU, false, false,
+                    "forced_cpu");
         }
         if (!model.properties().gpuPipeline()) {
-            return recordBerDecision(animatable, gpuSkinningMode, BerAnimationPreparationPath.CPU, false, false, "model_gpu_pipeline_disabled");
+            return recordBerDecision(animatable, gpuSkinningMode, BerAnimationPreparationPath.CPU, false, false,
+                    "model_gpu_pipeline_disabled");
         }
         if (!ChaosGpuRenderRuntime.isGpuPathSupported(model)) {
-            return recordBerDecision(animatable, gpuSkinningMode, BerAnimationPreparationPath.CPU, false, false, "gpu_backend_unavailable");
+            return recordBerDecision(animatable, gpuSkinningMode, BerAnimationPreparationPath.CPU, false, false,
+                    "gpu_backend_unavailable");
         }
 
         ChaosGpuGeoMesh mesh = ChaosGpuGeoMesh.getOrCreate(model);
-        GeoModel.GpuLiveRenderAnimationSupport gpuLiveSupport = this.model.getGpuLiveRenderAnimationSupport(animatable, mesh);
+        GeoModel.GpuLiveRenderAnimationSupport gpuLiveSupport = this.model.getGpuLiveRenderAnimationSupport(animatable,
+                mesh);
         if (gpuLiveSupport.hasNoLiveAnimationWork()) {
-            return recordBerDecision(animatable, gpuSkinningMode, BerAnimationPreparationPath.NONE, true, false, "no_animation");
+            return recordBerDecision(animatable, gpuSkinningMode, BerAnimationPreparationPath.NONE, true, false,
+                    "no_animation");
         }
         if (!gpuLiveSupport.isGpuLiveCapable()) {
-            return recordBerDecision(animatable, gpuSkinningMode, BerAnimationPreparationPath.CPU, true, false, gpuLiveSupportReason(gpuLiveSupport));
+            return recordBerDecision(animatable, gpuSkinningMode, BerAnimationPreparationPath.CPU, true, false,
+                    gpuLiveSupportReason(gpuLiveSupport));
         }
 
-        return recordBerDecision(animatable, gpuSkinningMode, BerAnimationPreparationPath.GPU_LIVE, true, true, "gpu_animation");
+        return recordBerDecision(animatable, gpuSkinningMode, BerAnimationPreparationPath.GPU_LIVE, true, true,
+                "gpu_animation");
     }
 
-    private BerAnimationPreparationDecision recordBerDecision(T animatable, ChaosSodiumGpuSkinningMode gpuSkinningMode, BerAnimationPreparationPath path, boolean gpuPathSupported, boolean gpuLiveCapable, String reasonKey) {
+    private BerAnimationPreparationDecision recordBerDecision(T animatable, ChaosSodiumGpuSkinningMode gpuSkinningMode,
+            BerAnimationPreparationPath path, boolean gpuPathSupported, boolean gpuLiveCapable, String reasonKey) {
 //#if MC >= 1.21.1
-        ChaosSodiumDebugOverlay.recordBlockEntityDecision(animatable, gpuSkinningMode, path.name(), gpuPathSupported, gpuLiveCapable, reasonKey);
+        ChaosSodiumDebugOverlay.recordBlockEntityDecision(animatable, gpuSkinningMode, path.name(), gpuPathSupported,
+                gpuLiveCapable, reasonKey);
 //#else
-        //$$ ChaosGpuSkinningDebugLog.recordBlockEntityDecision(animatable, gpuSkinningMode, path.name(), gpuPathSupported, gpuLiveCapable, reasonKey);
+        //$$ ChaosGpuSkinningDebugLog.recordBlockEntityDecision(animatable, gpuSkinningMode, path.name(),
+                //$$ gpuPathSupported, gpuLiveCapable, reasonKey);
 //#endif
         return new BerAnimationPreparationDecision(path);
     }
@@ -922,7 +842,8 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
         }
     }
 
-    public int[] resolveBoneLightData(T animatable, ChaosGpuGeoMesh mesh, Object bonePoseData, Matrix4f rootTransform, int fallbackLight) {
+    public int[] resolveBoneLightData(T animatable, ChaosGpuGeoMesh mesh, Object bonePoseData, Matrix4f rootTransform,
+            int fallbackLight) {
         if (fallbackLight == LightTexture.FULL_BRIGHT) {
             return ChaosGpuBoneLightSampler.fullBright(mesh.getIndexedBones().size());
         }
@@ -940,7 +861,8 @@ public class GeoBlockRenderer<T extends BlockEntity & GeoBlockEntity> implements
                 fallbackLight,
                 (worldX, worldY, worldZ) -> {
                     samplePos.set(Mth.floor(worldX), Mth.floor(worldY), Mth.floor(worldZ));
-                    return LevelRenderer.getLightColor(animatable.getLevel(), animatable.getLevel().getBlockState(samplePos), samplePos);
+                    return LevelRenderer.getLightColor(animatable.getLevel(),
+                            animatable.getLevel().getBlockState(samplePos), samplePos);
                 }
         );
     }

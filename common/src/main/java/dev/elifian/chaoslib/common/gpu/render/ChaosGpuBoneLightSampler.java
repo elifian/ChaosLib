@@ -68,8 +68,10 @@ public final class ChaosGpuBoneLightSampler {
             worldMatrix.set(rootTransform)
                     .mul(resolvedMatrix)
                     .translate((float) worldOffset.x, (float) worldOffset.y, (float) worldOffset.z);
-            worldMatrix.transformPosition(bone.getPivotX() / 16.0f, bone.getPivotY() / 16.0f, bone.getPivotZ() / 16.0f, position);
-            packedLights[boneIndex] = maxPackedLight(minimumPackedLight, resolver.resolve(position.x, position.y, position.z));
+            worldMatrix.transformPosition(bone.getPivotX() / 16.0f, bone.getPivotY() / 16.0f, bone.getPivotZ() / 16.0f,
+                    position);
+            packedLights[boneIndex] = maxPackedLight(minimumPackedLight, resolver.resolve(position.x, position.y,
+                    position.z));
         }
 
         return packedLights;
@@ -111,8 +113,10 @@ public final class ChaosGpuBoneLightSampler {
             poseState.set(rootTransform).mul(resolvedMatrix);
             localMatrix.set(entityInverse).mul(poseState);
             worldMatrix.set(entityTranslation).mul(localMatrix);
-            worldMatrix.transformPosition(bone.getPivotX() / 16.0f, bone.getPivotY() / 16.0f, bone.getPivotZ() / 16.0f, position);
-            packedLights[boneIndex] = maxPackedLight(minimumPackedLight, resolver.resolve(position.x, position.y, position.z));
+            worldMatrix.transformPosition(bone.getPivotX() / 16.0f, bone.getPivotY() / 16.0f, bone.getPivotZ() / 16.0f,
+                    position);
+            packedLights[boneIndex] = maxPackedLight(minimumPackedLight, resolver.resolve(position.x, position.y,
+                    position.z));
         }
 
         return packedLights;

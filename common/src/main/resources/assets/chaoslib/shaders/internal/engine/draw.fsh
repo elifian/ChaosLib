@@ -35,38 +35,12 @@ in vec3 vRelative;
 
 out vec4 fragColor;
 
-int chaosLightVolumeIndex(ivec3 world, ivec3 size) {
-    ivec3 sections = size >> 4;
-    ivec3 ring = ((world >> 4) + sections * 262144) % sections;
-    ivec3 inner = world & 15;
-    return ((ring.y + sections.y * (ring.x + sections.x * ring.z)) << 12) | inner.x | (inner.z << 4) | (inner.y << 8);
-}
-
-vec4 chaosColorAt(ivec3 voxel) {
-    if (any(lessThan(voxel, ivec3(0))) || any(greaterThanEqual(voxel, ColoredLightVolumeSize))) {
-        return vec4(0.0);
-    }
-    return texelFetch(ColoredLightVolumeSampler, chaosLightVolumeIndex(
-            voxel + CameraBlock - ColoredLightVolumeOffset, ColoredLightVolumeSize));
-}
-
-vec4 chaosSampleColorLight(vec3 normal) {
-    vec3 local = vec3(ColoredLightVolumeOffset) + CameraFrac + vRelative + normal * 0.501 - vec3(0.5);
-    ivec3 base = ivec3(floor(local));
-    vec3 weight = fract(local);
-    vec4 lower = mix(chaosColorAt(base), chaosColorAt(base + ivec3(1, 0, 0)), weight.x);
-    vec4 upper = mix(chaosColorAt(base + ivec3(0, 1, 0)), chaosColorAt(base + ivec3(1, 1, 0)), weight.x);
-    vec4 near = mix(lower, upper, weight.y);
-    lower = mix(chaosColorAt(base + ivec3(0, 0, 1)), chaosColorAt(base + ivec3(1, 0, 1)), weight.x);
-    upper = mix(chaosColorAt(base + ivec3(0, 1, 1)), chaosColorAt(base + ivec3(1, 1, 1)), weight.x);
-    return mix(near, mix(lower, upper, weight.y), weight.z);
-}
-
 vec4 chaosColorLevels(vec3 normal) {
     if (ColoredLightVolumeSize.x <= 0 || vLightCoord.x == 0) {
         return vec4(0.0);
     }
-    return chaosSampleColorLight(normal);
+    return chaos_sampleColorVolume(ColoredLightVolumeSampler, CameraBlock - ColoredLightVolumeOffset,
+            ColoredLightVolumeSize, CameraBlock, CameraFrac + vRelative, normal);
 }
 
 vec3 chaosLightmap(vec4 levels) {

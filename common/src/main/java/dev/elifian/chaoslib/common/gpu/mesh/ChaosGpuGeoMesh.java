@@ -28,7 +28,8 @@ import java.util.*;
 @ClientOnly
 public final class ChaosGpuGeoMesh implements AutoCloseable {
     private static final Object FULL_SELECTION = new Object();
-    private static final Map<BakedGeoModel, Map<Object, ChaosGpuGeoMesh>> CACHE = Collections.synchronizedMap(new IdentityHashMap<>());
+    private static final Map<BakedGeoModel, Map<Object, ChaosGpuGeoMesh>> CACHE =
+            Collections.synchronizedMap(new IdentityHashMap<>());
     private static final byte COLOR_WHITE = (byte) 0xFF;
     private static final float FLAT_EPSILON = 1.0e-4f;
     private static BakedGeoModel lastModel;
@@ -94,7 +95,8 @@ public final class ChaosGpuGeoMesh implements AutoCloseable {
         return getOrCreate(model, includedBones, false);
     }
 
-    public static ChaosGpuGeoMesh getOrCreate(BakedGeoModel model, Set<String> includedBones, boolean normalizeUvToBounds) {
+    public static ChaosGpuGeoMesh getOrCreate(BakedGeoModel model, Set<String> includedBones,
+            boolean normalizeUvToBounds) {
         Object selectionKey = canonicalSelectionKey(includedBones, normalizeUvToBounds);
         if (model == lastModel && selectionKey.equals(lastSelectionKey) && lastMesh != null) {
             return lastMesh;
@@ -174,7 +176,8 @@ public final class ChaosGpuGeoMesh implements AutoCloseable {
             return null;
         }
 
-        ByteBuffer vertexData = MemoryUtil.memAlloc(this.vertexCount * ChaosGpuLayout.MESH_VERTEX_STRIDE).order(ByteOrder.nativeOrder());
+        ByteBuffer vertexData = MemoryUtil.memAlloc(this.vertexCount * ChaosGpuLayout.MESH_VERTEX_STRIDE)
+                .order(ByteOrder.nativeOrder());
         ByteBuffer boneIndexData = MemoryUtil.memAlloc(this.vertexCount * Integer.BYTES).order(ByteOrder.nativeOrder());
         ChaosGpuExecutor gpu = ChaosGpu.executor();
         try {
@@ -182,11 +185,13 @@ public final class ChaosGpuGeoMesh implements AutoCloseable {
             gpu.checkErrors("ChaosGpuGeoMesh.getBoneIndexTextureId.glGetBufferSubData");
 
             for (int vertex = 0; vertex < this.vertexCount; vertex++) {
-                boneIndexData.putInt(vertex * Integer.BYTES, vertexData.getInt(vertex * ChaosGpuLayout.MESH_VERTEX_STRIDE
+                boneIndexData.putInt(vertex * Integer.BYTES,
+                        vertexData.getInt(vertex * ChaosGpuLayout.MESH_VERTEX_STRIDE
                         + ChaosGpuLayout.MESH_VERTEX_BONE_INDEX_OFFSET));
             }
 
-            this.boneIndexBuffer = gpu.createBuffer("ChaosGpuGeoMesh.boneIndex", boneIndexData, ChaosGpuBufferUsage.STATIC);
+            this.boneIndexBuffer = gpu.createBuffer("ChaosGpuGeoMesh.boneIndex", boneIndexData,
+                    ChaosGpuBufferUsage.STATIC);
             this.boneIndexTexture = gpu.createTextureBuffer("ChaosGpuGeoMesh.boneIndex", this.boneIndexBuffer,
                     ChaosGpuTextureBufferFormat.R32I);
             gpu.checkErrors("ChaosGpuGeoMesh.getBoneIndexTextureId.glTexBuffer");
@@ -215,10 +220,6 @@ public final class ChaosGpuGeoMesh implements AutoCloseable {
 
     public CubeRanges getCubeRanges() {
         return this.cubeRanges;
-    }
-
-    public int getBoneIndex(GeoBone bone) {
-        return this.boneIndices.getOrDefault(bone, 0);
     }
 
     public int getBoneIndexByName(String name) {
@@ -251,16 +252,6 @@ public final class ChaosGpuGeoMesh implements AutoCloseable {
         return maxDepth;
     }
 
-    public UvRegion getUvRegion() {
-        float width = this.maxU - this.minU;
-        float height = this.maxV - this.minV;
-        if (!(width > 1.0e-6f) || !(height > 1.0e-6f)) {
-            return UvRegion.FULL;
-        }
-
-        return new UvRegion(this.minU, this.minV, width, height);
-    }
-
     @Override
     public void close() {
         if (this.boneIndexTexture != null) {
@@ -285,7 +276,8 @@ public final class ChaosGpuGeoMesh implements AutoCloseable {
         if (includedBones == null && !normalizeUvToBounds) {
             return FULL_SELECTION;
         }
-        if (includedBones == lastRawIncludedBones && normalizeUvToBounds == lastRawNormalizeUvToBounds && lastRawSelectionKey != null) {
+        if (includedBones == lastRawIncludedBones && normalizeUvToBounds == lastRawNormalizeUvToBounds
+                && lastRawSelectionKey != null) {
             return lastRawSelectionKey;
         }
 
@@ -310,7 +302,8 @@ public final class ChaosGpuGeoMesh implements AutoCloseable {
         int[] boneDepths = buildBoneDepths(parentIndices);
         List<IndexedLocator> indexedLocators = buildIndexedLocators(indexedBones, boneIndices);
 
-        UvRegion normalizedUvRegion = normalizeUvToBounds ? collectUvRegion(indexedBones, boneIndices, includedBones) : null;
+        UvRegion normalizedUvRegion = normalizeUvToBounds ? collectUvRegion(indexedBones, boneIndices,
+                includedBones) : null;
         GeometryBufferBuilder geometry = new GeometryBufferBuilder(16_384);
         CubeRanges cubeRanges = new CubeRanges();
         for (GeoBone bone : indexedBones) {
@@ -344,7 +337,8 @@ public final class ChaosGpuGeoMesh implements AutoCloseable {
         );
     }
 
-    private static UvRegion collectUvRegion(List<GeoBone> indexedBones, Map<GeoBone, Integer> boneIndices, Set<String> includedBones) {
+    private static UvRegion collectUvRegion(List<GeoBone> indexedBones, Map<GeoBone, Integer> boneIndices,
+            Set<String> includedBones) {
         GeometryBufferBuilder bounds = new GeometryBufferBuilder(0);
         for (GeoBone bone : indexedBones) {
             if (includedBones != null && !includedBones.contains(bone.getName())) {
@@ -356,12 +350,14 @@ public final class ChaosGpuGeoMesh implements AutoCloseable {
                 emitCube(bounds, cube, boneIndex, null);
             }
         }
-        UvRegion region = new UvRegion(bounds.minU(), bounds.minV(), bounds.maxU() - bounds.minU(), bounds.maxV() - bounds.minV());
+        UvRegion region = new UvRegion(bounds.minU(), bounds.minV(), bounds.maxU() - bounds.minU(),
+                bounds.maxV() - bounds.minV());
         bounds.close();
         return region.isFullCoverage() ? null : region;
     }
 
-    private static List<IndexedLocator> buildIndexedLocators(List<GeoBone> indexedBones, Map<GeoBone, Integer> boneIndices) {
+    private static List<IndexedLocator> buildIndexedLocators(List<GeoBone> indexedBones, Map<GeoBone,
+            Integer> boneIndices) {
         ArrayList<IndexedLocator> locators = new ArrayList<>();
         for (GeoBone bone : indexedBones) {
             int boneIndex = boneIndices.getOrDefault(bone, -1);
@@ -412,13 +408,16 @@ public final class ChaosGpuGeoMesh implements AutoCloseable {
         }
     }
 
-    private static void emitCube(GeometryBufferBuilder builder, GeoCube cube, int boneIndex, UvRegion normalizedUvRegion) {
+    private static void emitCube(GeometryBufferBuilder builder, GeoCube cube, int boneIndex,
+            UvRegion normalizedUvRegion) {
         Matrix4f cubeMatrix = new Matrix4f()
-                .translate((float) cube.pivot().x() / 16.0f, (float) cube.pivot().y() / 16.0f, (float) cube.pivot().z() / 16.0f)
+                .translate((float) cube.pivot().x() / 16.0f, (float) cube.pivot().y() / 16.0f,
+                        (float) cube.pivot().z() / 16.0f)
                 .rotateZ((float) cube.rotation().z())
                 .rotateY((float) cube.rotation().y())
                 .rotateX((float) cube.rotation().x())
-                .translate((float) -cube.pivot().x() / 16.0f, (float) -cube.pivot().y() / 16.0f, (float) -cube.pivot().z() / 16.0f);
+                .translate((float) -cube.pivot().x() / 16.0f, (float) -cube.pivot().y() / 16.0f,
+                        (float) -cube.pivot().z() / 16.0f);
         Matrix3f normalMatrix = new Matrix3f()
                 .rotateZ((float) cube.rotation().z())
                 .rotateY((float) cube.rotation().y())
@@ -431,10 +430,12 @@ public final class ChaosGpuGeoMesh implements AutoCloseable {
             GeoVertex[] vertices = quad.vertices();
             Vector4f[] transformedPositions = new Vector4f[vertices.length];
             for (int i = 0; i < vertices.length; i++) {
-                transformedPositions[i] = cubeMatrix.transform(new Vector4f(vertices[i].x(), vertices[i].y(), vertices[i].z(), 1.0f));
+                transformedPositions[i] = cubeMatrix.transform(new Vector4f(vertices[i].x(), vertices[i].y(),
+                        vertices[i].z(), 1.0f));
             }
 
-            Vector3f transformedNormal = normalMatrix.transform(new Vector3f(quad.normalX(), quad.normalY(), quad.normalZ())).normalize();
+            Vector3f transformedNormal = normalMatrix.transform(new Vector3f(quad.normalX(), quad.normalY(),
+                    quad.normalZ())).normalize();
             float[] midTexCoord = computeMidTexCoord(vertices, normalizedUvRegion);
             byte[] tangent = computePackedTangent(
                     transformedPositions[0],
@@ -447,8 +448,10 @@ public final class ChaosGpuGeoMesh implements AutoCloseable {
                     normalizedUvRegion
             );
 
-            emitTriangle(builder, transformedPositions, vertices, boneIndex, transformedNormal, midTexCoord, tangent, normalizedUvRegion, 0, 1, 2);
-            emitTriangle(builder, transformedPositions, vertices, boneIndex, transformedNormal, midTexCoord, tangent, normalizedUvRegion, 2, 3, 0);
+            emitTriangle(builder, transformedPositions, vertices, boneIndex, transformedNormal, midTexCoord, tangent,
+                    normalizedUvRegion, 0, 1, 2);
+            emitTriangle(builder, transformedPositions, vertices, boneIndex, transformedNormal, midTexCoord, tangent,
+                    normalizedUvRegion, 2, 3, 0);
         }
     }
 
@@ -465,13 +468,17 @@ public final class ChaosGpuGeoMesh implements AutoCloseable {
             int secondIndex,
             int thirdIndex
     ) {
-        if (!hasTriangleArea(transformedPositions[firstIndex], transformedPositions[secondIndex], transformedPositions[thirdIndex])) {
+        if (!hasTriangleArea(transformedPositions[firstIndex], transformedPositions[secondIndex],
+                transformedPositions[thirdIndex])) {
             return;
         }
 
-        emitVertex(builder, transformedPositions[firstIndex], transformedNormal, vertices[firstIndex], boneIndex, midTexCoord, tangent, normalizedUvRegion);
-        emitVertex(builder, transformedPositions[secondIndex], transformedNormal, vertices[secondIndex], boneIndex, midTexCoord, tangent, normalizedUvRegion);
-        emitVertex(builder, transformedPositions[thirdIndex], transformedNormal, vertices[thirdIndex], boneIndex, midTexCoord, tangent, normalizedUvRegion);
+        emitVertex(builder, transformedPositions[firstIndex], transformedNormal, vertices[firstIndex], boneIndex,
+                midTexCoord, tangent, normalizedUvRegion);
+        emitVertex(builder, transformedPositions[secondIndex], transformedNormal, vertices[secondIndex], boneIndex,
+                midTexCoord, tangent, normalizedUvRegion);
+        emitVertex(builder, transformedPositions[thirdIndex], transformedNormal, vertices[thirdIndex], boneIndex,
+                midTexCoord, tangent, normalizedUvRegion);
     }
 
     private static boolean hasTriangleArea(Vector4f first, Vector4f second, Vector4f third) {
@@ -487,7 +494,8 @@ public final class ChaosGpuGeoMesh implements AutoCloseable {
         return crossX * crossX + crossY * crossY + crossZ * crossZ > 1.0e-12f;
     }
 
-    private static void emitVertex(GeometryBufferBuilder builder, Vector4f transformed, Vector3f transformedNormal, GeoVertex vertex, int boneIndex, float[] midTexCoord, byte[] tangent, UvRegion normalizedUvRegion) {
+    private static void emitVertex(GeometryBufferBuilder builder, Vector4f transformed, Vector3f transformedNormal,
+            GeoVertex vertex, int boneIndex, float[] midTexCoord, byte[] tangent, UvRegion normalizedUvRegion) {
         float u = vertex.texU();
         float v = vertex.texV();
         if (normalizedUvRegion != null && !normalizedUvRegion.isFullCoverage()) {
@@ -575,7 +583,8 @@ public final class ChaosGpuGeoMesh implements AutoCloseable {
         float bitangentX = inverseDeterminant * (-deltaU2 * edge1X + deltaU1 * edge2X);
         float bitangentY = inverseDeterminant * (-deltaU2 * edge1Y + deltaU1 * edge2Y);
         float bitangentZ = inverseDeterminant * (-deltaU2 * edge1Z + deltaU1 * edge2Z);
-        float bitangentInverseLength = inverseSqrt(bitangentX * bitangentX + bitangentY * bitangentY + bitangentZ * bitangentZ);
+        float bitangentInverseLength = inverseSqrt(bitangentX * bitangentX + bitangentY * bitangentY
+                + bitangentZ * bitangentZ);
         bitangentX *= bitangentInverseLength;
         bitangentY *= bitangentInverseLength;
         bitangentZ *= bitangentInverseLength;
@@ -622,8 +631,10 @@ public final class ChaosGpuGeoMesh implements AutoCloseable {
         ChaosGpuExecutor gpu = ChaosGpu.executor();
         int vertexCount = vertexData.remaining() / ChaosGpuLayout.MESH_VERTEX_STRIDE;
         try {
-            ChaosGpuBuffer vertexBuffer = gpu.createBuffer("ChaosGpuGeoMesh.vertices", vertexData, ChaosGpuBufferUsage.STATIC);
-            ChaosGpuVertexInput vertexInput = gpu.createVertexInput(ChaosGpuVertexInputDescriptor.create("ChaosGpuGeoMesh")
+            ChaosGpuBuffer vertexBuffer = gpu.createBuffer("ChaosGpuGeoMesh.vertices", vertexData,
+                    ChaosGpuBufferUsage.STATIC);
+            ChaosGpuVertexInput vertexInput =
+                    gpu.createVertexInput(ChaosGpuVertexInputDescriptor.create("ChaosGpuGeoMesh")
                     .floats(ChaosGpuLayout.ATTRIBUTE_POSITION, vertexBuffer, 3, ChaosGpuAttributeType.FLOAT,
                             ChaosGpuLayout.MESH_VERTEX_STRIDE, ChaosGpuLayout.MESH_VERTEX_POSITION_OFFSET)
                     .normalized(ChaosGpuLayout.ATTRIBUTE_COLOR, vertexBuffer, 4, ChaosGpuAttributeType.UNSIGNED_BYTE,

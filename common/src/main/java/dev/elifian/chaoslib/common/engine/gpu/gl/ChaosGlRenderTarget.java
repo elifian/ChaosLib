@@ -61,6 +61,16 @@ final class ChaosGlRenderTarget extends ChaosGlResource implements ChaosGpuRende
     }
 
     @Override
+    void onClose() {
+        for (ChaosGlTexture color : this.colors) {
+            color.renderTargets.remove(this);
+        }
+        if (this.depth != null) {
+            this.depth.renderTargets.remove(this);
+        }
+    }
+
+    @Override
     ChaosGlDeletionQueue.Kind kind() {
         return ChaosGlDeletionQueue.Kind.FRAMEBUFFER;
     }

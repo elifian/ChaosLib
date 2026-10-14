@@ -8,8 +8,10 @@ import dev.elifian.chaoslib.common.api.animatable.GeoAnimatable;
 import dev.elifian.chaoslib.common.api.animation.AnimatableManager;
 import dev.elifian.chaoslib.common.api.animation.AnimationPlaybackController;
 import dev.elifian.chaoslib.common.api.multipart.GeoMultipartEntity;
+import dev.elifian.chaoslib.common.api.render.ChaosShaderPackRenderer;
 import dev.elifian.chaoslib.common.api.shader.ChaosShaderEffect;
 import dev.elifian.chaoslib.common.compat.iris.IrisCompatInternal;
+import dev.elifian.chaoslib.common.compat.shaderpack.ChaosShaderPackRendering;
 import dev.elifian.chaoslib.common.cache.object.BakedGeoModel;
 import dev.elifian.chaoslib.common.client.animation.GeoAnimationRuntime;
 import dev.elifian.chaoslib.common.client.multipart.GeoMultipartClientPoseStore;
@@ -24,6 +26,7 @@ import dev.elifian.chaoslib.common.engine.render.ChaosMaterial;
 import dev.elifian.chaoslib.common.engine.render.ChaosRetainedDefinition;
 import dev.elifian.chaoslib.common.engine.render.ChaosRetainedEntityRenderer;
 import dev.elifian.chaoslib.common.engine.render.ChaosRetainedRenderer;
+import dev.elifian.chaoslib.common.engine.render.ChaosTints;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import dev.elifian.chaoslib.common.multipart.runtime.GeoMultipartServerAnimationRuntime;
 import dev.elifian.chaoslib.common.util.GeoImmediateRenderer;
@@ -175,12 +178,14 @@ public final class ChaosRetainedEntityManager {
         float offsetZ = (float) (entity.getZ() - blockZ);
         float yaw = entity instanceof GeoMultipartEntity multipart
                 ? multipart.getMultipartRenderYawDegrees(1.0f) * ((float) Math.PI / 180.0f)
-                : (float) Math.PI - GeoMultipartServerAnimationRuntime.resolveBodyYaw(entity) * ((float) Math.PI / 180.0f);
+                : (float) Math.PI - GeoMultipartServerAnimationRuntime.resolveBodyYaw(entity)
+                        * ((float) Math.PI / 180.0f);
         float pitch = entity instanceof GeoMultipartEntity multipart
                 ? multipart.getMultipartRootPitchDegrees() * ((float) Math.PI / 180.0f)
                 : 0.0f;
         int packedLight =
-                LevelRenderer.getLightColor(entity.level(), BlockPos.containing(entity.getX(), entity.getY(), entity.getZ()));
+                LevelRenderer.getLightColor(entity.level(), BlockPos.containing(entity.getX(), entity.getY(),
+                        entity.getZ()));
 
         ChaosShaderEffect.Applied applied = shaderEffect(entity, renderer);
         ChaosShaderEffect effect = applied == null ? null : applied.effect();
@@ -494,6 +499,7 @@ public final class ChaosRetainedEntityManager {
         ChaosShaderEffect.Applied applied = shaderEffect(entity, renderer);
         float now = ChaosEngineConfig.currentAnimationSeconds();
         int fallbackTint = applied == null ? ChaosShaderEffect.NO_TINT : applied.effect().fallbackTint(applied, now);
+        ChaosShaderPackRenderer packRenderer = ChaosShaderPackRendering.activeRenderer();
         for (InstanceRegistration pass : registration.passes()) {
             ChaosRetainedEntityAppearance appearance = pass.appearance();
             if (opacity == 0) {
@@ -527,10 +533,16 @@ public final class ChaosRetainedEntityManager {
             } else {
                 renderType = RenderType.entityCutoutNoCull(appearance.texture());
             }
+            int packTint = scaleAlpha(appearance.tint(), opacity);
+            if (applied != null && packRenderer != null && !packRenderer.isRenderingShadow()) {
+                PoseStack.Pose last = poseStack.last();
+                ChaosShaderPackEffectDraw.submitToRenderer(renderType, model, new Matrix4f(last.pose()),
+                        new Matrix3f(last.normal()), applied, packedLight, overlay, packTint);
+                continue;
+            }
             ShaderInstance effectShader = applied == null
                     ? null
                     : IrisCompatInternal.getEffectShader(renderType, applied.effect(), false);
-            int packTint = scaleAlpha(appearance.tint(), opacity);
             if (effectShader != null) {
                 PoseStack.Pose last = poseStack.last();
                 Matrix4f modelMatrix = new Matrix4f(last.pose());
@@ -547,7 +559,7 @@ public final class ChaosRetainedEntityManager {
                     continue;
                 }
             }
-            int tint = scaleAlpha(multiplyTint(appearance.tint(), fallbackTint), opacity);
+            int tint = scaleAlpha(ChaosTints.multiply(appearance.tint(), fallbackTint), opacity);
             VertexConsumer buffer = bufferSource.getBuffer(renderType);
             GeoImmediateRenderer.renderModel(model, poseStack, buffer, packedLight, overlay, tint);
         }
@@ -571,6 +583,13 @@ public final class ChaosRetainedEntityManager {
         }
     }
 
+    static boolean drawsWithShaderPack(Entity entity) {
+        Registration registration = INSTANCES.get(entity);
+        ChaosEngineEntityScene scene = ChaosEngine.getEntityScene();
+        return registration != null && scene != null && ChaosEngineConfig.isEnabled() && scene.drawsWithShaderPack()
+                && ChaosEngineEntityScene.drawsEffectInShaderPack(registration.effect());
+    }
+
     @Nullable
     static void markOccupiedSections(ChaosEngineSectionVisibility visibility) {
         synchronized (INSTANCES) {
@@ -587,18 +606,6 @@ public final class ChaosRetainedEntityManager {
         return registration == null ? null : registration.primary().appearance();
     }
 
-    private static int multiplyTint(int a, int b) {
-        if (b == ChaosShaderEffect.NO_TINT) {
-            return a;
-        }
-        int result = 0;
-        for (int shift = 0; shift < 32; shift += 8) {
-            int product = ((a >>> shift) & 0xFF) * ((b >>> shift) & 0xFF) / 255;
-            result |= product << shift;
-        }
-        return result;
-    }
-
     public static void clear() {
         INSTANCES.clear();
         BLENDING.clear();
@@ -609,7 +616,8 @@ public final class ChaosRetainedEntityManager {
     }
 
     private static DrawSlotBinding resolveDrawSlot(
-            ChaosEngineEntityScene scene, ChaosRetainedEntityAppearance appearance, @Nullable ChaosShaderEffect effect) {
+            ChaosEngineEntityScene scene, ChaosRetainedEntityAppearance appearance,
+            @Nullable ChaosShaderEffect effect) {
         DrawSlotKey key = new DrawSlotKey(appearance, effect);
         DrawSlotBinding existing = DRAW_SLOTS.get(key);
         if (existing != null) {

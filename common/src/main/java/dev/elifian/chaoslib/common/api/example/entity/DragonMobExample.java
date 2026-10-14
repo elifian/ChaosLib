@@ -35,13 +35,13 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 
-/**
- * Reference flying/multipart mob, spawnable with {@code /summon chaoslib:example_dragon}; add
- * {@code {Rainbow:1b}} for the rainbow shader effect.
- */
-public class DragonMobExample extends PathfinderMob implements GeoLivingEntity, GeoMultipartEntity, ChaosPosedRetainedEntity {
-    private static final EntityDataAccessor<Float> ROOT_PITCH = SynchedEntityData.defineId(DragonMobExample.class, EntityDataSerializers.FLOAT);
-    private static final EntityDataAccessor<Boolean> RAINBOW = SynchedEntityData.defineId(DragonMobExample.class, EntityDataSerializers.BOOLEAN);
+/** Flying multipart mob: /summon chaoslib:example_dragon, with {Rainbow:1b} for the rainbow shader effect. */
+public class DragonMobExample extends PathfinderMob implements GeoLivingEntity, GeoMultipartEntity,
+        ChaosPosedRetainedEntity {
+    private static final EntityDataAccessor<Float> ROOT_PITCH = SynchedEntityData.defineId(DragonMobExample.class,
+            EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Boolean> RAINBOW = SynchedEntityData.defineId(DragonMobExample.class,
+            EntityDataSerializers.BOOLEAN);
     private static final String RAINBOW_TAG = "Rainbow";
 
     private double smoothedForwardSpeed;
@@ -191,7 +191,7 @@ public class DragonMobExample extends PathfinderMob implements GeoLivingEntity, 
 //#endif
     }
 
-    /** Whether the renderer draws this dragon with the rainbow shader effect; saved as {@code Rainbow}. */
+    /** Saved as Rainbow. */
     public boolean isRainbow() {
         return this.entityData.get(RAINBOW);
     }
@@ -345,7 +345,7 @@ public class DragonMobExample extends PathfinderMob implements GeoLivingEntity, 
         return this.seatPosition().add(0.0d, DISMOUNT_CLEARANCE, 0.0d);
     }
 
-    /** Single source of truth for animation state - read by both the GPU mesh and the hitbox controller. */
+    /** Read by both the GPU mesh and the hitbox controller, so they always show the same pose. */
     @Override
     public ChaosRetainedEntityPose currentPose() {
         if (this.isAirborne()) {

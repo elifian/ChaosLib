@@ -46,14 +46,17 @@ public final class ChaosAnimatedCollisionBlocks {
             return;
         }
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-        for (int chunkX = SectionPos.blockToSectionCoord(minX); chunkX <= SectionPos.blockToSectionCoord(maxX); chunkX++) {
-            for (int chunkZ = SectionPos.blockToSectionCoord(minZ); chunkZ <= SectionPos.blockToSectionCoord(maxZ); chunkZ++) {
+        for (int chunkX =
+                SectionPos.blockToSectionCoord(minX); chunkX <= SectionPos.blockToSectionCoord(maxX); chunkX++) {
+            for (int chunkZ =
+                    SectionPos.blockToSectionCoord(minZ); chunkZ <= SectionPos.blockToSectionCoord(maxZ); chunkZ++) {
                 LevelChunk chunk = level.getChunkSource().getChunkNow(chunkX, chunkZ);
                 if (chunk == null) {
                     continue;
                 }
                 LevelChunkSection[] sections = chunk.getSections();
-                for (int sectionY = SectionPos.blockToSectionCoord(minY); sectionY <= SectionPos.blockToSectionCoord(maxY); sectionY++) {
+                for (int sectionY = SectionPos.blockToSectionCoord(minY);
+                        sectionY <= SectionPos.blockToSectionCoord(maxY); sectionY++) {
                     LevelChunkSection section = sections[chunk.getSectionIndexFromSectionY(sectionY)];
                     if (section.hasOnlyAir() || !section.maybeHas(current.states()::contains)) {
                         continue;

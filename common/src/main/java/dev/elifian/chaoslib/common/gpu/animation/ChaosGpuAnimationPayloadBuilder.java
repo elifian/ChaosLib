@@ -143,7 +143,8 @@ public final class ChaosGpuAnimationPayloadBuilder {
             return channelIndex + 1;
         }
 
-        ConstantVector constantVector = channel.isConstant() ? constantVector(channel.constantValue()) : ConstantVector.ZERO;
+        ConstantVector constantVector = channel.isConstant() ? constantVector(channel.constantValue())
+                : ConstantVector.ZERO;
         int keyframeStart = keyframeData.size() / ChaosGpuLayout.ANIMATION_KEYFRAME_FLOATS;
         int keyframeCount = 0;
         if (!channel.isConstant()) {
@@ -350,13 +351,5 @@ public final class ChaosGpuAnimationPayloadBuilder {
 
     private record ConstantVector(float x, float y, float z) {
         private static final ConstantVector ZERO = new ConstantVector(0.0f, 0.0f, 0.0f);
-
-        private ConstantVector lerp(ConstantVector target, float alpha) {
-            return new ConstantVector(
-                    this.x + (target.x - this.x) * alpha,
-                    this.y + (target.y - this.y) * alpha,
-                    this.z + (target.z - this.z) * alpha
-            );
-        }
     }
 }

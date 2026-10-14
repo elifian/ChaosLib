@@ -1,6 +1,7 @@
 #version 430 core
 
 #include "shared.glsl"
+#include "spaces.glsl"
 #include "effect_api.glsl"
 // @chaos_effect_hook
 
@@ -89,7 +90,10 @@ void main() {
         localNormal.y,
         -sinAngle * localNormal.x + cosAngle * localNormal.z);
 
-    vec3 relative = chaosEngineRelativeCentre(instance, CameraBlock, CameraFrac) + local;
+    uint space = chaosEngineSpace(instance);
+    vec3 relative = space == 0u
+        ? chaosEngineRelativeCentre(instance, CameraBlock, CameraFrac) + local
+        : chaosEngineSpacePoint(space, instance.blockPosAndSlot.xyz, instance.offsetAndRadius.xyz + local);
     vec4 viewPosition = ModelViewMat * vec4(relative, 1.0);
 
     gl_Position = ProjMat * viewPosition;
@@ -104,6 +108,9 @@ void main() {
         : chaosEngineFaceOccluded(instance, faceBit);
     if (occluded) {
         gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
+    }
+    if (space != 0u) {
+        vNormal = normalize(chaosEngineSpaceVector(space, vNormal));
     }
     vOverlay = vec4(0.0);
 

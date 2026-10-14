@@ -10,6 +10,7 @@ import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuDebugExecutor;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuPass;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuPipeline;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuRenderState;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuResource;
 import dev.elifian.chaoslib.common.gpu.debug.ChaosGlDebug;
 import java.nio.FloatBuffer;
 import org.joml.Matrix4fc;
@@ -42,7 +43,8 @@ abstract class ChaosGlPass implements ChaosGpuPass {
 
     void start(String label) {
         if (this.open) {
-            throw new IllegalStateException("ChaosGpu pass '" + this.label + "' is still open while beginning '" + label + "'");
+            throw new IllegalStateException("ChaosGpu pass '" + this.label + "' is still open while beginning '" + label
+                    + "'");
         }
         this.label = label;
         this.open = true;
@@ -51,7 +53,8 @@ abstract class ChaosGlPass implements ChaosGpuPass {
     }
 
     void setViewport(int x, int y, int width, int height) {
-        if (x == this.viewportX && y == this.viewportY && width == this.viewportWidth && height == this.viewportHeight) {
+        if (x == this.viewportX && y == this.viewportY && width == this.viewportWidth
+                && height == this.viewportHeight) {
             return;
         }
         this.viewportX = x;
@@ -69,13 +72,13 @@ abstract class ChaosGlPass implements ChaosGpuPass {
         }
         if (pipeline == null) {
             this.boundPipeline = null;
-            GL20.glUseProgram(0);
+            ChaosGlInterop.useProgram(0);
             ChaosGlInterop.setDrawsPatches(false);
             return;
         }
         ChaosGlPipeline glPipeline = (ChaosGlPipeline) ChaosGlExecutor.gl(pipeline);
         this.boundPipeline = glPipeline;
-        GL20.glUseProgram(glPipeline.id);
+        ChaosGlInterop.useProgram(glPipeline.id);
         ChaosGlInterop.setDrawsPatches(glPipeline.tessellated);
         if (glPipeline.renderState != null) {
             applyRenderState(glPipeline.renderState);
@@ -89,7 +92,7 @@ abstract class ChaosGlPass implements ChaosGpuPass {
             return;
         }
         if (GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM) != pipeline.id) {
-            GL20.glUseProgram(pipeline.id);
+            ChaosGlInterop.useProgram(pipeline.id);
         }
         ChaosGlInterop.setDrawsPatches(pipeline.tessellated);
     }
@@ -119,7 +122,8 @@ abstract class ChaosGlPass implements ChaosGpuPass {
         if (state.has(ChaosGpuRenderState.COLOR_MASKS)) {
             for (int attachment = 0; attachment < attachmentCount; attachment++) {
                 int channels = state.colorMask(attachment);
-                GL30.glColorMaski(attachment, (channels & 1) != 0, (channels & 2) != 0, (channels & 4) != 0, (channels & 8) != 0);
+                GL30.glColorMaski(attachment, (channels & 1) != 0, (channels & 2) != 0, (channels & 4) != 0,
+                        (channels & 8) != 0);
             }
         }
         if (state.has(ChaosGpuRenderState.DEPTH_WRITE)) {
@@ -131,7 +135,8 @@ abstract class ChaosGlPass implements ChaosGpuPass {
         }
         if (state.has(ChaosGpuRenderState.DEPTH_TEST)) {
             ChaosGpuCompare compare = state.depthCompare();
-            if (compare == ChaosGpuCompare.ALWAYS && !(state.has(ChaosGpuRenderState.DEPTH_WRITE) && state.depthWriteEnabled())) {
+            if (compare == ChaosGpuCompare.ALWAYS && !(state.has(ChaosGpuRenderState.DEPTH_WRITE)
+                    && state.depthWriteEnabled())) {
                 RenderSystem.disableDepthTest();
             } else {
                 RenderSystem.enableDepthTest();
@@ -155,7 +160,8 @@ abstract class ChaosGlPass implements ChaosGpuPass {
         }
         if (state.has(ChaosGpuRenderState.SCISSOR)) {
             if (state.scissorEnabled()) {
-                RenderSystem.enableScissor(state.scissorX(), state.scissorY(), state.scissorWidth(), state.scissorHeight());
+                RenderSystem.enableScissor(state.scissorX(), state.scissorY(), state.scissorWidth(),
+                        state.scissorHeight());
             } else {
                 RenderSystem.disableScissor();
             }
@@ -181,7 +187,8 @@ abstract class ChaosGlPass implements ChaosGpuPass {
                 GL30.glDisablei(GL11.GL_BLEND, attachment);
             } else {
                 GL30.glEnablei(GL11.GL_BLEND, attachment);
-                GL40.glBlendFuncSeparatei(attachment, glFactor(attachmentBlend.srcRgb()), glFactor(attachmentBlend.dstRgb()),
+                GL40.glBlendFuncSeparatei(attachment, glFactor(attachmentBlend.srcRgb()),
+                        glFactor(attachmentBlend.dstRgb()),
                         glFactor(attachmentBlend.srcAlpha()), glFactor(attachmentBlend.dstAlpha()));
             }
         }
@@ -229,7 +236,12 @@ abstract class ChaosGlPass implements ChaosGpuPass {
         int previousUnit = -1;
         for (int index = 0; index < bindings.size(); index++) {
             int slot = bindings.slot(index);
-            int id = ChaosGlExecutor.id(bindings.resource(index));
+            ChaosGpuResource resource = bindings.resource(index);
+            if (resource instanceof ChaosGlTexture view) {
+                executor.touch(view.source);
+            }
+            executor.touch((ChaosGlResource) resource);
+            int id = ChaosGlExecutor.id(resource);
             switch (bindings.kind(index)) {
                 case STORAGE -> GL30.glBindBufferBase(GL43.GL_SHADER_STORAGE_BUFFER, slot, id);
                 case UNIFORM -> executor.bindUniformBuffer(slot, id);
@@ -338,7 +350,7 @@ abstract class ChaosGlPass implements ChaosGpuPass {
                 GL31.glUniformBlockBinding(program, index, binding);
             }
         }
-        this.executor.bindUniformBuffer(binding, ChaosGlExecutor.id(buffer));
+        this.executor.bindUniformBuffer(binding, buffer == null ? 0 : this.executor.use(buffer));
     }
 
     @Override

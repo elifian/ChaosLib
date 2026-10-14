@@ -5,6 +5,9 @@ import dev.elifian.chaoslib.common.compat.shaderpack.ChaosShaderPackRendering;
 import dev.elifian.chaoslib.common.engine.block.ChaosColoredLightVolume;
 import dev.elifian.chaoslib.common.engine.block.ChaosEngineBlockScene;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpu;
+import dev.elifian.chaoslib.common.gpu.backend.ChaosGpuWorldLightVolumeStorage;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuExecutor;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuHostState;
 import dev.elifian.chaoslib.common.engine.block.ChaosRetainedLegacyBackend;
 import dev.elifian.chaoslib.common.engine.block.ChaosRetainedBlockEntityManager;
 import dev.elifian.chaoslib.common.engine.block.ChaosRetainedRenderBackend;
@@ -15,19 +18,21 @@ import dev.elifian.chaoslib.common.engine.entity.ChaosShaderPackEffectDraw;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import dev.elifian.chaoslib.common.platform.Services;
 import dev.elifian.chaoslib.common.platform.render.ChaosWorldRenderContext;
-import dev.elifian.chaoslib.common.platform.render.ChaosWorldRenderStage;
 import java.util.function.BooleanSupplier;
+import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
 import org.slf4j.Logger;
 
 @ClientOnly
 public final class ChaosEngine {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final int INITIAL_INSTANCE_CAPACITY = 4096;
+    private static final ChaosGpuHostState HOST_STATE = new ChaosGpuHostState();
 
     private static @Nullable ChaosEngineBlockScene scene;
     private static @Nullable ChaosRetainedRenderBackend backend;
@@ -35,6 +40,7 @@ public final class ChaosEngine {
     private static @Nullable ChaosColoredLightVolume coloredLightVolume;
     private static @Nullable ChaosEngineEntityScene entityScene;
     private static boolean initializationFailed;
+    private static boolean framePrepared;
 
     private ChaosEngine() {
     }
@@ -71,6 +77,13 @@ public final class ChaosEngine {
         ChaosRetainedWorldIndex index = retainedIndex;
         if (index != null) {
             index.markSectionDirty(sectionX, sectionY, sectionZ);
+        }
+    }
+
+    public static void markSectionChanged(int sectionX, int sectionY, int sectionZ) {
+        ChaosRetainedWorldIndex index = retainedIndex;
+        if (index != null) {
+            index.markSectionChanged(sectionX, sectionY, sectionZ);
         }
     }
 
@@ -144,51 +157,103 @@ public final class ChaosEngine {
         coloredLightVolume = null;
         entityScene = null;
         initializationFailed = false;
+        framePrepared = false;
         ChaosGpu.executor().flushDeletions();
     }
 
     private static void onWorldRenderStage(ChaosWorldRenderContext context) {
-        if (context.stage() == ChaosWorldRenderStage.AFTER_BLOCK_ENTITIES) {
-            ChaosGpu.executor().endFrame();
-        }
-        ChaosShaderPackEffectDraw.flush();
-        if (!ChaosEngineConfig.isEnabled() || initializationFailed) {
-            return;
-        }
-
-        if (context.stage() == ChaosWorldRenderStage.AFTER_ENTITIES) {
-            renderEntityScene(context);
-            return;
-        }
-
-        if (context.stage() != ChaosWorldRenderStage.AFTER_BLOCK_ENTITIES) {
-            return;
-        }
-
-        if (!ensureInitialized()) {
-            return;
-        }
-
-        ChaosRetainedRenderBackend activeBackend = backend;
-        ChaosRetainedWorldIndex index = retainedIndex;
-        if (activeBackend == null || index == null) {
-            return;
-        }
-
-        try {
-            index.setLevel(Minecraft.getInstance().level);
-            ChaosRetainedBlockEntityManager.flush(activeBackend);
-            index.processDirtySections(ChaosEngineConfig.getMaxSectionRefreshesPerFrame());
-            ChaosColoredLightVolume lightVolume = coloredLightVolume;
-            if (lightVolume != null && Minecraft.getInstance().level != null) {
-                lightVolume.update(Minecraft.getInstance().level);
+        boolean running = ChaosEngineConfig.isEnabled() && !initializationFailed;
+        switch (context.stage()) {
+            case AFTER_SKY -> {
+                if (context.camera() != null) {
+                    ChaosSectionTransforms.INSTANCE.beginFrame(Minecraft.getInstance().level, context.viewMatrix(),
+                            context.camera().getPosition());
+                }
+                if (running) {
+                    prepareBlockScene(context);
+                }
+                propagateColoredLight();
             }
-            activeBackend.render(context);
-        } catch (RuntimeException exception) {
-            LOGGER.error("ChaosEngine frame failed; disabling the retained renderer", exception);
-            initializationFailed = true;
-            shutdownQuietly();
+            case AFTER_ENTITIES -> {
+                ChaosShaderPackEffectDraw.flush();
+                if (running) {
+                    renderEntityScene(context);
+                }
+            }
+            case AFTER_BLOCK_ENTITIES -> {
+                ChaosGpu.executor().endFrame();
+                ChaosShaderPackEffectDraw.flush();
+                if (running) {
+                    renderBlockScene(context);
+                }
+            }
+            case AFTER_LEVEL -> {
+                ChaosSectionTransforms.INSTANCE.endFrame();
+            }
         }
+    }
+
+    private static void propagateColoredLight() {
+        ChaosGpuExecutor gpu = ChaosGpu.executor();
+        gpu.captureHostState(HOST_STATE, ChaosGpuHostState.PIPELINE);
+        try {
+            ChaosGpuWorldLightVolumeStorage.propagate();
+        } finally {
+            gpu.restoreHostState(HOST_STATE);
+        }
+    }
+
+    private static void prepareBlockScene(ChaosWorldRenderContext context) {
+        if (!ensureInitialized() || backend == null || retainedIndex == null) {
+            return;
+        }
+        ChaosGpuExecutor gpu = ChaosGpu.executor();
+        try {
+            updateRetainedWorld(backend, retainedIndex, context.partialTick());
+            gpu.forgetHostBindings();
+            gpu.captureHostState(HOST_STATE, ChaosGpuHostState.PIPELINE);
+            try {
+                backend.prepare(context);
+            } finally {
+                gpu.restoreHostState(HOST_STATE);
+            }
+            framePrepared = true;
+        } catch (RuntimeException exception) {
+            disableAfterFailure("ChaosEngine frame failed; disabling the retained renderer", exception);
+        }
+    }
+
+    private static void renderBlockScene(ChaosWorldRenderContext context) {
+        if (!ensureInitialized() || backend == null || retainedIndex == null) {
+            return;
+        }
+        try {
+            if (!framePrepared) {
+                updateRetainedWorld(backend, retainedIndex, context.partialTick());
+            }
+            framePrepared = false;
+            backend.render(context);
+        } catch (RuntimeException exception) {
+            disableAfterFailure("ChaosEngine frame failed; disabling the retained renderer", exception);
+        }
+    }
+
+    private static void updateRetainedWorld(ChaosRetainedRenderBackend activeBackend, ChaosRetainedWorldIndex index,
+            float partialTick) {
+        ClientLevel level = Minecraft.getInstance().level;
+        index.setLevel(level);
+        ChaosRetainedBlockEntityManager.flush(activeBackend);
+        index.processDirtySections(ChaosEngineConfig.getMaxSectionRefreshesPerFrame());
+        if (coloredLightVolume != null && level != null) {
+            coloredLightVolume.update(level, partialTick);
+        }
+    }
+
+    private static void disableAfterFailure(String message, RuntimeException exception) {
+        LOGGER.error(message, exception);
+        initializationFailed = true;
+        framePrepared = false;
+        shutdownQuietly();
     }
 
     private static void renderEntityScene(ChaosWorldRenderContext context) {
@@ -203,13 +268,23 @@ public final class ChaosEngine {
 
         try {
             ChaosRetainedEntityManager.updateBlends(activeEntityScene);
-            if (!ChaosShaderPackRendering.isShaderPackActive()) {
+            if (!ChaosShaderPackRendering.isShaderPackActive() || activeEntityScene.drawsWithShaderPack()) {
                 activeEntityScene.render(context);
             }
         } catch (RuntimeException exception) {
-            LOGGER.error("ChaosEngine entity frame failed; disabling the retained renderer", exception);
-            initializationFailed = true;
-            shutdownQuietly();
+            disableAfterFailure("ChaosEngine entity frame failed; disabling the retained renderer", exception);
+        }
+    }
+
+    public static void renderEntityShadow(Camera camera, Matrix4f projection, Matrix4f modelView, float partialTick) {
+        ChaosEngineEntityScene activeEntityScene = entityScene;
+        if (!ChaosEngineConfig.isEnabled() || activeEntityScene == null || !activeEntityScene.drawsWithShaderPack()) {
+            return;
+        }
+        try {
+            activeEntityScene.renderShadow(camera, projection, modelView, partialTick);
+        } catch (RuntimeException exception) {
+            disableAfterFailure("ChaosEngine entity shadow failed; disabling the retained renderer", exception);
         }
     }
 
@@ -226,11 +301,11 @@ public final class ChaosEngine {
                 scene = retained;
                 created = retained;
                 entityScene = new ChaosEngineEntityScene(INITIAL_INSTANCE_CAPACITY);
-                LOGGER.info("ChaosEngine retained renderer initialised (strategy={}, executor={})", strategy, ChaosGpu.executor().name());
             } else {
                 created = new ChaosRetainedLegacyBackend();
-                LOGGER.info("ChaosEngine retained renderer initialised (strategy={}, executor={})", strategy, ChaosGpu.executor().name());
             }
+            LOGGER.info("ChaosEngine retained renderer initialised (strategy={}, executor={})", strategy,
+                    ChaosGpu.executor().name());
             backend = created;
             retainedIndex = new ChaosRetainedWorldIndex(created);
             coloredLightVolume = new ChaosColoredLightVolume(retainedIndex);

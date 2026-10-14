@@ -1,5 +1,6 @@
 package dev.elifian.chaoslib.common.api.block;
 
+import dev.elifian.chaoslib.common.api.ChaosApi;
 import dev.elifian.chaoslib.common.engine.block.ChaosRetainedBlockCollision;
 import dev.elifian.chaoslib.common.engine.block.ChaosRetainedBlockParts;
 import net.minecraft.core.BlockPos;
@@ -19,25 +20,11 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.Optional;
 
 /**
- * Builds interaction geometry for a {@link ChaosRetainedBlock} from its {@link
- * ChaosRetainedBlock#getInteractionParts} bones, so a single retained block can expose several
- * independently clickable zones (e.g. a bank of buttons on one model) without a {@link
- * net.minecraft.world.level.block.entity.BlockEntity}. Bone geometry is read from the model's rest pose;
- * this does not track animated bone motion.
- *
- * <p>Typical use in a {@code Block} subclass:
- * <pre>{@code
- * protected VoxelShape getShape(BlockState state, ...) {
- *     return ChaosRetainedBlockInteraction.buildShape(RETAINED_BLOCK, state);
- * }
- *
- * protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, ..., BlockHitResult hit) {
- *     Vec3 local = hit.getLocation().subtract(pos.getX(), pos.getY(), pos.getZ());
- *     String part = ChaosRetainedBlockInteraction.resolvePart(RETAINED_BLOCK, state, local).orElse(null);
- *     ...
- * }
- * }</pre>
+ * Clickable zones of a {@link ChaosRetainedBlock} built from its {@link ChaosRetainedBlock#getInteractionParts}
+ * bones, so one block can expose several buttons without a block entity. A Block subclass returns
+ * {@link #buildShape} from getShape and calls {@link #resolvePart} from its use handler.
  */
+@ChaosApi.Since("2.2.0")
 public final class ChaosRetainedBlockInteraction {
     private static final Map<BlockState, Map<String, AABB>> PART_BOX_CACHE = new ConcurrentHashMap<>();
     private static final double ANIMATED_HIT_TOLERANCE = 0.125d;
@@ -52,8 +39,8 @@ public final class ChaosRetainedBlockInteraction {
     }
 
     /**
-     * The union of {@code block}'s interaction parts for {@code state}, placed and oriented the way the
-     * retained instance renders (offset, yaw, scale), or {@link Shapes#block()} if the block declares none.
+     * Union of the interaction parts placed like the rendered instance (offset, yaw, scale), or
+     * {@link Shapes#block()} if the block declares none.
      */
     public static VoxelShape buildShape(ChaosRetainedBlock block, BlockState state) {
         String[] parts = block.getInteractionParts(state);
@@ -73,10 +60,7 @@ public final class ChaosRetainedBlockInteraction {
         return shape.isEmpty() ? Shapes.block() : shape.optimize();
     }
 
-    /**
-     * The name of the bone among {@code block}'s interaction parts whose placed bounds contain {@code
-     * hit}'s location; empty if none match or the block declares no parts.
-     */
+    /** Interaction part whose rest-pose bounds contain the hit location. */
     public static Optional<String> resolvePart(
             ChaosRetainedBlock block, BlockState state, BlockHitResult hit) {
         BlockPos pos = hit.getBlockPos();
@@ -85,10 +69,8 @@ public final class ChaosRetainedBlockInteraction {
     }
 
     /**
-     * The name of the bone among {@code block}'s interaction parts whose placed bounds contain {@code
-     * localHit} (block-local coordinates, i.e. the hit location minus the block's integer position).
-     * {@code worldFace} is retained for callers that resolve the local face alongside the part; it does
-     * not restrict matching.
+     * Interaction part whose rest-pose bounds contain localHit, the hit location minus the block position.
+     * worldFace does not restrict matching.
      */
     public static Optional<String> resolvePart(
             ChaosRetainedBlock block, BlockState state, Vec3 localHit, @Nullable Direction worldFace) {
@@ -101,27 +83,23 @@ public final class ChaosRetainedBlockInteraction {
         for (String part : parts) {
             Optional<AABB> local = ChaosRetainedBlockParts.boneBounds(appearance.model(), part);
             if (local.isPresent()
-                    && toWorld(local.get(), block, state).inflate(1.0E-5).contains(localHit.x, localHit.y, localHit.z)) {
+                    && toWorld(local.get(), block, state).inflate(1.0E-5).contains(localHit.x, localHit.y,
+                            localHit.z)) {
                 return Optional.of(part);
             }
         }
         return Optional.empty();
     }
 
-    /**
-     * {@code block}'s single named part matching {@code hit}, resolved via {@link #resolvePart}, or {@code
-     * null}.
-     */
     public static @Nullable String resolvePartOrNull(
             ChaosRetainedBlock block, BlockState state, BlockHitResult hit) {
         return resolvePart(block, state, hit).orElse(null);
     }
 
     /**
-     * The part {@code hit} landed on, using the animated pose for parts that opt into {@link
-     * ChaosRetainedBlock#usesAnimatedInteractionPose} and the rest pose for the others. Works on both
-     * sides; prefer it over {@link #resolvePart(ChaosRetainedBlock, BlockState, BlockHitResult)} for
-     * animated blocks, whose parts move away from their rest-pose bounds.
+     * Part the hit landed on, using the animated pose for parts with
+     * {@link ChaosRetainedBlock#usesAnimatedInteractionPose} and the rest pose for the others. Works on both sides;
+     * use it for animated blocks, whose parts leave their rest-pose bounds.
      */
     public static Optional<String> resolvePart(
             Level level, ChaosRetainedBlock block, BlockState state, BlockHitResult hit) {
@@ -134,9 +112,8 @@ public final class ChaosRetainedBlockInteraction {
     }
 
     /**
-     * The face of the clicked part in that part's own orientation: for animated parts it follows the
-     * current animation (a spinning part reports the side that was actually hit), otherwise it is
-     * {@link #resolveLocalFace(ChaosRetainedBlock, BlockState, Direction)}.
+     * Clicked face in the part's own orientation: animated parts follow the current animation, so a spinning part
+     * reports the side actually hit.
      */
     public static Direction resolveLocalFace(
             Level level, ChaosRetainedBlock block, BlockState state, BlockHitResult hit) {
@@ -147,12 +124,8 @@ public final class ChaosRetainedBlockInteraction {
     }
 
     /**
-     * Every declared interaction part of {@code block}, placed and oriented the way the retained instance
-     * renders (offset, yaw, scale), keyed by bone name and expressed in block-local coordinates (i.e. add
-     * the block's integer position to get world space). Empty if the block declares no parts or has no
-     * appearance. Intended for debug visualisation; {@link #buildShape} and {@link #resolvePart} are the
-     * gameplay-facing equivalents. Cached per {@link BlockState}, since every input is state-derived; safe
-     * to call once per instance per frame even with thousands of retained blocks on screen.
+     * Interaction part boxes by bone name in block-local coordinates, placed like the rendered instance, for debug
+     * views. Cached per block state, so calling it every frame for thousands of blocks is cheap.
      */
     public static Map<String, AABB> resolvePartBoxes(ChaosRetainedBlock block, BlockState state) {
         Map<String, AABB> cached = PART_BOX_CACHE.get(state);
@@ -177,20 +150,14 @@ public final class ChaosRetainedBlockInteraction {
     }
 
     /**
-     * {@code worldFace} (a {@link net.minecraft.world.phys.BlockHitResult#getDirection()} value) converted
-     * to the model's own, un-rotated orientation, undoing {@link ChaosRetainedBlock#getYawSteps} so mod
-     * code can react to "the model's front/back/left/right" consistently across every placed {@code
-     * FACING}. {@link Direction#UP}/{@link Direction#DOWN} pass through unchanged, since yaw never rotates
-     * them.
+     * Hit face in the model's unrotated orientation, undoing {@link ChaosRetainedBlock#getYawSteps}, so the model's
+     * front stays the front for every placed facing. Up and down pass through.
      */
     public static Direction resolveLocalFace(ChaosRetainedBlock block, BlockState state, Direction worldFace) {
         return rotateFace(worldFace, -(block.getYawSteps(state) & 3));
     }
 
-    /**
-     * The inverse of {@link #resolveLocalFace}: the world-space face a placed instance of {@code block}
-     * shows for its model-local {@code localFace}.
-     */
+    /** World face a placed instance shows for its model-local face; the inverse of {@link #resolveLocalFace}. */
     public static Direction resolveWorldFace(ChaosRetainedBlock block, BlockState state, Direction localFace) {
         return rotateFace(localFace, block.getYawSteps(state) & 3);
     }

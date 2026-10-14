@@ -61,6 +61,7 @@ public final class ChaosGpuLayout {
     public static final int UNIT_PACK_ENGINE_INSTANCES_FLOAT = 22;
     public static final int UNIT_PACK_ENGINE_POSES = 23;
     public static final int UNIT_PACK_ENGINE_VISIBLE = 24;
+    public static final int UNIT_PACK_ENGINE_SPACES = 25;
 
     public static final int UNIT_PACK_SKINNED_BONE_POSE = 20;
     public static final int UNIT_PACK_SKINNED_BONE_INDEX = 21;
@@ -81,11 +82,18 @@ public final class ChaosGpuLayout {
     public static final int BINDING_ENGINE_HISTORY = 3;
     public static final int BINDING_ENGINE_POSES = 4;
     public static final int BINDING_ENGINE_HIDDEN_SECTIONS = 5;
+    public static final int BINDING_ENGINE_SPACES = 6;
 
     public static final int BINDING_ANIMATION_SAMPLED_POSES = 0;
     public static final int BINDING_ANIMATION_POSE_REQUESTS = 1;
     public static final int BINDING_BONE_RESOLVED = 0;
     public static final int BINDING_LOCATOR_RESOLVED = 0;
+    public static final int BINDING_LIGHT_VOLUME_COLOR = 0;
+    public static final int BINDING_LIGHT_VOLUME_CHANGES = 1;
+    public static final int BINDING_LIGHT_VOLUME_MEDIUM = 2;
+    public static final int BINDING_LIGHT_VOLUME_LEVELS = 3;
+    public static final int BINDING_LIGHT_VOLUME_PAGES = 4;
+    public static final int BINDING_LIGHT_VOLUME_REGION = 5;
 
     public static final int IMAGE_HIZ_SOURCE = 0;
     public static final int IMAGE_HIZ_TARGET = 1;
@@ -155,6 +163,8 @@ public final class ChaosGpuLayout {
     public static final int BLOCK_FLAG_ACTIVE = 1;
     public static final int BLOCK_FLAG_ANIM_TRIGGERED = 1 << 9;
     public static final int BLOCK_TARGET_SHIFT = 16;
+    public static final int BLOCK_SPACE_SHIFT = 16;
+    public static final int SPACE_RECORD_TEXELS = 4;
 
     public static final int ENTITY_TEXEL_PREV_BLOCK = 0;
     public static final int ENTITY_TEXEL_PREV_OFFSET = 1;
@@ -187,6 +197,8 @@ public final class ChaosGpuLayout {
     public static final int WORKGROUP_BONE_RESOLVE = 64;
     public static final int WORKGROUP_LOCATOR_RESOLVE = 64;
     public static final int WORKGROUP_HIZ = 8;
+    public static final int WORKGROUP_LIGHT_VOLUME = 64;
+    public static final int LIGHT_VOLUME_SECTION_VOXELS = 16 * 16 * 16;
 
     private static final Map<String, Integer> CONSTANTS = collect();
     private static final String DEFINES = render(CONSTANTS);

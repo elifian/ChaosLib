@@ -1,25 +1,19 @@
 package dev.elifian.chaoslib.common.engine.block;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import dev.elifian.chaoslib.common.api.render.ChaosShaderPackRenderer;
 import dev.elifian.chaoslib.common.compat.iris.IrisCompatInternal;
 import dev.elifian.chaoslib.common.compat.shaderpack.ChaosShaderPackRendering;
 import dev.elifian.chaoslib.common.engine.ChaosEngineConfig;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpu;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuBindings;
-import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuBuffer;
-import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuHostGlobals;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuLayout;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuPipeline;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuRenderPass;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuRenderState;
-import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuTexture;
-import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuTextureBufferFormat;
 import dev.elifian.chaoslib.common.engine.gpu.gl.ChaosGlInterop;
 import dev.elifian.chaoslib.common.engine.ChaosEngineInstanceStorage;
 import dev.elifian.chaoslib.common.engine.ChaosEngineMeshArena;
 import dev.elifian.chaoslib.common.engine.ChaosEngineRetainedScene;
-import dev.elifian.chaoslib.common.gpu.render.ChaosViewRotation;
+import dev.elifian.chaoslib.common.engine.ChaosEngineSpaces;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import dev.elifian.chaoslib.common.platform.render.ChaosWorldRenderContext;
 import net.minecraft.client.Minecraft;
@@ -28,11 +22,11 @@ import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
 import org.joml.Matrix4f;
 
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.WeakHashMap;
 
 @ClientOnly
 public final class ChaosEngineBlockScene extends ChaosEngineRetainedScene implements ChaosRetainedRenderBackend {
@@ -41,39 +35,40 @@ public final class ChaosEngineBlockScene extends ChaosEngineRetainedScene implem
     private static final String DRAW_FRAGMENT_SHADER = "assets/chaoslib/shaders/internal/engine/draw.fsh";
     private static final int INITIAL_ARENA_VERTICES = 65536;
     private static final int INITIAL_POSE_BANK_CAPACITY = 4096;
-    private static final Matrix4f TEXTURE_MATRIX_SCRATCH = new Matrix4f();
 
     private static final ChaosGpuRenderState CULL_STATE = ChaosGpuRenderState.create().cull();
     private static final ChaosGpuRenderState DEPTH_EQUAL_STATE =
             ChaosGpuRenderState.create().depthWrite(false).depthTestLessEqual();
 
-    private final Map<Integer, EngineShaderUniforms> engineShaderUniforms = new HashMap<>();
-    private final Map<ChaosGpuPipeline, EngineShaderUniforms> rendererProgramUniforms = new WeakHashMap<>();
+    private final Map<Integer, ChaosGpuPipeline> irisPipelines = new HashMap<>();
 
     private final ChaosEngineBlockTable instances;
+    private final ChaosEngineSpaces spaces = new ChaosEngineSpaces();
+    private int[] instanceSpaces = new int[256];
     private final ChaosGpuBindings bindings = new ChaosGpuBindings();
-    private final ChaosGpuTexture instancesIntTextureId;
-    private final ChaosGpuTexture instancesFloatTextureId;
-    private final ChaosGpuTexture posesTextureId;
-    private final ChaosGpuTexture visibleTextureId;
 
     public ChaosEngineBlockScene(int initialInstanceCapacity) {
         super(initialInstanceCapacity, INITIAL_ARENA_VERTICES, INITIAL_POSE_BANK_CAPACITY,
                 CULL_SHADER, DRAW_VERTEX_SHADER, DRAW_FRAGMENT_SHADER);
         this.instances = new ChaosEngineBlockTable(initialInstanceCapacity);
-        this.instancesIntTextureId = ChaosGpu.executor().createTextureBuffer(
-                "ChaosEngineBlockScene.instancesInt", this.instances.getBufferId(), ChaosGpuTextureBufferFormat.RGBA32I);
-        this.instancesFloatTextureId = ChaosGpu.executor().createTextureBuffer(
-                "ChaosEngineBlockScene.instancesFloat", this.instances.getBufferId(), ChaosGpuTextureBufferFormat.RGBA32F);
-        this.posesTextureId = ChaosGpu.executor().createTextureBuffer(
-                "ChaosEngineBlockScene.poses", poseBank().getBufferId(), ChaosGpuTextureBufferFormat.RGBA32F);
-        this.visibleTextureId = ChaosGpu.executor().createTextureBuffer(
-                "ChaosEngineBlockScene.visible", visibleBufferId(), ChaosGpuTextureBufferFormat.R32I);
     }
 
     @Override
     protected ChaosEngineInstanceStorage storage() {
         return this.instances;
+    }
+
+    @Override
+    protected ChaosEngineSpaces spaces() {
+        return this.spaces;
+    }
+
+    @Override
+    protected void onInstanceRemoved(int instanceSlot) {
+        if (instanceSlot < this.instanceSpaces.length) {
+            this.spaces.release(this.instanceSpaces[instanceSlot]);
+            this.instanceSpaces[instanceSlot] = ChaosEngineSpaces.WORLD;
+        }
     }
 
     @Override
@@ -112,7 +107,13 @@ public final class ChaosEngineBlockScene extends ChaosEngineRetainedScene implem
         boolean aligned = Math.abs(yawDegrees - yawSteps * 90.0f) < 1.0e-3f;
         int flags = packFlags(yawSteps, aligned ? cullMask : 0, triggered, restingCycle);
         int faceLightWordA = packFaceLightWordA(faceLight);
-        int faceLightWordB = packFaceLightWordB(faceLight);
+        int space = this.spaces.acquire(Minecraft.getInstance().level, blockX, blockY, blockZ);
+        if (instanceSlot >= this.instanceSpaces.length) {
+            this.instanceSpaces = Arrays.copyOf(this.instanceSpaces, Math.max(instanceSlot + 1,
+                    this.instanceSpaces.length * 2));
+        }
+        this.instanceSpaces[instanceSlot] = space;
+        int faceLightWordB = packFaceLightWordB(faceLight) | space << ChaosGpuLayout.BLOCK_SPACE_SHIFT;
         this.instances.write(
                 instanceSlot,
                 blockX,
@@ -174,18 +175,6 @@ public final class ChaosEngineBlockScene extends ChaosEngineRetainedScene implem
     }
 
     @Override
-    protected void onVisibleBufferResized(ChaosGpuBuffer newVisibleBufferId) {
-        ChaosGpu.executor().retargetTextureBuffer(
-                this.visibleTextureId, newVisibleBufferId, ChaosGpuTextureBufferFormat.R32I);
-    }
-
-    @Override
-    protected void onPoseBankReplaced(ChaosGpuBuffer newPoseBufferId) {
-        ChaosGpu.executor().retargetTextureBuffer(
-                this.posesTextureId, newPoseBufferId, ChaosGpuTextureBufferFormat.RGBA32F);
-    }
-
-    @Override
     protected float maxRenderDistanceBlocks() {
         return ChaosEngineConfig.getBlockRenderDistanceBlocks();
     }
@@ -203,16 +192,12 @@ public final class ChaosEngineBlockScene extends ChaosEngineRetainedScene implem
             float cameraFracY,
             float cameraFracZ
     ) {
-        ChaosShaderPackRenderer renderer = ChaosShaderPackRendering.activeRenderer();
-        if (renderer != null) {
-            if (!boundArena.supportsPackTextureView()) {
-                return false;
-            }
-            drawWithRenderer(renderer, pass, context, modelView, boundArena,
-                    cameraBlockX, cameraBlockY, cameraBlockZ, cameraFracX, cameraFracY, cameraFracZ);
+        if (super.tryDrawShaderPack(pass, context, modelView, boundArena,
+                cameraBlockX, cameraBlockY, cameraBlockZ, cameraFracX, cameraFracY, cameraFracZ)) {
             return true;
         }
-        if (!IrisCompatInternal.isIrisShaderPackActive()
+        if (ChaosShaderPackRendering.activeRenderer() != null
+                || !IrisCompatInternal.isIrisShaderPackActive()
                 || !boundArena.supportsPackTextureView()
                 || !canDrawShaderPack()) {
             return false;
@@ -237,33 +222,32 @@ public final class ChaosEngineBlockScene extends ChaosEngineRetainedScene implem
                 groupEnd++;
             }
 
-            EngineShaderUniforms uniforms = this.engineShaderUniforms.computeIfAbsent(shader.getId(),
-                    id -> new EngineShaderUniforms(ChaosGlInterop.wrapProgram(id, "ChaosEngineBlockScene.shaderPack")));
+            ChaosGpuPipeline pipeline = irisPipeline(shader);
+            PackUniforms uniforms = packUniforms(pipeline);
 
             renderType.setupRenderState();
             pass.setRenderState(CULL_STATE);
-            setupShaderPackProgram(shader, context.projectionMatrix(), modelView);
-            pass.setPipeline(uniforms.pipeline);
+            ChaosShaderPackRendering.writeVanillaUniforms(shader, context.projectionMatrix(), modelView);
+            pass.setPipeline(pipeline);
             shader.apply();
             if (writesDepth(first)) {
                 drawDepthPrepass(pass, context, modelView, boundArena, groupStart, groupEnd,
                         cameraBlockX, cameraBlockY, cameraBlockZ, cameraFracX, cameraFracY, cameraFracZ);
-                pass.setPipeline(uniforms.pipeline);
+                pass.setPipeline(pipeline);
                 shader.apply();
                 pass.setRenderState(DEPTH_EQUAL_STATE);
             }
 
-            bindEngineResources(pass, uniforms, boundArena,
-                    cameraBlockX, cameraBlockY, cameraBlockZ, cameraFracX, cameraFracY, cameraFracZ);
+            bindPackResources(pass, uniforms, boundArena, context.partialTick());
 
             boundArena.bindPackLayout(pass);
             for (int runIndex = groupStart; runIndex < groupEnd; runIndex++) {
                 DrawRun run = runs.get(runIndex);
                 pass.bind(this.bindings.clear().texture2D(0, ChaosGpu.executor().minecraftTexture(run.texture())));
-                drawRunInstances(pass, uniforms, run);
+                drawPackRun(pass, uniforms, run);
             }
 
-            unbindEngineResources(pass);
+            unbindPackResources(pass);
             shader.clear();
             renderType.clearRenderState();
             groupStart = groupEnd;
@@ -271,95 +255,9 @@ public final class ChaosEngineBlockScene extends ChaosEngineRetainedScene implem
         return true;
     }
 
-    private void drawWithRenderer(
-            ChaosShaderPackRenderer renderer,
-            ChaosGpuRenderPass pass,
-            ChaosWorldRenderContext context,
-            Matrix4f modelView,
-            ChaosEngineMeshArena boundArena,
-            int cameraBlockX,
-            int cameraBlockY,
-            int cameraBlockZ,
-            float cameraFracX,
-            float cameraFracY,
-            float cameraFracZ
-    ) {
-        for (DrawRun run : drawRuns()) {
-            RenderType renderType = run.renderType();
-            renderType.setupRenderState();
-            ShaderInstance shader = RenderSystem.getShader();
-            if (shader != null) {
-                setupShaderPackProgram(shader, context.projectionMatrix(), modelView);
-            }
-            ChaosGpuPipeline pipeline = renderer.bindRetainedProgram(pass);
-            if (pipeline != null) {
-                EngineShaderUniforms uniforms =
-                        this.rendererProgramUniforms.computeIfAbsent(pipeline, EngineShaderUniforms::new);
-                if (uniforms.supported()) {
-                    bindEngineResources(pass, uniforms, boundArena,
-                            cameraBlockX, cameraBlockY, cameraBlockZ, cameraFracX, cameraFracY, cameraFracZ);
-                    boundArena.bindPackLayout(pass);
-                    drawRunInstances(pass, uniforms, run);
-                    unbindEngineResources(pass);
-                }
-                renderer.unbindRetainedProgram();
-            }
-            renderType.clearRenderState();
-        }
-    }
-
-    private void bindEngineResources(
-            ChaosGpuRenderPass pass,
-            EngineShaderUniforms uniforms,
-            ChaosEngineMeshArena boundArena,
-            int cameraBlockX,
-            int cameraBlockY,
-            int cameraBlockZ,
-            float cameraFracX,
-            float cameraFracY,
-            float cameraFracZ
-    ) {
-        pass.bind(this.bindings.clear()
-                .textureBuffer(ChaosGpuLayout.UNIT_PACK_ENGINE_VERTEX_DATA, boundArena.getVertexDataTextureId())
-                .textureBuffer(ChaosGpuLayout.UNIT_PACK_ENGINE_INSTANCES_INT, this.instancesIntTextureId)
-                .textureBuffer(ChaosGpuLayout.UNIT_PACK_ENGINE_INSTANCES_FLOAT, this.instancesFloatTextureId)
-                .textureBuffer(ChaosGpuLayout.UNIT_PACK_ENGINE_POSES, this.posesTextureId)
-                .textureBuffer(ChaosGpuLayout.UNIT_PACK_ENGINE_VISIBLE, this.visibleTextureId));
-
-        pass.uniformInt(uniforms.vertexDataSampler, ChaosGpuLayout.UNIT_PACK_ENGINE_VERTEX_DATA);
-        pass.uniformInt(uniforms.instancesIntSampler, ChaosGpuLayout.UNIT_PACK_ENGINE_INSTANCES_INT);
-        pass.uniformInt(uniforms.instancesFloatSampler, ChaosGpuLayout.UNIT_PACK_ENGINE_INSTANCES_FLOAT);
-        pass.uniformInt(uniforms.posesSampler, ChaosGpuLayout.UNIT_PACK_ENGINE_POSES);
-        pass.uniformInt(uniforms.visibleSampler, ChaosGpuLayout.UNIT_PACK_ENGINE_VISIBLE);
-        pass.uniformInt(uniforms.vertexStrideInts, boundArena.getVertexStrideInts());
-        pass.uniformInt(uniforms.boneOffsetInts, ChaosGpuLayout.MESH_VERTEX_BONE_INDEX_OFFSET / Integer.BYTES);
-        pass.uniformInt3(uniforms.cameraBlock, cameraBlockX, cameraBlockY, cameraBlockZ);
-        pass.uniformFloat3(uniforms.cameraFrac, cameraFracX, cameraFracY, cameraFracZ);
-        pass.uniformFloat(uniforms.engineTime, ChaosEngineConfig.currentAnimationSeconds());
-    }
-
-    private void unbindEngineResources(ChaosGpuRenderPass pass) {
-        pass.bind(this.bindings.clear()
-                .textureBuffer(ChaosGpuLayout.UNIT_PACK_ENGINE_VERTEX_DATA, null)
-                .textureBuffer(ChaosGpuLayout.UNIT_PACK_ENGINE_INSTANCES_INT, null)
-                .textureBuffer(ChaosGpuLayout.UNIT_PACK_ENGINE_INSTANCES_FLOAT, null)
-                .textureBuffer(ChaosGpuLayout.UNIT_PACK_ENGINE_POSES, null)
-                .textureBuffer(ChaosGpuLayout.UNIT_PACK_ENGINE_VISIBLE, null));
-    }
-
-    private void drawRunInstances(ChaosGpuRenderPass pass, EngineShaderUniforms uniforms, DrawRun run) {
-        if (uniforms.readsBaseInstance()) {
-            pass.multiDrawIndexedIndirect(commandOffset(run.firstSlot(), 0), run.slotCount() * ChaosGpuLayout.MESH_LANES,
-                    ChaosGpuLayout.INDIRECT_COMMAND_BYTES);
-            return;
-        }
-        for (int offset = 0; offset < run.slotCount(); offset++) {
-            int slotIndex = run.firstSlot() + offset;
-            for (int lane = 0; lane < ChaosGpuLayout.MESH_LANES; lane++) {
-                pass.uniformInt(uniforms.instanceBase, baseInstanceOf(slotIndex, lane));
-                pass.drawIndexedIndirect(commandOffset(slotIndex, lane));
-            }
-        }
+    private ChaosGpuPipeline irisPipeline(ShaderInstance shader) {
+        return this.irisPipelines.computeIfAbsent(shader.getId(),
+                id -> ChaosGlInterop.wrapProgram(id, "ChaosEngineBlockScene.shaderPack"));
     }
 
     private static int stateKeyIgnoringTexture(DrawRun run) {
@@ -384,118 +282,22 @@ public final class ChaosEngineBlockScene extends ChaosEngineRetainedScene implem
             if (shader == null) {
                 return false;
             }
-            EngineShaderUniforms uniforms = this.engineShaderUniforms.computeIfAbsent(shader.getId(),
-                    id -> new EngineShaderUniforms(ChaosGlInterop.wrapProgram(id, "ChaosEngineBlockScene.shaderPack")));
-            if (!uniforms.supported()) {
+            if (!packUniforms(irisPipeline(shader)).supported()) {
                 return false;
             }
         }
         return true;
     }
 
-    private static void setupShaderPackProgram(
-            ShaderInstance shader, Matrix4f projectionMatrix, Matrix4f modelViewMatrix) {
-        ChaosGpuHostGlobals host = ChaosGpu.executor().hostGlobals();
-        for (int unit = 0; unit < ChaosGpuLayout.HOST_SAMPLER_COUNT; unit++) {
-            shader.setSampler("Sampler" + unit, ChaosGlInterop.id(host.shaderTexture(unit)));
-        }
-        if (shader.MODEL_VIEW_MATRIX != null) {
-            shader.MODEL_VIEW_MATRIX.set(modelViewMatrix);
-        }
-        if (shader.PROJECTION_MATRIX != null) {
-            shader.PROJECTION_MATRIX.set(projectionMatrix);
-        }
-        ChaosViewRotation.apply(shader);
-        if (shader.TEXTURE_MATRIX != null) {
-            shader.TEXTURE_MATRIX.set(TEXTURE_MATRIX_SCRATCH.set(host.textureMatrix()));
-        }
-        if (shader.COLOR_MODULATOR != null) {
-            float[] color = host.shaderColor();
-            shader.COLOR_MODULATOR.set(color[0], color[1], color[2], color[3]);
-        }
-        RenderSystem.setupShaderLights(shader);
-        if (shader.FOG_START != null) {
-            shader.FOG_START.set(host.fogStart());
-        }
-        if (shader.FOG_END != null) {
-            shader.FOG_END.set(host.fogEnd());
-        }
-        if (shader.FOG_COLOR != null) {
-            shader.FOG_COLOR.set(host.fogColor());
-        }
-        if (shader.FOG_SHAPE != null) {
-            shader.FOG_SHAPE.set(host.fogShape());
-        }
-        if (shader.SCREEN_SIZE != null) {
-            Minecraft client = Minecraft.getInstance();
-            shader.SCREEN_SIZE.set(client.getWindow().getWidth(), client.getWindow().getHeight());
-        }
-        if (shader.GAME_TIME != null) {
-            shader.GAME_TIME.set(host.gameTime());
-        }
-        if (shader.LINE_WIDTH != null) {
-            shader.LINE_WIDTH.set(host.lineWidth());
-        }
-        if (shader.CHUNK_OFFSET != null) {
-            shader.CHUNK_OFFSET.set(0.0f, 0.0f, 0.0f);
-        }
+    @Override
+    protected void onCleared() {
+        this.spaces.clear();
+        Arrays.fill(this.instanceSpaces, ChaosEngineSpaces.WORLD);
     }
 
     @Override
     public void close() {
         super.close();
-        this.instancesIntTextureId.close();
-        this.instancesFloatTextureId.close();
-        this.posesTextureId.close();
-        this.visibleTextureId.close();
-        this.engineShaderUniforms.clear();
-        this.rendererProgramUniforms.clear();
-    }
-
-    private static final class EngineShaderUniforms {
-        private final ChaosGpuPipeline pipeline;
-        private final int vertexDataSampler;
-        private final int instancesIntSampler;
-        private final int instancesFloatSampler;
-        private final int posesSampler;
-        private final int visibleSampler;
-        private final int instanceBase;
-        private final int vertexStrideInts;
-        private final int boneOffsetInts;
-        private final int cameraBlock;
-        private final int cameraFrac;
-        private final int engineTime;
-
-        private EngineShaderUniforms(ChaosGpuPipeline pipeline) {
-            this.pipeline = pipeline;
-            this.vertexDataSampler = this.pipeline.uniform("chaos_EngineVertexData");
-            this.instancesIntSampler = this.pipeline.uniform("chaos_EngineInstancesI");
-            this.instancesFloatSampler = this.pipeline.uniform("chaos_EngineInstancesF");
-            this.posesSampler = this.pipeline.uniform("chaos_EnginePoses");
-            this.visibleSampler = this.pipeline.uniform("chaos_EngineVisible");
-            this.instanceBase = this.pipeline.uniform("chaos_EngineInstanceBase");
-            this.vertexStrideInts = this.pipeline.uniform("chaos_EngineVertexStrideInts");
-            this.boneOffsetInts = this.pipeline.uniform("chaos_EngineBoneOffsetInts");
-            this.cameraBlock = this.pipeline.uniform("chaos_EngineCameraBlock");
-            this.cameraFrac = this.pipeline.uniform("chaos_EngineCameraFrac");
-            this.engineTime = this.pipeline.uniform("chaos_EngineTime");
-        }
-
-        private boolean supported() {
-            return this.vertexDataSampler >= 0
-                    && this.instancesIntSampler >= 0
-                    && this.instancesFloatSampler >= 0
-                    && this.posesSampler >= 0
-                    && this.visibleSampler >= 0
-                    && this.vertexStrideInts >= 0
-                    && this.boneOffsetInts >= 0
-                    && this.cameraBlock >= 0
-                    && this.cameraFrac >= 0
-                    && this.engineTime >= 0;
-        }
-
-        private boolean readsBaseInstance() {
-            return this.instanceBase < 0;
-        }
+        this.irisPipelines.clear();
     }
 }

@@ -18,6 +18,7 @@ import dev.elifian.chaoslib.common.gpu.backend.ChaosGpuInstanceDataStorage;
 import dev.elifian.chaoslib.common.gpu.backend.ChaosGpuLightDataStorage;
 import dev.elifian.chaoslib.common.gpu.backend.ChaosGpuWorldLightVolumeStorage;
 import dev.elifian.chaoslib.common.gpu.mesh.ChaosGpuGeoMesh;
+import dev.elifian.chaoslib.common.util.RenderUtils;
 import net.minecraft.client.Minecraft;
 import com.mojang.blaze3d.shaders.Uniform;
 import net.minecraft.client.renderer.ShaderInstance;
@@ -53,7 +54,8 @@ public final class ChaosGpuGeoRenderer {
             ResourceLocation texture,
             BakedGeoModel model,
             int packedLight) {
-        return render(poseStack, animatable, bufferSource, RenderType.entityCutoutNoCull(texture), texture, null, model, packedLight, null, null, null, 1.0f);
+        return render(poseStack, animatable, bufferSource, RenderType.entityCutoutNoCull(texture), texture, null, model,
+                packedLight, null, null, null, 1.0f);
     }
 
     public static <T extends GeoAnimatable> boolean render(
@@ -64,7 +66,8 @@ public final class ChaosGpuGeoRenderer {
             BakedGeoModel model,
             int packedLight,
             Set<String> includedBones) {
-        return render(poseStack, animatable, bufferSource, RenderType.entityCutoutNoCull(texture), texture, null, model, packedLight, null, includedBones, null, 1.0f);
+        return render(poseStack, animatable, bufferSource, RenderType.entityCutoutNoCull(texture), texture, null, model,
+                packedLight, null, includedBones, null, 1.0f);
     }
 
     public static <T extends GeoAnimatable> boolean render(
@@ -78,7 +81,8 @@ public final class ChaosGpuGeoRenderer {
             ResourceLocation emissiveTexture,
             BakedGeoModel model,
             int packedLight) {
-        return render(poseStack, animatable, geoModel, animationState, bufferSource, renderType, texture, emissiveTexture, model, packedLight, null, null, null, 1.0f, animatable.getPoseKey());
+        return render(poseStack, animatable, geoModel, animationState, bufferSource, renderType, texture,
+                emissiveTexture, model, packedLight, null, null, null, 1.0f, animatable.getPoseKey());
     }
 
     public static <T extends GeoAnimatable> boolean render(
@@ -91,7 +95,8 @@ public final class ChaosGpuGeoRenderer {
             BakedGeoModel model,
             int packedLight,
             Set<String> includedBones) {
-        return render(poseStack, animatable, bufferSource, renderType, texture, emissiveTexture, model, packedLight, null, includedBones, null, 1.0f);
+        return render(poseStack, animatable, bufferSource, renderType, texture, emissiveTexture, model, packedLight,
+                null, includedBones, null, 1.0f);
     }
 
     public static <T extends GeoAnimatable> boolean render(
@@ -107,7 +112,8 @@ public final class ChaosGpuGeoRenderer {
             Set<String> includedBones,
             Set<String> emissiveBones,
             float emissiveStrength) {
-        return render(poseStack, animatable, bufferSource, renderType, texture, emissiveTexture, model, packedLight, boneLightData, includedBones, emissiveBones, emissiveStrength, animatable.getPoseKey());
+        return render(poseStack, animatable, bufferSource, renderType, texture, emissiveTexture, model, packedLight,
+                boneLightData, includedBones, emissiveBones, emissiveStrength, animatable.getPoseKey());
     }
 
     public static <T extends GeoAnimatable> boolean render(
@@ -128,7 +134,8 @@ public final class ChaosGpuGeoRenderer {
             return false;
         }
 
-        ChaosGpuGeoMesh mesh = ChaosGpuGeoMesh.getOrCreate(model, includedBones, shouldNormalizeAnimatedTextureUv(texture, includedBones));
+        ChaosGpuGeoMesh mesh = ChaosGpuGeoMesh.getOrCreate(model, includedBones,
+                shouldNormalizeAnimatedTextureUv(texture, includedBones));
         if (mesh.getInstancedVertexCount() <= 0) {
             return true;
         }
@@ -136,14 +143,16 @@ public final class ChaosGpuGeoRenderer {
         Object bonePoseData = ChaosGpuAnimationPoseStorage.prepareRestPoseToken(poseMesh);
         if (bonePoseData == null) {
             float[] poseData = ChaosGpuPoseDataCache.prepareBonePoseData(REST_POSE_CPU_CACHE_KEY, model, poseMesh);
-            bonePoseData = ChaosGpuAnimationPoseStorage.prepareUploadedPoseToken(poseMesh, poseData, REST_POSE_CPU_CACHE_KEY, animatable);
+            bonePoseData = ChaosGpuAnimationPoseStorage.prepareUploadedPoseToken(poseMesh, poseData,
+                    REST_POSE_CPU_CACHE_KEY, animatable);
             if (bonePoseData == null) {
                 bonePoseData = poseData;
             }
         }
         float[] emissiveMaskData = ChaosGpuPoseDataCache.prepareEmissiveMaskData(mesh, emissiveBones);
 
-        return ChaosGpuWorldRenderDispatcher.enqueue(renderType, mesh, texture, emissiveTexture, poseStack.last().pose(), packedLight, boneLightData, bonePoseData, emissiveMaskData, emissiveStrength);
+        return ChaosGpuWorldRenderDispatcher.enqueue(renderType, mesh, texture, emissiveTexture,
+                poseStack.last().pose(), packedLight, boneLightData, bonePoseData, emissiveMaskData, emissiveStrength);
     }
 
     private static boolean shouldNormalizeAnimatedTextureUv(ResourceLocation texture, Set<String> includedBones) {
@@ -172,11 +181,13 @@ public final class ChaosGpuGeoRenderer {
             return false;
         }
 
-        ChaosGpuGeoMesh mesh = ChaosGpuGeoMesh.getOrCreate(model, includedBones, shouldNormalizeAnimatedTextureUv(texture, includedBones));
+        ChaosGpuGeoMesh mesh = ChaosGpuGeoMesh.getOrCreate(model, includedBones,
+                shouldNormalizeAnimatedTextureUv(texture, includedBones));
         if (mesh.getInstancedVertexCount() <= 0) {
             return true;
         }
-        Object bonePoseData = geoModel.prepareGpuBonePoseData(animatable, poseMeshForAnimation(model, mesh, includedBones), animationState, poseCacheKey);
+        Object bonePoseData = geoModel.prepareGpuBonePoseData(animatable, poseMeshForAnimation(model, mesh,
+                includedBones), animationState, poseCacheKey);
         float[] emissiveMaskData = ChaosGpuPoseDataCache.prepareEmissiveMaskData(mesh, emissiveBones);
         return ChaosGpuWorldRenderDispatcher.enqueue(
                 renderType,
@@ -212,11 +223,13 @@ public final class ChaosGpuGeoRenderer {
             return null;
         }
 
-        ChaosGpuGeoMesh mesh = ChaosGpuGeoMesh.getOrCreate(model, includedBones, shouldNormalizeAnimatedTextureUv(texture, includedBones));
+        ChaosGpuGeoMesh mesh = ChaosGpuGeoMesh.getOrCreate(model, includedBones,
+                shouldNormalizeAnimatedTextureUv(texture, includedBones));
         if (mesh.getInstancedVertexCount() <= 0) {
             return ChaosGpuRenderCapture.empty(includedBones);
         }
-        Object bonePoseData = geoModel.prepareGpuBonePoseData(animatable, poseMeshForAnimation(model, mesh, includedBones), animationState, poseCacheKey);
+        Object bonePoseData = geoModel.prepareGpuBonePoseData(animatable, poseMeshForAnimation(model, mesh,
+                includedBones), animationState, poseCacheKey);
         return renderCapture(
                 poseStack,
                 renderType,
@@ -284,14 +297,16 @@ public final class ChaosGpuGeoRenderer {
             return ChaosGpuRenderCapture.empty(includedBones);
         }
         float[] emissiveMaskData = ChaosGpuPoseDataCache.prepareEmissiveMaskData(mesh, emissiveBones);
-        if (!ChaosGpuWorldRenderDispatcher.enqueue(renderType, mesh, texture, emissiveTexture, poseStack.last().pose(), packedLight, boneLightData, bonePoseData, emissiveMaskData, emissiveStrength)) {
+        if (!ChaosGpuWorldRenderDispatcher.enqueue(renderType, mesh, texture, emissiveTexture, poseStack.last().pose(),
+                packedLight, boneLightData, bonePoseData, emissiveMaskData, emissiveStrength)) {
             return null;
         }
 
         return new ChaosGpuRenderCapture(mesh, bonePoseData, includedBones);
     }
 
-    private static ChaosGpuGeoMesh poseMeshForAnimation(BakedGeoModel model, ChaosGpuGeoMesh renderMesh, Set<String> includedBones) {
+    private static ChaosGpuGeoMesh poseMeshForAnimation(BakedGeoModel model, ChaosGpuGeoMesh renderMesh,
+            Set<String> includedBones) {
         return includedBones == null ? renderMesh : ChaosGpuGeoMesh.getOrCreate(model);
     }
 
@@ -316,7 +331,8 @@ public final class ChaosGpuGeoRenderer {
         try {
             bindTextures(texture, emissiveTexture);
             setupFrameShaderState(shader, projectionMatrix);
-            return drawPrepared(mesh, texture, emissiveTexture, modelViewMatrix, packedLight, boneLightData, bonePoseData, emissiveMaskData, emissiveStrength, projectionMatrix, shader);
+            return drawPrepared(mesh, texture, emissiveTexture, modelViewMatrix, packedLight, boneLightData,
+                    bonePoseData, emissiveMaskData, emissiveStrength, projectionMatrix, shader);
         } finally {
             ChaosGpu.executor().restoreHostState(DRAW_HOST_STATE);
             finishRenderState();
@@ -351,7 +367,8 @@ public final class ChaosGpuGeoRenderer {
         boolean resolvedBoneBackend = ChaosGpuRenderRuntime.isResolvedBoneBackendActive();
         bindings.boneDataResolved().set(resolvedBoneBackend ? 1 : 0);
         if (bindings.bonePoseBase() != null) {
-            bindings.bonePoseBase().set(resolvedBoneBackend ? 0 : ChaosGpuAnimationPoseStorage.poseBaseFor(bonePoseData));
+            bindings.bonePoseBase().set(resolvedBoneBackend ? 0
+                    : ChaosGpuAnimationPoseStorage.poseBaseFor(bonePoseData));
         }
         bindings.emissiveEnabled().set(emissiveTexture != null ? 1 : 0);
         bindings.emissiveStrength().set(emissiveStrength);
@@ -413,16 +430,8 @@ public final class ChaosGpuGeoRenderer {
             return;
         }
 
-        Vec3 direction = ChaosSunDirection.fromSunAngle(client.level.getSunAngle(partialTick(client)));
+        Vec3 direction = ChaosSunDirection.fromSunAngle(client.level.getSunAngle(RenderUtils.partialTick(client)));
         sunDirection.set((float) direction.x, (float) direction.y, (float) direction.z);
-    }
-
-    private static float partialTick(Minecraft client) {
-//#if MC >= 1.21.1
-        return client.getTimer().getGameTimeDeltaPartialTick(false);
-//#else
-        //$$ return client.getFrameTime();
-//#endif
     }
 
     static void setupVanillaShaderLights(ShaderInstance shader) {

@@ -1,5 +1,6 @@
 package dev.elifian.chaoslib.common.engine.block;
 
+import dev.elifian.chaoslib.common.api.tick.ChaosTicks;
 import dev.elifian.chaoslib.common.api.block.ChaosRetainedCollisionSettings;
 import dev.elifian.chaoslib.common.api.block.ChaosRetainedAppearance;
 import dev.elifian.chaoslib.common.api.block.ChaosRetainedBlock;
@@ -93,7 +94,8 @@ public final class ChaosRetainedBlockCollision {
         Part support = null;
         if (previous != null) {
             support = resolvePart(level, previous.blockPos(), previous.partName())
-                    .filter(part -> GeoMultipartCollisionSolver.hasSupportFootprint(entity.getBoundingBox(), part.enclosingBox()))
+                    .filter(part -> GeoMultipartCollisionSolver.hasSupportFootprint(entity.getBoundingBox(),
+                            part.enclosingBox()))
                     .orElse(null);
         }
         if (support == null) {
@@ -117,7 +119,8 @@ public final class ChaosRetainedBlockCollision {
 
     private static boolean carries(Level level, Part part, Entity entity) {
         BlockState state = level.getBlockState(part.blockPos());
-        return state.getBlock() instanceof ChaosRetainedBlock block && block.carriesEntity(state, part.partName(), entity);
+        return state.getBlock() instanceof ChaosRetainedBlock block && block.carriesEntity(state, part.partName(),
+                entity);
     }
 
     private static Optional<Part> resolvePart(Level level, BlockPos pos, String partName) {
@@ -140,7 +143,8 @@ public final class ChaosRetainedBlockCollision {
         for (Part part : collectParts(level, searchBox)) {
             AABB collisionBox = part.enclosingBox();
             double gap = entityBox.minY - collisionBox.maxY;
-            if (gap < -ChaosRetainedCollisionSettings.get().supportTolerance() || gap > ChaosRetainedCollisionSettings.get().supportTolerance()) {
+            if (gap < -ChaosRetainedCollisionSettings.get().supportTolerance()
+                    || gap > ChaosRetainedCollisionSettings.get().supportTolerance()) {
                 continue;
             }
             if (!GeoMultipartCollisionSolver.hasSupportFootprint(entityBox, collisionBox)) {
@@ -263,7 +267,7 @@ public final class ChaosRetainedBlockCollision {
     private static float animationCycle(
             Level level, BlockPos pos, BlockState state, ChaosRetainedBlock block,
             ChaosRetainedAppearance appearance) {
-        long tick = level.getGameTime();
+        long tick = ChaosTicks.of(level);
         if (!appearance.triggered()) {
             float phase = appearance.phaseByPosition() ? phase(pos) : 0.0f;
             float cycle = tick * 0.05f * appearance.animationSpeed() + phase;
@@ -308,7 +312,8 @@ public final class ChaosRetainedBlockCollision {
                 .translate(-bone.getPivotX() / 16.0f, -bone.getPivotY() / 16.0f, -bone.getPivotZ() / 16.0f);
         LocalBounds local = bounds.get(bone.getName());
         if (local != null && block.usesAnimatedInteractionPose(state, bone.getName())) {
-            Vector3f center = matrix.transformPosition(local.centerX(), local.centerY(), local.centerZ(), new Vector3f());
+            Vector3f center = matrix.transformPosition(local.centerX(), local.centerY(), local.centerZ(),
+                    new Vector3f());
             Vector3f matrixScale = matrix.getScale(new Vector3f());
             float scale = block.getScale(level, pos, state);
             float angle = (float) Math.toRadians(block.getYawDegrees(level, pos, state));
@@ -324,7 +329,8 @@ public final class ChaosRetainedBlockCollision {
             double width = local.width() * Math.abs(matrixScale.x) * scale;
             double height = local.height() * Math.abs(matrixScale.y) * scale;
             double depth = local.depth() * Math.abs(matrixScale.z) * scale;
-            result.add(new Part(pos, bone.getName(), pose, width, height, depth, pose.computeEnclosingBox(width, height, depth)));
+            result.add(new Part(pos, bone.getName(), pose, width, height, depth, pose.computeEnclosingBox(width, height,
+                    depth)));
         }
         for (GeoBone child : bone.getChildBones()) {
             collect(child, matrix, level, pos, state, block, bounds, result);
@@ -348,8 +354,10 @@ public final class ChaosRetainedBlockCollision {
         for (GeoCube cube : bone.getCubes()) {
             for (GeoQuad quad : cube.quads()) {
                 for (GeoVertex vertex : quad.vertices()) {
-                    minX = Math.min(minX, vertex.x()); minY = Math.min(minY, vertex.y()); minZ = Math.min(minZ, vertex.z());
-                    maxX = Math.max(maxX, vertex.x()); maxY = Math.max(maxY, vertex.y()); maxZ = Math.max(maxZ, vertex.z());
+                    minX = Math.min(minX, vertex.x()); minY = Math.min(minY, vertex.y()); minZ = Math.min(minZ,
+                            vertex.z());
+                    maxX = Math.max(maxX, vertex.x()); maxY = Math.max(maxY, vertex.y()); maxZ = Math.max(maxZ,
+                            vertex.z());
                 }
             }
         }

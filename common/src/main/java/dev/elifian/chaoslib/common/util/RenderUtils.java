@@ -4,6 +4,7 @@ import dev.elifian.chaoslib.common.cache.object.GeoBone;
 import dev.elifian.chaoslib.common.cache.object.GeoCube;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import net.minecraft.client.Minecraft;
 
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import org.joml.Matrix4f;
@@ -78,5 +79,13 @@ public final class RenderUtils {
         matrix.invert();
         matrix.mul(baseMatrix);
         return matrix;
+    }
+
+    public static float partialTick(Minecraft client) {
+//#if MC >= 1.21.1
+        return client.getTimer().getGameTimeDeltaPartialTick(false);
+//#else
+        //$$ return client.getFrameTime();
+//#endif
     }
 }

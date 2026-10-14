@@ -1,5 +1,6 @@
 package dev.elifian.chaoslib.common.api.event;
 
+import dev.elifian.chaoslib.common.api.ChaosApi;
 import dev.elifian.chaoslib.common.platform.Services;
 import dev.elifian.chaoslib.common.platform.render.ChaosWorldRenderStageListener;
 import net.minecraft.core.BlockPos;
@@ -16,6 +17,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * Global listeners for retained-block events. Listeners are called on the thread that raises the event
  * (server or client main thread, or the render thread for render stages) and must not block.
  */
+@ChaosApi.Since("2.2.0")
 public final class ChaosRetainedEvents {
     private static final List<PartUse> PART_USE = new CopyOnWriteArrayList<>();
     private static final List<AnimationFinished> ANIMATION_FINISHED = new CopyOnWriteArrayList<>();
@@ -24,11 +26,12 @@ public final class ChaosRetainedEvents {
     private ChaosRetainedEvents() {
     }
 
-    /** A player used a retained block; {@code part} is the resolved interaction part or {@code null}. */
+    /** A player used a retained block; part is the resolved interaction part or null. */
     @FunctionalInterface
     public interface PartUse {
         /** Returns {@link InteractionResult#PASS} to let other listeners and the block handle the use. */
-        InteractionResult onPartUse(Level level, BlockPos pos, BlockState state, Player player, String part, BlockHitResult hit);
+        InteractionResult onPartUse(Level level, BlockPos pos, BlockState state, Player player, String part,
+                BlockHitResult hit);
     }
 
     /** A triggered retained-block animation reached its target cycle. Client side only. */

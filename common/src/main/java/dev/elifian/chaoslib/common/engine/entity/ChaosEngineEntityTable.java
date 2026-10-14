@@ -1,80 +1,15 @@
 package dev.elifian.chaoslib.common.engine.entity;
 
-import dev.elifian.chaoslib.common.engine.gpu.ChaosGpu;
-import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuBuffer;
-import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuBufferUsage;
-import dev.elifian.chaoslib.common.engine.ChaosEngineInstanceStorage;
+import dev.elifian.chaoslib.common.engine.ChaosEngineSlotTable;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuLayout;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
-import org.lwjgl.system.MemoryUtil;
 
 import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
 
 @ClientOnly
-public final class ChaosEngineEntityTable implements ChaosEngineInstanceStorage {
-
-    private static final int NO_SLOT = -1;
-
-    private final ChaosGpuBuffer bufferId;
-    private ByteBuffer mirror;
-    private int capacity;
-    private int highWater;
-    private int[] freeSlots;
-    private int freeCount;
-    private int dirtyMinSlot = NO_SLOT;
-    private int dirtyMaxSlot = NO_SLOT;
-
+public final class ChaosEngineEntityTable extends ChaosEngineSlotTable {
     public ChaosEngineEntityTable(int initialCapacity) {
-        this.capacity = Math.max(256, initialCapacity);
-        this.mirror = MemoryUtil.memAlloc(this.capacity * ChaosGpuLayout.ENTITY_RECORD_BYTES).order(ByteOrder.nativeOrder());
-        MemoryUtil.memSet(this.mirror, 0);
-        this.freeSlots = new int[64];
-        this.bufferId = ChaosGpu.executor().createBuffer(
-                "ChaosEngineEntityTable", (long) this.capacity * ChaosGpuLayout.ENTITY_RECORD_BYTES, ChaosGpuBufferUsage.DYNAMIC);
-    }
-
-    public ChaosGpuBuffer getBufferId() {
-        return this.bufferId;
-    }
-
-    public int getScanCount() {
-        return this.highWater;
-    }
-
-    public int getCapacity() {
-        return this.capacity;
-    }
-
-    public int allocate() {
-        if (this.freeCount > 0) {
-            return this.freeSlots[--this.freeCount];
-        }
-
-        if (this.highWater == this.capacity) {
-            grow(this.capacity + (this.capacity >> 1) + 256);
-        }
-
-        return this.highWater++;
-    }
-
-    public void free(int slot) {
-        if (slot < 0 || slot >= this.highWater) {
-            return;
-        }
-
-        int base = slot * ChaosGpuLayout.ENTITY_RECORD_BYTES;
-        for (int offset = 0; offset < ChaosGpuLayout.ENTITY_RECORD_BYTES; offset += Integer.BYTES) {
-            this.mirror.putInt(base + offset, 0);
-        }
-        markDirty(slot);
-
-        if (this.freeCount == this.freeSlots.length) {
-            int[] grown = new int[this.freeSlots.length * 2];
-            System.arraycopy(this.freeSlots, 0, grown, 0, this.freeSlots.length);
-            this.freeSlots = grown;
-        }
-        this.freeSlots[this.freeCount++] = slot;
+        super("ChaosEngineEntityTable", ChaosGpuLayout.ENTITY_RECORD_BYTES, initialCapacity);
     }
 
     public void write(
@@ -97,7 +32,7 @@ public final class ChaosEngineEntityTable implements ChaosEngineInstanceStorage 
             float animSpeed,
             float radius
     ) {
-        int base = slot * ChaosGpuLayout.ENTITY_RECORD_BYTES;
+        int base = recordOffset(slot);
         ByteBuffer buffer = this.mirror;
         buffer.putInt(base, blockX);
         buffer.putInt(base + 4, blockY);
@@ -146,7 +81,7 @@ public final class ChaosEngineEntityTable implements ChaosEngineInstanceStorage 
             float yaw,
             float pitch
     ) {
-        int base = slot * ChaosGpuLayout.ENTITY_RECORD_BYTES;
+        int base = recordOffset(slot);
         ByteBuffer buffer = this.mirror;
         buffer.putInt(base, buffer.getInt(base + 32));
         buffer.putInt(base + 4, buffer.getInt(base + 36));
@@ -167,20 +102,21 @@ public final class ChaosEngineEntityTable implements ChaosEngineInstanceStorage 
         markDirty(slot);
     }
 
+    @Override
     public void writePackedLight(int slot, int packedLight) {
-        this.mirror.putInt(slot * ChaosGpuLayout.ENTITY_RECORD_BYTES + 80, packedLight);
+        this.mirror.putInt(recordOffset(slot) + 80, packedLight);
         markDirty(slot);
     }
 
     public void writeAnimationPhase(int slot, float phase, float animSpeed) {
-        int base = slot * ChaosGpuLayout.ENTITY_RECORD_BYTES;
+        int base = recordOffset(slot);
         this.mirror.putFloat(base + 84, phase);
         this.mirror.putFloat(base + 88, animSpeed);
         markDirty(slot);
     }
 
     public void writePoseSlot(int slot, int poseBase, int bucketCount, int boneCount) {
-        int base = slot * ChaosGpuLayout.ENTITY_RECORD_BYTES;
+        int base = recordOffset(slot);
         this.mirror.putInt(base + 64, poseBase);
         this.mirror.putInt(base + 68, bucketCount);
         this.mirror.putInt(base + 72, boneCount);
@@ -188,7 +124,7 @@ public final class ChaosEngineEntityTable implements ChaosEngineInstanceStorage 
     }
     public void writeEffects(
             int slot, int damageTint, float deathRoll, float deathStartSeconds, float transparency) {
-        int base = slot * ChaosGpuLayout.ENTITY_RECORD_BYTES;
+        int base = recordOffset(slot);
         ByteBuffer buffer = this.mirror;
         float storedRoll = buffer.getFloat(base + 120);
         float deathStart = deathRoll == 0.0f ? 0.0f
@@ -207,7 +143,7 @@ public final class ChaosEngineEntityTable implements ChaosEngineInstanceStorage 
     }
 
     public void writeEffectParams(int slot, float x, float y, float z, float w) {
-        int base = slot * ChaosGpuLayout.ENTITY_RECORD_BYTES;
+        int base = recordOffset(slot);
         ByteBuffer buffer = this.mirror;
         if (buffer.getFloat(base + 128) == x && buffer.getFloat(base + 132) == y
                 && buffer.getFloat(base + 136) == z && buffer.getFloat(base + 140) == w) {
@@ -221,76 +157,8 @@ public final class ChaosEngineEntityTable implements ChaosEngineInstanceStorage 
     }
 
     public float interpolatedPitch(int slot, float partialTick) {
-        int base = slot * ChaosGpuLayout.ENTITY_RECORD_BYTES;
+        int base = recordOffset(slot);
         float previous = this.mirror.getFloat(base + 96);
         return previous + (this.mirror.getFloat(base + 100) - previous) * partialTick;
-    }
-
-    private void markDirty(int slot) {
-        if (this.dirtyMinSlot == NO_SLOT || slot < this.dirtyMinSlot) {
-            this.dirtyMinSlot = slot;
-        }
-        if (slot > this.dirtyMaxSlot) {
-            this.dirtyMaxSlot = slot;
-        }
-    }
-
-    public boolean flush() {
-        if (this.dirtyMinSlot == NO_SLOT) {
-            return false;
-        }
-
-        int firstSlot = this.dirtyMinSlot;
-        int lastSlot = Math.min(this.dirtyMaxSlot, this.capacity - 1);
-        this.dirtyMinSlot = NO_SLOT;
-        this.dirtyMaxSlot = NO_SLOT;
-        if (lastSlot < firstSlot) {
-            return false;
-        }
-
-        int offset = firstSlot * ChaosGpuLayout.ENTITY_RECORD_BYTES;
-        int length = (lastSlot - firstSlot + 1) * ChaosGpuLayout.ENTITY_RECORD_BYTES;
-        ByteBuffer slice = this.mirror.duplicate().order(ByteOrder.nativeOrder());
-        slice.position(offset).limit(offset + length);
-        ChaosGpu.executor().writeBuffer(this.bufferId, offset, slice);
-        return true;
-    }
-
-    private void grow(int requiredCapacity) {
-        int newCapacity = Math.max(requiredCapacity, this.capacity + (this.capacity >> 1) + 256);
-        ByteBuffer grown = MemoryUtil.memAlloc(newCapacity * ChaosGpuLayout.ENTITY_RECORD_BYTES).order(ByteOrder.nativeOrder());
-        MemoryUtil.memSet(grown, 0);
-        ByteBuffer source = this.mirror.duplicate().order(ByteOrder.nativeOrder());
-        source.position(0).limit(this.highWater * ChaosGpuLayout.ENTITY_RECORD_BYTES);
-        grown.put(source);
-        grown.clear();
-        MemoryUtil.memFree(this.mirror);
-        this.mirror = grown;
-
-        ChaosGpu.executor().resizeBuffer(
-                this.bufferId,
-                (long) newCapacity * ChaosGpuLayout.ENTITY_RECORD_BYTES,
-                (long) this.highWater * ChaosGpuLayout.ENTITY_RECORD_BYTES);
-        this.capacity = newCapacity;
-    }
-
-    public void clear() {
-        MemoryUtil.memSet(this.mirror, 0);
-        this.highWater = 0;
-        this.freeCount = 0;
-        this.dirtyMinSlot = NO_SLOT;
-        this.dirtyMaxSlot = NO_SLOT;
-    }
-
-    @Override
-    public void close() {
-        this.bufferId.close();
-        if (this.mirror != null) {
-            MemoryUtil.memFree(this.mirror);
-            this.mirror = null;
-        }
-        this.capacity = 0;
-        this.highWater = 0;
-        this.freeCount = 0;
     }
 }

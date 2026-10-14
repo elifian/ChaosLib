@@ -2,6 +2,7 @@
 
 #include "shared.glsl"
 #include "section_visibility.glsl"
+#include "spaces.glsl"
 
 layout(local_size_x = 64) in;
 
@@ -126,8 +127,12 @@ void main() {
         return;
     }
 
-    vec3 centre = chaosEngineRelativeCentre(instance, CameraBlock, CameraFrac);
+    uint space = chaosEngineSpace(instance);
+    vec3 centre = chaosEngineInstanceCentre(instance, CameraBlock, CameraFrac);
     float radius = instance.offsetAndRadius.w;
+    if (space != 0u) {
+        radius *= chaosEngineSpaceScale(space);
+    }
 
     if (dot(centre, centre) > MaxDistance * MaxDistance) {
         return;
@@ -139,7 +144,7 @@ void main() {
         }
     }
 
-    if (chaosEngineSectionHidden(instance.blockPosAndSlot.xyz)) {
+    if (space == 0u && chaosEngineSectionHidden(instance.blockPosAndSlot.xyz)) {
         return;
     }
 
@@ -178,7 +183,7 @@ void main() {
     for (uint group = 0u; group < 6u; group++) {
         uint axis = group >> 1;
         float sign = (group & 1u) == 0u ? 1.0 : -1.0;
-        if (sign * modelCamera[axis] <= -radius) {
+        if (space == 0u && sign * modelCamera[axis] <= -radius) {
             continue;
         }
         if (staticPose) {

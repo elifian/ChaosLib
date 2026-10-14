@@ -69,7 +69,8 @@ public final class ChaosEngineMeshArena implements AutoCloseable {
     private ChaosGpuVertexInput createGeometryInput(ChaosGpuBuffer visibleIdBufferId) {
         return ChaosGpu.executor().createVertexInput(
                 configureGeometryAttributes(ChaosGpuVertexInputDescriptor.create("ChaosEngineMeshArena.geometry"))
-                        .integers(ChaosGpuLayout.ATTRIBUTE_INSTANCE_ID, visibleIdBufferId, 1, ChaosGpuAttributeType.UNSIGNED_INT,
+                        .integers(ChaosGpuLayout.ATTRIBUTE_INSTANCE_ID, visibleIdBufferId, 1,
+                                ChaosGpuAttributeType.UNSIGNED_INT,
                                 Integer.BYTES, 0L)
                         .instanced(1)
                         .indices(this.indexBufferId));
@@ -80,29 +81,38 @@ public final class ChaosEngineMeshArena implements AutoCloseable {
         int stride = this.stride;
         return descriptor
                 .floats(0, buffer, 3, ChaosGpuAttributeType.FLOAT, stride, ChaosGpuLayout.MESH_VERTEX_POSITION_OFFSET)
-                .normalized(1, buffer, 4, ChaosGpuAttributeType.UNSIGNED_BYTE, stride, ChaosGpuLayout.MESH_VERTEX_COLOR_OFFSET)
+                .normalized(1, buffer, 4, ChaosGpuAttributeType.UNSIGNED_BYTE, stride,
+                        ChaosGpuLayout.MESH_VERTEX_COLOR_OFFSET)
                 .floats(2, buffer, 2, ChaosGpuAttributeType.FLOAT, stride, ChaosGpuLayout.MESH_VERTEX_UV0_OFFSET)
-                .integers(3, buffer, 1, ChaosGpuAttributeType.SIGNED_INT, stride, ChaosGpuLayout.MESH_VERTEX_BONE_INDEX_OFFSET)
+                .integers(3, buffer, 1, ChaosGpuAttributeType.SIGNED_INT, stride,
+                        ChaosGpuLayout.MESH_VERTEX_BONE_INDEX_OFFSET)
                 .normalized(4, buffer, 4, ChaosGpuAttributeType.BYTE, stride, ChaosGpuLayout.MESH_VERTEX_NORMAL_OFFSET)
-                .floats(5, buffer, 2, ChaosGpuAttributeType.FLOAT, stride, ChaosGpuLayout.MESH_VERTEX_MID_TEX_COORD_OFFSET)
-                .normalized(6, buffer, 4, ChaosGpuAttributeType.BYTE, stride, ChaosGpuLayout.MESH_VERTEX_TANGENT_OFFSET);
+                .floats(5, buffer, 2, ChaosGpuAttributeType.FLOAT, stride,
+                        ChaosGpuLayout.MESH_VERTEX_MID_TEX_COORD_OFFSET)
+                .normalized(6, buffer, 4, ChaosGpuAttributeType.BYTE, stride,
+                        ChaosGpuLayout.MESH_VERTEX_TANGENT_OFFSET);
     }
 
     private ChaosGpuVertexInputDescriptor configurePackAttributes(ChaosGpuVertexInputDescriptor descriptor) {
         ChaosGpuBuffer buffer = this.vertexBufferId;
         int stride = this.stride;
         return descriptor
-                .floats(ChaosGpuLayout.ATTRIBUTE_PACK_POSITION, buffer, 3, ChaosGpuAttributeType.FLOAT, stride, ChaosGpuLayout.MESH_VERTEX_POSITION_OFFSET)
-                .normalized(ChaosGpuLayout.ATTRIBUTE_PACK_COLOR, buffer, 4, ChaosGpuAttributeType.UNSIGNED_BYTE, stride, ChaosGpuLayout.MESH_VERTEX_COLOR_OFFSET)
-                .floats(ChaosGpuLayout.ATTRIBUTE_PACK_UV0, buffer, 2, ChaosGpuAttributeType.FLOAT, stride, ChaosGpuLayout.MESH_VERTEX_UV0_OFFSET)
-                .normalized(ChaosGpuLayout.ATTRIBUTE_PACK_NORMAL, buffer, 4, ChaosGpuAttributeType.BYTE, stride, ChaosGpuLayout.MESH_VERTEX_NORMAL_OFFSET)
+                .floats(ChaosGpuLayout.ATTRIBUTE_PACK_POSITION, buffer, 3, ChaosGpuAttributeType.FLOAT, stride,
+                        ChaosGpuLayout.MESH_VERTEX_POSITION_OFFSET)
+                .normalized(ChaosGpuLayout.ATTRIBUTE_PACK_COLOR, buffer, 4, ChaosGpuAttributeType.UNSIGNED_BYTE, stride,
+                        ChaosGpuLayout.MESH_VERTEX_COLOR_OFFSET)
+                .floats(ChaosGpuLayout.ATTRIBUTE_PACK_UV0, buffer, 2, ChaosGpuAttributeType.FLOAT, stride,
+                        ChaosGpuLayout.MESH_VERTEX_UV0_OFFSET)
+                .normalized(ChaosGpuLayout.ATTRIBUTE_PACK_NORMAL, buffer, 4, ChaosGpuAttributeType.BYTE, stride,
+                        ChaosGpuLayout.MESH_VERTEX_NORMAL_OFFSET)
                 .floats(ChaosGpuLayout.ATTRIBUTE_PACK_MID_TEX_COORD,
                         buffer,
                         2,
                         ChaosGpuAttributeType.FLOAT,
                         stride,
                         ChaosGpuLayout.MESH_VERTEX_MID_TEX_COORD_OFFSET)
-                .normalized(ChaosGpuLayout.ATTRIBUTE_PACK_TANGENT, buffer, 4, ChaosGpuAttributeType.BYTE, stride, ChaosGpuLayout.MESH_VERTEX_TANGENT_OFFSET);
+                .normalized(ChaosGpuLayout.ATTRIBUTE_PACK_TANGENT, buffer, 4, ChaosGpuAttributeType.BYTE, stride,
+                        ChaosGpuLayout.MESH_VERTEX_TANGENT_OFFSET);
     }
 
     public int getVertexStrideInts() {
@@ -249,7 +259,8 @@ public final class ChaosEngineMeshArena implements AutoCloseable {
                 laneCounts[lane] = indices.position() - laneOffsets[lane];
             }
             laneOffsets[level * ChaosGpuLayout.MESH_FACE_GROUPS + ChaosGpuLayout.MESH_ALL_GROUP] = levelStart;
-            laneCounts[level * ChaosGpuLayout.MESH_FACE_GROUPS + ChaosGpuLayout.MESH_ALL_GROUP] = indices.position() - levelStart;
+            laneCounts[level * ChaosGpuLayout.MESH_FACE_GROUPS + ChaosGpuLayout.MESH_ALL_GROUP] = indices.position()
+                    - levelStart;
         }
         return new ArenaMesh(0, 0, vertexCount, laneCounts, laneOffsets, indices.position());
     }
@@ -365,8 +376,10 @@ public final class ChaosEngineMeshArena implements AutoCloseable {
             ByteBuffer source, int template, ByteBuffer target, int offset, float[] position, int axis, int normal) {
         copyVertex(source, template, target, offset);
         for (int component = 0; component < 3; component++) {
-            target.putFloat(offset + ChaosGpuLayout.MESH_VERTEX_POSITION_OFFSET + component * Float.BYTES, position[component]);
-            target.put(offset + ChaosGpuLayout.MESH_VERTEX_NORMAL_OFFSET + component, (byte) (component == axis ? normal : 0));
+            target.putFloat(offset + ChaosGpuLayout.MESH_VERTEX_POSITION_OFFSET + component * Float.BYTES,
+                    position[component]);
+            target.put(offset + ChaosGpuLayout.MESH_VERTEX_NORMAL_OFFSET + component, (byte) (component == axis ? normal
+                    : 0));
         }
     }
 

@@ -1,29 +1,19 @@
 package dev.elifian.chaoslib.common.api.blockdata;
 
 import com.mojang.serialization.Codec;
+import dev.elifian.chaoslib.common.api.ChaosApi;
 import dev.elifian.chaoslib.common.engine.blockdata.DataKeyRegistry;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.Objects;
 
 /**
- * Identifies one field of {@link BlockData} storage.
- *
- * <p>A key is either:
- * <ul>
- *     <li><b>dense</b> - a small, always-present, fixed-width unsigned integer or boolean. Stored as a plain
- *     primitive array (or bitset) inside the owning section, one slot per one of the 4096 block positions,
- *     never boxed, never {@code null}. Reading an unset position returns {@link #defaultValue()} without
- *     allocating anything.</li>
- *     <li><b>sparse</b> - an arbitrary {@link Codec}-serializable value, stored only for the positions that
- *     actually hold one (backed by a hash map keyed by the in-section local index).</li>
- * </ul>
- *
- * <p>Keys are registered once, typically from a {@code static final} field evaluated at class-load, and must
- * be registered before any {@link BlockData} belonging to a loaded section is read from disk (the id is what
- * ties persisted bytes back to a key on load). Registering two keys under the same {@link #id()} is a bug and
- * throws immediately.
+ * One field of {@link BlockData}. Dense keys hold small unsigned integers or booleans in a primitive array per
+ * section, unboxed; sparse keys hold any {@link Codec} value only at positions that have one. Register keys in
+ * constants before any chunk with block data loads, since the id maps saved bytes back to the key; a duplicate id
+ * throws.
  */
+@ChaosApi.Since("2.2.0")
 public final class DataKey<T> {
     /** Backing representation of a dense key. */
     public enum DenseWidth {
@@ -102,10 +92,7 @@ public final class DataKey<T> {
         return key;
     }
 
-    /**
-     * A sparse, arbitrary-type field. Only positions that were explicitly {@link BlockData#set} hold an
-     * entry; everything else reads back {@code defaultValue} without allocating.
-     */
+    /** Only positions written with {@link BlockData#set} hold an entry; others read the default. */
     public static <T> DataKey<T> sparse(ResourceLocation id, Codec<T> codec, T defaultValue) {
         DataKey<T> key = new DataKey<>(id, Kind.SPARSE, null, 0, false, codec, defaultValue);
         DataKeyRegistry.register(key);
@@ -116,7 +103,7 @@ public final class DataKey<T> {
         return id;
     }
 
-    /** Internal: not part of the mod-author-facing contract, used by the engine's storage layer. */
+    /** Engine storage only. */
     public Kind kind() {
         return kind;
     }

@@ -2,12 +2,14 @@ package dev.elifian.chaoslib.common.init;
 
 import dev.elifian.chaoslib.common.platform.Services;
 import dev.elifian.chaoslib.common.network.GeoClientPacketDispatcher;
+import dev.elifian.chaoslib.common.network.s2c.ChaosTickSyncS2CPacket;
 import dev.elifian.chaoslib.common.network.s2c.GeoAnimationTriggerS2CPacket;
 import dev.elifian.chaoslib.common.network.s2c.GeoMultipartPoseSnapshotS2CPacket;
 import dev.elifian.chaoslib.common.network.s2c.GeoMultipartDefinitionManifestS2CPacket;
 import dev.elifian.chaoslib.common.network.s2c.GeoMultipartDefinitionChunkS2CPacket;
 import dev.elifian.chaoslib.common.network.c2s.GeoMultipartDefinitionRequestC2SPacket;
 import dev.elifian.chaoslib.common.multipart.registry.GeoMultipartDefinitionServerSync;
+import dev.elifian.chaoslib.common.tick.ChaosClientTicks;
 
 public final class ChaosNetworkRegistrations {
     private ChaosNetworkRegistrations() {
@@ -66,6 +68,16 @@ public final class ChaosNetworkRegistrations {
                 //$$ GeoAnimationTriggerS2CPacket::decode,
 //#endif
                 GeoClientPacketDispatcher::handleAnimation
+        );
+        Services.NETWORK.registerClientbound(
+//#if MC >= 1.21.1
+                ChaosTickSyncS2CPacket.TYPE,
+                ChaosTickSyncS2CPacket.STREAM_CODEC,
+//#else
+                //$$ ChaosTickSyncS2CPacket.ID,
+                //$$ ChaosTickSyncS2CPacket::decode,
+//#endif
+                packet -> ChaosClientTicks.receive(packet.serverTick())
         );
     }
 }

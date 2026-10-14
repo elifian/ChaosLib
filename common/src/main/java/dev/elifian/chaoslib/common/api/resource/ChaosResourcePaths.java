@@ -1,16 +1,19 @@
 package dev.elifian.chaoslib.common.api.resource;
 
+import dev.elifian.chaoslib.common.api.ChaosApi;
+
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * Resource-pack folders scanned when models and animations are preloaded on resource reload. Models and
- * animations referenced by full {@code ResourceLocation} load from any path regardless; registering a folder
- * only moves their loading from first use to reload time. Client side; register during mod initialisation.
+ * Folders whose models and animations load on resource reload instead of on first use. Client side; register during
+ * mod initialisation.
  */
+@ChaosApi.Since("2.2.0")
 public final class ChaosResourcePaths {
-    private static final List<Folder> MODEL_FOLDERS = new CopyOnWriteArrayList<>(List.of(new Folder("geo", ".geo.json")));
+    private static final List<Folder> MODEL_FOLDERS = new CopyOnWriteArrayList<>(List.of(new Folder("geo",
+            ".geo.json")));
     private static final List<Folder> ANIMATION_FOLDERS =
             new CopyOnWriteArrayList<>(List.of(new Folder("animations", ".animation.json")));
 
@@ -25,7 +28,7 @@ public final class ChaosResourcePaths {
         }
     }
 
-    /** Adds a folder of Bedrock geometry files to preload, e.g. {@code ("models/geo", ".json")}. */
+    /** For example "models/geo" with ".json". */
     public static void addModelFolder(String path, String suffix) {
         MODEL_FOLDERS.add(new Folder(path, suffix));
     }

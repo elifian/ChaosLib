@@ -71,3 +71,47 @@ vec3 chaos_coloredLight(vec3 lit, vec3 sky, vec3 shade, vec4 levels) {
     vec3 colored = max(volumeBrightness, flattened) * chaos_coloredLightHue(levels) * chaos_coloredLightStrength;
     return sky + mix(block, colored, clamp(levels.a, 0.0, 1.0));
 }
+
+const float chaos_faceSampleDistance = 0.501;
+
+int chaos_colorVolumeIndex(ivec3 block, ivec3 volumeSize) {
+    ivec3 sections = volumeSize >> 4;
+    ivec3 ring = ((block >> 4) + sections * 262144) % sections;
+    ivec3 inner = block & 15;
+    return ((ring.y + sections.y * (ring.x + sections.x * ring.z)) << 12) | inner.x | (inner.z << 4) | (inner.y << 8);
+}
+
+vec4 chaos_colorVolumeAt(samplerBuffer volume, ivec3 volumeOrigin, ivec3 volumeSize, ivec3 block) {
+    ivec3 local = block - volumeOrigin;
+    if (any(lessThan(local, ivec3(0))) || any(greaterThanEqual(local, volumeSize))) {
+        return vec4(0.0);
+    }
+    return texelFetch(volume, chaos_colorVolumeIndex(block, volumeSize));
+}
+
+vec3 chaos_facingViewer(vec3 normal, vec3 toViewer) {
+    float normalLength = length(normal);
+    if (normalLength <= 0.0) {
+        return vec3(0.0);
+    }
+    normal /= normalLength;
+    return dot(normal, toViewer) < 0.0 ? -normal : normal;
+}
+
+vec4 chaos_sampleColorVolume(samplerBuffer volume, ivec3 volumeOrigin, ivec3 volumeSize, ivec3 anchor, vec3 position,
+        vec3 normal) {
+    vec3 voxel = position + normal * chaos_faceSampleDistance - vec3(0.5);
+    vec3 cell = floor(voxel);
+    ivec3 base = anchor + ivec3(cell);
+    vec3 weight = voxel - cell;
+    vec4 lower = mix(chaos_colorVolumeAt(volume, volumeOrigin, volumeSize, base),
+            chaos_colorVolumeAt(volume, volumeOrigin, volumeSize, base + ivec3(1, 0, 0)), weight.x);
+    vec4 upper = mix(chaos_colorVolumeAt(volume, volumeOrigin, volumeSize, base + ivec3(0, 1, 0)),
+            chaos_colorVolumeAt(volume, volumeOrigin, volumeSize, base + ivec3(1, 1, 0)), weight.x);
+    vec4 near = mix(lower, upper, weight.y);
+    lower = mix(chaos_colorVolumeAt(volume, volumeOrigin, volumeSize, base + ivec3(0, 0, 1)),
+            chaos_colorVolumeAt(volume, volumeOrigin, volumeSize, base + ivec3(1, 0, 1)), weight.x);
+    upper = mix(chaos_colorVolumeAt(volume, volumeOrigin, volumeSize, base + ivec3(0, 1, 1)),
+            chaos_colorVolumeAt(volume, volumeOrigin, volumeSize, base + ivec3(1, 1, 1)), weight.x);
+    return mix(near, mix(lower, upper, weight.y), weight.z);
+}

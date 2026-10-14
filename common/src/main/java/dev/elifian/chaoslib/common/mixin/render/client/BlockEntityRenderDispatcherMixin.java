@@ -14,7 +14,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(BlockEntityRenderDispatcher.class)
 abstract class BlockEntityRenderDispatcherMixin {
     @Inject(
-            method = "render(Lnet/minecraft/world/level/block/entity/BlockEntity;FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;)V",
+            method = "render(Lnet/minecraft/world/level/block/entity/BlockEntity;FLcom/mojang/blaze3d/vertex" +
+                    "/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;)V",
             at = @At("HEAD"),
             cancellable = true
     )
@@ -25,13 +26,15 @@ abstract class BlockEntityRenderDispatcherMixin {
             MultiBufferSource vertexConsumers,
             CallbackInfo info
     ) {
-        if (BlockEntityRenderDispatcherHooks.render((BlockEntityRenderDispatcher) (Object) this, blockEntity, tickDelta, matrices, vertexConsumers)) {
+        if (BlockEntityRenderDispatcherHooks.render((BlockEntityRenderDispatcher) (Object) this, blockEntity, tickDelta,
+                matrices, vertexConsumers)) {
             info.cancel();
         }
     }
 
     @Inject(
-            method = "renderItem(Lnet/minecraft/world/level/block/entity/BlockEntity;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;II)Z",
+            method = "renderItem(Lnet/minecraft/world/level/block/entity/BlockEntity;Lcom/mojang/blaze3d/vertex" +
+                    "/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;II)Z",
             at = @At("HEAD"),
             cancellable = true
     )
@@ -43,7 +46,8 @@ abstract class BlockEntityRenderDispatcherMixin {
             int overlay,
             CallbackInfoReturnable<Boolean> info
     ) {
-        if (BlockEntityRenderDispatcherHooks.renderItem((BlockEntityRenderDispatcher) (Object) this, blockEntity, matrices, vertexConsumers, light, overlay)) {
+        if (BlockEntityRenderDispatcherHooks.renderItem((BlockEntityRenderDispatcher) (Object) this, blockEntity,
+                matrices, vertexConsumers, light, overlay)) {
             info.setReturnValue(false);
         }
     }

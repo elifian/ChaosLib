@@ -1,5 +1,6 @@
 package dev.elifian.chaoslib.common.api.light;
 
+import dev.elifian.chaoslib.common.api.ChaosApi;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.BeaconBeamBlock;
@@ -10,12 +11,12 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Registry of coloured light emitters and filters for arbitrary blocks, including vanilla and
- * third-party blocks. A block may alternatively implement {@link ChaosLightEmitter} or
- * {@link ChaosLightFilter} directly; registry entries take precedence over the block's own
- * implementation. Coloured light is client-side only and works identically with and without Iris
- * or Oculus, since propagation happens on the CPU.
+ * Coloured light emitters and filters for any block, vanilla and third-party included. Entries here override a
+ * block's own {@link ChaosLightEmitter} or {@link ChaosLightFilter}. Coloured light is client-side and propagates on
+ * the GPU, or on the CPU when block vertices are tinted without Sodium, so it looks the same with and without shader
+ * packs.
  */
+@ChaosApi.Since("2.2.0")
 public final class ChaosLightRegistry {
     private static final Map<Block, ChaosLightEmitter> EMITTERS = new ConcurrentHashMap<>();
     private static final Map<Block, ChaosLightFilter> FILTERS = new ConcurrentHashMap<>();
@@ -24,39 +25,33 @@ public final class ChaosLightRegistry {
     private ChaosLightRegistry() {
     }
 
-    /** Makes every state of {@code block} emit {@code rgb} coloured light at its vanilla light level. */
+    /** Every state of the block emits this colour at its vanilla light level. */
     public static void registerEmitter(Block block, int rgb) {
         registerEmitter(block, state -> rgb);
     }
 
-    /** Registers a state-dependent coloured light emitter for {@code block}. */
     public static void registerEmitter(Block block, ChaosLightEmitter emitter) {
         EMITTERS.put(block, emitter);
         generation++;
     }
 
-    /** Makes {@code block} tint light passing through it by {@code rgb}; white passes everything. */
+    /** Light passing through the block is multiplied by this colour; white passes everything. */
     public static void registerFilter(Block block, int rgb) {
         registerFilter(block, state -> rgb);
     }
 
-    /** Registers a state-dependent coloured light filter for {@code block}. */
     public static void registerFilter(Block block, ChaosLightFilter filter) {
         FILTERS.put(block, filter);
         generation++;
     }
 
-    /** Removes any registered emitter and filter for {@code block}. */
     public static void unregister(Block block) {
         EMITTERS.remove(block);
         FILTERS.remove(block);
         generation++;
     }
 
-    /**
-     * Returns the RGB colour emitted by {@code state}, or {@link ChaosLightEmitter#NONE} when it does
-     * not emit coloured light.
-     */
+    /** RGB colour the state emits, or {@link ChaosLightEmitter#NONE}. */
     public static int emittedColor(BlockState state) {
         Block block = state.getBlock();
         ChaosLightEmitter emitter = EMITTERS.get(block);
@@ -67,9 +62,8 @@ public final class ChaosLightRegistry {
     }
 
     /**
-     * Returns the RGB tint applied to light passing through {@code state}, or
-     * {@link ChaosLightFilter#NONE} when it does not filter. Stained glass and panes filter by their
-     * map colour unless overridden.
+     * RGB tint of light passing through the state, or {@link ChaosLightFilter#NONE}. Stained glass and panes filter
+     * by their map colour unless overridden.
      */
     public static int filterColor(BlockGetter level, BlockPos pos, BlockState state) {
         Block block = state.getBlock();
@@ -83,13 +77,12 @@ public final class ChaosLightRegistry {
         return block instanceof BeaconBeamBlock ? state.getMapColor(level, pos).col : ChaosLightFilter.NONE;
     }
 
-    /** Returns whether {@code state} can emit coloured light through the registry or its own block. */
     public static boolean isEmitterBlock(BlockState state) {
         Block block = state.getBlock();
         return EMITTERS.containsKey(block) || block instanceof ChaosLightEmitter;
     }
 
-    /** Counter that changes whenever registrations change; used to invalidate cached light. */
+    /** Changes with every registration change; cached light compares it to detect stale data. */
     public static int generation() {
         return generation;
     }

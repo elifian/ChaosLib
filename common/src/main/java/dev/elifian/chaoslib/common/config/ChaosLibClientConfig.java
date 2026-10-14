@@ -2,6 +2,7 @@ package dev.elifian.chaoslib.common.config;
 
 import dev.elifian.chaoslib.common.compat.sodium.ChaosSodiumBlockEntitySettings;
 import dev.elifian.chaoslib.common.compat.sodium.ChaosSodiumGpuSkinningMode;
+import dev.elifian.chaoslib.common.engine.gpu.vk.ChaosVkBackend;
 import dev.elifian.chaoslib.common.gpu.backend.ChaosGpuBoneResolveDispatcher;
 import dev.elifian.chaoslib.common.gpu.render.ChaosGpuShaderPackRenderer;
 import dev.elifian.chaoslib.common.renderer.block.ChaosBlockEntityRenderDispatch;
@@ -73,11 +74,18 @@ public final class ChaosLibClientConfig {
         if (value.rendering.amdRenderingSafetyMode == null) {
             value.rendering.amdRenderingSafetyMode = ChaosAmdRenderingSafetyMode.AUTO;
         }
-        value.rendering.lightVolumeRadiusSections = Math.max(2, Math.min(16, value.rendering.lightVolumeRadiusSections));
-        value.rendering.lightVolumeUpdateBudgetMicros = Math.max(250, Math.min(20_000, value.rendering.lightVolumeUpdateBudgetMicros));
-        value.rendering.coloredLightBudgetMicros = Math.max(250, Math.min(20_000, value.rendering.coloredLightBudgetMicros));
+        if (value.rendering.graphicsApi == null) {
+            value.rendering.graphicsApi = ChaosLibRenderingOptions.DEFAULT_GRAPHICS_API;
+        }
+        value.rendering.lightVolumeRadiusSections = Math.max(2, Math.min(16,
+                value.rendering.lightVolumeRadiusSections));
+        value.rendering.lightVolumeUpdateBudgetMicros = Math.max(250, Math.min(20_000,
+                value.rendering.lightVolumeUpdateBudgetMicros));
+        value.rendering.coloredLightBudgetMicros = Math.max(250, Math.min(20_000,
+                value.rendering.coloredLightBudgetMicros));
         value.rendering.blockRenderDistance = Math.max(ChaosLibRenderingOptions.BLOCK_RENDER_DISTANCE_STEP,
-                Math.min(ChaosLibRenderingOptions.BLOCK_RENDER_DISTANCE_UNLIMITED, value.rendering.blockRenderDistance));
+                Math.min(ChaosLibRenderingOptions.BLOCK_RENDER_DISTANCE_UNLIMITED,
+                        value.rendering.blockRenderDistance));
 
         if (value.sodium == null) {
             value.sodium = new ChaosLibSodiumOptions();
@@ -100,6 +108,7 @@ public final class ChaosLibClientConfig {
     }
 
     private static void invalidateRuntimeState() {
+        ChaosVkBackend.sync();
         ChaosBlockEntityRenderDispatch.setDiagnosticsEnabled(options.sodium.showDebugOverlay);
         ChaosSodiumBlockEntitySettings.clearRuntimeCache();
         ChaosGpuShaderPackRenderer.invalidateAll();

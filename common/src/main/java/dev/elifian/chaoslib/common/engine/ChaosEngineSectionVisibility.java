@@ -14,7 +14,6 @@ import java.nio.IntBuffer;
 
 @ClientOnly
 public final class ChaosEngineSectionVisibility implements AutoCloseable {
-    private static final double SODIUM_PADDING_INSET = 0.5 + 1.0e-3;
 
     private final ChaosGpuBindings bindings = new ChaosGpuBindings();
     private ChaosGpuBuffer bufferId;
@@ -55,20 +54,6 @@ public final class ChaosEngineSectionVisibility implements AutoCloseable {
         MemoryUtil.memSet(this.hidden, 0);
         MemoryUtil.memSet(this.evaluated, 0);
         return true;
-    }
-
-    public void markSection(int sectionX, int sectionY, int sectionZ) {
-        int bit = bitIndex(sectionX, sectionY, sectionZ);
-        if (bit < 0 || isSet(this.evaluated, bit)) {
-            return;
-        }
-        double minX = sectionX * 16.0;
-        double minY = sectionY * 16.0;
-        double minZ = sectionZ * 16.0;
-        double inset = SODIUM_PADDING_INSET;
-        boolean visible = ChaosSodiumVisibility.isBoxVisible(minX + inset, minY + inset, minZ + inset,
-                minX + 16.0 - inset, minY + 16.0 - inset, minZ + 16.0 - inset);
-        record(bit, visible);
     }
 
     public void markSphere(double x, double y, double z, double radius) {

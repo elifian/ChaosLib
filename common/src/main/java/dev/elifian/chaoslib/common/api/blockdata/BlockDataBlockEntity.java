@@ -1,5 +1,7 @@
 package dev.elifian.chaoslib.common.api.blockdata;
 
+import dev.elifian.chaoslib.common.api.tick.ChaosTicks;
+import dev.elifian.chaoslib.common.api.ChaosApi;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -22,19 +24,12 @@ import net.minecraft.core.HolderLookup;
 //#endif
 
 /**
- * The compatibility face of {@link BlockDataContainerBlock}: a {@code BlockEntity} that exists only while
- * somebody is holding it, so third-party code written as {@code level.getBlockEntity(pos) instanceof Container}
- * still sees the inventory of a block that has no block entity at all.
- *
- * <p>It is never stored in the chunk and never ticks, so it costs nothing when nobody asks: a lookup that
- * misses in vanilla now allocates one of these (see {@code LevelChunkBlockDataHooks}), and the slot data
- * behind it is still loaded lazily by {@link BlockDataContainer}. Writing it back is a no-op: the
- * authoritative copy lives in {@link BlockData}, which the chunk persists on its own, while reading it out
- * ({@code /data get block}, third-party NBT dumps) reports the stored contents.
- *
- * <p>The container view behind it is refreshed once per game tick, which is strictly fresher than a vanilla
- * block entity holding its {@code NonNullList} for the lifetime of the chunk.
+ * Detached block entity handed out for a {@link BlockDataContainerBlock} position, so code that checks
+ * getBlockEntity(pos) instanceof Container still finds the inventory. It is never stored in the chunk and never
+ * ticks; saving it does nothing because {@link BlockData} is the stored copy, while reading its NBT reports the
+ * contents. The container behind it is refreshed every game tick.
  */
+@ChaosApi.Since("2.2.0")
 public final class BlockDataBlockEntity extends BlockEntity implements WorldlyContainer {
     private static final Map<Block, BlockEntityType<BlockDataBlockEntity>> TYPES = new IdentityHashMap<>();
 
@@ -50,12 +45,12 @@ public final class BlockDataBlockEntity extends BlockEntity implements WorldlyCo
         this.owner = owner;
     }
 
-    /** Records the type registered for {@code block}; called during registration, before any world exists. */
+    /** Called during registration, before any world exists. */
     public static void bindType(Block block, BlockEntityType<BlockDataBlockEntity> type) {
         TYPES.put(block, type);
     }
 
-    /** Creates a detached view for {@code state} at {@code pos}, or {@code null} if the block opts out. */
+    /** Detached view of the position, null if the block opts out. */
     @Nullable
     public static BlockDataBlockEntity of(BlockPos pos, BlockState state) {
         BlockEntityType<BlockDataBlockEntity> type = TYPES.get(state.getBlock());
@@ -65,7 +60,7 @@ public final class BlockDataBlockEntity extends BlockEntity implements WorldlyCo
     }
 
     private BlockDataContainer container() {
-        long now = level == null ? 0L : level.getGameTime();
+        long now = level == null ? 0L : ChaosTicks.of(level);
         BlockDataContainer current = container;
         if (current == null || containerTick != now) {
             current = owner.containerAt(level, worldPosition);

@@ -1,7 +1,9 @@
 package dev.elifian.chaoslib.common.engine.block;
 
+import dev.elifian.chaoslib.common.engine.ChaosEngineSpaces;
 import dev.elifian.chaoslib.common.api.block.ChaosRetainedAppearance;
 import dev.elifian.chaoslib.common.api.light.ChaosLightRegistry;
+import dev.elifian.chaoslib.common.api.light.ChaosLightFilter;
 import dev.elifian.chaoslib.common.api.block.ChaosRetainedBlock;
 import dev.elifian.chaoslib.common.api.shader.ChaosShaderEffect;
 import dev.elifian.chaoslib.common.client.animation.GeoAnimationData;
@@ -44,6 +46,7 @@ import java.util.function.LongPredicate;
 @ClientOnly
 public final class ChaosRetainedWorldIndex {
     private static final int SECTION_SIZE = 16;
+    private static final long DIRTY_SCAN_NANOS = 2_000_000L;
     private static final Direction[] FACE_DIRECTIONS = {
             Direction.EAST, Direction.WEST, Direction.UP, Direction.DOWN, Direction.SOUTH, Direction.NORTH
     };
@@ -57,6 +60,8 @@ public final class ChaosRetainedWorldIndex {
     private @Nullable ClientLevel level;
     private boolean fullRescanPending;
     private final Long2ObjectOpenHashMap<long[]> lightSourcesBySection = new Long2ObjectOpenHashMap<>();
+    private final Long2ObjectOpenHashMap<long[]> movedLightsBySection = new Long2ObjectOpenHashMap<>();
+    private final Long2ObjectOpenHashMap<long[]> movedBlockersBySection = new Long2ObjectOpenHashMap<>();
     private int lightRegistryGeneration = ChaosLightRegistry.generation();
 
     private final Long2ObjectOpenHashMap<PredictedAnimation> predictedAnimations = new Long2ObjectOpenHashMap<>();
@@ -115,7 +120,8 @@ public final class ChaosRetainedWorldIndex {
                 if (state == null) {
                     continue;
                 }
-                cursor.set(baseX | (localIndex & 15), baseY | ((localIndex >> 8) & 15), baseZ | ((localIndex >> 4) & 15));
+                cursor.set(baseX | (localIndex & 15), baseY | ((localIndex >> 8) & 15),
+                        baseZ | ((localIndex >> 4) & 15));
                 consumer.accept(cursor, state);
             }
         }
@@ -173,10 +179,12 @@ public final class ChaosRetainedWorldIndex {
                 Math.max(0.0f, Math.min(1.0f, cycle)));
     }
 
-    public void predictAnimation(int blockX, int blockY, int blockZ, float activeCycle, float idleCycle, BooleanSupplier isActive) {
+    public void predictAnimation(int blockX, int blockY, int blockZ, float activeCycle, float idleCycle,
+            BooleanSupplier isActive) {
         boolean activeNow = isActive.getAsBoolean();
         this.predictedAnimations.put(
-                BlockPos.asLong(blockX, blockY, blockZ), new PredictedAnimation(activeCycle, idleCycle, isActive, activeNow));
+                BlockPos.asLong(blockX, blockY, blockZ), new PredictedAnimation(activeCycle, idleCycle, isActive,
+                        activeNow));
         triggerBlockAnimation(blockX, blockY, blockZ, activeNow ? activeCycle : idleCycle);
     }
 
@@ -195,7 +203,8 @@ public final class ChaosRetainedWorldIndex {
         while (iterator.hasNext()) {
             Long2ObjectMap.Entry<PredictedAnimation> entry = iterator.next();
             pos.set(entry.getLongKey());
-            if (!currentLevel.isLoaded(pos) || !(currentLevel.getBlockState(pos).getBlock() instanceof ChaosRetainedBlock)) {
+            if (!currentLevel.isLoaded(pos) || !(currentLevel.getBlockState(pos)
+                    .getBlock() instanceof ChaosRetainedBlock)) {
                 iterator.remove();
                 continue;
             }
@@ -203,7 +212,8 @@ public final class ChaosRetainedWorldIndex {
             boolean activeNow = watch.isActive.getAsBoolean();
             if (activeNow != watch.lastActive) {
                 watch.lastActive = activeNow;
-                triggerBlockAnimation(pos.getX(), pos.getY(), pos.getZ(), activeNow ? watch.activeCycle : watch.idleCycle);
+                triggerBlockAnimation(pos.getX(), pos.getY(), pos.getZ(),
+                        activeNow ? watch.activeCycle : watch.idleCycle);
             }
         }
     }
@@ -379,10 +389,6 @@ public final class ChaosRetainedWorldIndex {
         }
     }
 
-    public void requestFullRescan() {
-        this.fullRescanPending = true;
-    }
-
     public void clear() {
         this.dirtySections.clear();
         this.urgentSections.clear();
@@ -393,13 +399,11 @@ public final class ChaosRetainedWorldIndex {
 
         this.sections.clear();
         this.lightSourcesBySection.clear();
+        this.movedLightsBySection.clear();
+        this.movedBlockersBySection.clear();
         this.drawSlotsByAppearance.clear();
         this.backend.clear();
         this.fullRescanPending = true;
-    }
-
-    public int getTrackedSectionCount() {
-        return this.sections.size();
     }
 
     public void processDirtySections(int budget) {
@@ -423,10 +427,12 @@ public final class ChaosRetainedWorldIndex {
             rescanSection(this.urgentSections.removeFirstLong());
         }
 
-        int processed = 0;
-        while (processed < budget && !this.dirtySections.isEmpty()) {
-            rescanSection(this.dirtySections.removeFirstLong());
-            processed++;
+        long deadline = System.nanoTime() + DIRTY_SCAN_NANOS;
+        int rebuilt = 0;
+        while (rebuilt < budget && !this.dirtySections.isEmpty() && System.nanoTime() < deadline) {
+            if (rescanSection(this.dirtySections.removeFirstLong())) {
+                rebuilt++;
+            }
         }
     }
 
@@ -463,6 +469,77 @@ public final class ChaosRetainedWorldIndex {
         }
     }
 
+    public void forEachMovedLightSection(MovedSectionConsumer consumer) {
+        forEachSection(this.movedLightsBySection, consumer);
+    }
+
+    public void forEachMovedBlockerSection(MovedSectionConsumer consumer) {
+        forEachSection(this.movedBlockersBySection, consumer);
+    }
+
+    private static void forEachSection(Long2ObjectOpenHashMap<long[]> sections, MovedSectionConsumer consumer) {
+        for (ObjectIterator<Long2ObjectMap.Entry<long[]>> iterator =
+                sections.long2ObjectEntrySet().fastIterator(); iterator.hasNext(); ) {
+            Long2ObjectMap.Entry<long[]> entry = iterator.next();
+            consumer.accept(entry.getLongKey(), entry.getValue());
+        }
+    }
+
+    @FunctionalInterface
+    public interface MovedSectionConsumer {
+        void accept(long section, long[] positions);
+    }
+
+    private void updateSectionLights(long key, @Nullable LevelChunkSection section) {
+        updateLightSources(key, section);
+        updateMovedSection(key, section);
+    }
+
+    private void updateMovedSection(long key, @Nullable LevelChunkSection section) {
+        ClientLevel currentLevel = this.level;
+        if (section == null || section.hasOnlyAir() || currentLevel == null
+                || ChaosEngineSpaces.storageToWorld(currentLevel, SectionPos.x(key), SectionPos.y(key),
+                        SectionPos.z(key), 1.0f) == null) {
+            this.movedLightsBySection.remove(key);
+            this.movedBlockersBySection.remove(key);
+            return;
+        }
+        int baseX = SectionPos.x(key) << 4;
+        int baseY = SectionPos.y(key) << 4;
+        int baseZ = SectionPos.z(key) << 4;
+        LongArrayList lights = new LongArrayList();
+        LongArrayList blockers = new LongArrayList();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        for (int localY = 0; localY < SECTION_SIZE; localY++) {
+            for (int localZ = 0; localZ < SECTION_SIZE; localZ++) {
+                for (int localX = 0; localX < SECTION_SIZE; localX++) {
+                    BlockState state = section.getBlockState(localX, localY, localZ);
+                    if (state.isAir()) {
+                        continue;
+                    }
+                    cursor.set(baseX | localX, baseY | localY, baseZ | localZ);
+                    if (state.getLightEmission() > 0) {
+                        lights.add(cursor.asLong());
+                    }
+                    if (state.getLightBlock(currentLevel, cursor) > 0
+                            || ChaosLightRegistry.filterColor(currentLevel, cursor, state) != ChaosLightFilter.NONE) {
+                        blockers.add(cursor.asLong());
+                    }
+                }
+            }
+        }
+        putOrRemove(this.movedLightsBySection, key, lights);
+        putOrRemove(this.movedBlockersBySection, key, blockers);
+    }
+
+    private static void putOrRemove(Long2ObjectOpenHashMap<long[]> sections, long key, LongArrayList positions) {
+        if (positions.isEmpty()) {
+            sections.remove(key);
+        } else {
+            sections.put(key, positions.toLongArray());
+        }
+    }
+
     private void updateLightSources(long key, @Nullable LevelChunkSection section) {
         if (section == null || section.hasOnlyAir() || !section.maybeHas(ChaosLightRegistry::isEmitterBlock)) {
             if (this.lightSourcesBySection.remove(key) != null) {
@@ -493,10 +570,10 @@ public final class ChaosRetainedWorldIndex {
         }
     }
 
-    private void rescanSection(long key) {
+    private boolean rescanSection(long key) {
         ClientLevel currentLevel = this.level;
         if (currentLevel == null) {
-            return;
+            return false;
         }
 
         SectionEntry previous = this.sections.remove(key);
@@ -507,27 +584,27 @@ public final class ChaosRetainedWorldIndex {
 
         LevelChunk chunk = currentLevel.getChunk(sectionX, sectionZ);
         if (chunk.isEmpty()) {
-            updateLightSources(key, null);
+            updateSectionLights(key, null);
             if (previous != null) releaseSection(previous);
-            return;
+            return false;
         }
         int sectionIndex = chunk.getSectionIndexFromSectionY(sectionY);
         LevelChunkSection[] chunkSections = chunk.getSections();
         if (sectionIndex < 0 || sectionIndex >= chunkSections.length) {
-            updateLightSources(key, null);
+            updateSectionLights(key, null);
             if (previous != null) releaseSection(previous);
-            return;
+            return false;
         }
 
         LevelChunkSection section = chunkSections[sectionIndex];
-        updateLightSources(key, section);
+        updateSectionLights(key, section);
         if (section == null || section.hasOnlyAir()) {
             if (previous != null) releaseSection(previous);
-            return;
+            return false;
         }
         if (!section.maybeHas(state -> state.getBlock() instanceof ChaosRetainedBlock)) {
             if (previous != null) releaseSection(previous);
-            return;
+            return false;
         }
 
         IntArrayList instanceSlots = new IntArrayList();
@@ -552,7 +629,8 @@ public final class ChaosRetainedWorldIndex {
                         continue;
                     }
 
-                    ChaosRetainedAppearance appearance = ChaosRetainedAppearanceRegistry.resolve(retainedBlock, state.getBlock(), state);
+                    ChaosRetainedAppearance appearance = ChaosRetainedAppearanceRegistry.resolve(retainedBlock,
+                            state.getBlock(), state);
                     if (appearance == null) {
                         continue;
                     }
@@ -562,7 +640,8 @@ public final class ChaosRetainedWorldIndex {
                     int worldZ = (sectionZ << 4) + localZ;
                     cursor.set(worldX, worldY, worldZ);
 
-                    ChaosShaderEffect.Applied appliedEffect = retainedBlock.getShaderEffect(currentLevel, cursor, state);
+                    ChaosShaderEffect.Applied appliedEffect = retainedBlock.getShaderEffect(currentLevel, cursor,
+                            state);
                     int drawSlot = resolveDrawSlot(appearance, appliedEffect == null ? null : appliedEffect.effect());
                     int packedLight = LevelRenderer.getLightColor(currentLevel, cursor);
                     int cullMask = 0;
@@ -640,13 +719,14 @@ public final class ChaosRetainedWorldIndex {
             releaseSection(previous);
         }
         if (instanceSlots.isEmpty()) {
-            return;
+            return true;
         }
 
         this.revision++;
         this.sections.put(key, new SectionEntry(
                 instanceSlots.toIntArray(), drawSlots.toIntArray(), instanceSlotsByLocal, drawSlotsByLocal,
                 animationCyclesByLocal, statesByLocal, preserveByLocal));
+        return true;
     }
 
     static int compactLight(int packedLight) {

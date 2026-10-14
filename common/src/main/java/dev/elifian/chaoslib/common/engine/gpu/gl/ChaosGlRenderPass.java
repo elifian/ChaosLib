@@ -1,7 +1,6 @@
 package dev.elifian.chaoslib.common.engine.gpu.gl;
 
 import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferUploader;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuBuffer;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuCommandCounter;
@@ -73,13 +72,15 @@ final class ChaosGlRenderPass extends ChaosGlPass implements ChaosGpuRenderPass 
         }
         if (target == null) {
             if (!this.restoresFramebuffer) {
-                throw new IllegalStateException("ChaosGpu pass '" + this.label + "' retains its target and has no host framebuffer to rebind");
+                throw new IllegalStateException("ChaosGpu pass '" + this.label
+                        + "' retains its target and has no host framebuffer to rebind");
             }
             this.boundTarget = null;
             GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, this.initialFramebuffer);
             return;
         }
         ChaosGlRenderTarget glTarget = (ChaosGlRenderTarget) ChaosGlExecutor.gl(target);
+        this.executor.touch(glTarget);
         this.boundTarget = glTarget;
         if (GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING) != glTarget.id
                 || GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING) != glTarget.id) {
@@ -147,7 +148,9 @@ final class ChaosGlRenderPass extends ChaosGlPass implements ChaosGpuRenderPass 
             GL30.glBindVertexArray(0);
             BufferUploader.invalidate();
         } else {
-            GL30.glBindVertexArray(ChaosGlExecutor.id(input));
+            ChaosGlVertexInput vertexInput = (ChaosGlVertexInput) ChaosGlExecutor.gl(input);
+            this.executor.touch(vertexInput);
+            GL30.glBindVertexArray(vertexInput.id);
         }
     }
 
@@ -170,7 +173,7 @@ final class ChaosGlRenderPass extends ChaosGlPass implements ChaosGpuRenderPass 
 
     @Override
     public void setIndirectBuffer(ChaosGpuBuffer buffer) {
-        GL15.glBindBuffer(GL40.GL_DRAW_INDIRECT_BUFFER, ChaosGlExecutor.id(buffer));
+        GL15.glBindBuffer(GL40.GL_DRAW_INDIRECT_BUFFER, buffer == null ? 0 : this.executor.use(buffer));
         this.indirectBound = buffer != null;
     }
 
@@ -196,7 +199,8 @@ final class ChaosGlRenderPass extends ChaosGlPass implements ChaosGpuRenderPass 
     @Override
     public void multiDrawIndexedIndirect(long byteOffset, int drawCount, int stride) {
         countDraw();
-        GL43.glMultiDrawElementsIndirect(ChaosGlInterop.drawMode(GL11.GL_TRIANGLES), GL11.GL_UNSIGNED_INT, byteOffset, drawCount, stride);
+        GL43.glMultiDrawElementsIndirect(ChaosGlInterop.drawMode(GL11.GL_TRIANGLES), GL11.GL_UNSIGNED_INT, byteOffset,
+                drawCount, stride);
     }
 
     private void countDraw() {

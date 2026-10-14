@@ -270,10 +270,14 @@ public final class BlockDataSection {
 
     public static BlockDataSection read(CompoundTag tag) {
         BlockDataSection data = new BlockDataSection();
-        readDense(tag, BYTE_TAG, data.byteArrays, (t) -> t instanceof ByteArrayTag byteArrayTag ? byteArrayTag.getAsByteArray() : null, BlockDataSection::identity);
-        readDense(tag, SHORT_TAG, data.shortArrays, (t) -> t instanceof IntArrayTag intArrayTag ? intArrayTag.getAsIntArray() : null, BlockDataSection::toShortArray);
-        readDense(tag, INT_TAG, data.intArrays, (t) -> t instanceof IntArrayTag intArrayTag ? intArrayTag.getAsIntArray() : null, BlockDataSection::identity);
-        readDense(tag, BOOL_TAG, data.boolBitsets, (t) -> t instanceof LongArrayTag longArrayTag ? longArrayTag.getAsLongArray() : null, BlockDataSection::identity);
+        readDense(tag, BYTE_TAG, data.byteArrays, (t) -> t instanceof ByteArrayTag byteArrayTag
+                ? byteArrayTag.getAsByteArray() : null, BlockDataSection::identity);
+        readDense(tag, SHORT_TAG, data.shortArrays, (t) -> t instanceof IntArrayTag intArrayTag
+                ? intArrayTag.getAsIntArray() : null, BlockDataSection::toShortArray);
+        readDense(tag, INT_TAG, data.intArrays, (t) -> t instanceof IntArrayTag intArrayTag
+                ? intArrayTag.getAsIntArray() : null, BlockDataSection::identity);
+        readDense(tag, BOOL_TAG, data.boolBitsets, (t) -> t instanceof LongArrayTag longArrayTag
+                ? longArrayTag.getAsLongArray() : null, BlockDataSection::identity);
 
         if (tag.contains(SPARSE_TAG, Tag.TAG_COMPOUND)) {
             CompoundTag sparseRoot = tag.getCompound(SPARSE_TAG);
@@ -281,7 +285,8 @@ public final class BlockDataSection {
                 ResourceLocation id = ResourceLocation.tryParse(idString);
                 DataKey<?> key = id == null ? null : DataKeyRegistry.byId(id);
                 if (key == null || key.kind() != DataKey.Kind.SPARSE) {
-                    ChaosLib.LOGGER.warn("Skipping unknown BlockData sparse key '{}' while loading a section", idString);
+                    ChaosLib.LOGGER.warn("Skipping unknown BlockData sparse key '{}' while loading a section",
+                            idString);
                     continue;
                 }
                 data.sparseMaps.put(key, readSparseMap(key, sparseRoot.getList(idString, Tag.TAG_COMPOUND)));
@@ -302,7 +307,8 @@ public final class BlockDataSection {
             DataResult<T> decoded = key.sparseCodec().parse(ops, entryTag.get(SPARSE_VALUE_TAG));
             decoded.result().ifPresentOrElse(
                     value -> map.put(index, (Object) value),
-                    () -> ChaosLib.LOGGER.warn("Failed to decode BlockData sparse value for {} at index {}", key.id(), index)
+                    () -> ChaosLib.LOGGER.warn("Failed to decode BlockData sparse value for {} at index {}", key.id(),
+                            index)
             );
         }
         return map;

@@ -26,15 +26,21 @@ import java.util.*;
 @ClientOnly
 public final class ChaosGpuWorldRenderDispatcher {
     private static final Map<BatchKey, BatchAccumulator> BATCHES = new LinkedHashMap<>();
-    private static final EnumMap<ShaderPackPassTarget, Map<BatchKey, BatchAccumulator>> SHADERPACK_BATCHES = new EnumMap<>(ShaderPackPassTarget.class);
+    private static final EnumMap<ShaderPackPassTarget, Map<BatchKey, BatchAccumulator>> SHADERPACK_BATCHES =
+            new EnumMap<>(ShaderPackPassTarget.class);
     private static final Map<BatchKey, Integer> BATCH_COUNTS = new LinkedHashMap<>();
-    private static final EnumMap<ShaderPackPassTarget, Map<BatchKey, Integer>> SHADERPACK_BATCH_COUNTS = new EnumMap<>(ShaderPackPassTarget.class);
-    private static final Map<RenderType, String> RENDER_LAYER_KEYS = Collections.synchronizedMap(new IdentityHashMap<>());
-    private static final Map<RenderType, Boolean> RENDER_LAYER_TRANSLUCENCY = Collections.synchronizedMap(new IdentityHashMap<>());
+    private static final EnumMap<ShaderPackPassTarget, Map<BatchKey, Integer>> SHADERPACK_BATCH_COUNTS =
+            new EnumMap<>(ShaderPackPassTarget.class);
+    private static final Map<RenderType, String> RENDER_LAYER_KEYS =
+            Collections.synchronizedMap(new IdentityHashMap<>());
+    private static final Map<RenderType, Boolean> RENDER_LAYER_TRANSLUCENCY =
+            Collections.synchronizedMap(new IdentityHashMap<>());
     private static final List<BatchAccumulator> ORDERED_BATCHES = new ArrayList<>();
-    private static final EnumMap<ShaderPackPassTarget, List<BatchAccumulator>> SHADERPACK_ORDERED_BATCHES = new EnumMap<>(ShaderPackPassTarget.class);
+    private static final EnumMap<ShaderPackPassTarget, List<BatchAccumulator>> SHADERPACK_ORDERED_BATCHES =
+            new EnumMap<>(ShaderPackPassTarget.class);
     private static final Deque<BatchAccumulator> BATCH_POOL = new ArrayDeque<>();
-    private static final EnumMap<ShaderPackPassTarget, BatchAccumulator> LAST_SHADERPACK_BATCHES = new EnumMap<>(ShaderPackPassTarget.class);
+    private static final EnumMap<ShaderPackPassTarget, BatchAccumulator> LAST_SHADERPACK_BATCHES =
+            new EnumMap<>(ShaderPackPassTarget.class);
     private static final ThreadLocal<Matrix4f> PREVIOUS_TEXTURE_MATRIX = ThreadLocal.withInitial(Matrix4f::new);
     private static final Matrix4f IMMEDIATE_PROJECTION_MATRIX = new Matrix4f();
     private static final ChaosGpuHostState FLUSH_HOST_STATE = new ChaosGpuHostState();
@@ -61,10 +67,6 @@ public final class ChaosGpuWorldRenderDispatcher {
 
     public static void endWorldRender() {
         worldRenderActive = false;
-    }
-
-    public static boolean isWorldRenderActive() {
-        return worldRenderActive;
     }
 
     private static boolean drawImmediate(
@@ -106,15 +108,26 @@ public final class ChaosGpuWorldRenderDispatcher {
         Services.RENDER_EVENTS.registerWorldRenderStageListener(ChaosGpuWorldRenderDispatcher::onWorldRenderStage);
     }
 
-    public static boolean enqueue(RenderType renderLayer, ChaosGpuGeoMesh mesh, ResourceLocation texture, ResourceLocation emissiveTexture, Matrix4f modelViewMatrix, int packedLight, int[] boneLightData, Object boneMatrixData, float[] emissiveMaskData, float emissiveStrength) {
-        return enqueue(renderLayer, mesh, texture, emissiveTexture, modelViewMatrix, packedLight, boneLightData, boneMatrixData, emissiveMaskData, emissiveStrength, OverlayTexture.NO_OVERLAY, ChaosShaderRenderPhase.NONE, 1.0f);
+    public static boolean enqueue(RenderType renderLayer, ChaosGpuGeoMesh mesh, ResourceLocation texture,
+            ResourceLocation emissiveTexture, Matrix4f modelViewMatrix, int packedLight, int[] boneLightData,
+            Object boneMatrixData, float[] emissiveMaskData, float emissiveStrength) {
+        return enqueue(renderLayer, mesh, texture, emissiveTexture, modelViewMatrix, packedLight, boneLightData,
+                boneMatrixData, emissiveMaskData, emissiveStrength, OverlayTexture.NO_OVERLAY,
+                ChaosShaderRenderPhase.NONE, 1.0f);
     }
 
-    public static boolean enqueue(RenderType renderLayer, ChaosGpuGeoMesh mesh, ResourceLocation texture, ResourceLocation emissiveTexture, Matrix4f modelViewMatrix, int packedLight, int[] boneLightData, Object boneMatrixData, float[] emissiveMaskData, float emissiveStrength, ChaosShaderRenderPhase phase, float shaderColorScale) {
-        return enqueue(renderLayer, mesh, texture, emissiveTexture, modelViewMatrix, packedLight, boneLightData, boneMatrixData, emissiveMaskData, emissiveStrength, OverlayTexture.NO_OVERLAY, phase, shaderColorScale);
+    public static boolean enqueue(RenderType renderLayer, ChaosGpuGeoMesh mesh, ResourceLocation texture,
+            ResourceLocation emissiveTexture, Matrix4f modelViewMatrix, int packedLight, int[] boneLightData,
+            Object boneMatrixData, float[] emissiveMaskData, float emissiveStrength, ChaosShaderRenderPhase phase,
+            float shaderColorScale) {
+        return enqueue(renderLayer, mesh, texture, emissiveTexture, modelViewMatrix, packedLight, boneLightData,
+                boneMatrixData, emissiveMaskData, emissiveStrength, OverlayTexture.NO_OVERLAY, phase, shaderColorScale);
     }
 
-    public static boolean enqueue(RenderType renderLayer, ChaosGpuGeoMesh mesh, ResourceLocation texture, ResourceLocation emissiveTexture, Matrix4f poseMatrix, int packedLight, int[] boneLightData, Object boneMatrixData, float[] emissiveMaskData, float emissiveStrength, int packedOverlay, ChaosShaderRenderPhase phase, float shaderColorScale) {
+    public static boolean enqueue(RenderType renderLayer, ChaosGpuGeoMesh mesh, ResourceLocation texture,
+            ResourceLocation emissiveTexture, Matrix4f poseMatrix, int packedLight, int[] boneLightData,
+            Object boneMatrixData, float[] emissiveMaskData, float emissiveStrength, int packedOverlay,
+            ChaosShaderRenderPhase phase, float shaderColorScale) {
         ChaosGpuHostGlobals host = ChaosGpu.executor().hostGlobals();
         Matrix4f modelViewMatrix = new Matrix4f(host.modelViewMatrix()).mul(poseMatrix);
         boolean shaderPackPipelineActive = ChaosGpuRenderRuntime.isShaderPackPipelineActive();
@@ -128,7 +141,8 @@ public final class ChaosGpuWorldRenderDispatcher {
         }
 
         if (!worldRenderActive && !shaderPackPipelineActive) {
-            return drawImmediate(mesh, texture, emissiveTexture, modelViewMatrix, packedLight, boneLightData, boneMatrixData, emissiveMaskData, emissiveStrength);
+            return drawImmediate(mesh, texture, emissiveTexture, modelViewMatrix, packedLight, boneLightData,
+                    boneMatrixData, emissiveMaskData, emissiveStrength);
         }
 
         float[] currentShaderColor = host.shaderColor();
@@ -149,17 +163,24 @@ public final class ChaosGpuWorldRenderDispatcher {
             }
             Matrix4fc currentTextureMatrix = host.textureMatrix();
             BatchAccumulator lastShaderPackBatch = LAST_SHADERPACK_BATCHES.get(target);
-            if (lastShaderPackBatch != null && lastShaderPackBatch.matches(renderLayer, mesh, texture, emissiveTexture, phase, shaderColorScale, currentTextureMatrix)) {
-                lastShaderPackBatch.add(modelViewMatrix, packedLight, packedOverlay, boneLightData, boneMatrixData, emissiveMaskData, emissiveStrength, shaderColorRed, shaderColorGreen, shaderColorBlue, shaderColorAlpha, renderedEntityId, renderedBlockEntityId, renderedItemId);
+            if (lastShaderPackBatch != null && lastShaderPackBatch.matches(renderLayer, mesh, texture, emissiveTexture,
+                    phase, shaderColorScale, currentTextureMatrix)) {
+                lastShaderPackBatch.add(modelViewMatrix, packedLight, packedOverlay, boneLightData, boneMatrixData,
+                        emissiveMaskData, emissiveStrength, shaderColorRed, shaderColorGreen, shaderColorBlue,
+                        shaderColorAlpha, renderedEntityId, renderedBlockEntityId, renderedItemId);
                 return true;
             }
 
             Matrix4f textureMatrix = new Matrix4f(host.textureMatrix());
-            BatchKey key = new BatchKey(renderLayer, mesh, texture, emissiveTexture, phase, shaderColorScale, textureMatrix);
+            BatchKey key = new BatchKey(renderLayer, mesh, texture, emissiveTexture, phase, shaderColorScale,
+                    textureMatrix);
             int batchThreshold = batchingThresholdFor(mesh, boneLightData, boneMatrixData, emissiveMaskData);
             if (batchThreshold > 1 && batchCounts.merge(key, 1, Integer::sum) < batchThreshold) {
-                BatchAccumulator batch = acquireBatch(renderLayer, mesh, texture, emissiveTexture, phase, shaderColorScale, textureMatrix);
-                batch.add(modelViewMatrix, packedLight, packedOverlay, boneLightData, boneMatrixData, emissiveMaskData, emissiveStrength, shaderColorRed, shaderColorGreen, shaderColorBlue, shaderColorAlpha, renderedEntityId, renderedBlockEntityId, renderedItemId);
+                BatchAccumulator batch = acquireBatch(renderLayer, mesh, texture, emissiveTexture, phase,
+                        shaderColorScale, textureMatrix);
+                batch.add(modelViewMatrix, packedLight, packedOverlay, boneLightData, boneMatrixData, emissiveMaskData,
+                        emissiveStrength, shaderColorRed, shaderColorGreen, shaderColorBlue, shaderColorAlpha,
+                        renderedEntityId, renderedBlockEntityId, renderedItemId);
                 orderedBatches.add(batch);
                 LAST_SHADERPACK_BATCHES.remove(target);
                 return true;
@@ -167,35 +188,45 @@ public final class ChaosGpuWorldRenderDispatcher {
 
             BatchAccumulator batch = batches.get(key);
             if (batch == null) {
-                batch = acquireBatch(renderLayer, mesh, texture, emissiveTexture, phase, shaderColorScale, textureMatrix);
+                batch = acquireBatch(renderLayer, mesh, texture, emissiveTexture, phase, shaderColorScale,
+                        textureMatrix);
                 batches.put(key, batch);
                 orderedBatches.add(batch);
             }
 
-            batch.add(modelViewMatrix, packedLight, packedOverlay, boneLightData, boneMatrixData, emissiveMaskData, emissiveStrength, shaderColorRed, shaderColorGreen, shaderColorBlue, shaderColorAlpha, renderedEntityId, renderedBlockEntityId, renderedItemId);
+            batch.add(modelViewMatrix, packedLight, packedOverlay, boneLightData, boneMatrixData, emissiveMaskData,
+                    emissiveStrength, shaderColorRed, shaderColorGreen, shaderColorBlue, shaderColorAlpha,
+                    renderedEntityId, renderedBlockEntityId, renderedItemId);
             LAST_SHADERPACK_BATCHES.put(target, batch);
             return true;
         }
 
         Matrix4fc currentTextureMatrix = host.textureMatrix();
-        if (lastBatch != null && lastBatch.matches(renderLayer, mesh, texture, emissiveTexture, phase, shaderColorScale, currentTextureMatrix)) {
-            lastBatch.add(modelViewMatrix, packedLight, packedOverlay, boneLightData, boneMatrixData, emissiveMaskData, emissiveStrength, shaderColorRed, shaderColorGreen, shaderColorBlue, shaderColorAlpha, 0, 0, 0);
+        if (lastBatch != null && lastBatch.matches(renderLayer, mesh, texture, emissiveTexture, phase, shaderColorScale,
+                currentTextureMatrix)) {
+            lastBatch.add(modelViewMatrix, packedLight, packedOverlay, boneLightData, boneMatrixData, emissiveMaskData,
+                    emissiveStrength, shaderColorRed, shaderColorGreen, shaderColorBlue, shaderColorAlpha, 0, 0, 0);
             return true;
         }
-        if (lastBatch2 != null && lastBatch2.matches(renderLayer, mesh, texture, emissiveTexture, phase, shaderColorScale, currentTextureMatrix)) {
+        if (lastBatch2 != null && lastBatch2.matches(renderLayer, mesh, texture, emissiveTexture, phase,
+                shaderColorScale, currentTextureMatrix)) {
             BatchAccumulator hit = lastBatch2;
             lastBatch2 = lastBatch;
             lastBatch = hit;
-            hit.add(modelViewMatrix, packedLight, packedOverlay, boneLightData, boneMatrixData, emissiveMaskData, emissiveStrength, shaderColorRed, shaderColorGreen, shaderColorBlue, shaderColorAlpha, 0, 0, 0);
+            hit.add(modelViewMatrix, packedLight, packedOverlay, boneLightData, boneMatrixData, emissiveMaskData,
+                    emissiveStrength, shaderColorRed, shaderColorGreen, shaderColorBlue, shaderColorAlpha, 0, 0, 0);
             return true;
         }
 
         Matrix4f textureMatrix = new Matrix4f(currentTextureMatrix);
-        BatchKey key = new BatchKey(renderLayer, mesh, texture, emissiveTexture, phase, shaderColorScale, textureMatrix);
+        BatchKey key = new BatchKey(renderLayer, mesh, texture, emissiveTexture, phase, shaderColorScale,
+                textureMatrix);
         int batchThreshold = batchingThresholdFor(mesh, boneLightData, boneMatrixData, emissiveMaskData);
         if (batchThreshold > 1 && BATCH_COUNTS.merge(key, 1, Integer::sum) < batchThreshold) {
-            BatchAccumulator batch = acquireBatch(renderLayer, mesh, texture, emissiveTexture, phase, shaderColorScale, textureMatrix);
-            batch.add(modelViewMatrix, packedLight, packedOverlay, boneLightData, boneMatrixData, emissiveMaskData, emissiveStrength, shaderColorRed, shaderColorGreen, shaderColorBlue, shaderColorAlpha, 0, 0, 0);
+            BatchAccumulator batch = acquireBatch(renderLayer, mesh, texture, emissiveTexture, phase, shaderColorScale,
+                    textureMatrix);
+            batch.add(modelViewMatrix, packedLight, packedOverlay, boneLightData, boneMatrixData, emissiveMaskData,
+                    emissiveStrength, shaderColorRed, shaderColorGreen, shaderColorBlue, shaderColorAlpha, 0, 0, 0);
             ORDERED_BATCHES.add(batch);
             lastBatch = null;
             lastBatch2 = null;
@@ -209,7 +240,8 @@ public final class ChaosGpuWorldRenderDispatcher {
             ORDERED_BATCHES.add(batch);
         }
 
-        batch.add(modelViewMatrix, packedLight, packedOverlay, boneLightData, boneMatrixData, emissiveMaskData, emissiveStrength, shaderColorRed, shaderColorGreen, shaderColorBlue, shaderColorAlpha, 0, 0, 0);
+        batch.add(modelViewMatrix, packedLight, packedOverlay, boneLightData, boneMatrixData, emissiveMaskData,
+                emissiveStrength, shaderColorRed, shaderColorGreen, shaderColorBlue, shaderColorAlpha, 0, 0, 0);
         lastBatch2 = lastBatch;
         lastBatch = batch;
         return true;
@@ -295,7 +327,8 @@ public final class ChaosGpuWorldRenderDispatcher {
                 if (abortFlush) {
                     break;
                 }
-                Matrix4f previousTextureMatrix = PREVIOUS_TEXTURE_MATRIX.get().set(ChaosGpu.executor().hostGlobals().textureMatrix());
+                Matrix4f previousTextureMatrix = PREVIOUS_TEXTURE_MATRIX.get().set(ChaosGpu.executor().hostGlobals()
+                        .textureMatrix());
                 RenderSystem.setTextureMatrix(batch.textureMatrix());
                 try {
                     if (instancedWorldDrawAvailable
@@ -358,7 +391,8 @@ public final class ChaosGpuWorldRenderDispatcher {
                         ChaosGpuGeoRenderer.finishRenderState();
                         ChaosGpu.executor().restoreHostState(FLUSH_HOST_STATE);
                         batch.renderLayer().clearRenderState();
-                        RenderSystem.setShaderColor(previousShaderRed, previousShaderGreen, previousShaderBlue, previousShaderAlpha);
+                        RenderSystem.setShaderColor(previousShaderRed, previousShaderGreen, previousShaderBlue,
+                                previousShaderAlpha);
                     }
                 } finally {
                     RenderSystem.setTextureMatrix(previousTextureMatrix);
@@ -370,7 +404,8 @@ public final class ChaosGpuWorldRenderDispatcher {
         }
     }
 
-    private static int batchingThresholdFor(ChaosGpuGeoMesh mesh, @Nullable int[] boneLightData, @Nullable Object bonePoseData, @Nullable float[] emissiveMaskData) {
+    private static int batchingThresholdFor(ChaosGpuGeoMesh mesh, @Nullable int[] boneLightData,
+            @Nullable Object bonePoseData, @Nullable float[] emissiveMaskData) {
         if (mesh.getInstancedVertexCount() >= 64) {
             return 1;
         }
@@ -450,7 +485,8 @@ public final class ChaosGpuWorldRenderDispatcher {
                 boolean abortFlush = false;
                 RenderType renderLayer = batch.renderLayer();
                 ChaosShaderRenderPhase phase = batch.phase();
-                Matrix4f previousTextureMatrix = PREVIOUS_TEXTURE_MATRIX.get().set(ChaosGpu.executor().hostGlobals().textureMatrix());
+                Matrix4f previousTextureMatrix = PREVIOUS_TEXTURE_MATRIX.get().set(ChaosGpu.executor().hostGlobals()
+                        .textureMatrix());
                 RenderSystem.setTextureMatrix(batch.textureMatrix());
                 try {
                     ShaderInstance shader = ChaosGpuShaderPackRenderer.beginWorldQueuedBatch(renderLayer, phase);
@@ -550,7 +586,9 @@ public final class ChaosGpuWorldRenderDispatcher {
         ChaosGpuRenderRuntime.clearFrameCaches();
     }
 
-    private static BatchAccumulator acquireBatch(RenderType renderLayer, ChaosGpuGeoMesh mesh, ResourceLocation texture, ResourceLocation emissiveTexture, ChaosShaderRenderPhase phase, float shaderColorScale, Matrix4f textureMatrix) {
+    private static BatchAccumulator acquireBatch(RenderType renderLayer, ChaosGpuGeoMesh mesh, ResourceLocation texture,
+            ResourceLocation emissiveTexture, ChaosShaderRenderPhase phase, float shaderColorScale,
+            Matrix4f textureMatrix) {
         BatchAccumulator batch = BATCH_POOL.pollFirst();
         if (batch == null) {
             batch = new BatchAccumulator();
@@ -572,11 +610,14 @@ public final class ChaosGpuWorldRenderDispatcher {
 
         return switch (phase) {
             case ENTITIES -> shadowPass
-                    ? (translucent ? ShaderPackPassTarget.SHADOW_ENTITY_TRANSLUCENT : ShaderPackPassTarget.SHADOW_ENTITY_SOLID)
+                    ? (translucent ? ShaderPackPassTarget.SHADOW_ENTITY_TRANSLUCENT
+                            : ShaderPackPassTarget.SHADOW_ENTITY_SOLID)
                     : (translucent ? ShaderPackPassTarget.ENTITY_TRANSLUCENT : ShaderPackPassTarget.ENTITY_SOLID);
             case BLOCK_ENTITIES, NONE, OUTLINE -> shadowPass
-                    ? (translucent ? ShaderPackPassTarget.SHADOW_BLOCK_ENTITY_TRANSLUCENT : ShaderPackPassTarget.SHADOW_BLOCK_ENTITY_SOLID)
-                    : (translucent ? ShaderPackPassTarget.BLOCK_ENTITY_TRANSLUCENT : ShaderPackPassTarget.BLOCK_ENTITY_SOLID);
+                    ? (translucent ? ShaderPackPassTarget.SHADOW_BLOCK_ENTITY_TRANSLUCENT
+                            : ShaderPackPassTarget.SHADOW_BLOCK_ENTITY_SOLID)
+                    : (translucent ? ShaderPackPassTarget.BLOCK_ENTITY_TRANSLUCENT
+                            : ShaderPackPassTarget.BLOCK_ENTITY_SOLID);
         };
     }
 
@@ -615,7 +656,9 @@ public final class ChaosGpuWorldRenderDispatcher {
         private BatchAccumulator() {
         }
 
-        private void init(RenderType renderLayer, ChaosGpuGeoMesh mesh, ResourceLocation texture, ResourceLocation emissiveTexture, ChaosShaderRenderPhase phase, float shaderColorScale, Matrix4f textureMatrix) {
+        private void init(RenderType renderLayer, ChaosGpuGeoMesh mesh, ResourceLocation texture,
+                ResourceLocation emissiveTexture, ChaosShaderRenderPhase phase, float shaderColorScale,
+                Matrix4f textureMatrix) {
             this.renderLayer = renderLayer;
             this.mesh = mesh;
             this.texture = texture;
@@ -644,17 +687,24 @@ public final class ChaosGpuWorldRenderDispatcher {
         ) {
             int chunkIndex = this.size / INSTANCED_BATCH_SIZE;
             if (chunkIndex == this.modelViewMatrixChunks.length) {
-                this.modelViewMatrixChunks = Arrays.copyOf(this.modelViewMatrixChunks, this.modelViewMatrixChunks.length << 1);
+                this.modelViewMatrixChunks = Arrays.copyOf(this.modelViewMatrixChunks,
+                        this.modelViewMatrixChunks.length << 1);
                 this.packedLightChunks = Arrays.copyOf(this.packedLightChunks, this.packedLightChunks.length << 1);
-                this.packedOverlayChunks = Arrays.copyOf(this.packedOverlayChunks, this.packedOverlayChunks.length << 1);
+                this.packedOverlayChunks = Arrays.copyOf(this.packedOverlayChunks,
+                        this.packedOverlayChunks.length << 1);
                 this.boneLightChunks = Arrays.copyOf(this.boneLightChunks, this.boneLightChunks.length << 1);
-                this.emissiveStrengthChunks = Arrays.copyOf(this.emissiveStrengthChunks, this.emissiveStrengthChunks.length << 1);
+                this.emissiveStrengthChunks = Arrays.copyOf(this.emissiveStrengthChunks,
+                        this.emissiveStrengthChunks.length << 1);
                 this.bonePoseDataChunks = Arrays.copyOf(this.bonePoseDataChunks, this.bonePoseDataChunks.length << 1);
-                this.emissiveMaskDataChunks = Arrays.copyOf(this.emissiveMaskDataChunks, this.emissiveMaskDataChunks.length << 1);
+                this.emissiveMaskDataChunks = Arrays.copyOf(this.emissiveMaskDataChunks,
+                        this.emissiveMaskDataChunks.length << 1);
                 this.shaderColorChunks = Arrays.copyOf(this.shaderColorChunks, this.shaderColorChunks.length << 1);
-                this.renderedEntityIdChunks = Arrays.copyOf(this.renderedEntityIdChunks, this.renderedEntityIdChunks.length << 1);
-                this.renderedBlockEntityIdChunks = Arrays.copyOf(this.renderedBlockEntityIdChunks, this.renderedBlockEntityIdChunks.length << 1);
-                this.renderedItemIdChunks = Arrays.copyOf(this.renderedItemIdChunks, this.renderedItemIdChunks.length << 1);
+                this.renderedEntityIdChunks = Arrays.copyOf(this.renderedEntityIdChunks,
+                        this.renderedEntityIdChunks.length << 1);
+                this.renderedBlockEntityIdChunks = Arrays.copyOf(this.renderedBlockEntityIdChunks,
+                        this.renderedBlockEntityIdChunks.length << 1);
+                this.renderedItemIdChunks = Arrays.copyOf(this.renderedItemIdChunks,
+                        this.renderedItemIdChunks.length << 1);
             }
 
             float[] chunk = this.modelViewMatrixChunks[chunkIndex];
@@ -736,7 +786,8 @@ public final class ChaosGpuWorldRenderDispatcher {
         private void reset() {
             int usedChunks = (this.size + INSTANCED_BATCH_SIZE - 1) / INSTANCED_BATCH_SIZE;
             for (int chunkIndex = 0; chunkIndex < usedChunks; chunkIndex++) {
-                int entries = chunkIndex == usedChunks - 1 ? ((this.size - 1) % INSTANCED_BATCH_SIZE) + 1 : INSTANCED_BATCH_SIZE;
+                int entries = chunkIndex == usedChunks - 1 ? ((this.size - 1) % INSTANCED_BATCH_SIZE) + 1
+                        : INSTANCED_BATCH_SIZE;
                 int[][] boneLightChunk = this.boneLightChunks[chunkIndex];
                 if (boneLightChunk != null) {
                     Arrays.fill(boneLightChunk, 0, entries, null);
@@ -777,7 +828,9 @@ public final class ChaosGpuWorldRenderDispatcher {
             return this.textureMatrix;
         }
 
-        private boolean matches(RenderType renderLayer, ChaosGpuGeoMesh mesh, ResourceLocation texture, ResourceLocation emissiveTexture, ChaosShaderRenderPhase phase, float shaderColorScale, Matrix4fc textureMatrix) {
+        private boolean matches(RenderType renderLayer, ChaosGpuGeoMesh mesh, ResourceLocation texture,
+                ResourceLocation emissiveTexture, ChaosShaderRenderPhase phase, float shaderColorScale,
+                Matrix4fc textureMatrix) {
             return this.renderLayer == renderLayer
                     && this.mesh == mesh
                     && Objects.equals(this.texture, texture)
@@ -898,7 +951,9 @@ public final class ChaosGpuWorldRenderDispatcher {
         private final Matrix4f textureMatrix;
         private final int hashCode;
 
-        private BatchKey(RenderType renderLayer, ChaosGpuGeoMesh mesh, ResourceLocation texture, ResourceLocation emissiveTexture, ChaosShaderRenderPhase phase, float shaderColorScale, Matrix4f textureMatrix) {
+        private BatchKey(RenderType renderLayer, ChaosGpuGeoMesh mesh, ResourceLocation texture,
+                ResourceLocation emissiveTexture, ChaosShaderRenderPhase phase, float shaderColorScale,
+                Matrix4f textureMatrix) {
             this.renderLayer = renderLayer;
             this.mesh = mesh;
             this.texture = texture;

@@ -17,7 +17,8 @@ import java.nio.IntBuffer;
 
 @ClientOnly
 public final class ChaosGpuLightDataStorage {
-    private static final ThreadLocal<IntUploadBuffer> BONE_LIGHT_UPLOAD_BUFFER = ThreadLocal.withInitial(IntUploadBuffer::new);
+    private static final ThreadLocal<IntUploadBuffer> BONE_LIGHT_UPLOAD_BUFFER =
+            ThreadLocal.withInitial(IntUploadBuffer::new);
     private static final ChaosGpuBindings BINDINGS = new ChaosGpuBindings();
     private static ChaosGpuBuffer boneLightBuffer;
     private static ChaosGpuTexture boneLightTexture;
@@ -86,7 +87,8 @@ public final class ChaosGpuLightDataStorage {
             return;
         }
 
-        boneLightBuffer = ChaosGpu.executor().createBuffer("ChaosGpuLightDataStorage.boneLight", 0L, ChaosGpuBufferUsage.DYNAMIC);
+        boneLightBuffer = ChaosGpu.executor().createBuffer("ChaosGpuLightDataStorage.boneLight", 0L,
+                ChaosGpuBufferUsage.DYNAMIC);
     }
 
     private static void uploadBoneLightsIfNeeded(int[] boneLightData) {
@@ -99,7 +101,8 @@ public final class ChaosGpuLightDataStorage {
         gpu.resizeBuffer(boneLightBuffer, (long) buffer.remaining() * Integer.BYTES, 0L);
         gpu.writeBuffer(boneLightBuffer, 0L, buffer);
         if (boneLightTexture == null) {
-            boneLightTexture = gpu.createTextureBuffer("ChaosGpuLightDataStorage.boneLight", boneLightBuffer, ChaosGpuTextureBufferFormat.R32I);
+            boneLightTexture = gpu.createTextureBuffer("ChaosGpuLightDataStorage.boneLight", boneLightBuffer,
+                    ChaosGpuTextureBufferFormat.R32I);
         } else {
             gpu.retargetTextureBuffer(boneLightTexture, boneLightBuffer, ChaosGpuTextureBufferFormat.R32I);
         }

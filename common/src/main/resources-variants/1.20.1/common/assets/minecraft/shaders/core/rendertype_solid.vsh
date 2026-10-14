@@ -16,6 +16,7 @@ uniform mat4 ProjMat;
 uniform vec3 ChunkOffset;
 uniform int FogShape;
 uniform vec3 CameraWorldPos;
+uniform mat4 ChaosViewInverse;
 
 out float vertexDistance;
 out vec4 vertexColor;
@@ -34,10 +35,12 @@ void main() {
     vertexDistance = fog_distance(ModelViewMat, pos, FogShape);
     vertexColor = Color * minecraft_sample_lightmap(Sampler2, UV2);
     texCoord0 = UV0;
-    chaos_WorldPos = pos + CameraWorldPos;
+    mat4 chaos_ModelToWorld = ChaosViewInverse * ModelViewMat;
+    chaos_WorldPos = (chaos_ModelToWorld * vec4(pos, 1.0)).xyz + CameraWorldPos;
     chaos_CameraPos = CameraWorldPos;
-    chaos_Normal = Normal;
+    chaos_Normal = mat3(chaos_ModelToWorld) * Normal;
     chaos_Shade = Color.rgb;
-    chaos_SkyColor = Color.rgb * texture(Sampler2, vec2(0.5 / 16.0, clamp(float(UV2.y) / 256.0, 0.5 / 16.0, 15.5 / 16.0))).rgb;
+    chaos_SkyColor = Color.rgb * texture(Sampler2, vec2(0.5 / 16.0, clamp(float(UV2.y) / 256.0, 0.5 / 16.0,
+            15.5 / 16.0))).rgb;
     normal = ProjMat * ModelViewMat * vec4(Normal, 0.0);
 }

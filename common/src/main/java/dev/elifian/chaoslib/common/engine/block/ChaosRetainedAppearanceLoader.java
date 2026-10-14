@@ -30,14 +30,16 @@ public final class ChaosRetainedAppearanceLoader {
 
     public static Map<ResourceLocation, AppearanceOverride> loadAll(ResourceManager resourceManager) {
         Map<ResourceLocation, AppearanceOverride> result = new HashMap<>();
-        for (ResourceLocation resourceId : resourceManager.listResources(FOLDER, path -> path.getPath().endsWith(SUFFIX)).keySet()) {
+        for (ResourceLocation resourceId : resourceManager.listResources(FOLDER,
+                path -> path.getPath().endsWith(SUFFIX)).keySet()) {
             ResourceLocation blockId = toBlockId(resourceId);
             try (InputStreamReader reader = new InputStreamReader(
                     FileLoader.openResource(resourceId, resourceManager), StandardCharsets.UTF_8)) {
                 JsonObject json = JsonParser.parseReader(reader).getAsJsonObject();
                 result.put(blockId, parseOverride(json, blockId.getNamespace()));
             } catch (Exception exception) {
-                ChaosLib.LOGGER.error("Failed to load retained appearance override {}, ignoring it", resourceId, exception);
+                ChaosLib.LOGGER.error("Failed to load retained appearance override {}, ignoring it", resourceId,
+                        exception);
             }
         }
         return Map.copyOf(result);
@@ -49,7 +51,8 @@ public final class ChaosRetainedAppearanceLoader {
         }
         List<Variant> variants = new ArrayList<>();
         for (Map.Entry<String, JsonElement> entry : GsonHelper.getAsJsonObject(json, "variants").entrySet()) {
-            variants.add(new Variant(parseProperties(entry.getKey()), parse(entry.getValue().getAsJsonObject(), defaultNamespace)));
+            variants.add(new Variant(parseProperties(entry.getKey()), parse(entry.getValue().getAsJsonObject(),
+                    defaultNamespace)));
         }
         return new AppearanceOverride(List.copyOf(variants));
     }
@@ -112,7 +115,8 @@ public final class ChaosRetainedAppearanceLoader {
             throw new IllegalStateException("\"animation\" and \"clip\" must both be present or both be absent");
         }
 
-        ResourceLocation animation = hasAnimation ? parseId(GsonHelper.getAsString(json, "animation"), defaultNamespace) : null;
+        ResourceLocation animation = hasAnimation ? parseId(GsonHelper.getAsString(json, "animation"),
+                defaultNamespace) : null;
         String clip = hasClip ? GsonHelper.getAsString(json, "clip") : null;
         float animationSpeed = GsonHelper.getAsFloat(json, "animation_speed", 1.0f);
         float boundingRadius = GsonHelper.getAsFloat(json, "bounding_radius");

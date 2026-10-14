@@ -11,7 +11,8 @@ import org.spongepowered.asm.mixin.injection.At;
 abstract class TridentItemRendererMixin {
     @ModifyExpressionValue(
             method = "getModel",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;is(Lnet/minecraft/world/item/Item;)Z", ordinal = 0)
+            at = @At(value = "INVOKE",
+                    target = "Lnet/minecraft/world/item/ItemStack;is(Lnet/minecraft/world/item/Item;)Z", ordinal = 0)
     )
     private boolean chaosUseTridentInHandModel(boolean vanillaTrident, ItemStack stack) {
         return TridentItemRendererHooks.isTrident(vanillaTrident, stack);
@@ -19,7 +20,8 @@ abstract class TridentItemRendererMixin {
 
     @ModifyExpressionValue(
             method = "render",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;is(Lnet/minecraft/world/item/Item;)Z", ordinal = 0)
+            at = @At(value = "INVOKE",
+                    target = "Lnet/minecraft/world/item/ItemStack;is(Lnet/minecraft/world/item/Item;)Z", ordinal = 0)
     )
     private boolean chaosUseTridentInventoryModel(boolean vanillaTrident, ItemStack stack) {
         return TridentItemRendererHooks.isTrident(vanillaTrident, stack);
@@ -27,7 +29,8 @@ abstract class TridentItemRendererMixin {
 
     @ModifyExpressionValue(
             method = "render",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;is(Lnet/minecraft/world/item/Item;)Z", ordinal = 2)
+            at = @At(value = "INVOKE",
+                    target = "Lnet/minecraft/world/item/ItemStack;is(Lnet/minecraft/world/item/Item;)Z", ordinal = 2)
     )
     private boolean chaosUseTridentBuiltinRenderer(boolean vanillaTrident, ItemStack stack) {
         return TridentItemRendererHooks.isTrident(vanillaTrident, stack);

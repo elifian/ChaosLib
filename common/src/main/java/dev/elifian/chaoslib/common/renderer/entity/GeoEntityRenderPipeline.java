@@ -14,7 +14,8 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.Set;
 
 public final class GeoEntityRenderPipeline<T extends Entity & GeoAnimatable> {
-    public void render(GeoEntityRenderer<T> renderer, T entity, float entityYaw, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight) {
+    public void render(GeoEntityRenderer<T> renderer, T entity, float entityYaw, float partialTick, PoseStack poseStack,
+            MultiBufferSource bufferSource, int packedLight) {
         GeoResourceSet<T> resources = renderer.getGeoModel().getResourceSet();
         GeoRenderPolicy<T> renderPolicy = renderer.getGeoModel().getRenderPolicy();
         BakedGeoModel model = renderer.getGeoModel().getBakedModel(resources.getModelResource(entity));
@@ -33,9 +34,12 @@ public final class GeoEntityRenderPipeline<T extends Entity & GeoAnimatable> {
         renderer.primeResolvedRenderBones(dynamicRenderBones, emissiveRenderBones, dynamicSelection.isAll());
 
         poseStack.pushPose();
-        renderer.preRender(poseStack, entity, model, bufferSource, null, false, partialTick, packedLight, packedOverlay, 1.0f, 1.0f, 1.0f, renderAlpha);
-        renderer.actuallyRender(poseStack, entity, model, null, bufferSource, null, false, partialTick, packedLight, packedOverlay, 1.0f, 1.0f, 1.0f, renderAlpha, texture, entityYaw);
-        renderer.postRender(poseStack, entity, model, bufferSource, null, false, partialTick, packedLight, packedOverlay, 1.0f, 1.0f, 1.0f, renderAlpha);
+        renderer.preRender(poseStack, entity, model, bufferSource, null, false, partialTick, packedLight, packedOverlay,
+                1.0f, 1.0f, 1.0f, renderAlpha);
+        renderer.actuallyRender(poseStack, entity, model, null, bufferSource, null, false, partialTick, packedLight,
+                packedOverlay, 1.0f, 1.0f, 1.0f, renderAlpha, texture, entityYaw);
+        renderer.postRender(poseStack, entity, model, bufferSource, null, false, partialTick, packedLight,
+                packedOverlay, 1.0f, 1.0f, 1.0f, renderAlpha);
         poseStack.popPose();
     }
 }

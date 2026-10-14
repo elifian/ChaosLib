@@ -1,6 +1,7 @@
 package dev.elifian.chaoslib.common.api.example.block;
 
 import dev.elifian.chaoslib.common.ChaosLib;
+import dev.elifian.chaoslib.common.api.block.ChaosWaterlogging;
 import dev.elifian.chaoslib.common.api.blockdata.network.BlockNetwork;
 import dev.elifian.chaoslib.common.api.blockdata.network.BlockNetworkNode;
 import dev.elifian.chaoslib.common.api.blockdata.network.BlockNetworkType;
@@ -22,6 +23,8 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.block.SimpleWaterloggedBlock;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -57,12 +60,11 @@ import java.util.Map;
  * Item pipe without a block entity: pipe blocks are {@link BlockNetworkNode}s and never tick. Each connected
  * run of pipes is one {@link BlockNetwork} that ticks as a whole, so a thousand-block pipe between two chests
  * costs one network tick, and a network with nothing to move sleeps until a container next to it changes.
- *
- * <p>Using a pipe with an empty hand toggles {@link #EXTRACT}: extracting pipes draw items one at a time from the
- * containers they touch and send each to the nearest container along the pipes that accepts it, preferring
- * containers that already hold that item.
+ * Using a pipe with an empty hand toggles {@link #EXTRACT}: such pipes pull items one at a time from touching
+ * containers and send each to the nearest container that accepts it, preferring ones that already hold the item.
  */
-public class ItemPipeExample extends Block implements BlockNetworkNode, ChaosBreakParticleProvider {
+public class ItemPipeExample extends Block
+        implements BlockNetworkNode, ChaosBreakParticleProvider, SimpleWaterloggedBlock {
     private static final ResourceLocation TEXTURE = ChaosLib.id("textures/block/example_item_pipe.png");
     public static final BooleanProperty EXTRACT = BooleanProperty.create("extract");
     public static final EnumProperty<Link> NORTH = EnumProperty.create("north", Link.class);
@@ -85,7 +87,8 @@ public class ItemPipeExample extends Block implements BlockNetworkNode, ChaosBre
     private static final int TRANSFER_INTERVAL = 2;
 
     public static final BlockNetworkType<Cursor> NETWORK =
-            BlockNetworkType.create(ChaosLib.id("example_item_pipe"), ItemPipeExample::createState, ItemPipeExample::tickNetwork);
+            BlockNetworkType.create(ChaosLib.id("example_item_pipe"), ItemPipeExample::createState,
+                    ItemPipeExample::tickNetwork);
 
     private static final VoxelShape CORE = Block.box(5, 5, 5, 11, 11, 11);
     private static final VoxelShape[] ARMS = {
@@ -119,7 +122,8 @@ public class ItemPipeExample extends Block implements BlockNetworkNode, ChaosBre
         registerDefaultState(stateDefinition.any()
                 .setValue(EXTRACT, false)
                 .setValue(NORTH, Link.NONE).setValue(EAST, Link.NONE).setValue(SOUTH, Link.NONE)
-                .setValue(WEST, Link.NONE).setValue(UP, Link.NONE).setValue(DOWN, Link.NONE));
+                .setValue(WEST, Link.NONE).setValue(UP, Link.NONE).setValue(DOWN, Link.NONE)
+                .setValue(ChaosWaterlogging.WATERLOGGED, false));
     }
 
     @Override
@@ -129,7 +133,7 @@ public class ItemPipeExample extends Block implements BlockNetworkNode, ChaosBre
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(EXTRACT, NORTH, EAST, SOUTH, WEST, UP, DOWN);
+        builder.add(EXTRACT, NORTH, EAST, SOUTH, WEST, UP, DOWN, ChaosWaterlogging.WATERLOGGED);
     }
 
     @Override
@@ -144,13 +148,20 @@ public class ItemPipeExample extends Block implements BlockNetworkNode, ChaosBre
             BlockPos neighbourPos = context.getClickedPos().relative(direction);
             state = state.setValue(property(direction), linksTo(context.getLevel().getBlockState(neighbourPos)));
         }
-        return state;
+        return ChaosWaterlogging.placementState(state, context);
+    }
+
+    @Override
+    public FluidState getFluidState(BlockState state) {
+        return ChaosWaterlogging.fluidState(state);
     }
 
     @Override
     public BlockState updateShape(
-            BlockState state, Direction direction, BlockState neighborState, LevelAccessor level, BlockPos pos, BlockPos neighborPos
+            BlockState state, Direction direction, BlockState neighborState, LevelAccessor level, BlockPos pos,
+                    BlockPos neighborPos
     ) {
+        ChaosWaterlogging.scheduleFlow(state, level, pos);
         return state.setValue(property(direction), linksTo(neighborState));
     }
 
@@ -171,9 +182,11 @@ public class ItemPipeExample extends Block implements BlockNetworkNode, ChaosBre
 
     @Override
     //#if MC >= 1.21.1
-    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
+            BlockHitResult hit) {
     //#else
-    //$$ public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+    //$$ public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand,
+            //$$ BlockHitResult hit) {
     //#endif
         if (!level.isClientSide()) {
             level.setBlock(pos, state.cycle(EXTRACT), Block.UPDATE_ALL);
@@ -242,7 +255,8 @@ public class ItemPipeExample extends Block implements BlockNetworkNode, ChaosBre
         for (int slot : extractableSlots(from, source.side())) {
             ItemStack stack = from.getItem(slot);
             if (stack.isEmpty()
-                    || (from instanceof WorldlyContainer worldly && !worldly.canTakeItemThroughFace(slot, stack, source.side()))) {
+                    || (from instanceof WorldlyContainer worldly && !worldly.canTakeItemThroughFace(slot, stack,
+                            source.side()))) {
                 continue;
             }
             BlockNetwork.Endpoint target = insertIntoHolders(level, cursor, from, slot, stack, route, destinations);
