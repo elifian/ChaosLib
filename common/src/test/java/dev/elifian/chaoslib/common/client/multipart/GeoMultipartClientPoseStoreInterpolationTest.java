@@ -15,21 +15,26 @@ final class GeoMultipartClientPoseStoreInterpolationTest {
         GeoMultipartClientPoseStore.EntityPoseFrame frame = new GeoMultipartClientPoseStore.EntityPoseFrame();
         frame.receiveAuthoritative(5, 10L, Map.of("root", pose(0)));
         frame.receiveAuthoritative(5, 12L, Map.of("root", pose(8)));
-        frame.sample(5, 13L, 2.0d);
+        frame.sample(5, 13.0d, 2.0d);
 
         assertEquals(4.0d, frame.snapshot().getCurrentPoseOrNull("root").x(), 1.0e-6d);
     }
 
     @Test
-    void holdsPastNewest() {
-        assertEquals(1.0d, extrapolatedX(14L), 1.0e-6d);
+    void extrapolatesPastNewest() {
+        assertEquals(1.5d, extrapolatedX(13.5d), 1.0e-6d);
+    }
+
+    @Test
+    void extrapolationCapped() {
+        assertEquals(2.0d, extrapolatedX(30.0d), 1.0e-6d);
     }
 
     @Test
     void holdsSingleFrame() {
         GeoMultipartClientPoseStore.EntityPoseFrame frame = new GeoMultipartClientPoseStore.EntityPoseFrame();
         frame.receiveAuthoritative(5, 10L, Map.of("root", pose(7)));
-        frame.sample(5, 20L, 2.0d);
+        frame.sample(5, 20.0d, 2.0d);
 
         assertEquals(7.0d, frame.snapshot().getCurrentPoseOrNull("root").x(), 1.0e-6d);
     }
@@ -57,7 +62,7 @@ final class GeoMultipartClientPoseStoreInterpolationTest {
         assertEquals(2.5d, frame.snapshot().getPoseOrNull("root", 0.5f).x(), 1.0e-6d);
     }
 
-    private static double extrapolatedX(long clockTick) {
+    private static double extrapolatedX(double clockTick) {
         GeoMultipartClientPoseStore.EntityPoseFrame frame = new GeoMultipartClientPoseStore.EntityPoseFrame();
         frame.receiveAuthoritative(5, 10L, Map.of("root", pose(0)));
         frame.receiveAuthoritative(5, 11L, Map.of("root", pose(1)));

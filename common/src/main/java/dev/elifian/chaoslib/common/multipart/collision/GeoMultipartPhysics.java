@@ -1,7 +1,6 @@
 package dev.elifian.chaoslib.common.multipart.collision;
 
 import dev.elifian.chaoslib.common.api.multipart.GeoMultipartPartState;
-import dev.elifian.chaoslib.common.api.multipart.GeoEntityPart;
 import dev.elifian.chaoslib.common.api.multipart.GeoMultipartEntity;
 import dev.elifian.chaoslib.common.api.multipart.GeoMultipartPushBehaviour;
 import dev.elifian.chaoslib.common.api.multipart.GeoMultipartSweepResult;
@@ -245,12 +244,17 @@ public final class GeoMultipartPhysics {
                 && entity.tickCount - remembered.lastSupportedTick <= multipart.getMultipartCarryGraceTicks()) {
             state = findState(multipart, remembered.boneName);
         } else {
+            if (remembered != null) {
+                entity.setDeltaMovement(entity.getDeltaMovement().add(remembered.velocity));
+            }
             forgetSupport(entity, multipart);
         }
 
         if (state == null) {
             return;
         }
+        CarrySupport support = supportOf(entity, multipart);
+        support.velocity = Vec3.ZERO;
 
         AABB riderBox = entity.getBoundingBox();
         Vec3 contactPoint = new Vec3(
@@ -269,6 +273,7 @@ public final class GeoMultipartPhysics {
         }
 
         entity.setPos(entity.getX() + delta.x, entity.getY() + delta.y, entity.getZ() + delta.z);
+        support.velocity = delta;
         Vec3 movement = entity.getDeltaMovement();
         if (movement.y < 0.0d) {
             entity.setDeltaMovement(movement.x, 0.0d, movement.z);
@@ -393,6 +398,7 @@ public final class GeoMultipartPhysics {
         private final GeoMultipartEntity owner;
         private final String boneName;
         private final int lastSupportedTick;
+        private Vec3 velocity = Vec3.ZERO;
 
         private CarrySupport(GeoMultipartEntity owner, String boneName, int lastSupportedTick) {
             this.owner = owner;
@@ -422,7 +428,8 @@ public final class GeoMultipartPhysics {
 
         double riseBudget = riseBudget(penetration.state());
         double supportRise = penetration.state().part().canSupport(entity)
-                ? GeoMultipartCollisionSolver.resolveVerticalSeparation(penetration.state(), box, Math.max(maxStep, riseBudget))
+                ? GeoMultipartCollisionSolver.resolveVerticalSeparation(penetration.state(), box, Math.max(maxStep,
+                        riseBudget))
                 : 0.0d;
         Optional<GeoMultipartHitboxMath.SupportSurface> supportSurface =
                 supportRise > SKIN_WIDTH

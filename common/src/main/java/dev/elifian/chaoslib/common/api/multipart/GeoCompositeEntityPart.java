@@ -1,16 +1,15 @@
 package dev.elifian.chaoslib.common.api.multipart;
 
+import dev.elifian.chaoslib.common.api.ChaosApi;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 import java.util.Optional;
 
-/**
- * Multipart part that resolves to multiple local cube hitboxes instead of a single oriented box.
- */
+/** Part made of several local cube boxes instead of one oriented box. */
+@ChaosApi.Since("2.2.0")
 public class GeoCompositeEntityPart<T extends Entity & GeoMultipartEntity> extends GeoEntityPart<T> {
     private final List<GeoMultipartLocalBox> localBoxes;
 
@@ -29,7 +28,8 @@ public class GeoCompositeEntityPart<T extends Entity & GeoMultipartEntity> exten
             float localRotationQw,
             List<GeoMultipartLocalBox> localBoxes
     ) {
-        super(owner, trackedBoneName, width, height, depth, offsetX, offsetY, offsetZ, localRotationQx, localRotationQy, localRotationQz, localRotationQw);
+        super(owner, trackedBoneName, width, height, depth, offsetX, offsetY, offsetZ, localRotationQx, localRotationQy,
+                localRotationQz, localRotationQw);
         this.localBoxes = List.copyOf(localBoxes);
     }
 
@@ -76,7 +76,8 @@ public class GeoCompositeEntityPart<T extends Entity & GeoMultipartEntity> exten
     }
 
     @Override
-    public Optional<Vec3> sweepAabbAgainst(GeoTrackedBonePose pose, Vec3 from, Vec3 to, double halfExtentX, double halfExtentY, double halfExtentZ) {
+    public Optional<Vec3> sweepAabbAgainst(GeoTrackedBonePose pose, Vec3 from, Vec3 to, double halfExtentX,
+            double halfExtentY, double halfExtentZ) {
         Optional<Vec3> bestHit = Optional.empty();
         double bestDistanceSquared = Double.POSITIVE_INFINITY;
         for (GeoMultipartLocalBox localBox : this.localBoxes) {
@@ -104,7 +105,8 @@ public class GeoCompositeEntityPart<T extends Entity & GeoMultipartEntity> exten
     ) {
         Optional<GeoMultipartSweepResult> earliest = Optional.empty();
         for (GeoMultipartLocalBox localBox : this.localBoxes) {
-            Optional<GeoMultipartSweepResult> hit = localBox.sweepAgainst(pose, center, halfExtentX, halfExtentY, halfExtentZ, relativeMovement);
+            Optional<GeoMultipartSweepResult> hit = localBox.sweepAgainst(pose, center, halfExtentX, halfExtentY,
+                    halfExtentZ, relativeMovement);
             if (hit.isEmpty()) {
                 continue;
             }
@@ -116,7 +118,8 @@ public class GeoCompositeEntityPart<T extends Entity & GeoMultipartEntity> exten
     }
 
     @Override
-    public Vec3 computePenetration(GeoTrackedBonePose pose, Vec3 center, double halfExtentX, double halfExtentY, double halfExtentZ) {
+    public Vec3 computePenetration(GeoTrackedBonePose pose, Vec3 center, double halfExtentX, double halfExtentY,
+            double halfExtentZ) {
         Vec3 deepest = Vec3.ZERO;
         double deepestLength = 0.0d;
         for (GeoMultipartLocalBox localBox : this.localBoxes) {
@@ -131,7 +134,8 @@ public class GeoCompositeEntityPart<T extends Entity & GeoMultipartEntity> exten
     }
 
     @Override
-    public boolean intersectsAabb(GeoTrackedBonePose pose, Vec3 center, double halfExtentX, double halfExtentY, double halfExtentZ) {
+    public boolean intersectsAabb(GeoTrackedBonePose pose, Vec3 center, double halfExtentX, double halfExtentY,
+            double halfExtentZ) {
         for (GeoMultipartLocalBox localBox : this.localBoxes) {
             if (localBox.intersectsAabb(pose, center, halfExtentX, halfExtentY, halfExtentZ)) {
                 return true;
@@ -154,7 +158,8 @@ public class GeoCompositeEntityPart<T extends Entity & GeoMultipartEntity> exten
     public void appendDebugBoxes(GeoTrackedBonePose pose, List<Vec3[]> target) {
         for (GeoMultipartLocalBox localBox : this.localBoxes) {
             GeoTrackedBonePose resolvedPose = localBox.resolve(pose);
-            target.add(GeoEntityPart.computeDebugCorners(resolvedPose, localBox.width(), localBox.height(), localBox.depth()));
+            target.add(GeoEntityPart.computeDebugCorners(resolvedPose, localBox.width(), localBox.height(),
+                    localBox.depth()));
         }
     }
 }

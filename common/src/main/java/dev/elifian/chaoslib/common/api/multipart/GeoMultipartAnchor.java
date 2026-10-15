@@ -1,12 +1,11 @@
 package dev.elifian.chaoslib.common.api.multipart;
 
-/**
- * Selects which local point of a tracked bone is used as the hitbox anchor.
- */
+import dev.elifian.chaoslib.common.api.ChaosApi;
+
+/** Local point of a tracked bone the hitbox is centred on. */
+@ChaosApi.Since("2.2.0")
 public enum GeoMultipartAnchor {
-    /**
-     * Uses the bone pivot as the local hitbox center.
-     */
+    /** Bone pivot. */
     PIVOT,
     BONE_BOUNDS_CENTER
 }

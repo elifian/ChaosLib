@@ -10,7 +10,6 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.level.ClipContext;
 
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 
@@ -26,7 +25,8 @@ public final class GeoMultipartRaycastHelper {
                 .map(hit -> new EntityHitResult(hit.part().getOwner(), hit.hitPos()));
     }
 
-    public static Optional<GeoMultipartHitResult> findMultipartPartHit(Minecraft client, Entity cameraEntity, float tickDelta) {
+    public static Optional<GeoMultipartHitResult> findMultipartPartHit(Minecraft client, Entity cameraEntity,
+            float tickDelta) {
         if (client.level == null || client.gameMode == null) {
             return Optional.empty();
         }
@@ -63,7 +63,8 @@ public final class GeoMultipartRaycastHelper {
 
                 GeoTrackedBonePose trackedPose = snapshot.getPoseOrNull(part.getTrackedBoneName(), tickDelta);
                 Optional<Vec3> hitPos = trackedPose != null
-                        ? GeoMultipartHitboxHelper.raycast(GeoMultipartHitboxHelper.resolvePartPose(trackedPose, part), part, start, end)
+                        ? GeoMultipartHitboxHelper.raycast(GeoMultipartHitboxHelper.resolvePartPose(trackedPose, part),
+                                part, start, end)
                         : part.raycast(start, end);
                 if (hitPos.isEmpty()) {
                     continue;
@@ -81,18 +82,6 @@ public final class GeoMultipartRaycastHelper {
         return bestPart == null || bestHitPos == null
                 ? Optional.empty()
                 : Optional.of(new GeoMultipartHitResult(bestPart, bestHitPos, bestDistanceSquared));
-    }
-
-    public static HitResult fallbackTarget(Entity cameraEntity, float tickDelta, double reach) {
-        Vec3 start = cameraEntity.getEyePosition(tickDelta);
-        Vec3 end = start.add(cameraEntity.getViewVector(tickDelta).scale(reach));
-        return cameraEntity.level().clip(new ClipContext(
-                start,
-                end,
-                ClipContext.Block.OUTLINE,
-                ClipContext.Fluid.NONE,
-                cameraEntity
-        ));
     }
 
     private static double currentHitDistanceSquared(Vec3 start, HitResult hitResult, double reach) {

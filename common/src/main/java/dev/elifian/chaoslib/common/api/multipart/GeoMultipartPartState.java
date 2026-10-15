@@ -1,35 +1,21 @@
 package dev.elifian.chaoslib.common.api.multipart;
 
+import dev.elifian.chaoslib.common.api.ChaosApi;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * Pose of a single multipart hitbox for the current tick, as physics and hit resolution see it.
- */
+/** Pose of one part for the current tick, as physics and hit resolution see it. */
+@ChaosApi.Since("2.2.0")
 public interface GeoMultipartPartState {
-    /**
-     * Returns the hitbox this state belongs to.
-     */
     GeoEntityPart<?> part();
 
-    /**
-     * Returns the pose for the current tick.
-     */
     GeoTrackedBonePose pose();
 
-    /**
-     * Returns the pose at the end of the previous tick.
-     */
     GeoTrackedBonePose previousPose();
 
-    /**
-     * Returns the axis-aligned bounds of the current pose.
-     */
     AABB enclosingBox();
 
-    /**
-     * Tests broad-phase overlap directly, without allocating an inflated AABB.
-     */
+    /** Broad-phase test without allocating an inflated box. */
     default boolean enclosingBoxIntersects(AABB box, double margin) {
         AABB enclosing = this.enclosingBox();
         return enclosing.minX - margin < box.maxX
@@ -52,9 +38,6 @@ public interface GeoMultipartPartState {
         return this.pose().z() - this.previousPose().z();
     }
 
-    /**
-     * Returns how far the hitbox travelled since the previous tick.
-     */
     default Vec3 delta() {
         return new Vec3(this.deltaX(), this.deltaY(), this.deltaZ());
     }

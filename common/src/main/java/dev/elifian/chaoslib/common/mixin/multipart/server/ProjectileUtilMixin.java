@@ -17,7 +17,9 @@ import java.util.function.Predicate;
 @Mixin(ProjectileUtil.class)
 abstract class ProjectileUtilMixin {
     @Inject(
-            method = "getEntityHitResult(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;)Lnet/minecraft/world/phys/EntityHitResult;",
+            method = "getEntityHitResult(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/Entity;Lnet" +
+                    "/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/AABB;Ljava" +
+                    "/util/function/Predicate;)Lnet/minecraft/world/phys/EntityHitResult;",
             at = @At("RETURN"),
             cancellable = true
     )
@@ -35,7 +37,9 @@ abstract class ProjectileUtilMixin {
     }
 
     @Inject(
-            method = "getEntityHitResult(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;F)Lnet/minecraft/world/phys/EntityHitResult;",
+            method = "getEntityHitResult(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/Entity;Lnet" +
+                    "/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/AABB;Ljava" +
+                    "/util/function/Predicate;F)Lnet/minecraft/world/phys/EntityHitResult;",
             at = @At("RETURN"),
             cancellable = true
     )

@@ -1,5 +1,6 @@
 package dev.elifian.chaoslib.common.multipart.interaction;
 
+import dev.elifian.chaoslib.common.api.tick.ChaosTicks;
 import dev.elifian.chaoslib.common.api.multipart.GeoMultipartEntity;
 import dev.elifian.chaoslib.common.api.multipart.GeoEntityPart;
 import net.minecraft.world.entity.Entity;
@@ -7,7 +8,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Optional;
@@ -22,7 +22,8 @@ public final class GeoMultipartDamageDispatcher {
         return REENTRANT.get();
     }
 
-    public static <T extends Entity & GeoMultipartEntity> Optional<Boolean> dispatch(T owner, DamageSource source, float amount) {
+    public static <T extends Entity & GeoMultipartEntity> Optional<Boolean> dispatch(T owner, DamageSource source,
+            float amount) {
         if (isReentrant()) {
             return Optional.empty();
         }
@@ -44,17 +45,19 @@ public final class GeoMultipartDamageDispatcher {
     }
 
     @SuppressWarnings("unchecked")
-    private static <T extends Entity & GeoMultipartEntity> Optional<GeoEntityPart<T>> resolveHitPart(T owner, DamageSource source) {
+    private static <T extends Entity & GeoMultipartEntity> Optional<GeoEntityPart<T>> resolveHitPart(T owner,
+            DamageSource source) {
         Entity directSource = source.getDirectEntity();
         if (directSource instanceof Projectile projectile) {
             Optional<GeoEntityPart<?>> hintedPart = GeoMultipartProjectileHitHintStore.take(
-                    projectile, owner, projectile.level().getGameTime()
+                    projectile, owner, ChaosTicks.of(projectile.level())
             );
             if (hintedPart.isPresent()) {
                 return hintedPart.map(part -> (GeoEntityPart<T>) part);
             }
 
-            Vec3 from = projectile.xo == projectile.getX() && projectile.yo == projectile.getY() && projectile.zo == projectile.getZ()
+            Vec3 from = projectile.xo == projectile.getX() && projectile.yo == projectile.getY()
+                    && projectile.zo == projectile.getZ()
                     ? projectile.position().subtract(projectile.getDeltaMovement())
                     : new Vec3(projectile.xo, projectile.yo, projectile.zo);
             return GeoMultipartServerHitHelper.findOwnerCollisionHit(
@@ -85,7 +88,8 @@ public final class GeoMultipartDamageDispatcher {
         return Optional.empty();
     }
 
-    private static <T extends Entity & GeoMultipartEntity> boolean canApplyMultipartDamage(T owner, DamageSource source) {
+    private static <T extends Entity & GeoMultipartEntity> boolean canApplyMultipartDamage(T owner,
+            DamageSource source) {
         if (!(source.getEntity() instanceof Player playerAttacker)) {
             return true;
         }

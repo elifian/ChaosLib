@@ -15,7 +15,6 @@ import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -26,7 +25,9 @@ abstract class EntityMixin {
     //#if MC < 1.21.1
     //$$ @WrapOperation(
             //$$ method = "canEnterPose",
-            //$$ at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;noCollision(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/AABB;)Z")
+            //$$ at = @At(value = "INVOKE",
+                    //$$ target = "Lnet/minecraft/world/level/Level;noCollision(Lnet/minecraft/world/entity/Entity" +
+                    //$$ ";Lnet/minecraft/world/phys/AABB;)Z")
     //$$ )
     //$$ private boolean ignoreDefaultMultipartCollisionForPlayerPose(
             //$$ Level level,
@@ -41,7 +42,9 @@ abstract class EntityMixin {
 
     @WrapOperation(
             method = "collide(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;getEntityCollisions(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/AABB;)Ljava/util/List;")
+            at = @At(value = "INVOKE",
+                    target = "Lnet/minecraft/world/level/Level;getEntityCollisions(Lnet/minecraft/world/entity/Entity" +
+                    ";Lnet/minecraft/world/phys/AABB;)Ljava/util/List;")
     )
     private List<VoxelShape> appendMultipartCollisionShapes(
             Level world,
@@ -54,13 +57,21 @@ abstract class EntityMixin {
     }
 
     //#if MC >= 1.21.1
-    @ModifyArg(
+    @WrapOperation(
             method = "collide(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;collectCandidateStepUpHeights(Lnet/minecraft/world/phys/AABB;Ljava/util/List;FF)[F"),
-            index = 1
+            at = @At(value = "INVOKE",
+                    target = "Lnet/minecraft/world/entity/Entity;collectCandidateStepUpHeights(Lnet/minecraft/world" +
+                    "/phys/AABB;Ljava/util/List;FF)[F")
     )
-    private List<VoxelShape> excludeOrientedEnvelopesFromVanillaStepHeights(List<VoxelShape> shapes) {
-        return GeoMultipartEntityHooks.filterVanillaStepHeightShapes(shapes);
+    private float[] excludeOrientedEnvelopesFromVanillaStepHeights(
+            AABB box,
+            List<VoxelShape> shapes,
+            float maxStepHeight,
+            float stepHeightToSkip,
+            Operation<float[]> original
+    ) {
+        return original.call(box, GeoMultipartEntityHooks.filterVanillaStepHeightShapes(shapes), maxStepHeight,
+                stepHeightToSkip);
     }
     //#endif
 

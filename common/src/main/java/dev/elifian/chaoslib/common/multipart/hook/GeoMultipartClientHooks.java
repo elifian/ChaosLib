@@ -5,10 +5,10 @@ import dev.elifian.chaoslib.common.client.multipart.GeoMultipartRaycastHelper;
 import dev.elifian.chaoslib.common.mixin.multipart.client.MinecraftClientAccessor;
 import dev.elifian.chaoslib.common.multipart.interaction.GeoMultipartHitResult;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
+import dev.elifian.chaoslib.common.util.RenderUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.EntityHitResult;
 
 import java.util.Optional;
 
@@ -77,23 +77,6 @@ public final class GeoMultipartClientHooks {
             return Optional.empty();
         }
 
-        return GeoMultipartRaycastHelper.findMultipartPartHit(client, cameraEntity, partialTick(client));
-    }
-
-    public static Optional<EntityHitResult> findTargetedEntityHit(Minecraft client, float tickDelta) {
-        Entity cameraEntity = client.getCameraEntity();
-        if (cameraEntity == null) {
-            return Optional.empty();
-        }
-
-        return GeoMultipartRaycastHelper.findMultipartHit(client, cameraEntity, tickDelta);
-    }
-
-    private static float partialTick(Minecraft client) {
-//#if MC >= 1.21.1
-        return client.getTimer().getGameTimeDeltaPartialTick(false);
-//#else
-        //$$ return client.getFrameTime();
-//#endif
+        return GeoMultipartRaycastHelper.findMultipartPartHit(client, cameraEntity, RenderUtils.partialTick(client));
     }
 }

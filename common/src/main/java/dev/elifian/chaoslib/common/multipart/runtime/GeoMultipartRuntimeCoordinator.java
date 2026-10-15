@@ -1,5 +1,6 @@
 package dev.elifian.chaoslib.common.multipart.runtime;
 
+import dev.elifian.chaoslib.common.api.tick.ChaosTicks;
 import dev.elifian.chaoslib.common.multipart.collision.GeoMultipartPhysics;
 import dev.elifian.chaoslib.common.client.multipart.GeoMultipartClientBroadPhaseCache;
 import dev.elifian.chaoslib.common.client.multipart.GeoMultipartClientPoseStore;
@@ -12,7 +13,6 @@ import dev.elifian.chaoslib.common.api.multipart.GeoMultipartPoseSource;
 import dev.elifian.chaoslib.common.multipart.registry.GeoMultipartDefinitionRegistry;
 import dev.elifian.chaoslib.common.api.multipart.GeoTrackedBonePose;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -62,7 +62,8 @@ public final class GeoMultipartRuntimeCoordinator {
         }
 
         return multipart.getMultipartPartManager().getMultipartEnclosingBox()
-                .orElseThrow(() -> new IllegalStateException("Multipart broad-phase box requested for non-entity owner"));
+                .orElseThrow(() ->
+                        new IllegalStateException("Multipart broad-phase box requested for non-entity owner"));
     }
 
     public static GeoTrackedBonePose getCollisionPose(GeoMultipartEntity multipart, GeoEntityPart<?> part) {
@@ -119,7 +120,8 @@ public final class GeoMultipartRuntimeCoordinator {
     }
 
     public static void tickPartPositions(GeoMultipartEntity multipart) {
-        multipart.writeMultipartPositions((GeoMultipartPositionWriter<?>) multipart.getMultipartPartManager().getPositionWriter());
+        multipart.writeMultipartPositions((GeoMultipartPositionWriter<?>) multipart.getMultipartPartManager()
+                .getPositionWriter());
     }
 
     public static void onTickStart(GeoMultipartEntity multipart) {
@@ -200,7 +202,7 @@ public final class GeoMultipartRuntimeCoordinator {
         }
         GeoMultipartPoseProvider provider = multipart.getMultipartPoseProvider();
         if (provider != null) {
-            provider.writePoses(entity, manager.getPositionWriter(), entity.level().getGameTime());
+            provider.writePoses(entity, manager.getPositionWriter(), ChaosTicks.of(entity.level()));
             return;
         }
         multipart.writeMultipartPositions(manager.getPositionWriter());

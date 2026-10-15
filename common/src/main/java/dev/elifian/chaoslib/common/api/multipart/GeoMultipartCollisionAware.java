@@ -1,13 +1,10 @@
 package dev.elifian.chaoslib.common.api.multipart;
 
-/**
- * Implemented by entities that are not multipart owners themselves but want a say in how they
- * interact with foreign multipart hitboxes.
- */
+import dev.elifian.chaoslib.common.api.ChaosApi;
+
+/** Lets an entity that owns no parts decide how it interacts with other entities' parts. */
+@ChaosApi.Since("2.2.0")
 public interface GeoMultipartCollisionAware {
-    /**
-     * Returns whether this entity accepts the given interaction with the given multipart hitbox.
-     */
     default boolean canInteractWithMultipart(GeoMultipartInteractionType type, GeoEntityPart<?> part) {
         return true;
     }

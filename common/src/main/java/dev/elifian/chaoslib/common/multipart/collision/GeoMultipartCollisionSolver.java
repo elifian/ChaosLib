@@ -110,11 +110,13 @@ public final class GeoMultipartCollisionSolver {
                 continue;
             }
 
-            if (hit.get().time() <= 0.0d && shouldBypassEmbeddedContact(state, center, halfExtents, axis, desiredOffset)) {
+            if (hit.get().time() <= 0.0d && shouldBypassEmbeddedContact(state, center, halfExtents, axis,
+                    desiredOffset)) {
                 continue;
             }
 
-            double contactTime = Math.max(0.0d, hit.get().time() - CONTACT_BACKOFF / Math.max(Math.abs(desiredOffset), 1.0E-9d));
+            double contactTime = Math.max(0.0d, hit.get().time() - CONTACT_BACKOFF / Math.max(Math.abs(desiredOffset),
+                    1.0E-9d));
             double partAllowed = desiredOffset * contactTime;
             if (Math.abs(partAllowed) < Math.abs(allowed)) {
                 allowed = partAllowed;
@@ -536,7 +538,8 @@ public final class GeoMultipartCollisionSolver {
             return 0.0d;
         }
 
-        if (state.part().intersectsAabb(state.pose(), center.add(0.0d, maxRise, 0.0d), halfExtents.x, halfExtents.y, halfExtents.z)) {
+        if (state.part().intersectsAabb(state.pose(), center.add(0.0d, maxRise, 0.0d), halfExtents.x, halfExtents.y,
+                halfExtents.z)) {
             return 0.0d;
         }
 
@@ -544,7 +547,8 @@ public final class GeoMultipartCollisionSolver {
         double high = maxRise;
         for (int iteration = 0; iteration < VERTICAL_SEPARATION_STEPS; iteration++) {
             double middle = (low + high) * 0.5d;
-            if (state.part().intersectsAabb(state.pose(), center.add(0.0d, middle, 0.0d), halfExtents.x, halfExtents.y, halfExtents.z)) {
+            if (state.part().intersectsAabb(state.pose(), center.add(0.0d, middle, 0.0d), halfExtents.x, halfExtents.y,
+                    halfExtents.z)) {
                 low = middle;
             } else {
                 high = middle;
@@ -552,11 +556,6 @@ public final class GeoMultipartCollisionSolver {
         }
 
         return high;
-    }
-
-    public static Vec3 resolvePenetration(GeoMultipartEntity multipart, Entity entity, AABB box) {
-        Penetration deepest = resolveDeepestPenetration(multipart, entity, box);
-        return deepest == null ? Vec3.ZERO : deepest.offset();
     }
 
     public static Penetration resolveDeepestPenetration(GeoMultipartEntity multipart, Entity entity, AABB box) {
@@ -570,7 +569,8 @@ public final class GeoMultipartCollisionSolver {
                 continue;
             }
 
-            Vec3 offset = state.part().computePenetration(state.pose(), center, halfExtents.x, halfExtents.y, halfExtents.z);
+            Vec3 offset = state.part().computePenetration(state.pose(), center, halfExtents.x, halfExtents.y,
+                    halfExtents.z);
             double length = offset.lengthSqr();
             if (length > deepestLength) {
                 deepestLength = length;
@@ -711,7 +711,8 @@ public final class GeoMultipartCollisionSolver {
         return Optional.ofNullable(closest);
     }
 
-    public static List<GeoMultipartPartState> collectCollidableParts(CollisionGetter world, Entity entity, AABB searchBox) {
+    public static List<GeoMultipartPartState> collectCollidableParts(CollisionGetter world, Entity entity,
+            AABB searchBox) {
         List<GeoMultipartEntity> worldEntities = GeoMultipartServerHitHelper.multipartEntitiesIn(world);
         if (worldEntities.isEmpty()) {
             return List.of();

@@ -1,8 +1,9 @@
 package dev.elifian.chaoslib.common.api.multipart;
 
-/**
- * Stores the local voxel bounds of a tracked bone.
- */
+import dev.elifian.chaoslib.common.api.ChaosApi;
+
+/** Local voxel bounds of a tracked bone. */
+@ChaosApi.Since("2.2.0")
 public record GeoMultipartBoneBounds(
         float width,
         float height,

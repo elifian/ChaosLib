@@ -1,5 +1,6 @@
 package dev.elifian.chaoslib.common.multipart.interaction;
 
+import dev.elifian.chaoslib.common.api.tick.ChaosTicks;
 import dev.elifian.chaoslib.common.api.multipart.GeoMultipartPartState;
 import dev.elifian.chaoslib.common.api.multipart.GeoEntityPart;
 import dev.elifian.chaoslib.common.api.multipart.GeoMultipartEntity;
@@ -31,16 +32,19 @@ public final class GeoMultipartServerHitHelper {
     private static final double GLOBAL_MULTIPART_COLLISION_SEARCH_MARGIN = 1.0E-7d;
     private static final double SUPPORT_CONTACT_TOLERANCE = 1.0E-6d * 8.0d;
     private static final double SNEAK_CLIP_STEP = 0.05d;
-    private static final WeakHashMap<CollisionGetter, WorldMultipartSnapshot> WORLD_MULTIPART_SNAPSHOTS = new WeakHashMap<>();
+    private static final WeakHashMap<CollisionGetter, WorldMultipartSnapshot> WORLD_MULTIPART_SNAPSHOTS =
+            new WeakHashMap<>();
 
     private GeoMultipartServerHitHelper() {
     }
 
-    public static Optional<GeoMultipartHitResult> findOwnerCollisionHit(GeoMultipartEntity multipart, Vec3 from, Vec3 to) {
+    public static Optional<GeoMultipartHitResult> findOwnerCollisionHit(GeoMultipartEntity multipart, Vec3 from,
+            Vec3 to) {
         return findOwnerCollisionHit(multipart, from, to, 0.0d);
     }
 
-    public static Optional<GeoMultipartHitResult> findOwnerCollisionHit(GeoMultipartEntity multipart, Vec3 from, Vec3 to, double margin) {
+    public static Optional<GeoMultipartHitResult> findOwnerCollisionHit(GeoMultipartEntity multipart, Vec3 from,
+            Vec3 to, double margin) {
         return findOwnerCollisionHit(multipart, from, to, margin, GeoEntityPart::hasCollision);
     }
 
@@ -88,7 +92,8 @@ public final class GeoMultipartServerHitHelper {
             double halfExtentY,
             double halfExtentZ
     ) {
-        return findOwnerCollisionHit(multipart, from, to, halfExtentX, halfExtentY, halfExtentZ, GeoEntityPart::hasCollision);
+        return findOwnerCollisionHit(multipart, from, to, halfExtentX, halfExtentY, halfExtentZ,
+                GeoEntityPart::hasCollision);
     }
 
     public static Optional<GeoMultipartHitResult> findOwnerCollisionHit(
@@ -202,7 +207,8 @@ public final class GeoMultipartServerHitHelper {
         AABB expandedSearchBox = searchBox.inflate(GLOBAL_MULTIPART_PROJECTILE_SEARCH_MARGIN);
         for (GeoMultipartEntity multipart : collectMultipartCandidates(world, source, expandedSearchBox, predicate)) {
             Optional<GeoMultipartHitResult> ownerHit = collisionHalfExtents != null
-                    ? findOwnerCollisionHit(multipart, from, to, collisionHalfExtents.x, collisionHalfExtents.y, collisionHalfExtents.z, partFilter)
+                    ? findOwnerCollisionHit(multipart, from, to, collisionHalfExtents.x, collisionHalfExtents.y,
+                            collisionHalfExtents.z, partFilter)
                     : findOwnerCollisionHit(multipart, from, to, collisionMargin, partFilter);
             if (ownerHit.isEmpty()) {
                 continue;
@@ -220,7 +226,8 @@ public final class GeoMultipartServerHitHelper {
         return Optional.ofNullable(best);
     }
 
-    public static Vec3 adjustMovementForMultipartCollisions(CollisionGetter world, Entity entity, AABB box, Vec3 movement) {
+    public static Vec3 adjustMovementForMultipartCollisions(CollisionGetter world, Entity entity, AABB box,
+            Vec3 movement) {
         return GeoMultipartCollisionSolver.clipMovement(world, entity, box, movement);
     }
 
@@ -341,7 +348,8 @@ public final class GeoMultipartServerHitHelper {
         return snapshotWorldMultipartEntities(world);
     }
 
-    public static boolean isMultipartCandidate(CollisionGetter world, Entity source, GeoMultipartEntity multipart, AABB searchBox) {
+    public static boolean isMultipartCandidate(CollisionGetter world, Entity source, GeoMultipartEntity multipart,
+            AABB searchBox) {
         return isCandidateMultipart(world, source, multipart, searchBox, null);
     }
 
@@ -356,7 +364,7 @@ public final class GeoMultipartServerHitHelper {
         }
 
         WorldMultipartSnapshot cached = WORLD_MULTIPART_SNAPSHOTS.get(world);
-        long gameTime = serverWorld.getGameTime();
+        long gameTime = ChaosTicks.server();
         if (cached != null && cached.matches(gameTime, globalSnapshot)) {
             return cached.entities();
         }
@@ -482,7 +490,8 @@ public final class GeoMultipartServerHitHelper {
         return Math.min(0.0d, value + SNEAK_CLIP_STEP);
     }
 
-    private record WorldMultipartSnapshot(long gameTime, List<GeoMultipartEntity> sourceSnapshot, List<GeoMultipartEntity> entities) {
+    private record WorldMultipartSnapshot(long gameTime, List<GeoMultipartEntity> sourceSnapshot,
+            List<GeoMultipartEntity> entities) {
         private boolean matches(long gameTime, List<GeoMultipartEntity> sourceSnapshot) {
             return this.gameTime == gameTime && this.sourceSnapshot == sourceSnapshot;
         }

@@ -20,7 +20,8 @@ public final class GeoMultipartHitboxMath {
     private GeoMultipartHitboxMath() {
     }
 
-    public static Optional<Vec3> raycast(GeoTrackedBonePose pose, double width, double height, double depth, Vec3 from, Vec3 to) {
+    public static Optional<Vec3> raycast(GeoTrackedBonePose pose, double width, double height, double depth, Vec3 from,
+            Vec3 to) {
         Quaternionf inverseRotation = new Quaternionf(pose.rotation()).conjugate();
         Vec3 center = pose.position();
         Vec3 localFrom = toLocalSpace(from.subtract(center), inverseRotation);
@@ -37,12 +38,14 @@ public final class GeoMultipartHitboxMath {
             return Optional.empty();
         }
 
-        Vector3f localHitVector = new Vector3f((float) localHit.get().x, (float) localHit.get().y, (float) localHit.get().z);
+        Vector3f localHitVector = new Vector3f((float) localHit.get().x, (float) localHit.get().y,
+                (float) localHit.get().z);
         pose.rotation().transform(localHitVector);
         return Optional.of(center.add(localHitVector.x, localHitVector.y, localHitVector.z));
     }
 
-    public static boolean containsPoint(GeoTrackedBonePose pose, double width, double height, double depth, Vec3 point) {
+    public static boolean containsPoint(GeoTrackedBonePose pose, double width, double height, double depth,
+            Vec3 point) {
         double[] matrix = rotationMatrix(pose);
         double offsetX = point.x - pose.x();
         double offsetY = point.y - pose.y();
@@ -120,7 +123,8 @@ public final class GeoMultipartHitboxMath {
 
         if (enterTime <= 0.0d) {
             Vec3 contactAxis = orientedAxis(axes, enterAxis, enterDistance);
-            Vec3 penetration = penetrationVector(pose, width, height, depth, aabbCenter, halfExtentX, halfExtentY, halfExtentZ);
+            Vec3 penetration = penetrationVector(pose, width, height, depth, aabbCenter, halfExtentX, halfExtentY,
+                    halfExtentZ);
             Vec3 normal = penetration.lengthSqr() > SAT_EPSILON * SAT_EPSILON
                     ? penetration.normalize()
                     : contactAxis;
@@ -380,19 +384,6 @@ public final class GeoMultipartHitboxMath {
         return hit.map(result -> from.add(movement.scale(result.time())));
     }
 
-    public static double facePenetrationDepthAabbAndOrientedBox(
-            GeoTrackedBonePose pose,
-            double width,
-            double height,
-            double depth,
-            Vec3 aabbCenter,
-            double halfExtentX,
-            double halfExtentY,
-            double halfExtentZ
-    ) {
-        return penetrationVector(pose, width, height, depth, aabbCenter, halfExtentX, halfExtentY, halfExtentZ).length();
-    }
-
     private static Vec3 orientedAxis(double[] axes, int axis, double distanceAlongAxis) {
         int index = axis * 3;
         double sign = distanceAlongAxis > 0.0d ? -1.0d : 1.0d;
@@ -505,7 +496,8 @@ public final class GeoMultipartHitboxMath {
     }
 
     private static Vec3 toLocalSpace(Vec3 worldOffset, Quaternionf inverseRotation) {
-        Vector3f rotated = inverseRotation.transform(new Vector3f((float) worldOffset.x, (float) worldOffset.y, (float) worldOffset.z));
+        Vector3f rotated = inverseRotation.transform(new Vector3f((float) worldOffset.x, (float) worldOffset.y,
+                (float) worldOffset.z));
         return new Vec3(rotated.x, rotated.y, rotated.z);
     }
 

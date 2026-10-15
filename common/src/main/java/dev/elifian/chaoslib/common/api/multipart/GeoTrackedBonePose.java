@@ -1,14 +1,14 @@
 package dev.elifian.chaoslib.common.api.multipart;
 
+import dev.elifian.chaoslib.common.api.ChaosApi;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-/**
- * Stores a tracked bone world pose as position plus quaternion rotation.
- */
+/** World pose of a tracked bone: position and quaternion rotation. */
+@ChaosApi.Since("2.2.0")
 public record GeoTrackedBonePose(double x, double y, double z, float qx, float qy, float qz, float qw) {
     public static final GeoTrackedBonePose IDENTITY = new GeoTrackedBonePose(0.0d, 0.0d, 0.0d, 0.0f, 0.0f, 0.0f, 1.0f);
 
@@ -19,7 +19,8 @@ public record GeoTrackedBonePose(double x, double y, double z, float qx, float q
     public static GeoTrackedBonePose fromMatrix(Matrix4f matrix, float pivotX, float pivotY, float pivotZ) {
         Vector3f position = matrix.transformPosition(pivotX / 16.0f, pivotY / 16.0f, pivotZ / 16.0f, new Vector3f());
         Quaternionf rotation = matrix.getNormalizedRotation(new Quaternionf()).normalize();
-        return new GeoTrackedBonePose(position.x, position.y, position.z, rotation.x, rotation.y, rotation.z, rotation.w);
+        return new GeoTrackedBonePose(position.x, position.y, position.z, rotation.x, rotation.y, rotation.z,
+                rotation.w);
     }
 
     public static GeoTrackedBonePose atPosition(Vec3 position) {

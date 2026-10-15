@@ -9,6 +9,7 @@ import dev.elifian.chaoslib.common.multipart.interaction.GeoMultipartAttackStren
 import dev.elifian.chaoslib.common.multipart.interaction.GeoMultipartDamageDispatcher;
 import dev.elifian.chaoslib.common.multipart.interaction.GeoMultipartServerHitHelper;
 import dev.elifian.chaoslib.common.multipart.interaction.GeoMultipartUseDispatcher;
+import dev.elifian.chaoslib.common.multipart.runtime.GeoMultipartChunkTickets;
 import dev.elifian.chaoslib.common.multipart.runtime.GeoMultipartManagerStore;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -35,7 +36,8 @@ public final class GeoMultipartEntityHooks {
         return GeoMultipartServerHitHelper.adjustMovementForMultipartCollisions(world, entity, box, resolvedMovement);
     }
 
-    public static List<VoxelShape> collectCollisionShapes(Entity entity, AABB searchBox, List<VoxelShape> vanillaShapes) {
+    public static List<VoxelShape> collectCollisionShapes(Entity entity, AABB searchBox,
+            List<VoxelShape> vanillaShapes) {
         return GeoMultipartCollisionShapes.appendCollisionShapes(entity.level(), entity, searchBox, vanillaShapes);
     }
 
@@ -106,6 +108,7 @@ public final class GeoMultipartEntityHooks {
     public static void tickEnd(Entity entity) {
         if (entity instanceof GeoMultipartEntity multipart) {
             multipart.onMultipartTickEnd();
+            GeoMultipartChunkTickets.tick(entity, multipart);
             if (entity.tickCount <= 1) {
                 multipart.resetMultipartPreviousPartPositions();
             }
@@ -143,7 +146,8 @@ public final class GeoMultipartEntityHooks {
         return GeoMultipartUseDispatcher.dispatch((Entity & GeoMultipartEntity) entity, player, hand);
     }
 
-    public static Optional<InteractionResult> interactAt(Entity entity, Player player, Vec3 hitPos, InteractionHand hand) {
+    public static Optional<InteractionResult> interactAt(Entity entity, Player player, Vec3 hitPos,
+            InteractionHand hand) {
         if (!isInteractableMultipart(entity)) {
             return Optional.empty();
         }

@@ -1,11 +1,13 @@
 package dev.elifian.chaoslib.common.api.multipart;
 
+import dev.elifian.chaoslib.common.api.ChaosApi;
+
 /**
- * Configures how high an entity may step onto a multipart hitbox.
+ * Height an entity may step onto a part.
  *
- * @param mode unit used by {@code value}
- * @param value percentage or voxel count; ignored by {@link Mode#VANILLA}
+ * @param value percentage or voxel count, depending on the mode; ignored by {@link Mode#VANILLA}
  */
+@ChaosApi.Since("2.2.0")
 public record GeoMultipartStepHeight(Mode mode, double value) {
     private static final double VOXELS_PER_BLOCK = 16.0d;
     private static final GeoMultipartStepHeight VANILLA = new GeoMultipartStepHeight(Mode.VANILLA, 0.0d);

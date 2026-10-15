@@ -1,13 +1,15 @@
 package dev.elifian.chaoslib.common.api.multipart;
 
+import dev.elifian.chaoslib.common.api.ChaosApi;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Result of sweeping an axis-aligned box against an oriented multipart hitbox.
+ * Contact of a box swept against an oriented part.
  *
- * @param time fraction of the swept movement at which contact happens, in {@code [0, 1]}
- * @param normal unit contact normal pointing away from the hitbox, toward the swept box
+ * @param time fraction of the movement at contact, 0-1
+ * @param normal unit normal pointing from the part towards the swept box
  */
+@ChaosApi.Since("2.2.0")
 public record GeoMultipartSweepResult(double time, Vec3 normal) {
     public Vec3 clip(Vec3 movement, double backoff) {
         double allowed = Math.max(0.0d, this.time - backoff);

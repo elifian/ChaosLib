@@ -14,8 +14,8 @@ import java.util.Optional;
 public final class GeoMultipartDefinitionAssembler {
     private final Map<Key, Pending> pending = new LinkedHashMap<>();
 
-    public synchronized boolean acceptManifest(GeoMultipartDefinitionManifestS2CPacket manifest, long nowMillis) {
-        this.expire(nowMillis);
+    public synchronized boolean acceptManifest(GeoMultipartDefinitionManifestS2CPacket manifest, long nowTick) {
+        this.expire(nowTick);
         Key key = keyOf(manifest.definitionId(), manifest.hash());
         if (this.pending.size() >= GeoMultipartDefinitionLimits.MAX_PENDING_DEFINITIONS
                 && !this.pending.containsKey(key)) {
@@ -26,15 +26,15 @@ public final class GeoMultipartDefinitionAssembler {
         if (manifest.chunkCount() != expectedChunks) {
             return false;
         }
-        this.pending.put(key, new Pending(manifest, nowMillis));
+        this.pending.put(key, new Pending(manifest, nowTick));
         return true;
     }
 
     public synchronized Optional<GeoMultipartDefinitionRegistry.Entry> acceptChunk(
             GeoMultipartDefinitionChunkS2CPacket chunk,
-            long nowMillis
+            long nowTick
     ) {
-        this.expire(nowMillis);
+        this.expire(nowTick);
         byte[] chunkHash = chunk.hash();
         Key key = keyOf(chunk.definitionId(), chunkHash);
         Pending state = this.pending.get(key);
@@ -90,9 +90,9 @@ public final class GeoMultipartDefinitionAssembler {
         this.pending.clear();
     }
 
-    private void expire(long nowMillis) {
-        this.pending.entrySet().removeIf(entry -> nowMillis - entry.getValue().startedMillis
-                > GeoMultipartDefinitionLimits.ASSEMBLY_TIMEOUT_MILLIS);
+    private void expire(long nowTick) {
+        this.pending.entrySet().removeIf(entry -> nowTick - entry.getValue().startedTick
+                > GeoMultipartDefinitionLimits.ASSEMBLY_TIMEOUT_TICKS);
     }
 
     private static Key keyOf(ResourceLocation id, byte[] hash) {
@@ -104,13 +104,13 @@ public final class GeoMultipartDefinitionAssembler {
 
     private static final class Pending {
         private final GeoMultipartDefinitionManifestS2CPacket manifest;
-        private final long startedMillis;
+        private final long startedTick;
         private final byte[][] chunks;
         private int received;
 
-        private Pending(GeoMultipartDefinitionManifestS2CPacket manifest, long startedMillis) {
+        private Pending(GeoMultipartDefinitionManifestS2CPacket manifest, long startedTick) {
             this.manifest = manifest;
-            this.startedMillis = startedMillis;
+            this.startedTick = startedTick;
             this.chunks = new byte[manifest.chunkCount()][];
         }
     }

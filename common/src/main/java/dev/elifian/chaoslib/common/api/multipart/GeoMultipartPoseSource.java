@@ -1,8 +1,9 @@
 package dev.elifian.chaoslib.common.api.multipart;
 
-/**
- * Selects where authoritative multipart poses are produced.
- */
+import dev.elifian.chaoslib.common.api.ChaosApi;
+
+/** Where authoritative part poses come from. */
+@ChaosApi.Since("2.2.0")
 public enum GeoMultipartPoseSource {
     /** The entity writes deterministic poses on the logical server. */
     SERVER,
