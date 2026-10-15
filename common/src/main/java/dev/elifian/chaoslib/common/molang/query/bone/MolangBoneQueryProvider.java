@@ -32,8 +32,10 @@ public final class MolangBoneQueryProvider implements MolangQueryProvider {
         }
 
         return switch (normalizedPath) {
-            case MolangQueryNames.BONE_ORIGIN -> vec(this.currentBone.getPivotX(), this.currentBone.getPivotY(), this.currentBone.getPivotZ());
-            case MolangQueryNames.BONE_ROTATION -> vec(this.currentBone.getRotX(), this.currentBone.getRotY(), this.currentBone.getRotZ());
+            case MolangQueryNames.BONE_ORIGIN -> vec(this.currentBone.getPivotX(), this.currentBone.getPivotY(),
+                    this.currentBone.getPivotZ());
+            case MolangQueryNames.BONE_ROTATION -> vec(this.currentBone.getRotX(), this.currentBone.getRotY(),
+                    this.currentBone.getRotZ());
             case MolangQueryNames.BONE_ORIENTATION_MATRIX -> matrixValue(this.currentBone);
             case MolangQueryNames.BONE_ORIENTATION_TRS -> trsValue(this.currentBone);
             case MolangQueryNames.BONE_AABB -> boneAabb(this.currentBone);

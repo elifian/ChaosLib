@@ -11,7 +11,7 @@
 //$$ /**
 //$$ * Binary-compatible facade for mods compiled against the former Oculus API.
 //$$ *
-//$$ * @deprecated use {@code dev.elifian.chaoslib.common.api.iris.IrisCompat}
+//$$ * @deprecated use IrisCompat
 //$$ */
 //$$ @Deprecated
 //$$ public final class OculusCompat {

@@ -30,6 +30,7 @@
   "chaoslib.sodium.option.block_render_distance": "Block Render Distance",
   "chaoslib.sodium.option.block_render_distance.tooltip": "Distance at which ChaosLib retained blocks stop being drawn. Chunk Render Distance follows Minecraft's current chunk setting. Unlimited disables ChaosLib's distance cutoff.",
   "chaoslib.sodium.option.block_render_distance.value": "%s blocks",
+  "chaoslib.sodium.option.block_render_distance.default": "%s blocks (default)",
   "chaoslib.sodium.option.block_render_distance.chunks": "Chunk Render Distance",
   "chaoslib.sodium.option.block_render_distance.unlimited": "Unlimited",
   "chaoslib.sodium.debug.title": "ChaosLib Debug",

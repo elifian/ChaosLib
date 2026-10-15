@@ -22,7 +22,8 @@ public final class ChaosGpuRenderRuntime {
     public static boolean isGpuPathSupported() {
         return ChaosGpuBoneDataStorage.isSupported()
                 && ChaosGpuRuntimePolicy.isCoreGpuShaderSupported()
-                && (!IrisCompatInternal.isIrisShaderPackActive() || ChaosGpuRuntimePolicy.isShaderPackTransformFeedbackSupported());
+                && (!IrisCompatInternal.isIrisShaderPackActive()
+                        || ChaosGpuRuntimePolicy.isShaderPackTransformFeedbackSupported());
     }
 
     public static boolean isResolvedBoneBackendActive() {
@@ -34,7 +35,8 @@ public final class ChaosGpuRenderRuntime {
     }
 
     public static boolean isShaderPackPipelineActive() {
-        return IrisCompatInternal.isIrisShaderPackActive() && ChaosGpuRuntimePolicy.isShaderPackTransformFeedbackSupported();
+        return IrisCompatInternal.isIrisShaderPackActive()
+                && ChaosGpuRuntimePolicy.isShaderPackTransformFeedbackSupported();
     }
 
     public static boolean shouldFlushWorldStage(ChaosWorldRenderStage stage) {

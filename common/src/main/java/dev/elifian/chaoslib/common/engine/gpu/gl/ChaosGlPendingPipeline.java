@@ -78,7 +78,8 @@ final class ChaosGlPendingPipeline implements ChaosGpuPendingPipeline {
         }
         releaseShaders();
         ChaosGlDebug.check("ChaosGlExecutor.createPipeline." + label);
-        return new ChaosGlPipeline(this.executor, label, this.program, this.descriptor.compute() != null,
+        return new ChaosGlPipeline(this.executor, label, this.program,
+                this.descriptor.compute() == null ? null : this.descriptor.compute().text(),
                 this.descriptor.tessellationEvaluation() != null, this.descriptor.renderState(), true);
     }
 

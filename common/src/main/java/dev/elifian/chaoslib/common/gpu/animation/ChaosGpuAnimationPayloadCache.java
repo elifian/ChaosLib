@@ -11,7 +11,8 @@ import java.util.WeakHashMap;
 
 @ClientOnly
 public final class ChaosGpuAnimationPayloadCache {
-    private static final Map<ChaosGpuGeoMesh, Map<GeoAnimationData, ChaosGpuAnimationPayload>> CACHE = new WeakHashMap<>();
+    private static final Map<ChaosGpuGeoMesh, Map<GeoAnimationData, ChaosGpuAnimationPayload>> CACHE =
+            new WeakHashMap<>();
 
     private ChaosGpuAnimationPayloadCache() {
     }
@@ -19,7 +20,8 @@ public final class ChaosGpuAnimationPayloadCache {
     public static ChaosGpuAnimationPayload getOrCreate(ChaosGpuGeoMesh mesh, GeoAnimationData animationData) {
         synchronized (CACHE) {
             return CACHE.computeIfAbsent(mesh, ignored -> new IdentityHashMap<>())
-                    .computeIfAbsent(animationData, ignored -> ChaosGpuAnimationPayloadBuilder.build(mesh, animationData));
+                    .computeIfAbsent(animationData, ignored -> ChaosGpuAnimationPayloadBuilder.build(mesh,
+                            animationData));
         }
     }
 

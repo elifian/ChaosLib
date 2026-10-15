@@ -14,7 +14,8 @@ import java.util.Map;
 
 @ClientOnly
 public final class ChaosRetainedAppearanceRegistry {
-    private static volatile Map<ResourceLocation, ChaosRetainedAppearanceLoader.AppearanceOverride> OVERRIDES = Map.of();
+    private static volatile Map<ResourceLocation, ChaosRetainedAppearanceLoader.AppearanceOverride> OVERRIDES =
+            Map.of();
 
     private ChaosRetainedAppearanceRegistry() {
     }
@@ -25,7 +26,8 @@ public final class ChaosRetainedAppearanceRegistry {
 
     @Nullable
     public static ChaosRetainedAppearance resolve(ChaosRetainedBlock retainedBlock, Block block, BlockState state) {
-        ChaosRetainedAppearanceLoader.AppearanceOverride override = OVERRIDES.get(BuiltInRegistries.BLOCK.getKey(block));
+        ChaosRetainedAppearanceLoader.AppearanceOverride override =
+                OVERRIDES.get(BuiltInRegistries.BLOCK.getKey(block));
         ChaosRetainedAppearance appearance = override == null ? null : override.resolve(state);
         return appearance != null ? appearance : retainedBlock.getAppearance(state);
     }

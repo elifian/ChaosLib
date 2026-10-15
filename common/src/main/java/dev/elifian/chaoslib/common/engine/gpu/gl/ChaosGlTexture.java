@@ -4,6 +4,8 @@ import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuSampler;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuTexture;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuTextureBufferFormat;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuTextureFormat;
+import java.util.ArrayList;
+import java.util.List;
 import org.lwjgl.opengl.GL11;
 
 final class ChaosGlTexture extends ChaosGlResource implements ChaosGpuTexture {
@@ -15,6 +17,8 @@ final class ChaosGlTexture extends ChaosGlResource implements ChaosGpuTexture {
     ChaosGlBuffer source;
     ChaosGpuTextureBufferFormat bufferFormat;
     ChaosGpuSampler appliedSampler;
+    int levels = 1;
+    final List<ChaosGlRenderTarget> renderTargets = new ArrayList<>(0);
 
     ChaosGlTexture(ChaosGlExecutor owner, String label, int id, int width, int height, boolean owned) {
         super(owner, label, id, owned);
@@ -38,6 +42,7 @@ final class ChaosGlTexture extends ChaosGlResource implements ChaosGpuTexture {
             this.source.dependents.remove(this);
             this.source = null;
         }
+        this.renderTargets.clear();
     }
 
     @Override

@@ -52,7 +52,8 @@ public final class ChaosGpuBindings {
         return add(Kind.TEXTURE_3D, unit, texture, 0, false, null);
     }
 
-    public ChaosGpuBindings image(int unit, ChaosGpuTexture texture, int level, boolean write, ChaosGpuTextureFormat format) {
+    public ChaosGpuBindings image(int unit, ChaosGpuTexture texture, int level, boolean write,
+            ChaosGpuTextureFormat format) {
         return add(Kind.IMAGE, unit, texture, level, write, format);
     }
 

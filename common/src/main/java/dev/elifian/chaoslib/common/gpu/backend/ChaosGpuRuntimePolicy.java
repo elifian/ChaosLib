@@ -1,6 +1,5 @@
 package dev.elifian.chaoslib.common.gpu.backend;
 
-import dev.elifian.chaoslib.common.config.ChaosAmdRenderingSafetyMode;
 import dev.elifian.chaoslib.common.config.ChaosLibClientConfig;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpu;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuExecutor;
@@ -44,7 +43,8 @@ public final class ChaosGpuRuntimePolicy {
         animationTransformFeedbackCapable = textureBuffers && gpu.supports(ChaosGpuFeature.TRANSFORM_FEEDBACK);
         resolvedTransformFeedbackCapable = textureBuffers && gpu.supports(ChaosGpuFeature.GLSL_150);
 
-        LOGGER.info("[ChaosLib GPU] vendor='{}' renderer='{}' version='{}' amdAtiRadeon={} computeCapable={} -> animationBackend={} resolvedBackend={}",
+        LOGGER.info("[ChaosLib GPU] vendor='{}' renderer='{}' version='{}' amdAtiRadeon={} computeCapable={} -> " +
+                "animationBackend={} resolvedBackend={}",
                 gpu.vendor(),
                 gpu.renderer(),
                 gpu.version(),

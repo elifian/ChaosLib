@@ -4,15 +4,12 @@ package dev.elifian.chaoslib.common.gpu.backend;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpu;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuExecutor;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.util.Locale;
 import java.util.regex.Pattern;
 
 @ClientOnly
 public final class ChaosGpuDriverInfo {
-    private static final Logger LOGGER = LoggerFactory.getLogger(ChaosGpuDriverInfo.class);
     private static Boolean amdAtiRadeon;
 
     private ChaosGpuDriverInfo() {

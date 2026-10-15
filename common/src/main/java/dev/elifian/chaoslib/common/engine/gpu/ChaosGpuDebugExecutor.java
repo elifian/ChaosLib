@@ -44,7 +44,7 @@ public final class ChaosGpuDebugExecutor implements InvocationHandler {
     public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
         String name = method.getName();
         if (name.equals("unwrap")) {
-            return this.delegate;
+            return this.delegate.unwrap();
         }
         Object result = call(this.delegate, method, args, "executor." + name);
         if (name.equals("endFrame")) {
@@ -90,7 +90,8 @@ public final class ChaosGpuDebugExecutor implements InvocationHandler {
             return;
         }
         StringBuilder report = new StringBuilder();
-        this.calls.forEach((name, count) -> report.append(' ').append(name).append('=').append(count / REPORT_INTERVAL_FRAMES));
+        this.calls.forEach((name, count) -> report.append(' ').append(name).append('=')
+                .append(count / REPORT_INTERVAL_FRAMES));
         ChaosLib.LOGGER.info("[ChaosLib GPU] calls/frame over {} frames:{}", REPORT_INTERVAL_FRAMES, report);
         this.calls.clear();
     }

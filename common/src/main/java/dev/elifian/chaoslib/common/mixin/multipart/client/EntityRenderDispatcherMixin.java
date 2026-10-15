@@ -35,7 +35,8 @@ abstract class EntityRenderDispatcherMixin {
 
     @WrapOperation(
             method = "renderHitbox",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;getBoundingBox()Lnet/minecraft/world/phys/AABB;")
+            at = @At(value = "INVOKE",
+                    target = "Lnet/minecraft/world/entity/Entity;getBoundingBox()Lnet/minecraft/world/phys/AABB;")
     )
     private static AABB optionallyHideRootDebugHitbox(Entity entity, Operation<AABB> original) {
         return GeoMultipartClientHooks.resolveRootDebugHitbox(entity, original.call(entity));

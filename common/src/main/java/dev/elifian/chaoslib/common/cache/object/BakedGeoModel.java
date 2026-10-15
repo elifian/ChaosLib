@@ -8,7 +8,8 @@ import java.util.*;
 public record BakedGeoModel(List<GeoBone> topLevelBones, ModelProperties properties, Map<String, GeoBone> boneIndex,
                             List<GeoBone> orderedBones, Set<String> boneNames) {
     public BakedGeoModel(List<GeoBone> topLevelBones, ModelProperties properties) {
-        this(topLevelBones, properties, indexBones(topLevelBones), List.copyOf(collectBones(topLevelBones)), Set.copyOf(collectBoneNames(topLevelBones)));
+        this(topLevelBones, properties, indexBones(topLevelBones), List.copyOf(collectBones(topLevelBones)),
+                Set.copyOf(collectBoneNames(topLevelBones)));
     }
 
     public Optional<GeoBone> getBone(String name) {

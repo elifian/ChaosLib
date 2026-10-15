@@ -75,7 +75,8 @@ public final class ChaosRetainedBlockVoxelShape extends ArrayVoxelShape {
         Vec3 penetration = GeoMultipartHitboxMath.penetrationVector(
                 this.part.pose(), this.part.width(), this.part.height(), this.part.depth(),
                 center, halfExtents.x, halfExtents.y, halfExtents.z);
-        if (penetration.lengthSqr() <= ChaosRetainedCollisionSettings.get().contactSkin() * ChaosRetainedCollisionSettings.get().contactSkin()) {
+        if (penetration.lengthSqr() <= ChaosRetainedCollisionSettings.get()
+                .contactSkin() * ChaosRetainedCollisionSettings.get().contactSkin()) {
             return null;
         }
         double penetrationOnAxis = switch (axis) {

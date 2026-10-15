@@ -471,7 +471,8 @@ vec4 resolveLocalRotationContribution(int boneIndex, vec4 activeState, mat3 pare
     vec3 rawRotation = rawRotationRadians(sampled.xyz);
     if (space == SPACE_ENTITY) {
         mat3 entityDelta = eulerToMatrix(rawRotation);
-        mat3 localRotation = transpose(parentModelRotation) * entityDelta * parentModelRotation * eulerToMatrix(baseRotation);
+        mat3 localRotation = transpose(parentModelRotation) * entityDelta * parentModelRotation
+                * eulerToMatrix(baseRotation);
         return vec4(matrixToEulerZYX(localRotation), 1.0);
     }
 

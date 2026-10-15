@@ -42,7 +42,8 @@ public final class GeoBone implements GeoBoneHandle {
     private final Matrix4f localSpaceMatrix = new Matrix4f().identity();
     private final Matrix4f worldSpaceMatrix = new Matrix4f().identity();
 
-    public GeoBone(GeoBone parent, String name, float pivotX, float pivotY, float pivotZ, float rotX, float rotY, float rotZ) {
+    public GeoBone(GeoBone parent, String name, float pivotX, float pivotY, float pivotZ, float rotX, float rotY,
+            float rotZ) {
         this.parent = parent;
         this.name = name;
         this.pivotX = pivotX;

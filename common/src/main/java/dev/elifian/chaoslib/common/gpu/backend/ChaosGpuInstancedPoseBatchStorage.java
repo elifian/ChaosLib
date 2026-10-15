@@ -38,7 +38,8 @@ public final class ChaosGpuInstancedPoseBatchStorage {
         }
     }
 
-    public static boolean buildLocalPoseBatch(ChaosGpuGeoMesh mesh, Object[] poseData, int count, int[] poseBaseOutput) {
+    public static boolean buildLocalPoseBatch(ChaosGpuGeoMesh mesh, Object[] poseData, int count,
+            int[] poseBaseOutput) {
         if (!isSupported()) {
             return false;
         }
@@ -68,7 +69,8 @@ public final class ChaosGpuInstancedPoseBatchStorage {
                 int texel = texelBase + slot * texelsPerPose;
                 ChaosGpuBuffer sourceBuffer = ChaosGpuAnimationPoseStorage.bufferIdFor(pose);
                 if (sourceBuffer != null) {
-                    long sourceByteOffset = (long) ChaosGpuAnimationPoseStorage.poseBaseFor(pose) * ChaosGpuLayout.VEC4_BYTES;
+                    long sourceByteOffset = (long) ChaosGpuAnimationPoseStorage.poseBaseFor(pose)
+                            * ChaosGpuLayout.VEC4_BYTES;
                     gpu.copyBuffer(sourceBuffer, poses.buffer(0), sourceByteOffset,
                             (long) texel * ChaosGpuLayout.VEC4_BYTES, bytesPerPose);
                     copiedAnyGpuPose = true;

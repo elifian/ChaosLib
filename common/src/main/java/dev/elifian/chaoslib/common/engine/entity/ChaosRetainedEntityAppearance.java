@@ -39,10 +39,4 @@ public record ChaosRetainedEntityAppearance(
                 model, texture, ChaosMaterial.Mode.CUTOUT, null, null,
                 0.0f, boundingRadius, NO_TINT, false, 0);
     }
-
-    public ChaosRetainedEntityAppearance withTransitionTicks(int transitionTicks) {
-        return new ChaosRetainedEntityAppearance(
-                this.model, this.texture, this.materialMode, this.animation, this.clip,
-                this.animationSpeed, this.boundingRadius, this.tint, this.phaseByPosition, transitionTicks);
-    }
 }

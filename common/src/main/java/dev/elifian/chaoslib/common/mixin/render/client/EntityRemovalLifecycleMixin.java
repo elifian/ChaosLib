@@ -1,6 +1,5 @@
 package dev.elifian.chaoslib.common.mixin.render.client;
 
-import dev.elifian.chaoslib.common.engine.entity.ChaosRetainedEntityManager;
 import dev.elifian.chaoslib.common.renderer.hook.EntityRemovalLifecycleHooks;
 import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;

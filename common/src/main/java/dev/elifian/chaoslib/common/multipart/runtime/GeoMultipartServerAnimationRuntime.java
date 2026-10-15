@@ -48,7 +48,8 @@ public final class GeoMultipartServerAnimationRuntime {
         ResourceLocation animationResource = multipart.getMultipartAnimationResource();
         if (!(entity instanceof GeoAnimatable animatable) || !(entity.level() instanceof ServerLevel serverLevel)
                 || modelResource == null || animationResource == null) {
-            reportOnce(entity, "SERVER_ANIMATION requires a server-side GeoAnimatable with model and animation resources");
+            reportOnce(entity,
+                    "SERVER_ANIMATION requires a server-side GeoAnimatable with model and animation resources");
             return false;
         }
 

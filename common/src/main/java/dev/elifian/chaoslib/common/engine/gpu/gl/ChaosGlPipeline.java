@@ -14,12 +14,14 @@ final class ChaosGlPipeline extends ChaosGlResource implements ChaosGpuPipeline 
     final boolean compute;
     final boolean tessellated;
     final ChaosGpuRenderState renderState;
+    final String computeSource;
     private final Map<String, Integer> uniformBlockBindings = new HashMap<>();
 
-    ChaosGlPipeline(ChaosGlExecutor owner, String label, int id, boolean compute, boolean tessellated,
+    ChaosGlPipeline(ChaosGlExecutor owner, String label, int id, String computeSource, boolean tessellated,
                     ChaosGpuRenderState renderState, boolean owned) {
         super(owner, label, id, owned);
-        this.compute = compute;
+        this.compute = computeSource != null;
+        this.computeSource = computeSource;
         this.tessellated = tessellated;
         this.renderState = renderState;
     }

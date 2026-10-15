@@ -1,5 +1,6 @@
 package dev.elifian.chaoslib.common.api.model.render;
 
+import dev.elifian.chaoslib.common.api.ChaosApi;
 import dev.elifian.chaoslib.common.api.animatable.GeoAnimatable;
 import dev.elifian.chaoslib.common.model.AnimatedBoneSelection;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
@@ -12,6 +13,7 @@ import java.util.function.ToDoubleFunction;
 import java.util.function.ToIntFunction;
 
 @ClientOnly
+@ChaosApi.Since("2.2.0")
 public final class GeoBoneMaterialLayer {
     private final String name;
     private final AnimatedBoneSelection liveBones;
@@ -30,7 +32,8 @@ public final class GeoBoneMaterialLayer {
         this.liveColorResolver = builder.liveColorResolver;
         this.liveOpacityResolver = builder.liveOpacityResolver;
         this.liveColorTransitionRate = builder.liveColorTransitionRate;
-        this.liveRequiresTranslucentLayer = builder.liveRequiresTranslucentLayer || builder.material == GeoBoneMaterial.TRANSLUCENT;
+        this.liveRequiresTranslucentLayer = builder.liveRequiresTranslucentLayer
+                || builder.material == GeoBoneMaterial.TRANSLUCENT;
     }
 
     public static Builder builder(String name, AnimatedBoneSelection liveBones, GeoBoneMaterial material) {

@@ -22,7 +22,8 @@ abstract class LivingEntityMixin {
     }
 
     @Inject(method = "hurt", at = @At("HEAD"), cancellable = true)
-    private void dispatchVirtualMultipartDamage(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
+    private void dispatchVirtualMultipartDamage(DamageSource source, float amount,
+            CallbackInfoReturnable<Boolean> cir) {
         GeoMultipartEntityHooks.hurt((LivingEntity) (Object) this, source, amount).ifPresent(cir::setReturnValue);
     }
 }

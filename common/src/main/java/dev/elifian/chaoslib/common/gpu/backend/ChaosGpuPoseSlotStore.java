@@ -22,7 +22,8 @@ public final class ChaosGpuPoseSlotStore {
 
     public static boolean isSupported() {
         return ChaosGpuPoseArena.isSupported()
-                && ChaosGpuRuntimePolicy.getAnimationBackendMode() == ChaosGpuRuntimePolicy.AnimationBackendMode.COMPUTE;
+                && ChaosGpuRuntimePolicy.getAnimationBackendMode()
+                        == ChaosGpuRuntimePolicy.AnimationBackendMode.COMPUTE;
     }
 
     public static void beginFrame() {

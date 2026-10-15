@@ -39,7 +39,8 @@ public final class GeoMultipartNavigationHooks {
                     continue;
                 }
 
-                if (state.part().intersectsAabb(state.pose(), center, CELL_HALF_EXTENTS.x, CELL_HALF_EXTENTS.y, CELL_HALF_EXTENTS.z)) {
+                if (state.part().intersectsAabb(state.pose(), center, CELL_HALF_EXTENTS.x, CELL_HALF_EXTENTS.y,
+                        CELL_HALF_EXTENTS.z)) {
                     return true;
                 }
             }

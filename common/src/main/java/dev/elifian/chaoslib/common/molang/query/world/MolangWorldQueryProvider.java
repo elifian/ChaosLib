@@ -48,7 +48,8 @@ public final class MolangWorldQueryProvider implements MolangQueryProvider {
 
             @Override
             public int getEntityCount() {
-                return world.getEntities(null, new AABB(-30_000_000, world.getMinBuildHeight(), -30_000_000, 30_000_000, world.getMaxBuildHeight(), 30_000_000)).size();
+                return world.getEntities(null, new AABB(-30_000_000, world.getMinBuildHeight(), -30_000_000, 30_000_000,
+                        world.getMaxBuildHeight(), 30_000_000)).size();
             }
         };
     }
@@ -69,7 +70,8 @@ public final class MolangWorldQueryProvider implements MolangQueryProvider {
             case MolangQueryNames.DAY -> MolangRuntime.MolangValue.number(Math.floorDiv(timeOfDay, 24000L));
             case MolangQueryNames.TIME_OF_DAY -> MolangRuntime.MolangValue.number((timeOfDay % 24000L) / 24000.0d);
             case MolangQueryNames.MOON_PHASE -> MolangRuntime.MolangValue.number(this.access.getMoonPhase());
-            case MolangQueryNames.MOON_BRIGHTNESS -> MolangRuntime.MolangValue.number(moonBrightness(this.access.getMoonPhase()));
+            case MolangQueryNames.MOON_BRIGHTNESS ->
+                    MolangRuntime.MolangValue.number(moonBrightness(this.access.getMoonPhase()));
             case MolangQueryNames.COMBINE_ENTITIES -> MolangRuntime.MolangValue.number(this.access.getEntityCount());
             case MolangQueryNames.EFFECT_EMITTER_COUNT,
                  MolangQueryNames.EFFECT_PARTICLE_COUNT,

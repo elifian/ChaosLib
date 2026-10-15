@@ -17,7 +17,8 @@ abstract class DefaultShaderInterfaceMixin {
     private ChaosSodiumColorVolumeUniforms chaosLib$colorVolume;
 
     @Inject(method = "<init>", at = @At("RETURN"), remap = false)
-    private void chaosLib$bindColorVolumeUniforms(ShaderBindingContext context, ChunkShaderOptions options, CallbackInfo ci) {
+    private void chaosLib$bindColorVolumeUniforms(ShaderBindingContext context, ChunkShaderOptions options,
+            CallbackInfo ci) {
         this.chaosLib$colorVolume = new ChaosSodiumColorVolumeUniforms(context);
     }
 

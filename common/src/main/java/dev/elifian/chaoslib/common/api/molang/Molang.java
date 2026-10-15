@@ -1,11 +1,13 @@
 package dev.elifian.chaoslib.common.api.molang;
 
+import dev.elifian.chaoslib.common.api.ChaosApi;
 import dev.elifian.chaoslib.common.molang.MolangQueryResolvers;
 import dev.elifian.chaoslib.common.molang.MolangRuntime;
 
 import java.util.List;
 import java.util.Map;
 
+@ChaosApi.Since("2.2.0")
 public final class Molang {
     private Molang() {
     }

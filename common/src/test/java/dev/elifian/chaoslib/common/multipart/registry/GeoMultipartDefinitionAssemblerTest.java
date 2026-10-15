@@ -81,10 +81,10 @@ final class GeoMultipartDefinitionAssemblerTest {
         otherHash[0] ^= 1;
         GeoMultipartDefinitionAssembler assembler = new GeoMultipartDefinitionAssembler();
         assembler.acceptManifest(manifest(encoded, hash, 2), 0L);
-        assembler.acceptManifest(manifest(encoded, otherHash, 2), 10_000L);
+        assembler.acceptManifest(manifest(encoded, otherHash, 2), 200L);
 
         assertEquals(2, assembler.pendingCount());
-        assembler.acceptManifest(manifest(encoded, otherHash, 2), 10_001L);
+        assembler.acceptManifest(manifest(encoded, otherHash, 2), 201L);
         assertEquals(1, assembler.pendingCount());
     }
 

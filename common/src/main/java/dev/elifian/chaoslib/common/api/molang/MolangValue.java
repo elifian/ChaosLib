@@ -1,5 +1,6 @@
 package dev.elifian.chaoslib.common.api.molang;
 
+import dev.elifian.chaoslib.common.api.ChaosApi;
 import dev.elifian.chaoslib.common.molang.MolangRuntime;
 
 import java.util.ArrayList;
@@ -7,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+@ChaosApi.Since("2.2.0")
 public final class MolangValue {
     public enum Type {
         NULL,
@@ -51,7 +53,8 @@ public final class MolangValue {
     public static MolangValue object(Map<String, MolangValue> values) {
         LinkedHashMap<String, MolangRuntime.MolangValue> map = new LinkedHashMap<>();
         for (Map.Entry<String, MolangValue> entry : values.entrySet()) {
-            map.put(entry.getKey(), entry.getValue() == null ? MolangRuntime.MolangValue.NULL : entry.getValue().delegate());
+            map.put(entry.getKey(), entry.getValue() == null ? MolangRuntime.MolangValue.NULL : entry.getValue()
+                    .delegate());
         }
         return new MolangValue(MolangRuntime.MolangValue.object(map));
     }

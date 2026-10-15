@@ -14,6 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 //#if MC <= 1.21.1
 @SuppressWarnings({"AddedMixinMembersNamePattern", "unused"})
 //#endif
+@Deprecated
 @Mixin(value = ProgramSource.class, remap = false)
 public abstract class ProgramSourceAccessor implements ProgramSourceAccess {
     @Unique

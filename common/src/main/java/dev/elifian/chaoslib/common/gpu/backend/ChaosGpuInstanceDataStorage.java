@@ -169,7 +169,8 @@ public final class ChaosGpuInstanceDataStorage {
                 .textureBuffer(ChaosGpuLayout.UNIT_BONE_POSES, poseTexture)
                 .textureBuffer(ChaosGpuLayout.UNIT_EMISSIVE_MASK, emissiveMasks.texture(0))
                 .textureBuffer(ChaosGpuLayout.UNIT_INSTANCE_PACKED_LIGHT, instances.texture(PACKED_LIGHT_LANE))
-                .textureBuffer(ChaosGpuLayout.UNIT_INSTANCE_EMISSIVE_STRENGTH, instances.texture(EMISSIVE_STRENGTH_LANE))
+                .textureBuffer(ChaosGpuLayout.UNIT_INSTANCE_EMISSIVE_STRENGTH,
+                        instances.texture(EMISSIVE_STRENGTH_LANE))
                 .textureBuffer(ChaosGpuLayout.UNIT_INSTANCE_POSE_BASE, instances.texture(POSE_BASE_LANE))
                 .textureBuffer(ChaosGpuLayout.UNIT_INSTANCE_EMISSIVE_BASE, instances.texture(EMISSIVE_BASE_LANE))
                 .textureBuffer(ChaosGpuLayout.UNIT_BONE_LIGHT, boneLights.texture(0))

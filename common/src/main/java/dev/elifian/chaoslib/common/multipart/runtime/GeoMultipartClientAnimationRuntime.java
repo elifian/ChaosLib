@@ -57,7 +57,8 @@ public final class GeoMultipartClientAnimationRuntime {
             model = CACHE.loadModel(modelResource, resourceManager);
             animations = GeoAnimationLoader.load(animationResource, resourceManager);
         } catch (RuntimeException exception) {
-            reportOnce(entity, "Failed to load client-side multipart prediction assets " + modelResource + " / " + animationResource);
+            reportOnce(entity, "Failed to load client-side multipart prediction assets " + modelResource + " / "
+                    + animationResource);
             return null;
         }
 

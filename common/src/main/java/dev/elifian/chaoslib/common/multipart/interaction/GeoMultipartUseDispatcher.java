@@ -3,9 +3,7 @@ package dev.elifian.chaoslib.common.multipart.interaction;
 import dev.elifian.chaoslib.common.api.multipart.GeoMultipartEntity;
 import dev.elifian.chaoslib.common.api.multipart.GeoEntityPart;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.Vec3;
@@ -50,7 +48,8 @@ public final class GeoMultipartUseDispatcher {
         }
     }
 
-    public static <T extends Entity & GeoMultipartEntity> Optional<InteractionResult> dispatch(T owner, Player player, InteractionHand hand) {
+    public static <T extends Entity & GeoMultipartEntity> Optional<InteractionResult> dispatch(T owner, Player player,
+            InteractionHand hand) {
         if (isReentrant()) {
             return Optional.empty();
         }

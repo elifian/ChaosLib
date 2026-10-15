@@ -19,8 +19,6 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import dev.elifian.chaoslib.common.platform.render.ChaosShaderRegistry;
 
-import java.io.IOException;
-
 @ClientOnly
 public final class ChaosGpuShaderManager {
     private static ShaderInstance geoShader;
@@ -48,7 +46,8 @@ public final class ChaosGpuShaderManager {
         invalidateRuntimeCaches();
 
         registry.register(ChaosLib.id("geo_dynamic"), DefaultVertexFormat.NEW_ENTITY, shader -> geoShader = shader);
-        registry.register(ChaosLib.id("geo_dynamic_instanced"), DefaultVertexFormat.NEW_ENTITY, shader -> geoInstancedShader = shader);
+        registry.register(ChaosLib.id("geo_dynamic_instanced"), DefaultVertexFormat.NEW_ENTITY,
+                shader -> geoInstancedShader = shader);
     }
 
     public static ShaderInstance getGeoShader() {

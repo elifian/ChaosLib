@@ -1,5 +1,6 @@
 package dev.elifian.chaoslib.common.multipart.hook;
 
+import dev.elifian.chaoslib.common.api.tick.ChaosTicks;
 import dev.elifian.chaoslib.common.api.multipart.GeoEntityPart;
 import dev.elifian.chaoslib.common.mixin.multipart.server.ProjectileEntityAccessor;
 import dev.elifian.chaoslib.common.multipart.interaction.GeoMultipartHitResult;
@@ -67,7 +68,8 @@ public final class GeoMultipartProjectileHooks {
 
         GeoEntityPart<?> part = multipartHit.get().part();
         if (source instanceof Projectile projectile) {
-            GeoMultipartProjectileHitHintStore.put(projectile, part.getOwner(), part.getTrackedBoneName(), world.getGameTime());
+            GeoMultipartProjectileHitHintStore.put(projectile, part.getOwner(), part.getTrackedBoneName(),
+                    ChaosTicks.of(world));
         }
 
         return new EntityHitResult(part.getOwner(), multipartHit.get().hitPos());

@@ -7,6 +7,7 @@
 //$$ import net.minecraft.client.renderer.ShaderInstance;
 //$$
 //$$ /** Loader-neutral entry point into shader-pack program compilation. */
+//$$ @Deprecated
 //$$ public final class ChaosShaderPackPrograms {
     //$$ public interface Provider {
         //$$ void invalidateAll();

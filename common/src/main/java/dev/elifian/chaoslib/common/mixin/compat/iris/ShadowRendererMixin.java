@@ -9,6 +9,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value = ShadowRenderer.class, remap = false)
 //#if MC >= 1.21.1
+@Deprecated
 public abstract class ShadowRendererMixin {
 //#else
 //$$ public abstract class ShadowRendererMixin {

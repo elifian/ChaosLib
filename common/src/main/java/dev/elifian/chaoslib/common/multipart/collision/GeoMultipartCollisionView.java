@@ -8,7 +8,6 @@ import dev.elifian.chaoslib.common.api.multipart.GeoTrackedBonePose;
 import dev.elifian.chaoslib.common.client.multipart.GeoMultipartClientPoseStore;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;

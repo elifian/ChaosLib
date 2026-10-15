@@ -1,9 +1,7 @@
 package dev.elifian.chaoslib.common.mixin.engine.server;
 
-import dev.elifian.chaoslib.common.api.blockdata.BlockData;
 import dev.elifian.chaoslib.common.engine.hook.LevelBlockDataHooks;
 import net.minecraft.core.BlockPos;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;

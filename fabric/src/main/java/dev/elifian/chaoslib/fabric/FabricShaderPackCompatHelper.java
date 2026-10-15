@@ -7,6 +7,7 @@
 //$$ import dev.elifian.chaoslib.common.platform.Services;
 //$$ import dev.elifian.chaoslib.common.platform.services.ShaderPackCompatHelper;
 //$$
+//$$ @Deprecated
 //$$ public final class FabricShaderPackCompatHelper implements ShaderPackCompatHelper {
     //$$ @Override
     //$$ public void registerIfAvailable() {

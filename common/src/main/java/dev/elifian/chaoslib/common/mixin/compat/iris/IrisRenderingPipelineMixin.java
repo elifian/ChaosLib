@@ -9,6 +9,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value = IrisRenderingPipeline.class, remap = false)
 //#if MC >= 1.21.1
+@Deprecated
 public abstract class IrisRenderingPipelineMixin {
 //#else
 //$$ public abstract class IrisRenderingPipelineMixin {

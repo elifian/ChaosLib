@@ -56,7 +56,7 @@ public final class ChaosRetainedEntityDispatcher<T extends Entity & ChaosRetaine
             int packedLight
     ) {
         ChaosRetainedEntityManager.ensureRegistered(entity);
-        if (ChaosShaderPackRendering.isShaderPackActive()) {
+        if (ChaosShaderPackRendering.isShaderPackActive() && !ChaosRetainedEntityManager.drawsWithShaderPack(entity)) {
             ChaosRetainedEntityManager.renderImmediate(entity, partialTick, poseStack, bufferSource, packedLight);
         }
         ChaosRetainedRenderer<Entity, Object> renderer =

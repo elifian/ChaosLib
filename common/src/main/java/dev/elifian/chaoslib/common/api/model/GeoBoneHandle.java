@@ -1,5 +1,6 @@
 package dev.elifian.chaoslib.common.api.model;
 
+import dev.elifian.chaoslib.common.api.ChaosApi;
 import org.joml.Matrix4f;
 import org.joml.Vector3d;
 
@@ -7,6 +8,7 @@ import java.util.List;
 import java.util.Optional;
 
 /** Mutable runtime view over a baked geo bone. */
+@ChaosApi.Since("2.2.0")
 public interface GeoBoneHandle {
     String getName();
 

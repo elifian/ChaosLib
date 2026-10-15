@@ -105,7 +105,8 @@ public final class ChaosEnginePoseBank implements AutoCloseable {
             }
 
             model.resetPose();
-            ChaosGpu.executor().writeBuffer(this.bufferId, (long) this.usedMatrices * ChaosGpuLayout.MAT4_BYTES, staging);
+            ChaosGpu.executor().writeBuffer(this.bufferId, (long) this.usedMatrices * ChaosGpuLayout.MAT4_BYTES,
+                    staging);
         } finally {
             MemoryUtil.memFree(staging);
         }

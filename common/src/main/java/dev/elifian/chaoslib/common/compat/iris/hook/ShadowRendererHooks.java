@@ -3,6 +3,7 @@ package dev.elifian.chaoslib.common.compat.iris.hook;
 import dev.elifian.chaoslib.common.gpu.render.ChaosGpuWorldRenderDispatcher;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 
+@Deprecated
 @ClientOnly
 public final class ShadowRendererHooks {
     private ShadowRendererHooks() {

@@ -1,9 +1,12 @@
 package dev.elifian.chaoslib.common.api.animation;
 
+import dev.elifian.chaoslib.common.api.ChaosApi;
+
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Immutable animation clip sequence definition used by controllers and graphs. */
+/** Immutable sequence of animation clips. */
+@ChaosApi.Since("2.2.0")
 public final class RawAnimation {
     private static final Map<Stage, RawAnimation> SINGLE_STAGE_CACHE = new ConcurrentHashMap<>();
     private final List<Stage> stages;

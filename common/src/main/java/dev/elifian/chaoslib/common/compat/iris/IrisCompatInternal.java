@@ -10,6 +10,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.function.Supplier;
 
+@Deprecated
 public final class IrisCompatInternal {
     private static Boolean irisLoaded;
 

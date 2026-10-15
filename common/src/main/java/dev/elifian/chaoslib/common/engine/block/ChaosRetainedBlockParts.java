@@ -60,7 +60,8 @@ public final class ChaosRetainedBlockParts {
             }
             return Map.copyOf(bounds);
         } catch (Exception exception) {
-            throw new IllegalStateException("Failed to resolve block interaction parts for model " + modelResource, exception);
+            throw new IllegalStateException("Failed to resolve block interaction parts for model " + modelResource,
+                    exception);
         }
     }
 

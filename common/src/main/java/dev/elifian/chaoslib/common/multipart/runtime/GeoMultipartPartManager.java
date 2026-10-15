@@ -434,7 +434,8 @@ public final class GeoMultipartPartManager<T extends Entity & GeoMultipartEntity
         this.partSnapshotsDirty = false;
     }
 
-    public record PartSnapshot(GeoEntityPart<?> part, GeoTrackedBonePose pose, GeoTrackedBonePose previousPose, AABB enclosingBox)
+    public record PartSnapshot(GeoEntityPart<?> part, GeoTrackedBonePose pose, GeoTrackedBonePose previousPose,
+            AABB enclosingBox)
             implements GeoMultipartPartState {
     }
 }

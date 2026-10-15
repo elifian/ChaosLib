@@ -30,6 +30,7 @@ import java.util.regex.Pattern;
 //#if MC < 1.21.1
 //$$ /** Compiles ChaosLib render programs against the shared Iris/Oculus 1.20.1 ABI. */
 //#endif
+@Deprecated
 public final class ChaosIrisShaderPackProgramCompiler {
     private static final Pattern ENTITY_GENERATED_NORMALS_CALL = Pattern.compile(
             "(?m)^(\\s*)if \\(!noGeneratedNormals\\) GenerateNormals\\(normalM, colorP\\);\\s*$"

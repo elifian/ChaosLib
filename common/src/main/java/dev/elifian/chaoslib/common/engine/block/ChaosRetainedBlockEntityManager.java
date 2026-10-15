@@ -2,7 +2,6 @@ package dev.elifian.chaoslib.common.engine.block;
 
 import dev.elifian.chaoslib.common.client.animation.GeoAnimationData;
 import dev.elifian.chaoslib.common.client.animation.GeoAnimationLoader;
-import dev.elifian.chaoslib.common.engine.ChaosEngineConfig;
 import dev.elifian.chaoslib.common.engine.ChaosEnginePhase;
 import dev.elifian.chaoslib.common.engine.render.ChaosRetainedDefinition;
 import dev.elifian.chaoslib.common.engine.render.ChaosRetainedRenderer;
@@ -103,7 +102,8 @@ public final class ChaosRetainedBlockEntityManager {
                     new ChaosMaterial(appearance.texture(), appearance.materialMode()).renderType(),
                     null,
                     appearance.boundingRadius(), appearance.model());
-            float phase = appearance.phaseByPosition() ? ChaosEnginePhase.forPosition(pos.getX(), pos.getY(), pos.getZ()) : 0.0f;
+            float phase = appearance.phaseByPosition() ? ChaosEnginePhase.forPosition(pos.getX(), pos.getY(),
+                    pos.getZ()) : 0.0f;
             int instanceSlot = backend.addInstance(
                     drawSlot, pos.getX(), pos.getY(), pos.getZ(), 0.0f, 0.0f, 0.0f, 1.0f,
                     phase, appearance.animationSpeed(), appearance.tint(), packedLight, 0.0f, faceLight, 0,

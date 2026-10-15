@@ -1,5 +1,6 @@
 package dev.elifian.chaoslib.common.api.render;
 
+import dev.elifian.chaoslib.common.api.ChaosApi;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 
@@ -10,6 +11,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * Per-model tuning of the retained renderer. Values are read when a model is first registered for drawing,
  * so set them during client initialisation.
  */
+@ChaosApi.Since("2.2.0")
 public final class ChaosModelRenderSettings {
     /** Pose samples baked per animation clip when a model has no explicit value. */
     public static final int DEFAULT_POSE_BUCKETS = 64;
@@ -44,7 +46,7 @@ public final class ChaosModelRenderSettings {
         LOD_FRACTIONS.put(model, new float[]{first, second, third});
     }
 
-    /** Returns the model's LOD fractions set by {@link #setLodDistances}, or {@code null} for the defaults. */
+    /** LOD fractions from {@link #setLodDistances}, null for the defaults. */
     public static float @Nullable [] lodDistances(ResourceLocation model) {
         float[] fractions = LOD_FRACTIONS.get(model);
         return fractions == null ? null : fractions.clone();

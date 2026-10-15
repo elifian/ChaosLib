@@ -73,7 +73,7 @@ public final class GeoImmediateRenderer {
         }
     }
 
-    public static void renderCubes(
+    public static int renderCubes(
             PoseStack poseStack,
             GeoBone bone,
             VertexConsumer buffer,
@@ -85,9 +85,11 @@ public final class GeoImmediateRenderer {
         float green = ((tint >>> 16) & 0xFF) / 255.0f;
         float blue = ((tint >>> 8) & 0xFF) / 255.0f;
         float alpha = (tint & 0xFF) / 255.0f;
+        int vertices = 0;
         for (GeoCube cube : bone.getCubes()) {
-            renderCube(poseStack, cube, buffer, packedLight, packedOverlay, red, green, blue, alpha);
+            vertices += renderCube(poseStack, cube, buffer, packedLight, packedOverlay, red, green, blue, alpha);
         }
+        return vertices;
     }
 
     private static int renderBone(

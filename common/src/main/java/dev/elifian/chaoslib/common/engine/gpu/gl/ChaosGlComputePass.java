@@ -25,9 +25,13 @@ final class ChaosGlComputePass extends ChaosGlPass implements ChaosGpuComputePas
     @Override
     public void dispatchIndirect(ChaosGpuBuffer buffer, long byteOffset) {
         countDispatch();
-        GL15.glBindBuffer(GL43.GL_DISPATCH_INDIRECT_BUFFER, ChaosGlExecutor.id(buffer));
+        GL15.glBindBuffer(GL43.GL_DISPATCH_INDIRECT_BUFFER, this.executor.use(buffer));
         GL43.glDispatchComputeIndirect(byteOffset);
         GL15.glBindBuffer(GL43.GL_DISPATCH_INDIRECT_BUFFER, 0);
+    }
+
+    @Override
+    public void async() {
     }
 
     private void countDispatch() {

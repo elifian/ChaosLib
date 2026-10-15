@@ -5,8 +5,4 @@ import org.jetbrains.annotations.Nullable;
 
 public interface MolangPropertyAccess {
     @Nullable MolangRuntime.MolangValue getMolangProperty(String normalizedName);
-
-    default boolean hasMolangProperty(String normalizedName) {
-        return getMolangProperty(normalizedName) != null;
-    }
 }

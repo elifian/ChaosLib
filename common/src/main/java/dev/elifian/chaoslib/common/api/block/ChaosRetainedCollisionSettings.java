@@ -1,5 +1,7 @@
 package dev.elifian.chaoslib.common.api.block;
 
+import dev.elifian.chaoslib.common.api.ChaosApi;
+
 /**
  * Tolerances used by animated retained-block collision ({@link ChaosRetainedBlock#hasAnimatedCollision}).
  * Values are shared by client and server and must be set identically on both, typically during mod
@@ -11,13 +13,13 @@ package dev.elifian.chaoslib.common.api.block;
  * @param depenetrationRate fraction of an overlap resolved per movement step
  * @param maxDepenetrationStep largest push-out distance applied per movement step, in blocks
  */
+@ChaosApi.Since("2.2.0")
 public record ChaosRetainedCollisionSettings(
         double seamMargin,
         double supportTolerance,
         double contactSkin,
         double depenetrationRate,
         double maxDepenetrationStep) {
-    /** The library defaults. */
     public static final ChaosRetainedCollisionSettings DEFAULT =
             new ChaosRetainedCollisionSettings(0.05d, 0.05d, 2.0E-3d, 0.2d, 0.05d);
 
@@ -30,12 +32,10 @@ public record ChaosRetainedCollisionSettings(
         }
     }
 
-    /** The settings currently in effect. */
     public static ChaosRetainedCollisionSettings get() {
         return current;
     }
 
-    /** Replaces the settings in effect. */
     public static void set(ChaosRetainedCollisionSettings settings) {
         current = settings;
     }

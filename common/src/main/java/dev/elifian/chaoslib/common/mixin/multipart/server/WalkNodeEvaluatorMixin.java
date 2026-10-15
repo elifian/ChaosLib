@@ -34,7 +34,8 @@ abstract class WalkNodeEvaluatorMixin {
     }
 //#else
     //$$ @Inject(
-            //$$ method = "getBlockPathType(Lnet/minecraft/world/level/BlockGetter;IIILnet/minecraft/world/entity/Mob;)Lnet/minecraft/world/level/pathfinder/BlockPathTypes;",
+            //$$ method = "getBlockPathType(Lnet/minecraft/world/level/BlockGetter;IIILnet/minecraft/world/entity/Mob" +
+                    //$$ ";)Lnet/minecraft/world/level/pathfinder/BlockPathTypes;",
             //$$ at = @At("RETURN"),
             //$$ cancellable = true
     //$$ )

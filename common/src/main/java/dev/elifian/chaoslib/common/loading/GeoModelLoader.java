@@ -35,7 +35,8 @@ public final class GeoModelLoader {
                 );
             }
 
-            return BakedModelFactory.getForNamespace(id.getNamespace()).constructGeoModel(GeometryTree.fromModel(model));
+            return BakedModelFactory.getForNamespace(id.getNamespace())
+                    .constructGeoModel(GeometryTree.fromModel(model));
         } catch (Exception exception) {
             throw new IllegalStateException("Failed to load Chaos geo model " + id, exception);
         }

@@ -9,7 +9,6 @@ import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterShadersEvent;
@@ -30,7 +29,8 @@ public final class NeoForgeClientLifecycleHelper implements ClientLifecycleHelpe
         modEventBus.addListener(RegisterShadersEvent.class, event -> {
             ChaosShaderRegistry registry = (id, vertexFormat, onLoaded) -> {
                 try {
-                    event.registerShader(new ShaderInstance(event.getResourceProvider(), id, vertexFormat), onLoaded::accept);
+                    event.registerShader(new ShaderInstance(event.getResourceProvider(), id, vertexFormat),
+                            onLoaded::accept);
                 } catch (IOException exception) {
                     throw new IllegalStateException("Failed to register ChaosLib shader " + id, exception);
                 }
@@ -38,7 +38,6 @@ public final class NeoForgeClientLifecycleHelper implements ClientLifecycleHelpe
 
             SHADER_CALLBACKS.forEach(callback -> callback.accept(registry));
         });
-
 
         modEventBus.addListener(RegisterClientReloadListenersEvent.class, event ->
                 event.registerReloadListener((ResourceManagerReloadListener) resourceManager ->

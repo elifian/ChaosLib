@@ -130,6 +130,9 @@ public final class ChaosEmbeddiumOptions {
         if (value >= ChaosLibRenderingOptions.BLOCK_RENDER_DISTANCE_CHUNKS) {
             return Component.translatable("chaoslib.sodium.option.block_render_distance.chunks");
         }
+        if (value == ChaosLibRenderingOptions.DEFAULT_BLOCK_RENDER_DISTANCE) {
+            return Component.translatable("chaoslib.sodium.option.block_render_distance.default", value);
+        }
         return Component.translatable("chaoslib.sodium.option.block_render_distance.value", value);
     }
 

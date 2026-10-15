@@ -40,7 +40,8 @@ final class GeoMultipartBoneBoundsResolver {
             return Optional.empty();
         }
 
-        return Optional.ofNullable(CACHE.computeIfAbsent(modelResource, GeoMultipartBoneBoundsResolver::loadBounds).get(trackedBoneName));
+        return Optional.ofNullable(CACHE.computeIfAbsent(modelResource, GeoMultipartBoneBoundsResolver::loadBounds)
+                .get(trackedBoneName));
     }
 
     private static Map<String, GeoMultipartBoneBounds> loadBounds(ResourceLocation modelResource) {
@@ -57,7 +58,8 @@ final class GeoMultipartBoneBoundsResolver {
             }
             return Map.copyOf(boundsByBone);
         } catch (Exception exception) {
-            throw new IllegalStateException("Failed to resolve multipart bone bounds for model " + modelResource, exception);
+            throw new IllegalStateException("Failed to resolve multipart bone bounds for model " + modelResource,
+                    exception);
         }
     }
 

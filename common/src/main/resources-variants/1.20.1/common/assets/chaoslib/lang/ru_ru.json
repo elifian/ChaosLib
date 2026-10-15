@@ -30,6 +30,7 @@
   "chaoslib.sodium.option.block_render_distance": "Дальность блоков",
   "chaoslib.sodium.option.block_render_distance.tooltip": "Расстояние, после которого retained-блоки ChaosLib перестают рисоваться. «По дальности чанков» следует текущей настройке Minecraft. «Без ограничения» отключает ограничение дальности ChaosLib.",
   "chaoslib.sodium.option.block_render_distance.value": "%s блоков",
+  "chaoslib.sodium.option.block_render_distance.default": "%s блоков (по умолчанию)",
   "chaoslib.sodium.option.block_render_distance.chunks": "По дальности чанков",
   "chaoslib.sodium.option.block_render_distance.unlimited": "Без ограничения",
   "chaoslib.sodium.debug.title": "ChaosLib Debug",

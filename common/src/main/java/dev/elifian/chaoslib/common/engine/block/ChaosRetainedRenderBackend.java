@@ -47,8 +47,9 @@ public interface ChaosRetainedRenderBackend extends AutoCloseable {
     void retrigger(int instanceSlot, float targetCycle);
     float animationCycle(int instanceSlot);
 
-
     void clear();
+
+    void prepare(ChaosWorldRenderContext context);
 
     void render(ChaosWorldRenderContext context);
 

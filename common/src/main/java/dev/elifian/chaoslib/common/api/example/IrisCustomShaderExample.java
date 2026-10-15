@@ -25,8 +25,11 @@ import org.jetbrains.annotations.Nullable;
 import java.util.function.Function;
 
 /**
- * Complete custom entity-shader example with Iris shadow compatibility.
+ * Custom entity shader that also draws into the Iris shadow map.
+ *
+ * @deprecated Iris support is no longer developed; ChaosLib only supports ChaosLumen from now on.
  */
+@Deprecated
 @ClientOnly
 public final class IrisCustomShaderExample {
     private static final ResourceLocation SHADER_ID = ChaosLib.id("example_iris_effect");

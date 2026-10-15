@@ -24,7 +24,7 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.server.level.ServerLevel;
 
 public final class ForgeNetworkHelper implements NetworkHelper {
-    private static final String PROTOCOL_VERSION = "2";
+    private static final String PROTOCOL_VERSION = "3";
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(ChaosLib.MOD_ID, "main"),
             () -> PROTOCOL_VERSION,

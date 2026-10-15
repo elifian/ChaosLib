@@ -21,7 +21,7 @@ abstract class LegacyShaderLoaderSourceInjectorMixin {
         if (path.equals("blocks/block_layer_opaque.vsh")) {
             cir.setReturnValue(ChaosSodiumTerrainColorInjector.injectVertex(cir.getReturnValue()));
         } else if (path.equals("blocks/block_layer_opaque.fsh")) {
-            cir.setReturnValue(ChaosSodiumTerrainColorInjector.injectFragmentLegacy(cir.getReturnValue()));
+            cir.setReturnValue(ChaosSodiumTerrainColorInjector.injectFragment(cir.getReturnValue()));
         }
     }
 }

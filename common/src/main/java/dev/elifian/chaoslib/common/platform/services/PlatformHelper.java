@@ -14,4 +14,6 @@ public interface PlatformHelper {
     Path configDirectory();
 
     String modVersion(String modId);
+
+    String modName(String modId);
 }

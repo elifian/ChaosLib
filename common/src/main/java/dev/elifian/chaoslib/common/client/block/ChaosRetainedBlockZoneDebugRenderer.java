@@ -64,9 +64,6 @@ public final class ChaosRetainedBlockZoneDebugRenderer {
     private static final float ZONE_BRIGHTNESS = 1.0f;
     private static final float FACE_FILL_ALPHA = 0.35f;
     private static final double LINE_INFLATE = 0.0025d;
-    private static BlockPos cachedPos;
-    private static BlockState cachedState;
-    private static List<Zone> cachedZones = List.of();
 
     private ChaosRetainedBlockZoneDebugRenderer() {
     }

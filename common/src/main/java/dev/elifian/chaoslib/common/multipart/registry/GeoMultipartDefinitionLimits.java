@@ -8,7 +8,7 @@ public final class GeoMultipartDefinitionLimits {
     public static final int MAX_NAME_BYTES = 128;
     public static final int HASH_BYTES = 32;
     public static final int MAX_PENDING_DEFINITIONS = 16;
-    public static final long ASSEMBLY_TIMEOUT_MILLIS = 10_000L;
+    public static final long ASSEMBLY_TIMEOUT_TICKS = 200L;
 
     public static int maxChunks() {
         return (ChaosMultipartLimits.get().maxDefinitionBytes() + CHUNK_BYTES - 1) / CHUNK_BYTES;

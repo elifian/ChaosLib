@@ -5,9 +5,7 @@ import dev.elifian.chaoslib.common.api.example.model.MultipartMobModelExample;
 import dev.elifian.chaoslib.common.engine.render.ChaosRetainedModel;
 import dev.elifian.chaoslib.common.engine.render.ChaosPosedRetainedEntityRenderer;
 
-/**
- * Retained multipart renderer sharing the entity's single pose decision with authoritative hitboxes.
- */
+/** Retained renderer that draws the pose the entity also uses for its hitboxes. */
 public final class MultipartMobRetainedRenderer extends ChaosPosedRetainedEntityRenderer<MultipartMobExample> {
     @Override
     protected ChaosRetainedModel model() {

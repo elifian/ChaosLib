@@ -27,7 +27,7 @@ import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 
-/** Reference multipart mob, spawnable with {@code /summon chaoslib:example_multipart_entity}. */
+/** Multipart mob: /summon chaoslib:example_multipart_entity. */
 public class MultipartMobExample extends PathfinderMob
         implements GeoLivingEntity, GeoMultipartEntity, ChaosPosedRetainedEntity {
     public static final String BONE_SHELL_BOTTOM = "shell_bottom";
@@ -123,7 +123,7 @@ public class MultipartMobExample extends PathfinderMob
         return this.entityData.get(ATTACK_TICKS) > 0;
     }
 
-    /** Single source of truth for animation state - read by both the GPU mesh and the hitbox controller. */
+    /** Read by both the GPU mesh and the hitbox controller, so they always show the same pose. */
     @Override
     public ChaosRetainedEntityPose currentPose() {
         if (this.isAttackAnimationActive()) {

@@ -21,7 +21,7 @@ import java.util.function.Consumer;
 import net.minecraft.world.entity.Entity;
 
 public final class NeoForgeNetworkHelper implements NetworkHelper {
-    private static final String PROTOCOL_VERSION = "2";
+    private static final String PROTOCOL_VERSION = "3";
     private static final List<Consumer<PayloadRegistrar>> REGISTRATIONS = new ArrayList<>();
 
     public static void bind(IEventBus modEventBus) {

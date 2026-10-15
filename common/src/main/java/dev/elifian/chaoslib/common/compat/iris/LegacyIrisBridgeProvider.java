@@ -30,6 +30,7 @@
 //$$ import java.util.concurrent.ConcurrentHashMap;
 //$$ import java.util.function.Supplier;
 //$$
+//$$ @Deprecated
 //$$ public final class LegacyIrisBridgeProvider implements
         //$$ IrisBridge.Provider, ChaosShaderPackPrograms.Provider {
     //$$ private static final Map<ChaosShaderRenderPhase, Map<RenderType, RenderType>> PHASED_RENDER_LAYER_CACHE =

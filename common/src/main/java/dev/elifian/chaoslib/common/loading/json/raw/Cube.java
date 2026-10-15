@@ -3,7 +3,8 @@ package dev.elifian.chaoslib.common.loading.json.raw;
 import com.google.gson.JsonObject;
 import net.minecraft.util.GsonHelper;
 
-public record Cube(Double inflate, Boolean mirror, double[] origin, double[] pivot, double[] rotation, double[] size, UVUnion uv) {
+public record Cube(Double inflate, Boolean mirror, double[] origin, double[] pivot, double[] rotation, double[] size,
+        UVUnion uv) {
     public static Cube fromJson(JsonObject json) {
         return new Cube(
                 json.has("inflate") ? GsonHelper.getAsDouble(json, "inflate") : null,

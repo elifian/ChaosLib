@@ -26,6 +26,7 @@ public final class ChaosWorldRenderStageDispatcher {
     public static void dispatch(
             ChaosWorldRenderStage stage,
             Matrix4f projectionMatrix,
+            Matrix4f viewMatrix,
             @Nullable PoseStack poseStack,
             @Nullable Camera camera,
             @Nullable Frustum frustum,
@@ -35,7 +36,7 @@ public final class ChaosWorldRenderStageDispatcher {
         }
 
         ChaosWorldRenderContext context = new ChaosWorldRenderContext(
-                stage, projectionMatrix, poseStack, camera, frustum, partialTick);
+                stage, projectionMatrix, viewMatrix, poseStack, camera, frustum, partialTick);
         for (ChaosWorldRenderStageListener listener : LISTENERS) {
             listener.onWorldRenderStage(context);
         }
@@ -44,10 +45,11 @@ public final class ChaosWorldRenderStageDispatcher {
     public static void dispatch(
             ChaosWorldRenderStage stage,
             Matrix4f projectionMatrix,
+            Matrix4f viewMatrix,
             @Nullable PoseStack poseStack,
             @Nullable Camera camera,
             float partialTick) {
-        dispatch(stage, projectionMatrix, poseStack, camera, currentFrustum(), partialTick);
+        dispatch(stage, projectionMatrix, viewMatrix, poseStack, camera, currentFrustum(), partialTick);
     }
 
     @Nullable

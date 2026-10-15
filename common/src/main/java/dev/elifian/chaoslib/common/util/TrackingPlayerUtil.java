@@ -1,5 +1,6 @@
 package dev.elifian.chaoslib.common.util;
 
+import dev.elifian.chaoslib.common.api.tick.ChaosTicks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.server.level.ServerPlayer;
@@ -28,7 +29,8 @@ public final class TrackingPlayerUtil {
         return getChunkTrackingPlayers(entity.chunkPosition(), serverWorld);
     }
 
-    public static void forEachPlayerInRange(BlockEntity blockEntity, ServerLevel serverWorld, double radiusSquared, Consumer<ServerPlayer> consumer) {
+    public static void forEachPlayerInRange(BlockEntity blockEntity, ServerLevel serverWorld, double radiusSquared,
+            Consumer<ServerPlayer> consumer) {
         BlockPos pos = blockEntity.getBlockPos();
         double x = pos.getX() + 0.5d;
         double y = pos.getY() + 0.5d;
@@ -56,7 +58,7 @@ public final class TrackingPlayerUtil {
         private long gameTime = Long.MIN_VALUE;
 
         private List<ServerPlayer> getOrCreate(ServerLevel serverWorld, ChunkPos chunkPos) {
-            long currentTime = serverWorld.getGameTime();
+            long currentTime = ChaosTicks.server();
             if (this.gameTime != currentTime) {
                 this.gameTime = currentTime;
                 this.playersByChunk.clear();

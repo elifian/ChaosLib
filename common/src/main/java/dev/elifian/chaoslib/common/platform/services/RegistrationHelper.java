@@ -30,11 +30,13 @@ public interface RegistrationHelper {
     <T extends BlockEntity> void registerBlockEntityTypePerBlock(Predicate<Block> filter,
             ChaosBlockEntityFactory<T> factory, BiConsumer<Block, BlockEntityType<T>> bound);
 
-    <T extends LivingEntity> void registerAttributes(Supplier<EntityType<T>> type, Supplier<AttributeSupplier> attributes);
+    <T extends LivingEntity> void registerAttributes(Supplier<EntityType<T>> type,
+            Supplier<AttributeSupplier> attributes);
 
     <T extends Entity> void registerEntityRenderer(Supplier<EntityType<T>> type, EntityRendererProvider<T> renderer);
 
-    <T extends BlockEntity> void registerBlockEntityRenderer(Supplier<BlockEntityType<T>> type, BlockEntityRendererProvider<T> renderer);
+    <T extends BlockEntity> void registerBlockEntityRenderer(Supplier<BlockEntityType<T>> type,
+            BlockEntityRendererProvider<T> renderer);
 
     void onRegisterRenderers(Runnable task);
 }

@@ -29,7 +29,8 @@ public record GeoMultipartPoseSnapshotS2CPacket(
     public static final Type<GeoMultipartPoseSnapshotS2CPacket> TYPE =
             new Type<>(ChaosLib.id("multipart_pose_snapshot"));
     public static final StreamCodec<FriendlyByteBuf, GeoMultipartPoseSnapshotS2CPacket> STREAM_CODEC =
-            CustomPacketPayload.codec(GeoMultipartPoseSnapshotS2CPacket::encode, GeoMultipartPoseSnapshotS2CPacket::decode);
+            CustomPacketPayload.codec(GeoMultipartPoseSnapshotS2CPacket::encode,
+                    GeoMultipartPoseSnapshotS2CPacket::decode);
 //#else
 //$$ ) implements ChaosPacket {
     //$$ public static final ResourceLocation ID = ChaosLib.id("multipart_pose_snapshot");

@@ -4,6 +4,7 @@ import dev.elifian.chaoslib.common.compat.iris.IrisCompatInternal;
 import dev.elifian.chaoslib.common.gpu.render.ChaosGpuWorldRenderDispatcher;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 
+@Deprecated
 @ClientOnly
 public final class IrisRenderingPipelineHooks {
     private IrisRenderingPipelineHooks() {

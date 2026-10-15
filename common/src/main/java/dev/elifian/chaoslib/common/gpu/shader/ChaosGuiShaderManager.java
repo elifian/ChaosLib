@@ -20,10 +20,12 @@ public final class ChaosGuiShaderManager {
 
     public static void registerShaders(ChaosShaderRegistry registry) {
         try {
-            registry.register(ChaosLib.id("gui_blur"), DefaultVertexFormat.POSITION_TEX, shader -> guiBlurShader = shader);
+            registry.register(ChaosLib.id("gui_blur"), DefaultVertexFormat.POSITION_TEX,
+                    shader -> guiBlurShader = shader);
         } catch (Exception exception) {
             guiBlurShader = null;
-            LOGGER.warn("Failed to register ChaosLib GUI blur shader; the overlay will use a plain background", exception);
+            LOGGER.warn("Failed to register ChaosLib GUI blur shader; the overlay will use a plain background",
+                    exception);
         }
     }
 

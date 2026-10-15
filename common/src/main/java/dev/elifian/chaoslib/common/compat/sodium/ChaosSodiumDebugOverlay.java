@@ -17,6 +17,7 @@ import dev.elifian.chaoslib.common.mixin.compat.sodium.ConsoleActiveMessageAcces
 import dev.elifian.chaoslib.common.mixin.compat.sodium.ConsoleRendererAccessor;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import dev.elifian.chaoslib.common.renderer.block.ChaosBlockEntityRenderDispatch;
+import dev.elifian.chaoslib.common.util.RenderUtils;
 import net.caffeinemc.mods.sodium.client.gui.console.ConsoleRenderer;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -147,7 +148,7 @@ public final class ChaosSodiumDebugOverlay {
             return null;
         }
 
-        float tickDelta = client.getTimer().getGameTimeDeltaPartialTick(false);
+        float tickDelta = RenderUtils.partialTick(client);
         double reach = client.player.entityInteractionRange();
         Vec3 start = cameraEntity.getEyePosition(tickDelta);
         Vec3 end = start.add(cameraEntity.getViewVector(tickDelta).scale(reach));

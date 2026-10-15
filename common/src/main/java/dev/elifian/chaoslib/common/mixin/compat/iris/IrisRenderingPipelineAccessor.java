@@ -29,6 +29,7 @@ import java.util.Deque;
 //#if MC <= 1.21.1
 @SuppressWarnings({"AddedMixinMembersNamePattern", "unused"})
 //#endif
+@Deprecated
 @Mixin(value = IrisRenderingPipeline.class, remap = false)
 public abstract class IrisRenderingPipelineAccessor implements IrisRenderingPipelineAccess {
     @Unique

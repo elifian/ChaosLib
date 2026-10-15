@@ -37,7 +37,8 @@ public final class ChaosSodiumBlockEntitySettings {
 
     private record RuntimeSettings(long version, ChaosSodiumGpuSkinningMode gpuSkinningMode) {
         static RuntimeSettings create(Class<?> blockEntityClass, long version) {
-            ChaosSodiumBlockEntityOptionRegistry.Entry entry = ChaosSodiumBlockEntityOptionRegistry.get(blockEntityClass.getName());
+            ChaosSodiumBlockEntityOptionRegistry.Entry entry =
+                    ChaosSodiumBlockEntityOptionRegistry.get(blockEntityClass.getName());
             ChaosLibObjectOverride override = entry == null
                     ? null
                     : ChaosLibClientConfig.sodium().objectOverrides.get(entry.key());

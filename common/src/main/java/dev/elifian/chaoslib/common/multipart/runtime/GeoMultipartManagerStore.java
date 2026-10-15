@@ -2,7 +2,6 @@ package dev.elifian.chaoslib.common.multipart.runtime;
 
 import dev.elifian.chaoslib.common.api.multipart.GeoMultipartEntity;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
 
 import java.util.Collections;
 import java.util.IdentityHashMap;

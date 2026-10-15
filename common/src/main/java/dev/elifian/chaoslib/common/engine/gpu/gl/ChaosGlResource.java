@@ -7,6 +7,7 @@ abstract class ChaosGlResource implements ChaosGpuResource {
     final String label;
     final boolean owned;
     int id;
+    boolean external;
     private boolean closed;
 
     ChaosGlResource(ChaosGlExecutor owner, String label, int id, boolean owned) {

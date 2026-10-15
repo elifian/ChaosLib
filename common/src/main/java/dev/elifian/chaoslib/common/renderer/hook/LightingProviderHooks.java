@@ -45,7 +45,8 @@ public final class LightingProviderHooks {
             return;
         }
 
-        ChaosGpuWorldLightUpdateDispatcher.postSectionDirty(world, sectionPos.asLong(), LIGHT_MASK_BLOCK | LIGHT_MASK_SKY);
+        ChaosGpuWorldLightUpdateDispatcher.postSectionDirty(world, sectionPos.asLong(),
+                LIGHT_MASK_BLOCK | LIGHT_MASK_SKY);
     }
 
     public static void onEnqueueSectionData(LightLayer lightType, SectionPos sectionPos) {

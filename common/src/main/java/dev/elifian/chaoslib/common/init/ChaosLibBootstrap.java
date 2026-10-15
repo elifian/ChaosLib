@@ -1,6 +1,5 @@
 package dev.elifian.chaoslib.common.init;
 
-import dev.elifian.chaoslib.common.ChaosLib;
 import dev.elifian.chaoslib.common.api.blockdata.BlockDataBlockEntity;
 import dev.elifian.chaoslib.common.api.blockdata.BlockDataContainerBlock;
 import dev.elifian.chaoslib.common.api.blockdata.network.BlockNetworks;
@@ -13,6 +12,7 @@ import dev.elifian.chaoslib.common.client.resource.ChaosLibClientReloadManager;
 import dev.elifian.chaoslib.common.compat.sodium.ChaosSodiumCompatBootstrap;
 import dev.elifian.chaoslib.common.config.ChaosLibClientConfig;
 import dev.elifian.chaoslib.common.config.ChaosLibCommonConfig;
+import dev.elifian.chaoslib.common.engine.gpu.vk.ChaosVkBackend;
 import dev.elifian.chaoslib.common.gpu.backend.ChaosGpuBoneResolveDispatcher;
 import dev.elifian.chaoslib.common.gpu.backend.ChaosGpuRuntimePolicy;
 import dev.elifian.chaoslib.common.gpu.shader.ChaosGpuShaderManager;
@@ -64,6 +64,7 @@ public final class ChaosLibBootstrap {
         ChaosLibClientConfig.load();
 
         Services.CLIENT_LIFECYCLE.onRegisterShaders(registry -> {
+            ChaosVkBackend.sync();
             ChaosGpuRuntimePolicy.initialize();
             ChaosGpuShaderManager.registerShaders(registry);
             ChaosGuiShaderManager.registerShaders(registry);

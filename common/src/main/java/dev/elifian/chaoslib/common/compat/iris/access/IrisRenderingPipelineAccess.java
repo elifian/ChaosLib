@@ -13,6 +13,7 @@ import java.io.IOException;
 //#if MC < 1.21.1
 //$$ /** Mixin-provided access shared by Iris and Oculus. */
 //#endif
+@Deprecated
 public interface IrisRenderingPipelineAccess {
     ProgramSet chaoslib$getProgramSet();
 

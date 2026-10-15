@@ -18,7 +18,8 @@ public final class GeoMultipartSyncHelper {
     private GeoMultipartSyncHelper() {
     }
 
-    public static <T extends Entity & GeoMultipartEntity> void sync(T entity, Function<String, Optional<GeoBone>> boneResolver) {
+    public static <T extends Entity & GeoMultipartEntity> void sync(T entity, Function<String,
+            Optional<GeoBone>> boneResolver) {
         Set<String> trackedBones = entity.getTrackedBones();
         if (trackedBones.isEmpty()) {
             return;

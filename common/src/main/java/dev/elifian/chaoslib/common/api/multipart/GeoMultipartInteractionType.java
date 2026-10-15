@@ -1,6 +1,9 @@
 package dev.elifian.chaoslib.common.api.multipart;
 
+import dev.elifian.chaoslib.common.api.ChaosApi;
+
 /** Kind of query a multipart hitbox is being tested for. */
+@ChaosApi.Since("2.2.0")
 public enum GeoMultipartInteractionType {
     /** Movement blocking and space checks. */
     COLLISION,

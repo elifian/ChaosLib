@@ -1,13 +1,13 @@
 package dev.elifian.chaoslib.common.api.animation;
 
+import dev.elifian.chaoslib.common.api.ChaosApi;
 import dev.elifian.chaoslib.common.api.animatable.GeoAnimatable;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
 
-/**
- * Shared runtime contract for animation backends that can drive clip playback and transitions.
- */
+/** Clip playback and transition state of one controller, shared by every animation backend. */
+@ChaosApi.Since("2.2.0")
 public interface AnimationPlaybackController<T extends GeoAnimatable> {
     enum BlendMode {
         /** Averages this controller with other controllers affecting the same channel. */

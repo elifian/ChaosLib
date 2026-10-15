@@ -14,6 +14,7 @@ import net.minecraft.resources.ResourceLocation;
 public class ChaosSodiumConfigEntryPoint implements ConfigEntryPoint {
     public static final ResourceLocation ICON = ChaosLib.id("icon/38.png");
     public static final ResourceLocation HEADER_ICON = ChaosLib.id("icon/20.png");
+    private static final int THEME_RGB = 0xE85A4A;
 
     @Override
     public void registerConfigLate(ConfigBuilder builder) {
@@ -23,6 +24,7 @@ public class ChaosSodiumConfigEntryPoint implements ConfigEntryPoint {
         ModOptionsBuilder options = builder.registerOwnModOptions()
                 .setName("ChaosLib")
                 .setNonTintedIcon(ICON)
+                .setColorTheme(builder.createColorTheme().setBaseThemeRGB(THEME_RGB))
                 .addPage(ChaosSodiumOptionGroupFactory.createGlobalPage(builder, storage))
                 .addPage(ChaosSodiumOptionGroupFactory.createAdditionalPage(builder, storage));
 

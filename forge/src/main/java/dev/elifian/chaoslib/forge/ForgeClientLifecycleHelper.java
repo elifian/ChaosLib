@@ -1,13 +1,11 @@
 package dev.elifian.chaoslib.forge;
 
-import dev.elifian.chaoslib.common.ChaosLib;
 import dev.elifian.chaoslib.common.platform.render.ChaosShaderRegistry;
 import dev.elifian.chaoslib.common.platform.services.ClientLifecycleHelper;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
-import net.minecraftforge.client.event.ModelEvent;
 import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
 import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
 import net.minecraftforge.client.event.RegisterShadersEvent;
@@ -39,7 +37,6 @@ public final class ForgeClientLifecycleHelper implements ClientLifecycleHelper {
 
             SHADER_CALLBACKS.forEach(callback -> callback.accept(registry));
         });
-
 
         modEventBus.addListener((RegisterClientReloadListenersEvent event) ->
                 event.registerReloadListener((ResourceManagerReloadListener) resourceManager ->

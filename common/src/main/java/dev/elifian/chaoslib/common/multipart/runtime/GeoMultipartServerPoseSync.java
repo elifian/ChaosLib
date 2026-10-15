@@ -1,5 +1,6 @@
 package dev.elifian.chaoslib.common.multipart.runtime;
 
+import dev.elifian.chaoslib.common.api.tick.ChaosTicks;
 import dev.elifian.chaoslib.common.api.multipart.GeoEntityPart;
 import dev.elifian.chaoslib.common.api.multipart.GeoMultipartEntity;
 import dev.elifian.chaoslib.common.api.multipart.GeoTrackedBonePose;
@@ -30,7 +31,7 @@ public final class GeoMultipartServerPoseSync {
             return;
         }
         State state = STATES.computeIfAbsent(entity, ignored -> new State());
-        long gameTime = serverLevel.getGameTime();
+        long gameTime = ChaosTicks.server();
         List<ServerPlayer> trackingPlayers = multipart.getMultipartTrackingPlayers(serverLevel);
         if (trackingPlayers.isEmpty()) {
             state.players.clear();

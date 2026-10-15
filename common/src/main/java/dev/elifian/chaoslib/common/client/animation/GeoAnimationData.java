@@ -77,7 +77,8 @@ public record GeoAnimationData(Map<String, AnimationClip> animations, Format for
     public record VectorExpression(MolangRuntime.MolangExpression x, MolangRuntime.MolangExpression y,
                                    MolangRuntime.MolangExpression z) {
         public static VectorExpression constant(double x, double y, double z) {
-            return new VectorExpression(MolangRuntime.constant(x), MolangRuntime.constant(y), MolangRuntime.constant(z));
+            return new VectorExpression(MolangRuntime.constant(x), MolangRuntime.constant(y),
+                    MolangRuntime.constant(z));
         }
     }
 

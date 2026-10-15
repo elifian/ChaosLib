@@ -11,7 +11,8 @@ import org.spongepowered.asm.mixin.injection.At;
 abstract class TridentBuiltinRendererMixin {
     @ModifyExpressionValue(
             method = "renderByItem",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;is(Lnet/minecraft/world/item/Item;)Z", ordinal = 1)
+            at = @At(value = "INVOKE",
+                    target = "Lnet/minecraft/world/item/ItemStack;is(Lnet/minecraft/world/item/Item;)Z", ordinal = 1)
     )
     private boolean chaosRenderExampleTrident(boolean vanillaTrident, ItemStack stack) {
         return TridentBuiltinRendererHooks.isTrident(vanillaTrident, stack);

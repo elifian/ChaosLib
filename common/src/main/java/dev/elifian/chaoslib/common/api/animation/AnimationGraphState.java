@@ -1,12 +1,12 @@
 package dev.elifian.chaoslib.common.api.animation;
 
+import dev.elifian.chaoslib.common.api.ChaosApi;
 import dev.elifian.chaoslib.common.api.animatable.GeoAnimatable;
 
 import java.util.function.Function;
 
-/**
- * Typed state node used by declarative animation graphs.
- */
+/** State node of an {@link AnimationGraph}. */
+@ChaosApi.Since("2.2.0")
 public interface AnimationGraphState<T extends GeoAnimatable> {
     RawAnimation animation(T animatable);
 

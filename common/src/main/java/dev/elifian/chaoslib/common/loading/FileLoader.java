@@ -34,7 +34,8 @@ public final class FileLoader {
                 return resource.open();
             }
         } catch (IOException | RuntimeException exception) {
-            ChaosLib.LOGGER.warn("Resource manager failed to open {}, falling back to the mod classpath", id, exception);
+            ChaosLib.LOGGER.warn("Resource manager failed to open {}, falling back to the mod classpath", id,
+                    exception);
         }
         String path = "assets/" + id.getNamespace() + "/" + id.getPath();
         ClassLoader contextLoader = Thread.currentThread().getContextClassLoader();

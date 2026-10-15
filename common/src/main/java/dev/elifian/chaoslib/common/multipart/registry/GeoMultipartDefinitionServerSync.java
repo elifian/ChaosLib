@@ -1,5 +1,6 @@
 package dev.elifian.chaoslib.common.multipart.registry;
 
+import dev.elifian.chaoslib.common.api.tick.ChaosTicks;
 import dev.elifian.chaoslib.common.api.multipart.ChaosMultipartLimits;
 import dev.elifian.chaoslib.common.network.c2s.GeoMultipartDefinitionRequestC2SPacket;
 import dev.elifian.chaoslib.common.network.s2c.GeoMultipartDefinitionChunkS2CPacket;
@@ -53,9 +54,10 @@ public final class GeoMultipartDefinitionServerSync {
     }
 
     private static boolean allowRequest(ServerPlayer player, GeoMultipartDefinitionRegistry.Entry entry) {
-        long gameTick = player.level().getGameTime();
+        long gameTick = ChaosTicks.server();
         pruneStaleWindows(gameTick);
-        RequestWindow window = REQUEST_WINDOWS.computeIfAbsent(player.getUUID(), ignored -> new RequestWindow(gameTick));
+        RequestWindow window = REQUEST_WINDOWS.computeIfAbsent(player.getUUID(),
+                ignored -> new RequestWindow(gameTick));
         synchronized (window) {
             if (gameTick - window.startedTick >= WINDOW_TICKS || gameTick < window.startedTick) {
                 window.startedTick = gameTick;
