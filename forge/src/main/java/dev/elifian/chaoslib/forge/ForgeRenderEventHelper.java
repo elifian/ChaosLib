@@ -32,6 +32,7 @@ public final class ForgeRenderEventHelper implements RenderEventHelper {
             ChaosWorldRenderStageDispatcher.dispatch(
                     stage,
                     event.getProjectionMatrix(),
+                    event.getPoseStack().last().pose(),
                     event.getPoseStack(),
                     event.getCamera(),
                     event.getFrustum(),
@@ -42,11 +43,17 @@ public final class ForgeRenderEventHelper implements RenderEventHelper {
 
     @Nullable
     private static ChaosWorldRenderStage translate(RenderLevelStageEvent.Stage stage) {
+        if (stage == RenderLevelStageEvent.Stage.AFTER_SKY) {
+            return ChaosWorldRenderStage.AFTER_SKY;
+        }
         if (stage == RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
             return ChaosWorldRenderStage.AFTER_ENTITIES;
         }
         if (stage == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
             return ChaosWorldRenderStage.AFTER_BLOCK_ENTITIES;
+        }
+        if (stage == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
+            return ChaosWorldRenderStage.AFTER_LEVEL;
         }
 
         return null;

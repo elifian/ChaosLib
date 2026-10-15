@@ -67,7 +67,8 @@ public final class ForgeRegistrationHelper implements RegistrationHelper {
     }
 
     @Override
-    public <T extends Entity> Supplier<EntityType<T>> registerEntityType(ResourceLocation id, Supplier<EntityType<T>> type) {
+    public <T extends Entity> Supplier<EntityType<T>> registerEntityType(ResourceLocation id,
+            Supplier<EntityType<T>> type) {
         return ENTITY_TYPES.register(id.getPath(), type::get)::get;
     }
 
@@ -106,17 +107,20 @@ public final class ForgeRegistrationHelper implements RegistrationHelper {
     }
 
     @Override
-    public <T extends LivingEntity> void registerAttributes(Supplier<EntityType<T>> type, Supplier<AttributeSupplier> attributes) {
+    public <T extends LivingEntity> void registerAttributes(Supplier<EntityType<T>> type,
+            Supplier<AttributeSupplier> attributes) {
         ATTRIBUTE_REGISTRATIONS.add(() -> attributeEvent.put(type.get(), attributes.get()));
     }
 
     @Override
-    public <T extends Entity> void registerEntityRenderer(Supplier<EntityType<T>> type, EntityRendererProvider<T> renderer) {
+    public <T extends Entity> void registerEntityRenderer(Supplier<EntityType<T>> type,
+            EntityRendererProvider<T> renderer) {
         RENDERER_REGISTRATIONS.add(() -> rendererEvent.registerEntityRenderer(type.get(), renderer));
     }
 
     @Override
-    public <T extends BlockEntity> void registerBlockEntityRenderer(Supplier<BlockEntityType<T>> type, BlockEntityRendererProvider<T> renderer) {
+    public <T extends BlockEntity> void registerBlockEntityRenderer(Supplier<BlockEntityType<T>> type,
+            BlockEntityRendererProvider<T> renderer) {
         RENDERER_REGISTRATIONS.add(() -> rendererEvent.registerBlockEntityRenderer(type.get(), renderer));
     }
 

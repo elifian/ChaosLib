@@ -40,4 +40,11 @@ public final class NeoForgePlatformHelper implements PlatformHelper {
                 .map(container -> container.getModInfo().getVersion().toString())
                 .orElse("");
     }
+
+    @Override
+    public String modName(String modId) {
+        return ModList.get().getModContainerById(modId)
+                .map(container -> container.getModInfo().getDisplayName())
+                .orElse(modId);
+    }
 }

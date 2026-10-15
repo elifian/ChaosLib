@@ -27,7 +27,8 @@ import java.util.function.Supplier;
 
 public final class FabricRegistrationHelper implements RegistrationHelper {
     @Override
-    public <T extends Entity> Supplier<EntityType<T>> registerEntityType(ResourceLocation id, Supplier<EntityType<T>> type) {
+    public <T extends Entity> Supplier<EntityType<T>> registerEntityType(ResourceLocation id,
+            Supplier<EntityType<T>> type) {
         EntityType<T> registered = Registry.register(BuiltInRegistries.ENTITY_TYPE, id, type.get());
         return () -> registered;
     }
@@ -75,17 +76,20 @@ public final class FabricRegistrationHelper implements RegistrationHelper {
     }
 
     @Override
-    public <T extends LivingEntity> void registerAttributes(Supplier<EntityType<T>> type, Supplier<AttributeSupplier> attributes) {
+    public <T extends LivingEntity> void registerAttributes(Supplier<EntityType<T>> type,
+            Supplier<AttributeSupplier> attributes) {
         FabricDefaultAttributeRegistry.register(type.get(), attributes.get());
     }
 
     @Override
-    public <T extends Entity> void registerEntityRenderer(Supplier<EntityType<T>> type, EntityRendererProvider<T> renderer) {
+    public <T extends Entity> void registerEntityRenderer(Supplier<EntityType<T>> type,
+            EntityRendererProvider<T> renderer) {
         EntityRendererRegistry.register(type.get(), renderer);
     }
 
     @Override
-    public <T extends BlockEntity> void registerBlockEntityRenderer(Supplier<BlockEntityType<T>> type, BlockEntityRendererProvider<T> renderer) {
+    public <T extends BlockEntity> void registerBlockEntityRenderer(Supplier<BlockEntityType<T>> type,
+            BlockEntityRendererProvider<T> renderer) {
         BlockEntityRendererRegistry.register(type.get(), renderer);
     }
 

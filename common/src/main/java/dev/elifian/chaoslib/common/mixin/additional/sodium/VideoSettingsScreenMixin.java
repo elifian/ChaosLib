@@ -1,6 +1,7 @@
 //#if MC >= 1.21.1
 package dev.elifian.chaoslib.common.mixin.additional.sodium;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import dev.elifian.chaoslib.common.compat.sodium.hook.VideoSettingsScreenHooks;
 import dev.elifian.chaoslib.common.compat.sodium.hook.VideoSettingsScreenHooks.ScreenDimensions;
 import net.caffeinemc.mods.sodium.client.config.structure.OptionPage;
@@ -13,9 +14,7 @@ import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value = VideoSettingsScreen.class, remap = false)
@@ -48,12 +47,12 @@ public abstract class VideoSettingsScreenMixin {
         this.insetY = dims.insetY();
     }
 
-    @ModifyConstant(method = "rebuild", constant = @Constant(intValue = 222))
+    @ModifyExpressionValue(method = "rebuild", at = @At(value = "CONSTANT", args = "intValue=222"))
     private int widenOptionList(int original) {
         return VideoSettingsScreenHooks.widenOptionList(original, (Screen) (Object) this, this.pageList);
     }
 
-    @ModifyConstant(method = "rebuild", constant = @Constant(intValue = 422))
+    @ModifyExpressionValue(method = "rebuild", at = @At(value = "CONSTANT", args = "intValue=422"))
     private int alwaysReserveActionButtonRow(int original) {
         return VideoSettingsScreenHooks.alwaysReserveActionButtonRow(original);
     }

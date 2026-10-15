@@ -1,6 +1,14 @@
 package dev.elifian.chaoslib.common.api.iris;
 
-/** Iris pipeline phase used while custom geometry is submitted. */
+import dev.elifian.chaoslib.common.api.ChaosApi;
+
+/**
+ * Iris pipeline phase used while custom geometry is submitted.
+ *
+ * @deprecated Iris support is no longer developed; ChaosLib only supports ChaosLumen from now on.
+ */
+@Deprecated
+@ChaosApi.Since("2.2.0")
 public enum IrisRenderPhase {
     /** No entity-specific pipeline state. Intended for generic or already-managed draws. */
     NONE,

@@ -7,12 +7,13 @@ import org.jetbrains.annotations.Nullable;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+@Deprecated
 public final class ChaosShaderPackEffectInjector {
     private static final String EFFECT_API_PATH = "assets/chaoslib/shaders/internal/engine/effect_api.glsl";
+    private static final String EFFECT_INSTANCES_PATH =
+            "assets/chaoslib/shaders/internal/shaderpack_inject/effect_instances.glsl";
     private static final String VERTEX_HOOK_STUB =
             "void chaosEffectVertex(inout ChaosEffectVertex v, vec4 params, float time) {}\n";
-    private static final String FRAGMENT_HOOK_STUB =
-            "void chaosEffectFragment(inout ChaosEffectFragment f, vec4 params, float time) {}\n";
 
     private static final Pattern DIRECTIVE_PREFIX = Pattern.compile(
             "(?s)\\A(\\s*(?:#version[^\\n]*\\n|#extension[^\\n]*\\n|//[^\\n]*\\n|/\\*.*?\\*/|\\s)*)");
@@ -23,6 +24,7 @@ public final class ChaosShaderPackEffectInjector {
     private static final Pattern FIRST_OUTPUT = Pattern.compile("(?m)^\\s*out\\s+vec4\\s+(\\w+)\\s*;");
 
     private static @Nullable String effectApi;
+    private static @Nullable String effectInstances;
 
     private ChaosShaderPackEffectInjector() {
     }
@@ -39,10 +41,7 @@ public final class ChaosShaderPackEffectInjector {
         }
         StringBuilder declarations = new StringBuilder(effectApi())
                 .append(effect.vertexSource() == null ? VERTEX_HOOK_STUB : effect.vertexSource() + "\n")
-                .append("uniform samplerBuffer chaos_EffectInstances;\n")
-                .append("uniform int chaos_EffectInstanceCount;\n")
-                .append("uniform float chaos_EffectTime;\n")
-                .append("uniform int chaos_EffectBone;\n")
+                .append(effectInstances())
                 .append("mat4 chaos_EffectModelMat;\n")
                 .append("mat3 chaos_EffectNormalMat;\n")
                 .append("vec4 chaos_EffectParams;\n")
@@ -80,30 +79,16 @@ public final class ChaosShaderPackEffectInjector {
         }
         rewritten = replaceIdentifier(rewritten, "at_tangent",
                 "vec4(chaos_effectTangentAxis(at_tangent.xyz), at_tangent.w)");
-        rewritten = rewritten.replace("CHAOS_FTRANSFORM_PLACEHOLDER", "(gl_ModelViewProjectionMatrix * " + position + ")");
+        rewritten = rewritten.replace("CHAOS_FTRANSFORM_PLACEHOLDER", "(gl_ModelViewProjectionMatrix * " + position
+                + ")");
 
         String resolver = "\nvoid chaos_effectResolve() {\n"
                 + "    if (chaos_effectResolved) {\n        return;\n    }\n"
                 + "    chaos_effectResolved = true;\n"
-                + "    int chaos_lo = 0;\n"
-                + "    int chaos_hi = chaos_EffectInstanceCount - 1;\n"
-                + "    while (chaos_lo < chaos_hi) {\n"
-                + "        int chaos_mid = (chaos_lo + chaos_hi + 1) / 2;\n"
-                + "        if (int(texelFetch(chaos_EffectInstances, chaos_mid).x) <= gl_VertexID) {\n"
-                + "            chaos_lo = chaos_mid;\n"
-                + "        } else {\n"
-                + "            chaos_hi = chaos_mid - 1;\n"
-                + "        }\n"
-                + "    }\n"
-                + "    int chaos_record = chaos_EffectInstanceCount + chaos_lo * 8;\n"
-                + "    chaos_EffectModelMat = mat4(texelFetch(chaos_EffectInstances, chaos_record),\n"
-                + "            texelFetch(chaos_EffectInstances, chaos_record + 1),\n"
-                + "            texelFetch(chaos_EffectInstances, chaos_record + 2),\n"
-                + "            texelFetch(chaos_EffectInstances, chaos_record + 3));\n"
-                + "    chaos_EffectNormalMat = mat3(texelFetch(chaos_EffectInstances, chaos_record + 4).xyz,\n"
-                + "            texelFetch(chaos_EffectInstances, chaos_record + 5).xyz,\n"
-                + "            texelFetch(chaos_EffectInstances, chaos_record + 6).xyz);\n"
-                + "    chaos_EffectParams = texelFetch(chaos_EffectInstances, chaos_record + 7);\n"
+                + "    ChaosEffectInstance chaos_instance = chaos_effectInstance(gl_VertexID);\n"
+                + "    chaos_EffectModelMat = chaos_instance.model;\n"
+                + "    chaos_EffectNormalMat = chaos_instance.normal;\n"
+                + "    chaos_EffectParams = chaos_instance.params;\n"
                 + "    chaos_effectParams = chaos_EffectParams;\n"
                 + "    chaos_effectVertex = ChaosEffectVertex(" + names.rawPosition + ", " + names.rawNormal + ", "
                 + names.rawUv + ", " + names.rawColor + ", chaos_EffectBone);\n"
@@ -200,6 +185,15 @@ public final class ChaosShaderPackEffectInjector {
             effectApi = api;
         }
         return api;
+    }
+
+    private static String effectInstances() {
+        String module = effectInstances;
+        if (module == null) {
+            module = ChaosGpuShaderSources.loadResolved(EFFECT_INSTANCES_PATH) + "\n";
+            effectInstances = module;
+        }
+        return module;
     }
 
     private static String insertAfterDirectives(String source, String module) {

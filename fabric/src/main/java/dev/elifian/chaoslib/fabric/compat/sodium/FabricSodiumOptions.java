@@ -36,7 +36,8 @@
                 //$$ ImmutableList.of(globalGroup())));
         //$$ List<OptionGroup> individual = individualGroups();
         //$$ if (!individual.isEmpty()) {
-            //$$ pages.add(new OptionPage(Component.translatable("chaoslib.sodium.page.block_entity_rendering_individual"),
+            //$$ pages.add(new OptionPage(Component.translatable(
+                    //$$ "chaoslib.sodium.page.block_entity_rendering_individual"),
                     //$$ ImmutableList.copyOf(individual)));
         //$$ }
         //$$ return pages;
@@ -49,7 +50,8 @@
                         //$$ o -> o.sodium.showDebugOverlay, OptionImpact.LOW))
                 //$$ .add(bool(storage, "block_zones", (o, v) -> o.sodium.showBlockZones = v,
                         //$$ o -> o.sodium.showBlockZones, OptionImpact.LOW))
-                //$$ .add(bool(storage, "lod", (o, v) -> o.rendering.lod = v, o -> o.rendering.lod, OptionImpact.MEDIUM))
+                //$$ .add(bool(storage, "lod", (o, v) -> o.rendering.lod = v, o -> o.rendering.lod,
+                        //$$ OptionImpact.MEDIUM))
                 //$$ .add(bool(storage, "occlusion_culling", (o, v) -> o.rendering.occlusionCulling = v,
                         //$$ o -> o.rendering.occlusionCulling, OptionImpact.HIGH))
                 //$$ .add(OptionImpl.createBuilder(Integer.class, storage)
@@ -65,7 +67,8 @@
                         //$$ .setImpact(OptionImpact.HIGH).build())
                 //$$ .add(OptionImpl.createBuilder(ChaosAmdRenderingSafetyMode.class, storage)
                         //$$ .setName(Component.translatable("chaoslib.config.option.amd_rendering_safety_mode"))
-                        //$$ .setTooltip(Component.translatable("chaoslib.config.option.amd_rendering_safety_mode.tooltip"))
+                        //$$ .setTooltip(Component.translatable(
+                                //$$ "chaoslib.config.option.amd_rendering_safety_mode.tooltip"))
                         //$$ .setBinding((o, v) -> o.rendering.amdRenderingSafetyMode = v,
                                 //$$ o -> o.rendering.amdRenderingSafetyMode)
                         //$$ .setControl(option -> new CyclingControl<>(option, ChaosAmdRenderingSafetyMode.class,
@@ -81,6 +84,9 @@
         //$$ }
         //$$ if (value >= ChaosLibRenderingOptions.BLOCK_RENDER_DISTANCE_CHUNKS) {
             //$$ return Component.translatable("chaoslib.sodium.option.block_render_distance.chunks");
+        //$$ }
+        //$$ if (value == ChaosLibRenderingOptions.DEFAULT_BLOCK_RENDER_DISTANCE) {
+            //$$ return Component.translatable("chaoslib.sodium.option.block_render_distance.default", value);
         //$$ }
         //$$ return Component.translatable("chaoslib.sodium.option.block_render_distance.value", value);
     //$$ }
@@ -125,7 +131,8 @@
     //$$ private static OptionImpl<ChaosLibClientOptions, Boolean> bool(ChaosSodiumOptionsStorage storage,
             //$$ Component name, Component tooltip, BiConsumer<ChaosLibClientOptions, Boolean> setter,
             //$$ Function<ChaosLibClientOptions, Boolean> getter, boolean rendererUpdate) {
-        //$$ OptionImpl.Builder<ChaosLibClientOptions, Boolean> builder = OptionImpl.createBuilder(Boolean.class, storage)
+        //$$ OptionImpl.Builder<ChaosLibClientOptions, Boolean> builder = OptionImpl.createBuilder(Boolean.class,
+                //$$ storage)
                 //$$ .setName(name).setTooltip(tooltip).setBinding(setter, getter)
                 //$$ .setControl(TickBoxControl::new).setImpact(rendererUpdate ? OptionImpact.HIGH : OptionImpact.LOW);
         //$$ return rendererUpdate ? builder.setFlags(OptionFlag.REQUIRES_RENDERER_UPDATE).build() : builder.build();

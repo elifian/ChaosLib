@@ -10,6 +10,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+@Deprecated
 public final class ChaosShaderPackSkinningInjector {
     private static final String SKINNING_MODULE_PATH =
             "assets/chaoslib/shaders/internal/shaderpack_inject/skinning.glsl";
@@ -83,7 +84,8 @@ public final class ChaosShaderPackSkinningInjector {
         }
 
         int positionCount = countMatches(identifierPattern(names.position()), rewritten);
-        rewritten = replaceIdentifier(rewritten, names.position(), "chaos_skinPosition(" + rawPositionExpression(names) + ")");
+        rewritten = replaceIdentifier(rewritten, names.position(), "chaos_skinPosition(" + rawPositionExpression(names)
+                + ")");
         rewritten = replaceIdentifier(rewritten, names.normal(), "chaos_skinNormal(" + names.normal() + ")");
         if (containsIdentifier(rewritten, names.tangent())) {
             rewritten = replaceIdentifier(rewritten, names.tangent(), "chaos_skinTangent(" + names.tangent() + ")");
@@ -109,7 +111,8 @@ public final class ChaosShaderPackSkinningInjector {
         }
 
         ChaosLib.LOGGER.info(
-                "ChaosLib: {} injected into shader pack vertex stage ({} profile, {} position reads, {} ftransform calls)",
+                "ChaosLib: {} injected into shader pack vertex stage ({} profile, {} position reads, {} ftransform " +
+                        "calls)",
                 flavourName,
                 names.compatibilityProfile() ? "compatibility" : "core",
                 positionCount,
