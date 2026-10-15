@@ -97,7 +97,8 @@ public final class GeoAnimationLoader {
 
     public static void preload(ResourceManager resourceManager) {
         for (ChaosResourcePaths.Folder folder : ChaosResourcePaths.animationFolders()) {
-            for (ResourceLocation id : resourceManager.listResources(folder.path(), path -> path.getPath().endsWith(folder.suffix())).keySet()) {
+            for (ResourceLocation id : resourceManager.listResources(folder.path(),
+                    path -> path.getPath().endsWith(folder.suffix())).keySet()) {
                 load(id, resourceManager);
             }
         }
@@ -150,7 +151,8 @@ public final class GeoAnimationLoader {
                     ));
                 }
             }
-            animations.put(animationEntry.getKey(), new GeoAnimationData.AnimationClip(loop, animationLength, Map.copyOf(bones)));
+            animations.put(animationEntry.getKey(), new GeoAnimationData.AnimationClip(loop, animationLength,
+                    Map.copyOf(bones)));
         }
         return new GeoAnimationData(Map.copyOf(animations), format);
     }
@@ -168,7 +170,8 @@ public final class GeoAnimationLoader {
         return false;
     }
 
-    private static @Nullable GeoAnimationData.Channel parseChannel(@Nullable JsonElement channelElement, GeoAnimationData.Format format) {
+    private static @Nullable GeoAnimationData.Channel parseChannel(@Nullable JsonElement channelElement,
+            GeoAnimationData.Format format) {
         if (channelElement == null || channelElement.isJsonNull()) {
             return null;
         }
@@ -192,14 +195,17 @@ public final class GeoAnimationLoader {
         return keyframes.isEmpty() ? null : GeoAnimationData.Channel.keyframes(keyframes);
     }
 
-    private static GeoAnimationData.Keyframe parseKeyframe(float timeSeconds, JsonElement element, GeoAnimationData.Format format) {
+    private static GeoAnimationData.Keyframe parseKeyframe(float timeSeconds, JsonElement element,
+            GeoAnimationData.Format format) {
         if (element.isJsonArray()) {
             GeoAnimationData.VectorExpression vector = parseVectorExpression(element);
-            return new GeoAnimationData.Keyframe(timeSeconds, vector, vector, vector, vector, GeoAnimationData.LerpMode.LINEAR, null);
+            return new GeoAnimationData.Keyframe(timeSeconds, vector, vector, vector, vector,
+                    GeoAnimationData.LerpMode.LINEAR, null);
         }
         if (element.isJsonPrimitive()) {
             GeoAnimationData.VectorExpression vector = parseVectorExpression(element);
-            return new GeoAnimationData.Keyframe(timeSeconds, vector, vector, vector, vector, GeoAnimationData.LerpMode.LINEAR, null);
+            return new GeoAnimationData.Keyframe(timeSeconds, vector, vector, vector, vector,
+                    GeoAnimationData.LerpMode.LINEAR, null);
         }
 
         JsonObject object = element.getAsJsonObject();
@@ -218,9 +224,12 @@ public final class GeoAnimationLoader {
         }
 
         GeoAnimationData.VectorExpression pre = object.has("pre") ? parseVectorExpression(object.get("pre")) : vector;
-        GeoAnimationData.VectorExpression post = object.has("post") ? parseVectorExpression(object.get("post")) : vector;
-        GeoAnimationData.VectorExpression leftBezier = object.has("left_bezier") ? parseVectorExpression(object.get("left_bezier")) : pre;
-        GeoAnimationData.VectorExpression rightBezier = object.has("right_bezier") ? parseVectorExpression(object.get("right_bezier")) : post;
+        GeoAnimationData.VectorExpression post = object.has("post") ? parseVectorExpression(object.get("post"))
+                : vector;
+        GeoAnimationData.VectorExpression leftBezier = object.has("left_bezier")
+                ? parseVectorExpression(object.get("left_bezier")) : pre;
+        GeoAnimationData.VectorExpression rightBezier = object.has("right_bezier")
+                ? parseVectorExpression(object.get("right_bezier")) : post;
         GeoAnimationData.LerpMode lerpMode = object.has("lerp_mode")
                 ? parseLerpMode(GsonHelper.getAsString(object, "lerp_mode"))
                 : GeoAnimationData.LerpMode.LINEAR;
@@ -228,7 +237,8 @@ public final class GeoAnimationLoader {
         return new GeoAnimationData.Keyframe(timeSeconds, pre, post, leftBezier, rightBezier, lerpMode, easing);
     }
 
-    private static GeoAnimationData.VectorExpression parseKeyframeVector(JsonObject object, GeoAnimationData.Format format) {
+    private static GeoAnimationData.VectorExpression parseKeyframeVector(JsonObject object,
+            GeoAnimationData.Format format) {
         if (object.has("vector")) {
             return parseVectorExpression(object.get("vector"));
         }

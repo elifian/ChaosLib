@@ -2,6 +2,7 @@ package dev.elifian.chaoslib.common.api.particle;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.elifian.chaoslib.common.ChaosLib;
+import dev.elifian.chaoslib.common.api.ChaosApi;
 import dev.elifian.chaoslib.common.client.particle.ChaosBreakParticle;
 import dev.elifian.chaoslib.common.client.particle.ChaosBreakParticles;
 import dev.elifian.chaoslib.common.client.texture.ChaosBreakTextureFactory;
@@ -26,6 +27,7 @@ import java.util.Optional;
 
 /** Creates block particles that sample a texture of the block's own choosing instead of the block atlas. */
 @ClientOnly
+@ChaosApi.Since("2.2.0")
 public final class ChaosBlockParticles {
     private static final Map<ResourceLocation, @Nullable ResourceLocation> BREAK_TEXTURES = new HashMap<>();
 
@@ -33,11 +35,8 @@ public final class ChaosBlockParticles {
     }
 
     /**
-     * A break-particle texture built from {@code source}, the texture the block is drawn with (a model UV sheet
-     * included): its opaque pixels packed into 16x16 by {@link ChaosBreakTextureFactory}, so particles never
-     * sample the transparent gaps of a UV layout. Generated once per source and kept for the session; returns
-     * {@code null} if {@code source} is missing or fully transparent. Meant for
-     * {@link ChaosBreakParticleProvider#getBreakParticleTexture}.
+     * 16x16 break-particle texture packed from the opaque pixels of the block texture, so particles never sample the
+     * gaps of a model UV sheet. Built once per source; null if the source is missing or fully transparent.
      */
     public static @Nullable ResourceLocation breakTexture(ResourceLocation source) {
         if (BREAK_TEXTURES.containsKey(source)) {
@@ -69,10 +68,7 @@ public final class ChaosBlockParticles {
         return id;
     }
 
-    /**
-     * The texture the given block wants its particles drawn from, or {@code null} if it does not
-     * provide one -- in which case the caller should leave vanilla's particle alone.
-     */
+    /** Particle texture of the block, null to keep vanilla particles. */
     public static @Nullable ResourceLocation textureFor(BlockState state, BlockGetter level, @Nullable BlockPos pos) {
         if (pos == null || !(state.getBlock() instanceof ChaosBreakParticleProvider provider)) {
             return null;
@@ -80,19 +76,16 @@ public final class ChaosBlockParticles {
         return provider.getBreakParticleTexture(state, level, pos);
     }
 
-    /**
-     * A single particle, equivalent to vanilla's terrain particle but bound to {@code texture}.
-     */
+    /** Vanilla terrain particle drawn with the given texture. */
     public static Particle create(ClientLevel level, double x, double y, double z,
                                   double xSpeed, double ySpeed, double zSpeed,
                                   BlockState state, BlockPos pos, ResourceLocation texture) {
         return new ChaosBreakParticle(level, x, y, z, xSpeed, ySpeed, zSpeed, state, pos, texture);
     }
 
-    /**
-     * The full burst a block gives off when broken, spread over its shape the way vanilla does.
-     */
-    public static void spawnDestroyEffects(ClientLevel level, BlockPos pos, BlockState state, ResourceLocation texture) {
+    /** Break burst spread over the block shape like vanilla. */
+    public static void spawnDestroyEffects(ClientLevel level, BlockPos pos, BlockState state,
+            ResourceLocation texture) {
         ChaosBreakParticles.spawnDestroyEffects(level, pos, state, texture);
     }
 }

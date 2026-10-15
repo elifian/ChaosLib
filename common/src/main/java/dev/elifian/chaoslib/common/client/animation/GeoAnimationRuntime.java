@@ -1,31 +1,14 @@
 package dev.elifian.chaoslib.common.client.animation;
 
-import dev.elifian.chaoslib.common.api.render.ChaosRetainedRenderSettings;
 import dev.elifian.chaoslib.common.api.animatable.GeoAnimatable;
 import dev.elifian.chaoslib.common.api.animation.AnimationController;
 import dev.elifian.chaoslib.common.api.animation.AnimationPlaybackController;
 import dev.elifian.chaoslib.common.api.animation.AnimationState;
 import dev.elifian.chaoslib.common.api.animation.RawAnimation;
 import dev.elifian.chaoslib.common.cache.object.GeoBone;
-import dev.elifian.chaoslib.common.molang.MolangQueryNames;
 import dev.elifian.chaoslib.common.molang.MolangQueryProvider;
-import dev.elifian.chaoslib.common.molang.MolangQueryProviders;
-import dev.elifian.chaoslib.common.molang.MolangQueryResolvers;
 import dev.elifian.chaoslib.common.molang.MolangRuntime;
-import dev.elifian.chaoslib.common.molang.query.animation.MolangAnimationQueryProvider;
-import dev.elifian.chaoslib.common.molang.query.animation.MolangAnimationQuerySource;
-import dev.elifian.chaoslib.common.molang.query.block.MolangBlockQueryProvider;
-import dev.elifian.chaoslib.common.molang.query.block.MolangPropertyAccess;
-import dev.elifian.chaoslib.common.molang.query.bone.MolangBoneQueryProvider;
-import dev.elifian.chaoslib.common.molang.query.entity.MolangEntityQueryProvider;
-import dev.elifian.chaoslib.common.molang.query.item.MolangItemQueryProvider;
-import dev.elifian.chaoslib.common.molang.query.player.MolangPlayerQueryProvider;
-import dev.elifian.chaoslib.common.molang.query.scoreboard.MolangScoreboardQueryProvider;
-import dev.elifian.chaoslib.common.molang.query.world.MolangWorldQueryProvider;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import org.jetbrains.annotations.Nullable;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
@@ -37,7 +20,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -45,17 +27,17 @@ import java.util.function.Function;
 
 public final class GeoAnimationRuntime {
     private static final double POSE_TIME_QUANTIZATION = 16.0d;
-    private static final ThreadLocal<RuntimeContext> RUNTIME_CONTEXT = ThreadLocal.withInitial(RuntimeContext::new);
+    private static final ThreadLocal<GeoAnimationMolangContext> RUNTIME_CONTEXT =
+            ThreadLocal.withInitial(GeoAnimationMolangContext::new);
     private static final ThreadLocal<BlendWorkspace> BLEND_WORKSPACE = ThreadLocal.withInitial(BlendWorkspace::new);
     private static final ThreadLocal<Object2ObjectOpenHashMap<String, EvaluatedBonePose>> EVALUATED_POSES =
             ThreadLocal.withInitial(Object2ObjectOpenHashMap::new);
-    private static Function<Entity, MolangQueryProvider> renderQueryProviderFactory = ignored -> null;
 
     private GeoAnimationRuntime() {
     }
 
     public static void setRenderQueryProviderFactory(Function<Entity, MolangQueryProvider> factory) {
-        renderQueryProviderFactory = factory == null ? ignored -> null : factory;
+        GeoAnimationMolangContext.setRenderQueryProviderFactory(factory);
     }
 
     public static <T extends GeoAnimatable> void applyAnimations(
@@ -118,14 +100,17 @@ public final class GeoAnimationRuntime {
         BlendWorkspace workspace = BLEND_WORKSPACE.get();
         workspace.begin();
         @SuppressWarnings("unchecked")
-        ArrayList<ControllerBlend<T>> orderedBlends = (ArrayList<ControllerBlend<T>>) (ArrayList<?>) workspace.orderedBlends;
+        ArrayList<ControllerBlend<T>> orderedBlends =
+                (ArrayList<ControllerBlend<T>>) (ArrayList<?>) workspace.orderedBlends;
         for (AnimationPlaybackController<T> controller : controllers) {
-            ControllerBlend<T> blend = sampleController(animationData, controller, animationTick, animationState, boneResolver, requiredBones);
+            ControllerBlend<T> blend = sampleController(animationData, controller, animationTick, animationState,
+                    boneResolver, requiredBones);
             if (blend != null) {
                 orderedBlends.add(blend);
             }
         }
-        orderedBlends.sort((left, right) -> Integer.compare(left.controller().getPriority(), right.controller().getPriority()));
+        orderedBlends.sort((left, right) -> Integer.compare(left.controller().getPriority(),
+                right.controller().getPriority()));
 
         for (ControllerBlend<T> blend : orderedBlends) {
             if (blend.controller().getBlendMode() == AnimationPlaybackController.BlendMode.OVERRIDE) {
@@ -200,14 +185,17 @@ public final class GeoAnimationRuntime {
         BlendWorkspace workspace = BLEND_WORKSPACE.get();
         workspace.begin();
         @SuppressWarnings("unchecked")
-        ArrayList<ControllerBlend<T>> orderedBlends = (ArrayList<ControllerBlend<T>>) (ArrayList<?>) workspace.orderedBlends;
+        ArrayList<ControllerBlend<T>> orderedBlends =
+                (ArrayList<ControllerBlend<T>>) (ArrayList<?>) workspace.orderedBlends;
         for (AnimationPlaybackController<T> controller : controllers) {
-            ControllerBlend<T> blend = sampleController(animationData, controller, animationTick, animationState, boneResolver, null);
+            ControllerBlend<T> blend = sampleController(animationData, controller, animationTick, animationState,
+                    boneResolver, null);
             if (blend != null) {
                 orderedBlends.add(blend);
             }
         }
-        orderedBlends.sort((left, right) -> Integer.compare(left.controller().getPriority(), right.controller().getPriority()));
+        orderedBlends.sort((left, right) -> Integer.compare(left.controller().getPriority(),
+                right.controller().getPriority()));
 
         for (ControllerBlend<T> blend : orderedBlends) {
             if (blend.controller().getBlendMode() == AnimationPlaybackController.BlendMode.OVERRIDE) {
@@ -301,7 +289,8 @@ public final class GeoAnimationRuntime {
         return evaluated;
     }
 
-    private static void clearOverriddenChannels(Map<String, MixedBoneSample> mixedSamples, Map<String, BoneSample> pose, float weight) {
+    private static void clearOverriddenChannels(Map<String, MixedBoneSample> mixedSamples, Map<String, BoneSample> pose,
+            float weight) {
         if (weight <= 1.0e-4f || pose.isEmpty()) {
             return;
         }
@@ -314,7 +303,8 @@ public final class GeoAnimationRuntime {
         }
     }
 
-    public static Object createAnimationStateKey(Iterable<? extends AnimationPlaybackController<?>> controllers, double animationTick) {
+    public static Object createAnimationStateKey(Iterable<? extends AnimationPlaybackController<?>> controllers,
+            double animationTick) {
         ArrayList<AnimationPlaybackController<?>> controllerList = new ArrayList<>();
         for (AnimationPlaybackController<?> controller : controllers) {
             controllerList.add(controller);
@@ -393,7 +383,8 @@ public final class GeoAnimationRuntime {
             if (!(other instanceof AnimationStateCacheKey key) || this.hashCode != key.hashCode) {
                 return false;
             }
-            return Arrays.equals(this.numericKey, key.numericKey) && animationKeysEqual(this.animationKey, key.animationKey);
+            return Arrays.equals(this.numericKey, key.numericKey) && animationKeysEqual(this.animationKey,
+                    key.animationKey);
         }
 
         @Override
@@ -482,7 +473,8 @@ public final class GeoAnimationRuntime {
                 : transitionPose(controller);
         boolean transitioning = controller.getPreviousAnimation() != null;
         ControllerSample currentSample = sampleRawAnimation(
-                animationData, controller.getCurrentAnimation(), controller.getAnimationStartedTick(), accumulatedAnimationTick
+                animationData, controller.getCurrentAnimation(), controller.getAnimationStartedTick(),
+                        accumulatedAnimationTick
         );
         ControllerSample previousSample = transitionPose.isEmpty()
                 ? sampleRawAnimation(
@@ -506,14 +498,17 @@ public final class GeoAnimationRuntime {
 
         Map<String, BoneSample> currentPose = currentSample == null
                 ? Map.of()
-                : sampleClipPose(animationData, currentSample.clipName, currentSample.localTimeSeconds, animationTick, animationState, boneResolver, requiredBones);
+                : sampleClipPose(animationData, currentSample.clipName, currentSample.localTimeSeconds, animationTick,
+                        animationState, boneResolver, requiredBones);
         Map<String, BoneSample> previousPose = transitionPose.isEmpty()
                 ? (previousSample == null
                         ? Map.of()
-                        : sampleClipPose(animationData, previousSample.clipName, previousSample.localTimeSeconds, animationTick, animationState, boneResolver, requiredBones))
+                        : sampleClipPose(animationData, previousSample.clipName, previousSample.localTimeSeconds,
+                                animationTick, animationState, boneResolver, requiredBones))
                 : transitionPose;
         if (transitioning) {
-            TransitionChannelCoverage stabilized = stabilizeTransitionChannelCoverage(currentPose, currentWeight, previousPose, previousWeight, boneResolver);
+            TransitionChannelCoverage stabilized = stabilizeTransitionChannelCoverage(currentPose, currentWeight,
+                    previousPose, previousWeight, boneResolver);
             currentPose = stabilized.currentPose();
             previousPose = stabilized.previousPose();
         }
@@ -541,7 +536,8 @@ public final class GeoAnimationRuntime {
         return samples;
     }
 
-    private static @Nullable ControllerSample sampleRawAnimation(GeoAnimationData animationData, @Nullable RawAnimation rawAnimation, double startedTick, double animationTick) {
+    private static @Nullable ControllerSample sampleRawAnimation(GeoAnimationData animationData,
+            @Nullable RawAnimation rawAnimation, double startedTick, double animationTick) {
         if (rawAnimation == null || rawAnimation.isEmpty()) {
             return null;
         }
@@ -571,7 +567,9 @@ public final class GeoAnimationRuntime {
         return null;
     }
 
-    private static Map<String, BoneSample> sampleClipPose(GeoAnimationData animationData, String clipName, float animTimeSeconds, double animationTick, @Nullable AnimationState<?> animationState, Function<String, Optional<GeoBone>> boneResolver, @Nullable Set<String> requiredBones) {
+    private static Map<String, BoneSample> sampleClipPose(GeoAnimationData animationData, String clipName,
+            float animTimeSeconds, double animationTick, @Nullable AnimationState<?> animationState, Function<String,
+            Optional<GeoBone>> boneResolver, @Nullable Set<String> requiredBones) {
         GeoAnimationData.AnimationClip clip = animationData.get(clipName);
         if (clip == null) {
             return Map.of();
@@ -583,7 +581,8 @@ public final class GeoAnimationRuntime {
         }
         Set<String> sampledBones = hasNonLocalRelativeTo ? null : requiredBones;
 
-        RuntimeContext context = RUNTIME_CONTEXT.get().reset(animTimeSeconds, animationTick / 20.0d, animationState, animationData, boneResolver);
+        GeoAnimationMolangContext context = RUNTIME_CONTEXT.get().reset(animTimeSeconds, animationTick / 20.0d,
+                animationState, animationData, boneResolver);
         LinkedHashMap<String, RawBoneSample> rawSamples = new LinkedHashMap<>();
         for (Map.Entry<String, GeoAnimationData.BoneAnimation> entry : clip.bones().entrySet()) {
             if (sampledBones != null && !sampledBones.contains(entry.getKey())) {
@@ -607,7 +606,8 @@ public final class GeoAnimationRuntime {
         IdentityHashMap<GeoBone, ResolvedBoneState> resolvedBones = new IdentityHashMap<>();
         LinkedHashMap<String, ResolvedBoneState> resolvedByName = new LinkedHashMap<>();
         for (Map.Entry<String, RawBoneSample> entry : rawSamples.entrySet()) {
-            ResolvedBoneState state = resolveBoneState(entry.getKey(), entry.getValue(), rawSamples, resolvedByName, resolvedBones, boneResolver);
+            ResolvedBoneState state = resolveBoneState(entry.getKey(), entry.getValue(), rawSamples, resolvedByName,
+                    resolvedBones, boneResolver);
             if (!state.sample().isIdentity()) {
                 samples.put(entry.getKey(), state.sample());
             }
@@ -615,7 +615,9 @@ public final class GeoAnimationRuntime {
         return samples.isEmpty() ? Map.of() : samples;
     }
 
-    private static RawBoneSample sampleBone(String boneName, GeoAnimationData.BoneAnimation boneAnimation, float animTimeSeconds, RuntimeContext context, Function<String, Optional<GeoBone>> boneResolver) {
+    private static RawBoneSample sampleBone(String boneName, GeoAnimationData.BoneAnimation boneAnimation,
+            float animTimeSeconds, GeoAnimationMolangContext context, Function<String,
+            Optional<GeoBone>> boneResolver) {
         context.withCurrentBone(boneResolver.apply(boneName).orElse(null));
         Vector3 position = sampleChannel(boneAnimation.position(), animTimeSeconds, context);
         Vector3 rotation = sampleChannel(boneAnimation.rotation(), animTimeSeconds, context);
@@ -644,14 +646,16 @@ public final class GeoAnimationRuntime {
             runtimeState = ((AnimationState) animationState).forController((AnimationController) animationController);
         }
 
-        RuntimeContext context = RUNTIME_CONTEXT.get().reset(animTimeSeconds, animationTick / 20.0d, runtimeState, animationData, boneResolver);
+        GeoAnimationMolangContext context = RUNTIME_CONTEXT.get().reset(animTimeSeconds, animationTick / 20.0d,
+                runtimeState, animationData, boneResolver);
         context.withCurrentBone(boneResolver.apply(boneName).orElse(null));
         Vector3 sampled = sampleChannel(channel, animTimeSeconds, context);
         context.withCurrentBone(null);
         return sampled == null ? null : new Vector3f(sampled.x, sampled.y, sampled.z);
     }
 
-    private static @Nullable Vector3 sampleChannel(@Nullable GeoAnimationData.Channel channel, float animTimeSeconds, RuntimeContext context) {
+    private static @Nullable Vector3 sampleChannel(@Nullable GeoAnimationData.Channel channel, float animTimeSeconds,
+            GeoAnimationMolangContext context) {
         if (channel == null || channel.isEmpty()) {
             return null;
         }
@@ -717,7 +721,8 @@ public final class GeoAnimationRuntime {
         );
     }
 
-    private static Vector3 evaluateVector(GeoAnimationData.VectorExpression expression, RuntimeContext context) {
+    private static Vector3 evaluateVector(GeoAnimationData.VectorExpression expression,
+            GeoAnimationMolangContext context) {
         if (MolangRuntime.isConstant(expression.x())
                 && MolangRuntime.isConstant(expression.y())
                 && MolangRuntime.isConstant(expression.z())) {
@@ -735,7 +740,8 @@ public final class GeoAnimationRuntime {
         );
     }
 
-    private static @Nullable Double evaluateEasingArg(GeoAnimationData.Easing easing, RuntimeContext context) {
+    private static @Nullable Double evaluateEasingArg(GeoAnimationData.Easing easing,
+            GeoAnimationMolangContext context) {
         if (easing.args().isEmpty()) {
             return null;
         }
@@ -743,7 +749,8 @@ public final class GeoAnimationRuntime {
         return easing.args().get(0).evaluateNumber(context);
     }
 
-    private static BoneSample toLocalBoneSample(String boneName, RawBoneSample rawSample, Function<String, Optional<GeoBone>> boneResolver) {
+    private static BoneSample toLocalBoneSample(String boneName, RawBoneSample rawSample, Function<String,
+            Optional<GeoBone>> boneResolver) {
         GeoBone bone = boneResolver.apply(boneName).orElse(null);
         Vector3 position = rawSample.position();
         Vector3 scale = rawSample.scale();
@@ -765,7 +772,8 @@ public final class GeoAnimationRuntime {
         }
 
         GeoBone bone = boneResolver.apply(boneName).orElse(null);
-        ResolvedBoneState parentState = resolveParentState(bone, rawSamples, resolvedByName, resolvedBones, boneResolver);
+        ResolvedBoneState parentState = resolveParentState(bone, rawSamples, resolvedByName, resolvedBones,
+                boneResolver);
         Quaternionf parentModelRotation = parentState.modelRotation();
 
         Vector3 position = rawSample.position();
@@ -809,7 +817,8 @@ public final class GeoAnimationRuntime {
         return resolved;
     }
 
-    private static ResolvedBoneState resolveStaticBoneState(GeoBone bone, IdentityHashMap<GeoBone, ResolvedBoneState> resolvedBones) {
+    private static ResolvedBoneState resolveStaticBoneState(GeoBone bone, IdentityHashMap<GeoBone,
+            ResolvedBoneState> resolvedBones) {
         ResolvedBoneState cached = resolvedBones.get(bone);
         if (cached != null) {
             return cached;
@@ -818,16 +827,19 @@ public final class GeoAnimationRuntime {
         ResolvedBoneState parentState = bone.getParent() == null
                 ? ResolvedBoneState.IDENTITY
                 : resolveStaticBoneState(bone.getParent(), resolvedBones);
-        Quaternionf localRotation = rotationQuaternion(bone.getInitialRotX(), bone.getInitialRotY(), bone.getInitialRotZ());
+        Quaternionf localRotation = rotationQuaternion(bone.getInitialRotX(), bone.getInitialRotY(),
+                bone.getInitialRotZ());
         ResolvedBoneState resolved = new ResolvedBoneState(
-                new BoneSample(null, new Vector3(bone.getInitialRotX(), bone.getInitialRotY(), bone.getInitialRotZ()), null),
+                new BoneSample(null, new Vector3(bone.getInitialRotX(), bone.getInitialRotY(), bone.getInitialRotZ()),
+                        null),
                 new Quaternionf(parentState.modelRotation()).mul(localRotation)
         );
         resolvedBones.put(bone, resolved);
         return resolved;
     }
 
-    private static Vector3 entityRelativeRotation(@Nullable Vector3 rawRotationDegrees, @Nullable GeoBone bone, Quaternionf parentModelRotation) {
+    private static Vector3 entityRelativeRotation(@Nullable Vector3 rawRotationDegrees, @Nullable GeoBone bone,
+            Quaternionf parentModelRotation) {
         Quaternionf baseLocalRotation = bone == null
                 ? new Quaternionf().identity()
                 : rotationQuaternion(bone.getInitialRotX(), bone.getInitialRotY(), bone.getInitialRotZ());
@@ -868,7 +880,8 @@ public final class GeoAnimationRuntime {
     }
 
     private static Vector3 rotationAngles(Quaternionf rotation) {
-        Vector3f angles = new Matrix4f().rotation(rotation.normalize(new Quaternionf())).getEulerAnglesZYX(new Vector3f());
+        Vector3f angles = new Matrix4f().rotation(rotation.normalize(new Quaternionf()))
+                .getEulerAnglesZYX(new Vector3f());
         return new Vector3(angles.x, angles.y, angles.z);
     }
 
@@ -880,7 +893,8 @@ public final class GeoAnimationRuntime {
     private record ControllerSample(String clipName, float localTimeSeconds) {
     }
 
-    private record TransitionChannelCoverage(Map<String, BoneSample> currentPose, Map<String, BoneSample> previousPose) {
+    private record TransitionChannelCoverage(Map<String, BoneSample> currentPose, Map<String,
+            BoneSample> previousPose) {
     }
 
     private record ControllerBlend<T extends GeoAnimatable>(
@@ -890,227 +904,6 @@ public final class GeoAnimationRuntime {
             Map<String, BoneSample> previousPose,
             float previousWeight
     ) {
-    }
-
-    private static final class RuntimeContext extends MolangRuntime.MutableContext implements MolangQueryProvider, MolangAnimationQuerySource {
-        private static final List<String> BONE_QUERY_VALUES = List.of(
-                MolangQueryNames.BONE_ORIGIN,
-                MolangQueryNames.BONE_ROTATION,
-                MolangQueryNames.BONE_ORIENTATION_MATRIX,
-                MolangQueryNames.BONE_ORIENTATION_TRS,
-                MolangQueryNames.BONE_AABB
-        );
-        private static final List<String> BONE_QUERY_CALLS = List.of(
-                MolangQueryNames.GET_DEFAULT_BONE_PIVOT,
-                MolangQueryNames.GET_LOCATOR_OFFSET,
-                MolangQueryNames.GET_ROOT_LOCATOR_OFFSET
-        );
-        private MolangRuntime.MolangValue animTime = MolangRuntime.MolangValue.NULL;
-        private MolangRuntime.MolangValue lifeTime = MolangRuntime.MolangValue.NULL;
-        private @Nullable AnimationState<?> animationState;
-        private @Nullable GeoAnimationData animationData;
-        private @Nullable GeoBone currentBone;
-        private Function<String, Optional<GeoBone>> boneResolver = ignored -> Optional.empty();
-        private MolangQueryProvider sharedQueryProvider = MolangQueryProviders.composite();
-        private MolangQueryProvider boneQueryProvider = MolangQueryProviders.composite();
-
-        private RuntimeContext() {
-            withQueryResolver(MolangQueryResolvers.standard());
-        }
-
-        private RuntimeContext reset(float animTimeSeconds, double lifeTimeSeconds, @Nullable AnimationState<?> animationState, @Nullable GeoAnimationData animationData, Function<String, Optional<GeoBone>> boneResolver) {
-            clearLocalState();
-            this.animTime = MolangRuntime.MolangValue.number(animTimeSeconds);
-            this.lifeTime = MolangRuntime.MolangValue.number(lifeTimeSeconds);
-            this.animationState = animationState;
-            this.animationData = animationData;
-            this.currentBone = null;
-            this.boneResolver = boneResolver;
-            this.sharedQueryProvider = MolangQueryProviders.composite(
-                    new MolangAnimationQueryProvider(this),
-                    createEntityProvider(animationState),
-                    createWorldProvider(animationState),
-                    createPlayerProvider(animationState),
-                    createItemProvider(animationState),
-                    createRenderProvider(animationState),
-                    createScoreboardProvider(animationState),
-                    createBlockProvider(animationState)
-            );
-            this.boneQueryProvider = MolangQueryProviders.composite();
-            seedScalarFrameQueries();
-            return this;
-        }
-
-        private RuntimeContext withCurrentBone(@Nullable GeoBone currentBone) {
-            this.currentBone = currentBone;
-            this.boneQueryProvider = new MolangBoneQueryProvider(this.currentBone, this.boneResolver);
-            return this;
-        }
-
-        @Override
-        public MolangRuntime.MolangValue getQueryValue(String normalizedPath) {
-            MolangRuntime.MolangValue boneValue = this.boneQueryProvider.getQueryValue(normalizedPath);
-            return boneValue != null ? boneValue : this.sharedQueryProvider.getQueryValue(normalizedPath);
-        }
-
-        @Override
-        public @Nullable MolangRuntime.MolangValue callQuery(String normalizedName, List<MolangRuntime.MolangValue> args) {
-            MolangRuntime.MolangValue boneValue = this.boneQueryProvider.callQuery(normalizedName, args);
-            return boneValue != null ? boneValue : this.sharedQueryProvider.callQuery(normalizedName, args);
-        }
-
-        @Override
-        protected boolean shouldCacheQueryValue(String normalizedPath) {
-            return !BONE_QUERY_VALUES.contains(normalizedPath);
-        }
-
-        @Override
-        protected boolean shouldCacheQueryCall(String normalizedName, List<MolangRuntime.MolangValue> args) {
-            return !BONE_QUERY_CALLS.contains(normalizedName);
-        }
-
-        @Override
-        public double animTimeSeconds() {
-            return this.animTime.asNumber();
-        }
-
-        @Override
-        public double lifeTimeSeconds() {
-            return this.lifeTime.asNumber();
-        }
-
-        @Override
-        public double deltaTimeSeconds() {
-            return ChaosRetainedRenderSettings.get().animationTickSeconds();
-        }
-
-        @Override
-        public boolean allAnimationsFinished() {
-            return animationCompletion().allFinished();
-        }
-
-        @Override
-        public boolean anyAnimationFinished() {
-            return animationCompletion().anyFinished();
-        }
-
-        @Override
-        public double stateTimeSeconds() {
-            if (this.animationState == null || this.animationState.getController() == null) {
-                return 0.0d;
-            }
-            double elapsedTicks = this.animationState.getController().getAccumulatedAnimationTick()
-                    - this.animationState.getController().getAnimationStartedTick();
-            return Math.max(0.0d, elapsedTicks / 20.0d);
-        }
-
-        private CompletionState animationCompletion() {
-            if (this.animationState == null || this.animationState.getController() == null || this.animationData == null) {
-                return CompletionState.NOT_FINISHED;
-            }
-
-            RawAnimation animation = this.animationState.getController().getCurrentAnimation();
-            if (animation == null || animation.isEmpty()) {
-                return CompletionState.NOT_FINISHED;
-            }
-
-            double remainingSeconds = stateTimeSeconds();
-            boolean anyFinished = false;
-            for (RawAnimation.Stage stage : animation.getStages()) {
-                GeoAnimationData.AnimationClip clip = this.animationData.get(stage.animationName());
-                if (clip == null) {
-                    continue;
-                }
-
-                double length = Math.max(clip.lengthSeconds(), 0.0f);
-                if (stage.playbackMode() == RawAnimation.PlaybackMode.LOOP || clip.loop()) {
-                    return new CompletionState(anyFinished, false);
-                }
-                if (remainingSeconds >= length) {
-                    anyFinished = true;
-                    remainingSeconds -= length;
-                    continue;
-                }
-                return new CompletionState(anyFinished, false);
-            }
-
-            return new CompletionState(anyFinished, true);
-        }
-
-        private void seedScalarFrameQueries() {
-            cacheQueryValueNormalized(MolangQueryNames.ANIM_TIME, this.animTime);
-            cacheQueryValueNormalized(MolangQueryNames.LIFE_TIME, this.lifeTime);
-            cacheQueryValueNormalized(MolangQueryNames.DELTA_TIME, MolangRuntime.MolangValue.number(ChaosRetainedRenderSettings.get().animationTickSeconds()));
-        }
-
-        private static @Nullable MolangQueryProvider createEntityProvider(@Nullable AnimationState<?> animationState) {
-            if (animationState == null) {
-                return null;
-            }
-            Object animatable = animationState.getAnimatable();
-            return animatable instanceof Entity entity ? new MolangEntityQueryProvider<>(entity, animationState) : null;
-        }
-
-        private static @Nullable MolangQueryProvider createWorldProvider(@Nullable AnimationState<?> animationState) {
-            if (animationState == null) {
-                return null;
-            }
-            Object animatable = animationState.getAnimatable();
-            if (animatable instanceof Entity entity) {
-                return new MolangWorldQueryProvider(entity.level());
-            }
-            if (animatable instanceof BlockEntity blockEntity) {
-                return new MolangWorldQueryProvider(blockEntity.getLevel());
-            }
-            return null;
-        }
-
-        private static @Nullable MolangQueryProvider createPlayerProvider(@Nullable AnimationState<?> animationState) {
-            if (animationState == null) {
-                return null;
-            }
-            Object animatable = animationState.getAnimatable();
-            return animatable instanceof Player player ? new MolangPlayerQueryProvider(player) : null;
-        }
-
-        private static @Nullable MolangQueryProvider createItemProvider(@Nullable AnimationState<?> animationState) {
-            if (animationState == null) {
-                return null;
-            }
-            Object animatable = animationState.getAnimatable();
-            return animatable instanceof LivingEntity living ? new MolangItemQueryProvider(living) : null;
-        }
-
-        private static @Nullable MolangQueryProvider createRenderProvider(@Nullable AnimationState<?> animationState) {
-            if (animationState == null) {
-                return null;
-            }
-            Object animatable = animationState.getAnimatable();
-            return animatable instanceof Entity entity ? renderQueryProviderFactory.apply(entity) : null;
-        }
-
-        private static @Nullable MolangQueryProvider createScoreboardProvider(@Nullable AnimationState<?> animationState) {
-            if (animationState == null) {
-                return null;
-            }
-            Object animatable = animationState.getAnimatable();
-            return animatable instanceof Entity entity ? new MolangScoreboardQueryProvider(entity) : null;
-        }
-
-        private static @Nullable MolangQueryProvider createBlockProvider(@Nullable AnimationState<?> animationState) {
-            if (animationState == null) {
-                return null;
-            }
-            Object animatable = animationState.getAnimatable();
-            if (!(animatable instanceof BlockEntity blockEntity)) {
-                return null;
-            }
-            return new MolangBlockQueryProvider(blockEntity, animatable instanceof MolangPropertyAccess access ? access : null);
-        }
-    }
-
-    private record CompletionState(boolean anyFinished, boolean allFinished) {
-        private static final CompletionState NOT_FINISHED = new CompletionState(false, false);
     }
 
     private record Vector3(float x, float y, float z) {
@@ -1215,7 +1008,8 @@ public final class GeoAnimationRuntime {
         );
     }
 
-    private static LinkedHashMap<String, BoneSample> ensureMutableCopy(@Nullable LinkedHashMap<String, BoneSample> current, Map<String, BoneSample> source) {
+    private static LinkedHashMap<String, BoneSample> ensureMutableCopy(@Nullable LinkedHashMap<String,
+            BoneSample> current, Map<String, BoneSample> source) {
         return current == null ? new LinkedHashMap<>(source) : current;
     }
 
@@ -1465,10 +1259,14 @@ public final class GeoAnimationRuntime {
             float resolvedScaleX = 1.0f;
             float resolvedScaleY = 1.0f;
             float resolvedScaleZ = 1.0f;
-            if (this.positionWeight > 1.0e-4f || this.additivePositionX != 0.0f || this.additivePositionY != 0.0f || this.additivePositionZ != 0.0f) {
-                resolvedPositionX = (this.positionWeight > 1.0e-4f ? this.positionX / this.positionWeight : 0.0f) + this.additivePositionX;
-                resolvedPositionY = (this.positionWeight > 1.0e-4f ? this.positionY / this.positionWeight : 0.0f) + this.additivePositionY;
-                resolvedPositionZ = (this.positionWeight > 1.0e-4f ? this.positionZ / this.positionWeight : 0.0f) + this.additivePositionZ;
+            if (this.positionWeight > 1.0e-4f || this.additivePositionX != 0.0f || this.additivePositionY != 0.0f
+                    || this.additivePositionZ != 0.0f) {
+                resolvedPositionX = (this.positionWeight > 1.0e-4f ? this.positionX / this.positionWeight : 0.0f)
+                        + this.additivePositionX;
+                resolvedPositionY = (this.positionWeight > 1.0e-4f ? this.positionY / this.positionWeight : 0.0f)
+                        + this.additivePositionY;
+                resolvedPositionZ = (this.positionWeight > 1.0e-4f ? this.positionZ / this.positionWeight : 0.0f)
+                        + this.additivePositionZ;
             }
             if (this.rotationWeight > 1.0e-4f || this.additiveRotationWeight > 1.0e-4f) {
                 float baseX = this.rotationWeight > 1.0e-4f ? this.rotationX / this.rotationWeight : initialRotationX;
@@ -1478,10 +1276,14 @@ public final class GeoAnimationRuntime {
                 resolvedRotationY = baseY + this.additiveRotationY - initialRotationY * this.additiveRotationWeight;
                 resolvedRotationZ = baseZ + this.additiveRotationZ - initialRotationZ * this.additiveRotationWeight;
             }
-            if (this.scaleWeight > 1.0e-4f || this.additiveScaleX != 0.0f || this.additiveScaleY != 0.0f || this.additiveScaleZ != 0.0f) {
-                resolvedScaleX = 1.0f + (this.scaleWeight > 1.0e-4f ? this.scaleX / this.scaleWeight : 0.0f) + this.additiveScaleX;
-                resolvedScaleY = 1.0f + (this.scaleWeight > 1.0e-4f ? this.scaleY / this.scaleWeight : 0.0f) + this.additiveScaleY;
-                resolvedScaleZ = 1.0f + (this.scaleWeight > 1.0e-4f ? this.scaleZ / this.scaleWeight : 0.0f) + this.additiveScaleZ;
+            if (this.scaleWeight > 1.0e-4f || this.additiveScaleX != 0.0f || this.additiveScaleY != 0.0f
+                    || this.additiveScaleZ != 0.0f) {
+                resolvedScaleX = 1.0f + (this.scaleWeight > 1.0e-4f ? this.scaleX / this.scaleWeight : 0.0f)
+                        + this.additiveScaleX;
+                resolvedScaleY = 1.0f + (this.scaleWeight > 1.0e-4f ? this.scaleY / this.scaleWeight : 0.0f)
+                        + this.additiveScaleY;
+                resolvedScaleZ = 1.0f + (this.scaleWeight > 1.0e-4f ? this.scaleZ / this.scaleWeight : 0.0f)
+                        + this.additiveScaleZ;
             }
             return new EvaluatedBonePose(
                     resolvedPositionX, resolvedPositionY, resolvedPositionZ,

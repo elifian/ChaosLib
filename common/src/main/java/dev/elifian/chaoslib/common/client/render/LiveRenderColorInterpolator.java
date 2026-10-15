@@ -1,9 +1,8 @@
 package dev.elifian.chaoslib.common.client.render;
 
 import dev.elifian.chaoslib.common.api.animatable.GeoAnimatable;
+import dev.elifian.chaoslib.common.api.tick.ChaosTicks;
 import dev.elifian.chaoslib.common.client.color.ChaosColorUtils;
-import net.minecraft.client.Minecraft;
-import net.minecraft.Util;
 
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 
@@ -18,12 +17,13 @@ public final class LiveRenderColorInterpolator {
     private LiveRenderColorInterpolator() {
     }
 
-    public static int resolve(GeoAnimatable animatable, String channel, int targetColor, float partialTick, float transitionRate) {
+    public static int resolve(GeoAnimatable animatable, String channel, int targetColor, float partialTick,
+            float transitionRate) {
         if (!Float.isFinite(transitionRate) || transitionRate <= 0.0f) {
             return targetColor;
         }
 
-        double currentTime = currentRenderTime(partialTick);
+        double currentTime = ChaosTicks.client(partialTick);
         Map<String, ColorState> channels = STATES.computeIfAbsent(animatable, ignored -> new HashMap<>());
         ColorState state = channels.get(channel);
         if (state == null) {
@@ -44,14 +44,6 @@ public final class LiveRenderColorInterpolator {
             state.currentColor = targetColor;
         }
         return state.currentColor;
-    }
-
-    private static double currentRenderTime(float partialTick) {
-        Minecraft client = Minecraft.getInstance();
-        if (client != null && client.level != null) {
-            return client.level.getGameTime() + partialTick;
-        }
-        return Util.getMillis() / 50.0d;
     }
 
     private static boolean isCloseEnough(int current, int target) {

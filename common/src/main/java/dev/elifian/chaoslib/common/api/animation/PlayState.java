@@ -1,9 +1,9 @@
 package dev.elifian.chaoslib.common.api.animation;
 
-/**
- * Result returned by animation predicates and controllers to indicate whether playback should keep
- * advancing or stop for the current tick.
- */
+import dev.elifian.chaoslib.common.api.ChaosApi;
+
+/** Whether playback keeps advancing or stops for the current tick. */
+@ChaosApi.Since("2.2.0")
 public enum PlayState {
     CONTINUE,
     STOP

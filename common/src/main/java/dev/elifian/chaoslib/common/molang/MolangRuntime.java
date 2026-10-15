@@ -297,10 +297,6 @@ public final class MolangRuntime {
             this.scope.set(normalizePath(path), value == null ? MolangValue.NULL : value, true);
         }
 
-        protected final void setReadonlyNormalized(String normalizedPath, MolangValue value) {
-            this.scope.set(normalizedPath, value == null ? MolangValue.NULL : value, true);
-        }
-
         protected final void setReadonlyLazy(String path, Supplier<MolangValue> valueSupplier) {
             this.scope.setLazy(normalizePath(path), valueSupplier, true);
         }
@@ -833,7 +829,8 @@ public final class MolangRuntime {
             MolangExpression ifTrue = parseAssignment();
             if (match(TokenType.COLON)) {
                 MolangExpression ifFalse = parseAssignment();
-                return context -> condition.evaluate(context).isTruthy() ? ifTrue.evaluate(context) : ifFalse.evaluate(context);
+                return context -> condition.evaluate(context).isTruthy() ? ifTrue.evaluate(context)
+                        : ifFalse.evaluate(context);
             }
             return context -> condition.evaluate(context).isTruthy() ? ifTrue.evaluate(context) : MolangValue.NULL;
         }
@@ -856,7 +853,8 @@ public final class MolangRuntime {
             while (match(TokenType.OR)) {
                 MolangExpression left = expression;
                 MolangExpression right = parseAnd();
-                expression = context -> MolangValue.number(left.evaluate(context).isTruthy() || right.evaluate(context).isTruthy() ? 1.0d : 0.0d);
+                expression = context -> MolangValue.number(left.evaluate(context).isTruthy() || right.evaluate(context)
+                        .isTruthy() ? 1.0d : 0.0d);
             }
             return expression;
         }
@@ -866,7 +864,8 @@ public final class MolangRuntime {
             while (match(TokenType.AND)) {
                 MolangExpression left = expression;
                 MolangExpression right = parseEquality();
-                expression = context -> MolangValue.number(left.evaluate(context).isTruthy() && right.evaluate(context).isTruthy() ? 1.0d : 0.0d);
+                expression = context -> MolangValue.number(left.evaluate(context).isTruthy() && right.evaluate(context)
+                        .isTruthy() ? 1.0d : 0.0d);
             }
             return expression;
         }
@@ -877,11 +876,13 @@ public final class MolangRuntime {
                 if (match(TokenType.EQUAL)) {
                     MolangExpression left = expression;
                     MolangExpression right = parseComparison();
-                    expression = context -> MolangValue.number(equalsValue(left.evaluate(context), right.evaluate(context)) ? 1.0d : 0.0d);
+                    expression = context -> MolangValue.number(equalsValue(left.evaluate(context),
+                            right.evaluate(context)) ? 1.0d : 0.0d);
                 } else if (match(TokenType.NOT_EQUAL)) {
                     MolangExpression left = expression;
                     MolangExpression right = parseComparison();
-                    expression = context -> MolangValue.number(!equalsValue(left.evaluate(context), right.evaluate(context)) ? 1.0d : 0.0d);
+                    expression = context -> MolangValue.number(!equalsValue(left.evaluate(context),
+                            right.evaluate(context)) ? 1.0d : 0.0d);
                 } else {
                     return expression;
                 }
@@ -894,19 +895,23 @@ public final class MolangRuntime {
                 if (match(TokenType.LESS)) {
                     MolangExpression left = expression;
                     MolangExpression right = parseAdditive();
-                    expression = numeric(context -> left.evaluateNumber(context) < right.evaluateNumber(context) ? 1.0d : 0.0d);
+                    expression = numeric(context -> left.evaluateNumber(context) < right.evaluateNumber(context) ? 1.0d
+                            : 0.0d);
                 } else if (match(TokenType.LESS_EQUAL)) {
                     MolangExpression left = expression;
                     MolangExpression right = parseAdditive();
-                    expression = numeric(context -> left.evaluateNumber(context) <= right.evaluateNumber(context) ? 1.0d : 0.0d);
+                    expression = numeric(context -> left.evaluateNumber(context) <= right.evaluateNumber(context) ? 1.0d
+                            : 0.0d);
                 } else if (match(TokenType.GREATER)) {
                     MolangExpression left = expression;
                     MolangExpression right = parseAdditive();
-                    expression = numeric(context -> left.evaluateNumber(context) > right.evaluateNumber(context) ? 1.0d : 0.0d);
+                    expression = numeric(context -> left.evaluateNumber(context) > right.evaluateNumber(context) ? 1.0d
+                            : 0.0d);
                 } else if (match(TokenType.GREATER_EQUAL)) {
                     MolangExpression left = expression;
                     MolangExpression right = parseAdditive();
-                    expression = numeric(context -> left.evaluateNumber(context) >= right.evaluateNumber(context) ? 1.0d : 0.0d);
+                    expression = numeric(context -> left.evaluateNumber(context) >= right.evaluateNumber(context) ? 1.0d
+                            : 0.0d);
                 } else {
                     return expression;
                 }
@@ -1015,7 +1020,8 @@ public final class MolangRuntime {
             MolangExpression body = parseBlock();
             expect(TokenType.RIGHT_PAREN);
             return context -> {
-                int count = Math.min(MAX_LOOP_ITERATIONS, Math.max(0, (int) countExpression.evaluate(context).asNumber()));
+                int count = Math.min(MAX_LOOP_ITERATIONS, Math.max(0, (int) countExpression.evaluate(context)
+                        .asNumber()));
                 MolangValue last = MolangValue.NULL;
                 for (int i = 0; i < count; i++) {
                     try {
@@ -1164,7 +1170,8 @@ public final class MolangRuntime {
             return Double.compare(left.asNumber(), right.asNumber()) == 0;
         }
 
-        private static MolangValue executeStatements(List<Executable> statements, Context context, boolean isolatedBlock) {
+        private static MolangValue executeStatements(List<Executable> statements, Context context,
+                boolean isolatedBlock) {
             MolangValue value = MolangValue.NULL;
             try {
                 for (Executable statement : statements) {
@@ -1333,7 +1340,8 @@ public final class MolangRuntime {
                     case ':' -> tokens.add(single(TokenType.COLON));
                     case '?' -> tokens.add(match('?') ? token(TokenType.COALESCE, "??") : single(TokenType.QUESTION));
                     default ->
-                            throw new IllegalArgumentException("Invalid Molang expression: unexpected character '" + current + "'");
+                            throw new IllegalArgumentException("Invalid Molang expression: unexpected character '"
+                                    + current + "'");
                 }
                 this.index++;
             }
@@ -1359,7 +1367,8 @@ public final class MolangRuntime {
             while (this.index < this.length) {
                 char current = this.source.charAt(this.index++);
                 if (current == quote) {
-                    return new Token(TokenType.STRING, this.source.substring(start - 1, this.index), builder.toString());
+                    return new Token(TokenType.STRING, this.source.substring(start - 1, this.index),
+                            builder.toString());
                 }
                 if (current == '\\' && this.index < this.length) {
                     char escaped = this.source.charAt(this.index++);

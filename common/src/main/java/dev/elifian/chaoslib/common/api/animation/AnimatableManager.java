@@ -1,15 +1,14 @@
 package dev.elifian.chaoslib.common.api.animation;
 
+import dev.elifian.chaoslib.common.api.ChaosApi;
 import dev.elifian.chaoslib.common.api.animatable.GeoAnimatable;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Collections;
 
-/**
- * Owns the animation controllers registered for one animatable instance and coordinates their per-tick
- * processing.
- */
+/** Animation controllers of one animatable instance. */
+@ChaosApi.Since("2.2.0")
 public final class AnimatableManager<T extends GeoAnimatable> {
     private final List<AnimationController<T>> controllers;
     private final List<AnimationPlaybackController<T>> playbackControllers;
@@ -67,9 +66,7 @@ public final class AnimatableManager<T extends GeoAnimatable> {
         }
     }
 
-    /**
-     * Collects controllers declared by an animatable during manager creation.
-     */
+    /** Collects the controllers an animatable declares when its manager is created. */
     public interface ControllerRegistrar {
         <T extends GeoAnimatable> void add(AnimationController<T> controller);
     }

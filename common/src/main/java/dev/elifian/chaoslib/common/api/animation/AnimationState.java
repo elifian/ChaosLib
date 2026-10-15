@@ -1,12 +1,12 @@
 package dev.elifian.chaoslib.common.api.animation;
 
+import dev.elifian.chaoslib.common.api.ChaosApi;
 import dev.elifian.chaoslib.common.api.animatable.GeoAnimatable;
 import net.minecraft.world.entity.LivingEntity;
 import org.jetbrains.annotations.Nullable;
 
-/**
- * Mutable animation evaluation state passed to controller predicates.
- */
+/** Evaluation state handed to controller predicates. */
+@ChaosApi.Since("2.2.0")
 public final class AnimationState<T extends GeoAnimatable> {
     private T animatable;
     private float limbSwing;
@@ -18,18 +18,11 @@ public final class AnimationState<T extends GeoAnimatable> {
     private @Nullable AnimationController<T> controller;
     private @Nullable RawAnimation currentAnimation;
 
-    /**
-     * Creates animation state for the current animatable and partial tick.
-     */
     public AnimationState(T animatable, float partialTick) {
         this(animatable, 0.0f, 0.0f, partialTick, false, false, animatable.getTick() + partialTick, null);
     }
 
-    /**
-     * Re-initialises this instance for a new evaluation (the simple {@link
-     * #AnimationState(GeoAnimatable, float)} form), so the renderer can reuse one short-lived instance
-     * per block entity instead of allocating a fresh one every frame.
-     */
+    /** Reinitialises the state so the renderer can reuse one instance per block entity instead of allocating. */
     public void reset(T animatable, float partialTick) {
         this.animatable = animatable;
         this.limbSwing = 0.0f;
@@ -43,7 +36,8 @@ public final class AnimationState<T extends GeoAnimatable> {
     }
 
     public AnimationState(T animatable, float limbSwing, float limbSwingAmount, float partialTick, boolean moving) {
-        this(animatable, limbSwing, limbSwingAmount, partialTick, moving, true, animatable.getTick() + partialTick, null);
+        this(animatable, limbSwing, limbSwingAmount, partialTick, moving, true, animatable.getTick() + partialTick,
+                null);
     }
 
     private AnimationState(
@@ -66,16 +60,10 @@ public final class AnimationState<T extends GeoAnimatable> {
         this.controller = controller;
     }
 
-    /**
-     * Returns the animatable being evaluated.
-     */
     public T getAnimatable() {
         return this.animatable;
     }
 
-    /**
-     * Returns the render partial tick used for this evaluation.
-     */
     public float getPartialTick() {
         return this.partialTick;
     }
@@ -88,38 +76,26 @@ public final class AnimationState<T extends GeoAnimatable> {
         return this.limbSwingAmount;
     }
 
-    /**
-     * Returns the animation tick used for this evaluation.
-     */
     public double getAnimationTick() {
         return this.animationTick;
     }
 
-    /**
-     * Returns the controller currently evaluating this state.
-     */
     public @Nullable AnimationController<T> getController() {
         return this.controller;
     }
 
-    /**
-     * Returns the animation selected during this controller evaluation.
-     */
+    /** Animation chosen during the current controller evaluation. */
     public @Nullable RawAnimation getCurrentAnimation() {
         return this.currentAnimation;
     }
 
-    /**
-     * Sets the active animation and returns {@link PlayState#CONTINUE}.
-     */
+    /** Sets the animation and returns {@link PlayState#CONTINUE}. */
     public PlayState setAndContinue(RawAnimation animation) {
         this.currentAnimation = animation;
         return PlayState.CONTINUE;
     }
 
-    /**
-     * Clears the active animation and returns {@link PlayState#STOP}.
-     */
+    /** Clears the animation and returns {@link PlayState#STOP}. */
     public PlayState stop() {
         this.currentAnimation = null;
         return PlayState.STOP;

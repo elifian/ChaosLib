@@ -1,5 +1,6 @@
 package dev.elifian.chaoslib.common.api.animation;
 
+import dev.elifian.chaoslib.common.api.ChaosApi;
 import dev.elifian.chaoslib.common.api.animatable.GeoAnimatable;
 
 import java.util.ArrayList;
@@ -7,16 +8,16 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Declarative animation state graph that can be interpreted by ChaosLib animation runtimes.
- */
+/** Declarative animation state graph. */
+@ChaosApi.Since("2.2.0")
 public class AnimationGraph<T extends GeoAnimatable, S extends AnimationGraphState<T>> {
     private final List<S> states;
     private final Map<S, Integer> stateIndices;
     private final Map<S, List<Transition<T, S>>> transitions;
     private final int initialStateIndex;
 
-    protected AnimationGraph(List<S> states, Map<S, Integer> stateIndices, Map<S, List<Transition<T, S>>> transitions, int initialStateIndex) {
+    protected AnimationGraph(List<S> states, Map<S, Integer> stateIndices, Map<S, List<Transition<T, S>>> transitions,
+            int initialStateIndex) {
         this.states = List.copyOf(states);
         this.stateIndices = Map.copyOf(stateIndices);
         this.transitions = Map.copyOf(transitions);
@@ -71,7 +72,8 @@ public class AnimationGraph<T extends GeoAnimatable, S extends AnimationGraphSta
             return this;
         }
 
-        public Builder<T, S> transition(S fromState, S toState, AnimationCondition condition, int transitionLengthTicks) {
+        public Builder<T, S> transition(S fromState, S toState, AnimationCondition condition,
+                int transitionLengthTicks) {
             this.transitions.computeIfAbsent(fromState, ignored -> new ArrayList<>())
                     .add(new Transition<>(toState, condition, transitionLengthTicks));
             this.transitions.computeIfAbsent(toState, ignored -> new ArrayList<>());
@@ -94,7 +96,8 @@ public class AnimationGraph<T extends GeoAnimatable, S extends AnimationGraphSta
             for (Map.Entry<S, List<Transition<T, S>>> entry : this.transitions.entrySet()) {
                 for (Transition<T, S> transition : entry.getValue()) {
                     if (!indices.containsKey(transition.targetState())) {
-                        throw new IllegalStateException("Transition target state is not declared: " + transition.targetState());
+                        throw new IllegalStateException("Transition target state is not declared: "
+                                + transition.targetState());
                     }
                 }
                 builtTransitions.put(entry.getKey(), List.copyOf(entry.getValue()));

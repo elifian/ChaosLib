@@ -1,10 +1,12 @@
 package dev.elifian.chaoslib.common.api.molang;
 
+import dev.elifian.chaoslib.common.api.ChaosApi;
 import dev.elifian.chaoslib.common.molang.MolangRuntime;
 
 import java.util.List;
 import java.util.function.Supplier;
 
+@ChaosApi.Since("2.2.0")
 public final class MolangMutableContext implements MolangContext {
     private final MolangRuntime.MutableContext delegate;
 
@@ -36,7 +38,8 @@ public final class MolangMutableContext implements MolangContext {
     }
 
     public MolangMutableContext withValueSupplier(String path, Supplier<MolangValue> valueSupplier) {
-        this.delegate.withValueSupplier(path, () -> MolangAdapters.unwrap(valueSupplier == null ? null : valueSupplier.get()));
+        this.delegate.withValueSupplier(path, () -> MolangAdapters.unwrap(valueSupplier == null ? null
+                : valueSupplier.get()));
         return this;
     }
 
@@ -56,7 +59,8 @@ public final class MolangMutableContext implements MolangContext {
     }
 
     public MolangMutableContext withReadonlyValueSupplier(String path, Supplier<MolangValue> valueSupplier) {
-        this.delegate.withReadonlyValueSupplier(path, () -> MolangAdapters.unwrap(valueSupplier == null ? null : valueSupplier.get()));
+        this.delegate.withReadonlyValueSupplier(path, () -> MolangAdapters.unwrap(valueSupplier == null ? null
+                : valueSupplier.get()));
         return this;
     }
 

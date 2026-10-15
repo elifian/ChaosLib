@@ -3,13 +3,12 @@ package dev.elifian.chaoslib.common.molang.query.item;
 import dev.elifian.chaoslib.common.molang.MolangQueryNames;
 import dev.elifian.chaoslib.common.molang.MolangQueryProvider;
 import dev.elifian.chaoslib.common.molang.MolangRuntime;
+import dev.elifian.chaoslib.common.util.IdentifierUtil;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.TagKey;
@@ -101,7 +100,9 @@ public final class MolangItemQueryProvider implements MolangQueryProvider {
 
             @Override
             public boolean isCoolingDown(StackAccess stack) {
-                return living instanceof Player player && stack != null && !stack.isEmpty() && living.getMainHandItem() != null && player.getCooldowns().isOnCooldown(living.getMainHandItem().getItem());
+                return living instanceof Player player && stack != null && !stack.isEmpty()
+                        && living.getMainHandItem() != null && player.getCooldowns()
+                        .isOnCooldown(living.getMainHandItem().getItem());
             }
         };
     }
@@ -141,9 +142,12 @@ public final class MolangItemQueryProvider implements MolangQueryProvider {
         return switch (normalizedName) {
             case MolangQueryNames.IS_ITEM_EQUIPPED -> bool(!resolveHand(args).isEmpty());
             case MolangQueryNames.ITEM_IS_CHARGED -> bool(resolveHand(args).isUsedOnRelease());
-            case MolangQueryNames.IS_ITEM_NAME_ANY -> bool(itemNameMatchesAny(resolveHand(args), args.size() > 1 ? args.subList(1, args.size()) : args));
-            case MolangQueryNames.EQUIPPED_ITEM_ALL_TAGS -> bool(itemHasAllTags(resolveSlot(args), args.subList(1, args.size())));
-            case MolangQueryNames.EQUIPPED_ITEM_ANY_TAG -> bool(itemHasAnyTag(resolveSlot(args), args.subList(1, args.size())));
+            case MolangQueryNames.IS_ITEM_NAME_ANY -> bool(itemNameMatchesAny(resolveHand(args),
+                    args.size() > 1 ? args.subList(1, args.size()) : args));
+            case MolangQueryNames.EQUIPPED_ITEM_ALL_TAGS -> bool(itemHasAllTags(resolveSlot(args), args.subList(1,
+                    args.size())));
+            case MolangQueryNames.EQUIPPED_ITEM_ANY_TAG -> bool(itemHasAnyTag(resolveSlot(args), args.subList(1,
+                    args.size())));
             case MolangQueryNames.EQUIPPED_ITEM_IS_ATTACHABLE -> bool(false);
             case MolangQueryNames.ARMOR_COLOR_SLOT -> armorColor(args);
             case MolangQueryNames.ARMOR_DAMAGE_SLOT -> armorDamage(args);
@@ -167,7 +171,8 @@ public final class MolangItemQueryProvider implements MolangQueryProvider {
     }
 
     private double mainHandItemUseDuration() {
-        if (this.access == null || !this.access.isUsingItem() || this.access.getActiveHand() != InteractionHand.MAIN_HAND) {
+        if (this.access == null || !this.access.isUsingItem()
+                || this.access.getActiveHand() != InteractionHand.MAIN_HAND) {
             return 0.0d;
         }
         return itemUseDuration();
@@ -376,13 +381,8 @@ public final class MolangItemQueryProvider implements MolangQueryProvider {
                 try {
                     int separator = tagName.indexOf(':');
                     ResourceLocation id = separator >= 0
-//#if MC >= 1.21.1
-                            ? ResourceLocation.fromNamespaceAndPath(tagName.substring(0, separator), tagName.substring(separator + 1))
-                            : ResourceLocation.fromNamespaceAndPath("minecraft", tagName);
-//#else
-                            //$$ ? new ResourceLocation(tagName.substring(0, separator), tagName.substring(separator + 1))
-                            //$$ : new ResourceLocation("minecraft", tagName);
-//#endif
+                            ? IdentifierUtil.id(tagName.substring(0, separator), tagName.substring(separator + 1))
+                            : IdentifierUtil.id("minecraft", tagName);
                     return stack.is(TagKey.create(Registries.ITEM, id));
                 } catch (RuntimeException ignored) {
                     return false;
@@ -397,7 +397,8 @@ public final class MolangItemQueryProvider implements MolangQueryProvider {
             @Override
             public @Nullable String getArmorMaterialName() {
 //#if MC >= 1.21.1
-                return stack.getItem() instanceof ArmorItem armorItem ? armorItem.getMaterial().getRegisteredName() : null;
+                return stack.getItem() instanceof ArmorItem armorItem ? armorItem.getMaterial().getRegisteredName()
+                        : null;
 //#else
                 //$$ return stack.getItem() instanceof ArmorItem armorItem ? armorItem.getMaterial().getName() : null;
 //#endif

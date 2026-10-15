@@ -1,5 +1,6 @@
 package dev.elifian.chaoslib.common.animatable.sync;
 
+import dev.elifian.chaoslib.common.api.tick.ChaosTicks;
 import dev.elifian.chaoslib.common.animatable.state.GeoTransientSyncState;
 import dev.elifian.chaoslib.common.util.TrackingPlayerUtil;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -19,12 +20,13 @@ public final class GeoBlockTransientSyncHelper {
         }
     }
 
-    public static boolean flushIfNeeded(BlockEntity blockEntity, GeoTransientSyncState state, long intervalTicks, Runnable sender) {
+    public static boolean flushIfNeeded(BlockEntity blockEntity, GeoTransientSyncState state, long intervalTicks,
+            Runnable sender) {
         if (!(blockEntity.getLevel() instanceof ServerLevel serverWorld) || state == null || !state.isPending()) {
             return false;
         }
 
-        long gameTime = serverWorld.getGameTime();
+        long gameTime = ChaosTicks.server();
         if (!state.shouldFlush(gameTime, intervalTicks)) {
             return false;
         }
@@ -38,7 +40,8 @@ public final class GeoBlockTransientSyncHelper {
         return TrackingPlayerUtil.getChunkTrackingPlayers(blockEntity, serverWorld);
     }
 
-    public static void forEachPlayerInRange(BlockEntity blockEntity, ServerLevel serverWorld, double radiusSquared, Consumer<ServerPlayer> consumer) {
+    public static void forEachPlayerInRange(BlockEntity blockEntity, ServerLevel serverWorld, double radiusSquared,
+            Consumer<ServerPlayer> consumer) {
         TrackingPlayerUtil.forEachPlayerInRange(blockEntity, serverWorld, radiusSquared, consumer);
     }
 }

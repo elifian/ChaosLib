@@ -3,6 +3,7 @@ package dev.elifian.chaoslib.common.api.animation;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import dev.elifian.chaoslib.common.api.ChaosApi;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.GsonHelper;
 import org.jetbrains.annotations.Nullable;
@@ -14,9 +15,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Common-side animation timing resolver backed by classpath resource loading.
- */
+/** Clip lengths read from animation files on the classpath, usable on both sides. */
+@ChaosApi.Since("2.2.0")
 public final class GeoAnimationTimings {
     private static final Map<ResourceLocation, Map<String, Float>> CACHE = new ConcurrentHashMap<>();
 
@@ -36,15 +36,18 @@ public final class GeoAnimationTimings {
     }
 
     public static int clipLengthTicks(ResourceLocation animationResource, String clipName) {
-        return clipLengthTicks(CACHE.computeIfAbsent(animationResource, GeoAnimationTimings::loadClipLengths), clipName);
+        return clipLengthTicks(CACHE.computeIfAbsent(animationResource, GeoAnimationTimings::loadClipLengths),
+                clipName);
     }
 
     static int clipLengthTicks(Map<String, Float> clipLengths, String clipName) {
         return Math.max(1, Math.round(clipLengthSeconds(clipLengths, clipName) * 20.0f));
     }
 
-    public static float rawAnimationLengthSeconds(ResourceLocation animationResource, @Nullable RawAnimation animation) {
-        return rawAnimationLengthSeconds(CACHE.computeIfAbsent(animationResource, GeoAnimationTimings::loadClipLengths), animation);
+    public static float rawAnimationLengthSeconds(ResourceLocation animationResource,
+            @Nullable RawAnimation animation) {
+        return rawAnimationLengthSeconds(CACHE.computeIfAbsent(animationResource, GeoAnimationTimings::loadClipLengths),
+                animation);
     }
 
     static float rawAnimationLengthSeconds(Map<String, Float> clipLengths, @Nullable RawAnimation animation) {
@@ -64,7 +67,8 @@ public final class GeoAnimationTimings {
     }
 
     public static int rawAnimationLengthTicks(ResourceLocation animationResource, @Nullable RawAnimation animation) {
-        return rawAnimationLengthTicks(CACHE.computeIfAbsent(animationResource, GeoAnimationTimings::loadClipLengths), animation);
+        return rawAnimationLengthTicks(CACHE.computeIfAbsent(animationResource, GeoAnimationTimings::loadClipLengths),
+                animation);
     }
 
     static int rawAnimationLengthTicks(Map<String, Float> clipLengths, @Nullable RawAnimation animation) {
@@ -115,7 +119,8 @@ public final class GeoAnimationTimings {
         return stream;
     }
 
-    private static float requireClipLength(Map<String, Float> clipLengths, String clipName, @Nullable ResourceLocation animationResource) {
+    private static float requireClipLength(Map<String, Float> clipLengths, String clipName,
+            @Nullable ResourceLocation animationResource) {
         Float length = clipLengths.get(clipName);
         if (length == null) {
             if (animationResource == null) {

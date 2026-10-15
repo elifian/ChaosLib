@@ -1,5 +1,6 @@
 package dev.elifian.chaoslib.common.api.animatable;
 
+import dev.elifian.chaoslib.common.api.ChaosApi;
 import dev.elifian.chaoslib.common.api.multipart.GeoTrackedBonePose;
 import net.minecraft.world.phys.Vec3;
 
@@ -7,32 +8,22 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * Contract for animatables that receive tracked bone transforms from the client.
- */
+/** Receives world transforms of tracked bones from the client. */
+@ChaosApi.Since("2.2.0")
 public interface GeoBoneTrackingAnimatable {
-    /**
-     * Returns the bone names that should be tracked for this animatable.
-     */
     Set<String> getTrackedBones();
 
-    /**
-     * Returns whether this animatable wants tracked bone poses resolved back from the GPU path.
-     */
+    /** Reads tracked bone poses back from the GPU animation path. */
     default boolean requiresGpuBoneTrackingReadback() {
         return false;
     }
 
-    /**
-     * Returns the minimum number of ticks between GPU tracked-bone readbacks.
-     */
+    /** Minimum ticks between GPU readbacks. */
     default int getGpuBoneTrackingReadbackIntervalTicks() {
         return 1;
     }
 
-    /**
-     * Applies tracked bone positions without rotation data.
-     */
+    /** Positions only, without rotation. */
     default void receiveTrackedBonePositions(Map<String, Vec3> positions) {
         if (positions == null || positions.isEmpty()) {
             this.receiveTrackedBonePoses(Map.of());
@@ -46,9 +37,7 @@ public interface GeoBoneTrackingAnimatable {
         this.receiveTrackedBonePoses(Map.copyOf(poses));
     }
 
-    /**
-     * Applies tracked bone poses with position and rotation data.
-     */
+    /** Positions and rotations. */
     default void receiveTrackedBonePoses(Map<String, GeoTrackedBonePose> poses) {
         if (poses == null || poses.isEmpty()) {
             return;

@@ -32,11 +32,14 @@ public final class GeoPoseCacheKeyBuilder {
             case 4 -> new PackedKey4(this.values[0], this.values[1], this.values[2], this.values[3]);
             case 5 -> new PackedKey5(this.values[0], this.values[1], this.values[2], this.values[3], this.values[4]);
             case 6 ->
-                    new PackedKey6(this.values[0], this.values[1], this.values[2], this.values[3], this.values[4], this.values[5]);
+                    new PackedKey6(this.values[0], this.values[1], this.values[2], this.values[3], this.values[4],
+                            this.values[5]);
             case 7 ->
-                    new PackedKey7(this.values[0], this.values[1], this.values[2], this.values[3], this.values[4], this.values[5], this.values[6]);
+                    new PackedKey7(this.values[0], this.values[1], this.values[2], this.values[3], this.values[4],
+                            this.values[5], this.values[6]);
             case 8 ->
-                    new PackedKey8(this.values[0], this.values[1], this.values[2], this.values[3], this.values[4], this.values[5], this.values[6], this.values[7]);
+                    new PackedKey8(this.values[0], this.values[1], this.values[2], this.values[3], this.values[4],
+                            this.values[5], this.values[6], this.values[7]);
             default -> new PackedKey(Arrays.copyOf(this.values, this.size));
         };
     }
@@ -170,7 +173,8 @@ public final class GeoPoseCacheKeyBuilder {
         @Override
         public boolean equals(Object other) {
             return other instanceof PackedKey5 key
-                    && this.a0 == key.a0 && this.a1 == key.a1 && this.a2 == key.a2 && this.a3 == key.a3 && this.a4 == key.a4;
+                    && this.a0 == key.a0 && this.a1 == key.a1 && this.a2 == key.a2 && this.a3 == key.a3
+                            && this.a4 == key.a4;
         }
 
         @Override

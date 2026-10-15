@@ -1,12 +1,11 @@
 package dev.elifian.chaoslib.common.api.animatable;
 
+import dev.elifian.chaoslib.common.api.ChaosApi;
 import net.minecraft.world.entity.LivingEntity;
 
-/** Marker interface for living entities rendered through ChaosLib geo models. */
+/** Living entity rendered through geo models. */
+@ChaosApi.Since("2.2.0")
 public interface GeoLivingEntity extends GeoAnimatable {
-    /**
-     * Returns the animation clock for the current living entity instance.
-     */
     @Override
     default double getTick() {
         if (this instanceof LivingEntity livingEntity) {
