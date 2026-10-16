@@ -1,6 +1,5 @@
 package dev.elifian.chaoslib.common.engine.gpu.vk;
 
-import dev.elifian.chaoslib.common.ChaosLib;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuBindings;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuBuffer;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuBufferUsage;
@@ -39,9 +38,13 @@ import java.util.Map;
 import java.util.Set;
 import net.minecraft.resources.ResourceLocation;
 import org.lwjgl.opengl.GL11;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @ClientOnly
 public final class ChaosVkExecutor implements ChaosGpuExecutor {
+    private static final Logger LOGGER = LoggerFactory.getLogger("ChaosLib");
+
     private static final int RETIRE_FRAMES = 8;
 
     final ChaosGlExecutor gl;
@@ -99,12 +102,12 @@ public final class ChaosVkExecutor implements ChaosGpuExecutor {
             this.resources = null;
             this.queue = null;
             this.compiler = null;
-            ChaosLib.LOGGER.warn("[ChaosLib Vulkan] staying on OpenGL: {}", failure.getMessage(), failure);
+            LOGGER.warn("[ChaosLib Vulkan] staying on OpenGL: {}", failure.getMessage(), failure);
             return false;
         }
         this.device = opened;
         this.gl.onExternalUse(this::beforeOpenGlUse);
-        ChaosLib.LOGGER.info("[ChaosLib Vulkan] compute runs on {} through {}", opened.name,
+        LOGGER.info("[ChaosLib Vulkan] compute runs on {} through {}", opened.name,
                 opened.asyncQueue ? "an async compute queue" : "the graphics queue");
         return true;
     }
@@ -129,7 +132,7 @@ public final class ChaosVkExecutor implements ChaosGpuExecutor {
         try {
             storage = ChaosVkSharedBuffer.create(this.device, Math.max(buffer.size(), 16L));
         } catch (ChaosVkException failure) {
-            ChaosLib.LOGGER.warn("[ChaosLib Vulkan] {} stays OpenGL-only: {}", buffer.label(), failure.getMessage());
+            LOGGER.warn("[ChaosLib Vulkan] {} stays OpenGL-only: {}", buffer.label(), failure.getMessage());
             return null;
         }
         this.gl.adoptBufferStorage(buffer, storage.glBuffer, buffer.size(), buffer.size());
@@ -155,7 +158,7 @@ public final class ChaosVkExecutor implements ChaosGpuExecutor {
             storage = ChaosVkSharedImage.create(this.device, format, texture.width(), texture.height(),
                     ChaosGlInterop.textureLevels(texture));
         } catch (ChaosVkException failure) {
-            ChaosLib.LOGGER.warn("[ChaosLib Vulkan] {} stays OpenGL-only: {}", texture.label(), failure.getMessage());
+            LOGGER.warn("[ChaosLib Vulkan] {} stays OpenGL-only: {}", texture.label(), failure.getMessage());
             this.unshareable.add(texture);
             return null;
         }
@@ -179,7 +182,7 @@ public final class ChaosVkExecutor implements ChaosGpuExecutor {
                 mirror = ChaosVkSharedImage.create(this.device, format, texture.width(), texture.height(),
                         ChaosGlInterop.textureLevels(texture));
             } catch (ChaosVkException failure) {
-                ChaosLib.LOGGER.warn("[ChaosLib Vulkan] {} stays OpenGL-only: {}", texture.label(),
+                LOGGER.warn("[ChaosLib Vulkan] {} stays OpenGL-only: {}", texture.label(),
                         failure.getMessage());
                 this.unshareable.add(texture);
                 return null;
@@ -344,7 +347,7 @@ public final class ChaosVkExecutor implements ChaosGpuExecutor {
         try {
             replacement = ChaosVkSharedBuffer.create(this.device, Math.max(bytes, 16L));
         } catch (ChaosVkException failure) {
-            ChaosLib.LOGGER.warn("[ChaosLib Vulkan] resizing {} failed: {}", buffer.label(), failure.getMessage());
+            LOGGER.warn("[ChaosLib Vulkan] resizing {} failed: {}", buffer.label(), failure.getMessage());
             return false;
         }
         this.gl.adoptBufferStorage(buffer, replacement.glBuffer, bytes, preservedBytes);
@@ -527,9 +530,9 @@ public final class ChaosVkExecutor implements ChaosGpuExecutor {
             return ChaosVkComputeProgram.create(this.device, this.compiler, ChaosGlInterop.id(pipeline),
                     pipeline.label(), source);
         } catch (ChaosVkGlslTranslator.UnsupportedShaderException failure) {
-            ChaosLib.LOGGER.info("[ChaosLib Vulkan] {} runs on OpenGL: {}", pipeline.label(), failure.getMessage());
+            LOGGER.info("[ChaosLib Vulkan] {} runs on OpenGL: {}", pipeline.label(), failure.getMessage());
         } catch (ChaosVkException failure) {
-            ChaosLib.LOGGER.warn("[ChaosLib Vulkan] {} failed to build for Vulkan: {}", pipeline.label(),
+            LOGGER.warn("[ChaosLib Vulkan] {} failed to build for Vulkan: {}", pipeline.label(),
                     failure.getMessage());
         }
         return null;

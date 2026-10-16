@@ -1,4 +1,4 @@
-package dev.elifian.chaoslib.common.gpu.shader;
+package dev.elifian.chaoslib.common.engine.gpu;
 
 import org.junit.jupiter.api.Test;
 

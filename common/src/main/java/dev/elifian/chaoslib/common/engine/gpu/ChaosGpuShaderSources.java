@@ -1,6 +1,5 @@
-package dev.elifian.chaoslib.common.gpu.shader;
+package dev.elifian.chaoslib.common.engine.gpu;
 
-import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuLayout;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 
 import java.io.IOException;

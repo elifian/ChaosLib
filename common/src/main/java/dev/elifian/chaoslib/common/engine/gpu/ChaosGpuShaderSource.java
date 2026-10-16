@@ -1,6 +1,5 @@
 package dev.elifian.chaoslib.common.engine.gpu;
 
-import dev.elifian.chaoslib.common.gpu.shader.ChaosGpuShaderSources;
 
 public record ChaosGpuShaderSource(String label, String resourcePath, String inlineSource, boolean raw) {
     public static ChaosGpuShaderSource resource(String resourcePath) {

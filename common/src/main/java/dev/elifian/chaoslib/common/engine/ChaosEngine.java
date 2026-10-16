@@ -181,7 +181,7 @@ public final class ChaosEngine {
                 }
             }
             case AFTER_BLOCK_ENTITIES -> {
-                ChaosGpu.executor().endFrame();
+                ChaosGpu.endFrame();
                 ChaosShaderPackEffectDraw.flush();
                 if (running) {
                     renderBlockScene(context);

@@ -6,6 +6,7 @@ import dev.elifian.chaoslib.common.platform.ClientOnly;
 @ClientOnly
 public final class ChaosGpu {
     private static ChaosGpuExecutor executor = ChaosGpuDebugExecutor.wrapIfEnabled(new ChaosGlExecutor());
+    private static boolean isFrameEnded;
 
     private ChaosGpu() {
     }
@@ -17,5 +18,17 @@ public final class ChaosGpu {
     public static void install(ChaosGpuExecutor replacement) {
         executor.flushDeletions();
         executor = ChaosGpuDebugExecutor.wrapIfEnabled(replacement);
+    }
+
+    public static void endFrame() {
+        executor.endFrame();
+        isFrameEnded = true;
+    }
+
+    public static void onSwap() {
+        if (!isFrameEnded) {
+            executor.endFrame();
+        }
+        isFrameEnded = false;
     }
 }

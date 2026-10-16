@@ -1,6 +1,5 @@
 package dev.elifian.chaoslib.common.engine.gpu;
 
-import dev.elifian.chaoslib.common.ChaosLib;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.InvocationTargetException;
@@ -8,10 +7,13 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.Map;
 import java.util.TreeMap;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @ClientOnly
 public final class ChaosGpuDebugExecutor implements InvocationHandler {
     public static final String PROPERTY = "chaoslib.gpu.debug";
+    private static final Logger LOGGER = LoggerFactory.getLogger("ChaosLib");
     private static final int REPORT_INTERVAL_FRAMES = 600;
 
     private final ChaosGpuExecutor delegate;
@@ -30,7 +32,7 @@ public final class ChaosGpuDebugExecutor implements InvocationHandler {
         if (!isEnabled() || Proxy.isProxyClass(executor.getClass())) {
             return executor;
         }
-        ChaosLib.LOGGER.info("[ChaosLib GPU] debug executor enabled for '{}'", executor.name());
+        LOGGER.info("[ChaosLib GPU] debug executor enabled for '{}'", executor.name());
         return wrap(executor);
     }
 
@@ -76,7 +78,7 @@ public final class ChaosGpuDebugExecutor implements InvocationHandler {
         try {
             result = method.invoke(target, args);
         } catch (InvocationTargetException exception) {
-            ChaosLib.LOGGER.error("[ChaosLib GPU] {} failed", stage, exception.getCause());
+            LOGGER.error("[ChaosLib GPU] {} failed", stage, exception.getCause());
             throw exception.getCause();
         }
         if (!name.equals("checkErrors") && !name.equals("failIfErrored")) {
@@ -92,7 +94,7 @@ public final class ChaosGpuDebugExecutor implements InvocationHandler {
         StringBuilder report = new StringBuilder();
         this.calls.forEach((name, count) -> report.append(' ').append(name).append('=')
                 .append(count / REPORT_INTERVAL_FRAMES));
-        ChaosLib.LOGGER.info("[ChaosLib GPU] calls/frame over {} frames:{}", REPORT_INTERVAL_FRAMES, report);
+        LOGGER.info("[ChaosLib GPU] calls/frame over {} frames:{}", REPORT_INTERVAL_FRAMES, report);
         this.calls.clear();
     }
 }

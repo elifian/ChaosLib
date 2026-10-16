@@ -1,12 +1,13 @@
 package dev.elifian.chaoslib.common.gpu.debug;
 
-import dev.elifian.chaoslib.common.ChaosLib;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuDebugExecutor;
 
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -20,6 +21,8 @@ import java.util.Set;
 
 @ClientOnly
 public final class ChaosGlDebug {
+    private static final Logger LOGGER = LoggerFactory.getLogger("ChaosLib");
+
     private static final Set<String> LOGGED_ERRORS = Collections.synchronizedSet(new HashSet<>());
     private static final Set<String> LOGGED_VERTEX_ARRAY_WARNINGS = Collections.synchronizedSet(new HashSet<>());
     private static volatile boolean glDebugReflectionResolved;
@@ -86,7 +89,7 @@ public final class ChaosGlDebug {
             int currentProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
             String key = stage + "-" + error + "-" + currentProgram;
             if (LOGGED_ERRORS.add(key)) {
-                ChaosLib.LOGGER.warn(
+                LOGGER.warn(
                         "Chaos GL error after {}: {} ({}) currentProgram={}{}",
                         stage,
                         errorName(error),
@@ -437,7 +440,7 @@ public final class ChaosGlDebug {
     private static void logInvalidVertexArray(String stage, int vertexArrayId) {
         String key = stage + "-" + vertexArrayId;
         if (LOGGED_VERTEX_ARRAY_WARNINGS.add(key)) {
-            ChaosLib.LOGGER.warn("Chaos invalid VAO binding detected at {}: vao={}", stage, vertexArrayId);
+            LOGGER.warn("Chaos invalid VAO binding detected at {}: vao={}", stage, vertexArrayId);
         }
     }
 

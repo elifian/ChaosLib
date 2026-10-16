@@ -1,22 +1,22 @@
 package dev.elifian.chaoslib.common.engine.gpu.vk;
 
-import dev.elifian.chaoslib.common.ChaosLib;
-import dev.elifian.chaoslib.common.config.ChaosGraphicsApi;
-import dev.elifian.chaoslib.common.config.ChaosLibClientConfig;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpu;
 import dev.elifian.chaoslib.common.engine.gpu.gl.ChaosGlExecutor;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @ClientOnly
 public final class ChaosVkBackend {
+    private static final Logger LOGGER = LoggerFactory.getLogger("ChaosLib");
+
     private static ChaosVkExecutor installed;
 
     private ChaosVkBackend() {
     }
 
-    public static void sync() {
-        boolean wanted = ChaosLibClientConfig.rendering().graphicsApi == ChaosGraphicsApi.VULKAN;
-        if (wanted == (installed != null)) {
+    public static void select(boolean isVulkan) {
+        if (isVulkan == (installed != null)) {
             return;
         }
         if (installed != null) {
@@ -24,13 +24,13 @@ public final class ChaosVkBackend {
             installed = null;
             ChaosGpu.install(vulkan.gl);
             vulkan.close();
-            ChaosLib.LOGGER.info("[ChaosLib Vulkan] compute is back on OpenGL");
+            LOGGER.info("[ChaosLib Vulkan] compute is back on OpenGL");
             return;
         }
         if (ChaosGpu.executor().unwrap() instanceof ChaosGlExecutor gl) {
             installed = new ChaosVkExecutor(gl);
             ChaosGpu.install(installed);
-            ChaosLib.LOGGER.info("[ChaosLib Vulkan] selected; the device opens with the first async compute pass");
+            LOGGER.info("[ChaosLib Vulkan] selected; the device opens with the first async compute pass");
         }
     }
 

@@ -20,8 +20,6 @@ final class ChaosVkShaderCompiler implements AutoCloseable {
         this.options = Shaderc.shaderc_compile_options_initialize();
         Shaderc.shaderc_compile_options_set_target_env(this.options, Shaderc.shaderc_target_env_vulkan,
                 Shaderc.shaderc_env_version_vulkan_1_2);
-        Shaderc.shaderc_compile_options_set_optimization_level(this.options,
-                Shaderc.shaderc_optimization_level_performance);
     }
 
     String preprocess(String source, String label) throws ChaosVkException {

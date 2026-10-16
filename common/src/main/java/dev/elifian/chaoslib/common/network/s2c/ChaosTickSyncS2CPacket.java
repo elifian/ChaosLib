@@ -19,7 +19,7 @@ public record ChaosTickSyncS2CPacket(long serverTick)
     public static final StreamCodec<FriendlyByteBuf, ChaosTickSyncS2CPacket> STREAM_CODEC =
             CustomPacketPayload.codec(ChaosTickSyncS2CPacket::encode, ChaosTickSyncS2CPacket::decode);
 //#else
-//$$         implements ChaosPacket {
+        //$$ implements ChaosPacket {
     //$$ public static final ResourceLocation ID = ChaosLib.id("tick_sync");
 //#endif
 

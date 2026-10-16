@@ -30,7 +30,7 @@ import dev.elifian.chaoslib.common.cache.object.GeoBone;
 import dev.elifian.chaoslib.common.client.animation.GeoAnimationData;
 import dev.elifian.chaoslib.common.gpu.backend.ChaosGpuWorldLightVolumeStorage;
 import dev.elifian.chaoslib.common.gpu.mesh.ChaosGpuGeoMesh;
-import dev.elifian.chaoslib.common.gpu.shader.ChaosGpuShaderSources;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuShaderSources;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import dev.elifian.chaoslib.common.platform.render.ChaosWorldRenderContext;
 import dev.elifian.chaoslib.common.platform.render.ChaosWorldRenderStage;
