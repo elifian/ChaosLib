@@ -3,7 +3,7 @@ package dev.elifian.chaoslib.common.api.shader;
 import dev.elifian.chaoslib.common.api.ChaosApi;
 import dev.elifian.chaoslib.common.cache.object.BakedGeoModel;
 import dev.elifian.chaoslib.common.cache.object.GeoBone;
-import dev.elifian.chaoslib.common.gpu.shader.ChaosGpuShaderSources;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuShaderSources;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 

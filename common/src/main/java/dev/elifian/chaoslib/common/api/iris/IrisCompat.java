@@ -13,7 +13,7 @@ import java.util.function.Supplier;
 /**
  * Entry point for optional Iris shader-pack integration.
  *
- * @deprecated Iris support is no longer developed; ChaosLib only supports ChaosLumen from now on.
+ * @deprecated Iris support is no longer developed; ChaosLib only supports Avel from now on.
  */
 @Deprecated
 @ChaosApi.Since("2.2.0")

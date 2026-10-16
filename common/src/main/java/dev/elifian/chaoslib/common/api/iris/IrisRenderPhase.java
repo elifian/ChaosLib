@@ -5,7 +5,7 @@ import dev.elifian.chaoslib.common.api.ChaosApi;
 /**
  * Iris pipeline phase used while custom geometry is submitted.
  *
- * @deprecated Iris support is no longer developed; ChaosLib only supports ChaosLumen from now on.
+ * @deprecated Iris support is no longer developed; ChaosLib only supports Avel from now on.
  */
 @Deprecated
 @ChaosApi.Since("2.2.0")

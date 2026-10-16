@@ -27,7 +27,7 @@ import java.util.function.Function;
 /**
  * Custom entity shader that also draws into the Iris shadow map.
  *
- * @deprecated Iris support is no longer developed; ChaosLib only supports ChaosLumen from now on.
+ * @deprecated Iris support is no longer developed; ChaosLib only supports Avel from now on.
  */
 @Deprecated
 @ClientOnly

@@ -1,7 +1,7 @@
 package dev.elifian.chaoslib.common.compat.iris;
 
 import dev.elifian.chaoslib.common.api.shader.ChaosShaderEffect;
-import dev.elifian.chaoslib.common.gpu.shader.ChaosGpuShaderSources;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuShaderSources;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.regex.Matcher;
