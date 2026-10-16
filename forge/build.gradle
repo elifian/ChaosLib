@@ -4,6 +4,8 @@ def mc = project.minecraft_version
 
 def mixinConfigs = [
         'mixins/chaoslib.mixins.json',
+        'mixins/chaoslib_core.mixins.json',
+        'mixins/chaoslib_core.sodium.mixins.json',
         'mixins/chaoslib.iris.mixins.json',
         'mixins/chaoslib.embeddium.mixins.json',
         'mixins/chaoslib.forge.mixins.json'
@@ -69,10 +71,6 @@ dependencies {
 
 tasks.named('jar', Jar) {
     manifest.attributes('MixinConfigs': mixinConfigs.join(','))
-}
-
-tasks.named('reobfJar') {
-    destinationDirectory = shippedLibs
 }
 
 processResources {

@@ -2,10 +2,10 @@ package dev.elifian.chaoslib.common.config;
 
 import dev.elifian.chaoslib.common.compat.sodium.ChaosSodiumBlockEntitySettings;
 import dev.elifian.chaoslib.common.compat.sodium.ChaosSodiumGpuSkinningMode;
-import dev.elifian.chaoslib.common.engine.gpu.vk.ChaosVkBackend;
 import dev.elifian.chaoslib.common.gpu.backend.ChaosGpuBoneResolveDispatcher;
 import dev.elifian.chaoslib.common.gpu.render.ChaosGpuShaderPackRenderer;
 import dev.elifian.chaoslib.common.renderer.block.ChaosBlockEntityRenderDispatch;
+import dev.elifian.chaoslib.core.config.ChaosJson5Config;
 import net.minecraft.client.Minecraft;
 
 import dev.elifian.chaoslib.common.platform.ClientOnly;
@@ -47,12 +47,6 @@ public final class ChaosLibClientConfig {
 
     public static ChaosLibRenderingOptions rendering() {
         return get().rendering;
-//#if MC >= 1.21.1
-    }
-
-    public static ChaosLibAdditionalOptions additional() {
-        return get().additional;
-//#endif
     }
 
     public static long version() {
@@ -73,9 +67,6 @@ public final class ChaosLibClientConfig {
         }
         if (value.rendering.amdRenderingSafetyMode == null) {
             value.rendering.amdRenderingSafetyMode = ChaosAmdRenderingSafetyMode.AUTO;
-        }
-        if (value.rendering.graphicsApi == null) {
-            value.rendering.graphicsApi = ChaosLibRenderingOptions.DEFAULT_GRAPHICS_API;
         }
         value.rendering.lightVolumeRadiusSections = Math.max(2, Math.min(16,
                 value.rendering.lightVolumeRadiusSections));
@@ -108,7 +99,6 @@ public final class ChaosLibClientConfig {
     }
 
     private static void invalidateRuntimeState() {
-        ChaosVkBackend.sync();
         ChaosBlockEntityRenderDispatch.setDiagnosticsEnabled(options.sodium.showDebugOverlay);
         ChaosSodiumBlockEntitySettings.clearRuntimeCache();
         ChaosGpuShaderPackRenderer.invalidateAll();

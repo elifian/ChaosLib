@@ -3,11 +3,11 @@ package dev.elifian.chaoslib.common.compat.sodium;
 
 import dev.elifian.chaoslib.common.ChaosLib;
 import dev.elifian.chaoslib.common.config.ChaosAmdRenderingSafetyMode;
-import dev.elifian.chaoslib.common.config.ChaosGraphicsApi;
 import dev.elifian.chaoslib.common.config.ChaosLibClientOptions;
 import dev.elifian.chaoslib.common.config.ChaosLibObjectOverride;
 import dev.elifian.chaoslib.common.config.ChaosLibRenderingOptions;
 import dev.elifian.chaoslib.common.gpu.backend.ChaosGpuDriverInfo;
+import dev.elifian.chaoslib.core.sodium.ChaosCoreSodiumOptions;
 import net.caffeinemc.mods.sodium.api.config.option.OptionFlag;
 import net.caffeinemc.mods.sodium.api.config.option.OptionImpact;
 import net.caffeinemc.mods.sodium.api.config.structure.ConfigBuilder;
@@ -31,18 +31,12 @@ final class ChaosSodiumOptionGroupFactory {
     private static final ResourceLocation BLOCK_RENDER_DISTANCE_ID = ChaosLib.id("rendering/block_render_distance");
     private static final ResourceLocation AMD_RENDERING_SAFETY_MODE_ID =
             ChaosLib.id("rendering/amd_rendering_safety_mode");
-    private static final ResourceLocation GRAPHICS_API_ID = ChaosLib.id("rendering/graphics_api");
-    private static final ResourceLocation WIDE_VIDEO_SETTINGS_ID =
-            ChaosLib.id("additional/wide_sodium_video_settings");
-    private static final ResourceLocation REMEMBER_SCROLL_POSITION_ID =
-            ChaosLib.id("additional/remember_sodium_scroll_position");
 
     private ChaosSodiumOptionGroupFactory() {
     }
 
     static OptionPageBuilder createGlobalPage(ConfigBuilder builder, ChaosSodiumOptionsStorage storage) {
         ChaosLibClientOptions opts = storage.getData();
-        ChaosSodiumHighlightedRow.highlight(GRAPHICS_API_ID);
 
         OptionGroupBuilder group = builder.createOptionGroup()
                 .addOption(builder.createBooleanOption(DEBUG_OVERLAY_ID)
@@ -107,45 +101,9 @@ final class ChaosSodiumOptionGroupFactory {
                         .setEnabled(ChaosGpuDriverInfo.isAmdAtiRadeon())
                         .setImpact(OptionImpact.HIGH)
                         .setFlags(OptionFlag.REQUIRES_RENDERER_UPDATE))
-                .addOption(builder.createEnumOption(GRAPHICS_API_ID, ChaosGraphicsApi.class)
-                        .setName(Component.translatable("chaoslib.config.option.graphics_api"))
-                        .setTooltip(Component.translatable("chaoslib.config.option.graphics_api.tooltip"))
-                        .setElementNameProvider(ChaosGraphicsApi::displayText)
-                        .setDefaultValue(ChaosLibRenderingOptions.DEFAULT_GRAPHICS_API)
-                        .setBinding(value -> opts.rendering.graphicsApi = value, () -> opts.rendering.graphicsApi)
-                        .setStorageHandler(storage::save)
-                        .setImpact(OptionImpact.MEDIUM));
-
+                .addOption(ChaosCoreSodiumOptions.graphicsApi(builder));
         return builder.createOptionPage()
                 .setName(Component.translatable("chaoslib.sodium.page.block_entity_rendering"))
-                .addOptionGroup(group);
-    }
-
-    static OptionPageBuilder createAdditionalPage(ConfigBuilder builder, ChaosSodiumOptionsStorage storage) {
-        ChaosLibClientOptions opts = storage.getData();
-
-        OptionGroupBuilder group = builder.createOptionGroup()
-                .addOption(builder.createBooleanOption(WIDE_VIDEO_SETTINGS_ID)
-                        .setName(Component.translatable("chaoslib.config.additional.wide_sodium_video_settings"))
-                        .setTooltip(Component.translatable(
-                                "chaoslib.config.additional.wide_sodium_video_settings.tooltip"))
-                        .setDefaultValue(true)
-                        .setBinding(value -> opts.additional.wideSodiumVideoSettings = value,
-                                () -> opts.additional.wideSodiumVideoSettings)
-                        .setStorageHandler(storage::save)
-                        .setImpact(OptionImpact.LOW))
-                .addOption(builder.createBooleanOption(REMEMBER_SCROLL_POSITION_ID)
-                        .setName(Component.translatable("chaoslib.config.additional.remember_sodium_scroll_position"))
-                        .setTooltip(Component.translatable(
-                                "chaoslib.config.additional.remember_sodium_scroll_position.tooltip"))
-                        .setDefaultValue(true)
-                        .setBinding(value -> opts.additional.rememberSodiumScrollPosition = value,
-                                () -> opts.additional.rememberSodiumScrollPosition)
-                        .setStorageHandler(storage::save)
-                        .setImpact(OptionImpact.LOW));
-
-        return builder.createOptionPage()
-                .setName(Component.translatable("chaoslib.config.additional.title"))
                 .addOptionGroup(group);
     }
 

@@ -2,6 +2,7 @@ package dev.elifian.chaoslib.common.config;
 
 import dev.elifian.chaoslib.common.compat.sodium.ChaosSodiumGpuSkinningMode;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
+import dev.elifian.chaoslib.core.config.ChaosConfigComment;
 
 @ClientOnly
 public final class ChaosLibObjectOverride {

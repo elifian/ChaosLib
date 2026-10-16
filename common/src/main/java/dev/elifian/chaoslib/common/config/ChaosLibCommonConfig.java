@@ -1,6 +1,7 @@
 package dev.elifian.chaoslib.common.config;
 
 import dev.elifian.chaoslib.common.platform.Services;
+import dev.elifian.chaoslib.core.config.ChaosJson5Config;
 
 public final class ChaosLibCommonConfig {
     private static final ChaosJson5Config<ChaosLibCommonOptions> FILE = new ChaosJson5Config<>(

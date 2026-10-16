@@ -16,7 +16,7 @@ abstract class ModHeaderWidgetMixin {
             + "renderIconWithSpacing(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/resources/ResourceLocation;"
             + "IZIIII)I"),
             require = 0, remap = false)
-    private int chaosLumen$useHeaderSizedIcon(GuiGraphics graphics, ResourceLocation icon, int color,
+    private int chaosLib$useHeaderSizedIcon(GuiGraphics graphics, ResourceLocation icon, int color,
             boolean monochrome, int x, int y, int height, int spacing, Operation<Integer> renderIconWithSpacing) {
         ResourceLocation shownIcon = ChaosSodiumConfigEntryPoint.ICON.equals(icon)
                 ? ChaosSodiumConfigEntryPoint.HEADER_ICON

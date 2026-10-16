@@ -3,6 +3,7 @@ package dev.elifian.chaoslib.common.compat.sodium;
 
 import dev.elifian.chaoslib.common.ChaosLib;
 import dev.elifian.chaoslib.common.config.ChaosLibClientConfig;
+import dev.elifian.chaoslib.core.sodium.ChaosCoreSodiumOptions;
 import net.caffeinemc.mods.sodium.api.config.ConfigEntryPoint;
 import net.caffeinemc.mods.sodium.api.config.ConfigEntryPointForge;
 import net.caffeinemc.mods.sodium.api.config.structure.ConfigBuilder;
@@ -26,7 +27,7 @@ public class ChaosSodiumConfigEntryPoint implements ConfigEntryPoint {
                 .setNonTintedIcon(ICON)
                 .setColorTheme(builder.createColorTheme().setBaseThemeRGB(THEME_RGB))
                 .addPage(ChaosSodiumOptionGroupFactory.createGlobalPage(builder, storage))
-                .addPage(ChaosSodiumOptionGroupFactory.createAdditionalPage(builder, storage));
+                .addPage(ChaosCoreSodiumOptions.additionalPage(builder));
 
         OptionPageBuilder individualPage = ChaosSodiumOptionGroupFactory.createIndividualPage(builder, storage);
         if (individualPage != null) {

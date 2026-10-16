@@ -1,7 +1,7 @@
 package dev.elifian.chaoslib.common.compat.sodium;
 
 import com.mojang.logging.LogUtils;
-import dev.elifian.chaoslib.common.gpu.shader.ChaosGpuShaderSources;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuShaderSources;
 import org.slf4j.Logger;
 
 import java.util.Set;

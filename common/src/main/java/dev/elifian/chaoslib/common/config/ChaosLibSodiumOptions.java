@@ -2,6 +2,7 @@ package dev.elifian.chaoslib.common.config;
 
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 
+import dev.elifian.chaoslib.core.config.ChaosConfigComment;
 import java.util.LinkedHashMap;
 import java.util.Map;
 

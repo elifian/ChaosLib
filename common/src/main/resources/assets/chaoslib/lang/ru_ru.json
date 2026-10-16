@@ -31,8 +31,6 @@
   "chaoslib.sodium.option.block_render_distance.tooltip": "Расстояние, после которого retained-блоки ChaosLib перестают рисоваться. «По дальности чанков» следует текущей настройке Minecraft. «Без ограничения» отключает ограничение дальности ChaosLib.",
   "chaoslib.sodium.option.block_render_distance.value": "%s блоков",
   "chaoslib.sodium.option.block_render_distance.default": "%s блоков (по умолчанию)",
-  "chaoslib.sodium.default": "%s (по умолчанию)",
-  "chaoslib.sodium.default_tooltip": "%s\n\nПо умолчанию: %s",
   "chaoslib.sodium.option.block_render_distance.chunks": "По дальности чанков",
   "chaoslib.sodium.option.block_render_distance.unlimited": "Без ограничения",
   "chaoslib.sodium.debug.title": "ChaosLib Debug",
@@ -46,10 +44,6 @@
   "chaoslib.config.option.amd_rendering_safety_mode.value.auto": "Авто",
   "chaoslib.config.option.amd_rendering_safety_mode.value.force_default": "Обычный рендер",
   "chaoslib.config.option.amd_rendering_safety_mode.value.force_amd_safe": "Безопасный режим AMD",
-  "chaoslib.config.option.graphics_api": "Графический API",
-  "chaoslib.config.option.graphics_api.tooltip": "Через какой API ChaosLib выполняет свои вычисления, например цветной свет.\nOpenGL: всё считается в OpenGL вместе с остальной игрой.\nVulkan: вычисления идут в Vulkan рядом с OpenGL через общую память и не ждут кадра. Если драйвер не умеет делить память, ChaosLib возвращается на OpenGL.\nVulkan используется лишь для малой части функций ChaosLib, сама игра по-прежнему рисуется через OpenGL.\nЭкспериментально. Переключается без перезапуска.",
-  "chaoslib.config.option.graphics_api.value.opengl": "OpenGL",
-  "chaoslib.config.option.graphics_api.value.vulkan": "Vulkan",
   "chaoslib.sodium.debug.target": "Объект: %s",
   "chaoslib.sodium.debug.render_backend": "Рендер: %s",
   "chaoslib.sodium.debug.render_backend.chaos_early": "ChaosLib ранний BER",
@@ -98,10 +92,5 @@
   "chaoslib.sodium.debug.reason.block_breaking_overlay": "Активен overlay ломания блока, нужен Minecraft BER",
   "chaoslib.sodium.debug.reason.custom_outline": "Активен custom outline, нужен Minecraft BER",
   "chaoslib.sodium.debug.yes": "Да",
-  "chaoslib.sodium.debug.no": "Нет",
-  "chaoslib.config.additional.wide_sodium_video_settings": "Широкое меню настроек графики",
-  "chaoslib.config.additional.wide_sodium_video_settings.tooltip": "Растягивает меню настроек Sodium на весь экран вместо узкой колонки по центру. Применяется при следующем открытии меню.",
-  "chaoslib.config.additional.remember_sodium_scroll_position": "Запоминать позицию прокрутки",
-  "chaoslib.config.additional.remember_sodium_scroll_position.tooltip": "Меню настроек Sodium открывается там, где ты его закрыл, а не в самом верху. Позиция хранится до закрытия игры.",
-  "chaoslib.config.additional.title": "Дополнительные твики"
+  "chaoslib.sodium.debug.no": "Нет"
 }

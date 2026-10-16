@@ -31,8 +31,6 @@
   "chaoslib.sodium.option.block_render_distance.tooltip": "Distance at which ChaosLib retained blocks stop being drawn. Chunk Render Distance follows Minecraft's current chunk setting. Unlimited disables ChaosLib's distance cutoff.",
   "chaoslib.sodium.option.block_render_distance.value": "%s blocks",
   "chaoslib.sodium.option.block_render_distance.default": "%s blocks (default)",
-  "chaoslib.sodium.default": "%s (default)",
-  "chaoslib.sodium.default_tooltip": "%s\n\nDefault: %s",
   "chaoslib.sodium.option.block_render_distance.chunks": "Chunk Render Distance",
   "chaoslib.sodium.option.block_render_distance.unlimited": "Unlimited",
   "chaoslib.sodium.debug.title": "ChaosLib Debug",
@@ -46,10 +44,6 @@
   "chaoslib.config.option.amd_rendering_safety_mode.value.auto": "Auto",
   "chaoslib.config.option.amd_rendering_safety_mode.value.force_default": "Standard rendering",
   "chaoslib.config.option.amd_rendering_safety_mode.value.force_amd_safe": "AMD Safe Mode",
-  "chaoslib.config.option.graphics_api": "Graphics API",
-  "chaoslib.config.option.graphics_api.tooltip": "Which API ChaosLib uses for its own compute work, such as coloured light.\nOpenGL: everything runs in OpenGL together with the rest of the game.\nVulkan: compute work runs in Vulkan beside OpenGL on shared memory, so it does not wait for the frame. Falls back to OpenGL when the driver cannot share memory.\nOnly a tiny part of ChaosLib uses Vulkan; the game itself is still drawn with OpenGL.\nExperimental. Switches without a restart.",
-  "chaoslib.config.option.graphics_api.value.opengl": "OpenGL",
-  "chaoslib.config.option.graphics_api.value.vulkan": "Vulkan",
   "chaoslib.sodium.debug.target": "Target: %s",
   "chaoslib.sodium.debug.render_backend": "Render: %s",
   "chaoslib.sodium.debug.render_backend.chaos_early": "ChaosLib early BER",
@@ -98,10 +92,5 @@
   "chaoslib.sodium.debug.reason.block_breaking_overlay": "Block breaking overlay is active, Minecraft BER is required",
   "chaoslib.sodium.debug.reason.custom_outline": "Custom outline is active, Minecraft BER is required",
   "chaoslib.sodium.debug.yes": "Yes",
-  "chaoslib.sodium.debug.no": "No",
-  "chaoslib.config.additional.wide_sodium_video_settings": "Wide video settings screen",
-  "chaoslib.config.additional.wide_sodium_video_settings.tooltip": "Makes Sodium's video settings fill the window instead of a narrow centred column. Takes effect the next time the screen is opened.",
-  "chaoslib.config.additional.remember_sodium_scroll_position": "Remember scroll position",
-  "chaoslib.config.additional.remember_sodium_scroll_position.tooltip": "Reopens Sodium's video settings where you left them instead of at the top. Kept until the game is closed.",
-  "chaoslib.config.additional.title": "Additional Tweaks"
+  "chaoslib.sodium.debug.no": "No"
 }

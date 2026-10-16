@@ -10,7 +10,7 @@ import java.util.Map;
 import java.util.Set;
 
 public final class ChaosLibCompatMixinPlugin implements IMixinConfigPlugin {
-    private static final String[] GATED_MARKERS = {".mixin.compat.", ".mixin.additional."};
+    private static final String GATED_MARKER = ".mixin.compat.";
 
     private static final Map<String, List<String>> MODULE_MARKER_CLASSES = Map.of(
 //#if MC >= 1.21.1
@@ -59,18 +59,13 @@ public final class ChaosLibCompatMixinPlugin implements IMixinConfigPlugin {
     }
 
     private static String moduleOf(String mixinClassName) {
-        for (String marker : GATED_MARKERS) {
-            int start = mixinClassName.indexOf(marker);
-            if (start < 0) {
-                continue;
-            }
-            start += marker.length();
-            int end = mixinClassName.indexOf('.', start);
-            if (end >= 0) {
-                return mixinClassName.substring(start, end);
-            }
+        int start = mixinClassName.indexOf(GATED_MARKER);
+        if (start < 0) {
+            return null;
         }
-        return null;
+        start += GATED_MARKER.length();
+        int end = mixinClassName.indexOf('.', start);
+        return end >= 0 ? mixinClassName.substring(start, end) : null;
     }
 
     @Override

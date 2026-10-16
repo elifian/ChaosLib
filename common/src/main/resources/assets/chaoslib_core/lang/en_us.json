@@ -1,0 +1,15 @@
+{
+  "chaoslib.sodium.default": "%s (default)",
+  "chaoslib.sodium.default_tooltip": "%s\n\nDefault: %s",
+  "chaoslib.config.option.graphics_api": "Graphics API",
+  "chaoslib.config.option.graphics_api.tooltip": "Which API runs the GPU compute work of ChaosLib and the mods built on it, such as Avel.\nOpenGL: everything runs in OpenGL together with the rest of the game.\nVulkan: compute work runs in Vulkan beside OpenGL on shared memory, so it does not wait for the frame. Falls back to OpenGL when the driver cannot share memory.\nOnly a tiny part of ChaosLib uses Vulkan; the game itself is still drawn with OpenGL.\nExperimental. Switches without a restart.",
+  "chaoslib.config.option.graphics_api.value.opengl": "OpenGL",
+  "chaoslib.config.option.graphics_api.value.vulkan": "Vulkan",
+  "chaoslib.sodium.page.gpu": "GPU",
+  "chaoslib.sodium.page.gpu_tab": "ChaosLib GPU",
+  "chaoslib.config.additional.wide_sodium_video_settings": "Wide video settings screen",
+  "chaoslib.config.additional.wide_sodium_video_settings.tooltip": "Makes Sodium's video settings fill the window instead of a narrow centred column. Takes effect the next time the screen is opened.",
+  "chaoslib.config.additional.remember_sodium_scroll_position": "Remember scroll position",
+  "chaoslib.config.additional.remember_sodium_scroll_position.tooltip": "Reopens Sodium's video settings where you left them instead of at the top. Kept until the game is closed.",
+  "chaoslib.config.additional.title": "Additional Tweaks"
+}

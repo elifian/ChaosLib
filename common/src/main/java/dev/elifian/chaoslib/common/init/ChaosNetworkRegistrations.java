@@ -10,12 +10,18 @@ import dev.elifian.chaoslib.common.network.s2c.GeoMultipartDefinitionChunkS2CPac
 import dev.elifian.chaoslib.common.network.c2s.GeoMultipartDefinitionRequestC2SPacket;
 import dev.elifian.chaoslib.common.multipart.registry.GeoMultipartDefinitionServerSync;
 import dev.elifian.chaoslib.common.tick.ChaosClientTicks;
+import dev.elifian.chaoslib.common.tick.ChaosServerTicks;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 
 public final class ChaosNetworkRegistrations {
+    private static final int TICK_SYNC_INTERVAL = 2;
+
     private ChaosNetworkRegistrations() {
     }
 
     public static void register() {
+        ChaosServerTicks.onTick(ChaosNetworkRegistrations::syncTick);
         Services.NETWORK.registerServerbound(
 //#if MC >= 1.21.1
                 GeoMultipartDefinitionRequestC2SPacket.TYPE,
@@ -79,5 +85,15 @@ public final class ChaosNetworkRegistrations {
 //#endif
                 packet -> ChaosClientTicks.receive(packet.serverTick())
         );
+    }
+
+    private static void syncTick(MinecraftServer server, long tick) {
+        if (tick % TICK_SYNC_INTERVAL != 0) {
+            return;
+        }
+        ChaosTickSyncS2CPacket packet = new ChaosTickSyncS2CPacket(tick);
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            Services.NETWORK.sendToPlayer(player, packet);
+        }
     }
 }

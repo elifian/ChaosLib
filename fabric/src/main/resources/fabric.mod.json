@@ -19,6 +19,8 @@
   },
   "mixins": [
     "mixins/chaoslib.mixins.json",
+    "mixins/chaoslib_core.mixins.json",
+    "mixins/chaoslib_core.sodium.mixins.json",
     {
       "config": "mixins/chaoslib.fabric.mixins.json",
       "environment": "client"
@@ -29,10 +31,6 @@
     },
     {
       "config": "mixins/chaoslib.iris.mixins.json",
-      "environment": "client"
-    },
-    {
-      "config": "mixins/chaoslib.additional.mixins.json",
       "environment": "client"
     }
   ],

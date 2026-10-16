@@ -18,6 +18,12 @@ displayTest = "IGNORE_ALL_VERSION"
 [[mixins]]
 config = "mixins/chaoslib.mixins.json"
 
+[[mixins]]
+config = "mixins/chaoslib_core.mixins.json"
+
+[[mixins]]
+config = "mixins/chaoslib_core.sodium.mixins.json"
+
 # Mixins that target NeoForge's own patches to vanilla classes (ModelData, PartEntity).
 [[mixins]]
 config = "mixins/chaoslib.neoforge.mixins.json"
@@ -29,10 +35,6 @@ config = "mixins/chaoslib.sodium.mixins.json"
 
 [[mixins]]
 config = "mixins/chaoslib.iris.mixins.json"
-
-# Optional quality-of-life tweaks to other mods' UI, individually switchable in the config.
-[[mixins]]
-config = "mixins/chaoslib.additional.mixins.json"
 
 [[dependencies.chaoslib]]
 modId = "neoforge"

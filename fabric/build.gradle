@@ -1,7 +1,7 @@
 apply plugin: 'fabric-loom'
 
-def legacy = project.minecraft_version == '1.20.1'
 def mc = project.minecraft_version
+def legacy = mc == '1.20.1'
 
 loom {
     if (legacy) {
@@ -41,7 +41,8 @@ dependencies {
     minecraft "com.mojang:minecraft:${mc}"
     mappings loom.layered {
         officialMojangMappings()
-        parchment("org.parchmentmc.data:parchment-${project.parchment_minecraft_version}:${project.parchment_mappings_version}@zip")
+        parchment "org.parchmentmc.data:parchment-${project.parchment_minecraft_version}:" +
+                "${project.parchment_mappings_version}@zip"
     }
 
     modImplementation "net.fabricmc:fabric-loader:${project.fabric_loader_version}"
@@ -75,12 +76,17 @@ tasks.matching { it.name in ['runClient', 'runServer'] }.configureEach {
     dependsOn 'installCompatMods'
 }
 
-tasks.named('remapJar') {
+tasks.named('remapSourcesJar') {
     destinationDirectory = shippedLibs
 }
 
-tasks.named('remapSourcesJar') {
-    destinationDirectory = shippedLibs
+// Loom remaps into the existing archive, so entries removed from the dev jar would otherwise stay in it.
+['remapJar', 'remapSourcesJar'].each { name ->
+    tasks.named(name) { task ->
+        doFirst {
+            delete task.archiveFile
+        }
+    }
 }
 
 processResources {
