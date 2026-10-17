@@ -184,8 +184,7 @@ public final class BlockDataContainer implements WorldlyContainer {
 
     @Override
     public boolean stillValid(Player player) {
-        return level.getBlockState(pos).is(owner)
-                && player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0;
+        return level.getBlockState(pos).is(owner) && player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0;
     }
 
     @Override

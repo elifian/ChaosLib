@@ -57,8 +57,7 @@ public final class BlockDataChunk {
         int originZ = chunk.getMinBlockZ();
         for (Int2ObjectMap.Entry<BlockDataSection> entry : this.sections.int2ObjectEntrySet()) {
             int originY = SectionPos.sectionToBlockCoord(entry.getIntKey());
-            entry.getValue().forEachTrue(key, local -> action.accept(BlockPos.asLong(
-                    originX + (local & 0xF), originY + ((local >> 8) & 0xF), originZ + ((local >> 4) & 0xF))));
+            entry.getValue().forEachTrue(key, local -> action.accept(BlockPos.asLong(originX + (local & 0xF), originY + ((local >> 8) & 0xF), originZ + ((local >> 4) & 0xF))));
         }
     }
 

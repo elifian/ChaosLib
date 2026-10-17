@@ -40,8 +40,7 @@ public final class BlockDataSection {
     }
 
     public boolean isEmpty() {
-        return byteArrays.isEmpty() && shortArrays.isEmpty() && intArrays.isEmpty()
-                && boolBitsets.isEmpty() && sparseMaps.isEmpty();
+        return byteArrays.isEmpty() && shortArrays.isEmpty() && intArrays.isEmpty() && boolBitsets.isEmpty() && sparseMaps.isEmpty();
     }
 
     public void forEachTrue(DataKey<Boolean> key, IntConsumer action) {
@@ -154,12 +153,9 @@ public final class BlockDataSection {
 
     private void setDenseInt(DataKey<?> key, int localIndex, int value) {
         switch (key.denseWidth()) {
-            case BYTE -> byteArrays.computeIfAbsent(key, k -> filled(new byte[4096], (byte) k.denseIntDefault()))
-                    [localIndex] = (byte) value;
-            case SHORT -> shortArrays.computeIfAbsent(key, k -> filled(new short[4096], (short) k.denseIntDefault()))
-                    [localIndex] = (short) value;
-            case INT -> intArrays.computeIfAbsent(key, k -> filled(new int[4096], k.denseIntDefault()))
-                    [localIndex] = value;
+            case BYTE -> byteArrays.computeIfAbsent(key, k -> filled(new byte[4096], (byte) k.denseIntDefault())) [localIndex] = (byte) value;
+            case SHORT -> shortArrays.computeIfAbsent(key, k -> filled(new short[4096], (short) k.denseIntDefault())) [localIndex] = (short) value;
+            case INT -> intArrays.computeIfAbsent(key, k -> filled(new int[4096], k.denseIntDefault())) [localIndex] = value;
         }
     }
 
@@ -270,14 +266,10 @@ public final class BlockDataSection {
 
     public static BlockDataSection read(CompoundTag tag) {
         BlockDataSection data = new BlockDataSection();
-        readDense(tag, BYTE_TAG, data.byteArrays, (t) -> t instanceof ByteArrayTag byteArrayTag
-                ? byteArrayTag.getAsByteArray() : null, BlockDataSection::identity);
-        readDense(tag, SHORT_TAG, data.shortArrays, (t) -> t instanceof IntArrayTag intArrayTag
-                ? intArrayTag.getAsIntArray() : null, BlockDataSection::toShortArray);
-        readDense(tag, INT_TAG, data.intArrays, (t) -> t instanceof IntArrayTag intArrayTag
-                ? intArrayTag.getAsIntArray() : null, BlockDataSection::identity);
-        readDense(tag, BOOL_TAG, data.boolBitsets, (t) -> t instanceof LongArrayTag longArrayTag
-                ? longArrayTag.getAsLongArray() : null, BlockDataSection::identity);
+        readDense(tag, BYTE_TAG, data.byteArrays, (t) -> t instanceof ByteArrayTag byteArrayTag ? byteArrayTag.getAsByteArray() : null, BlockDataSection::identity);
+        readDense(tag, SHORT_TAG, data.shortArrays, (t) -> t instanceof IntArrayTag intArrayTag ? intArrayTag.getAsIntArray() : null, BlockDataSection::toShortArray);
+        readDense(tag, INT_TAG, data.intArrays, (t) -> t instanceof IntArrayTag intArrayTag ? intArrayTag.getAsIntArray() : null, BlockDataSection::identity);
+        readDense(tag, BOOL_TAG, data.boolBitsets, (t) -> t instanceof LongArrayTag longArrayTag ? longArrayTag.getAsLongArray() : null, BlockDataSection::identity);
 
         if (tag.contains(SPARSE_TAG, Tag.TAG_COMPOUND)) {
             CompoundTag sparseRoot = tag.getCompound(SPARSE_TAG);
@@ -285,8 +277,7 @@ public final class BlockDataSection {
                 ResourceLocation id = ResourceLocation.tryParse(idString);
                 DataKey<?> key = id == null ? null : DataKeyRegistry.byId(id);
                 if (key == null || key.kind() != DataKey.Kind.SPARSE) {
-                    ChaosLib.LOGGER.warn("Skipping unknown BlockData sparse key '{}' while loading a section",
-                            idString);
+                    ChaosLib.LOGGER.warn("Skipping unknown BlockData sparse key '{}' while loading a section", idString);
                     continue;
                 }
                 data.sparseMaps.put(key, readSparseMap(key, sparseRoot.getList(idString, Tag.TAG_COMPOUND)));

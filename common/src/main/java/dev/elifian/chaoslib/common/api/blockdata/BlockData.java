@@ -40,8 +40,7 @@ public final class BlockData {
 
     public <T> void set(DataKey<T> key, T value) {
         LevelChunk chunk = chunk();
-        ((BlockDataChunkHolder) chunk).chaoslib$blockDataOrCreate().sectionOrCreate(sectionY).set(key, localIndex,
-                value);
+        ((BlockDataChunkHolder) chunk).chaoslib$blockDataOrCreate().sectionOrCreate(sectionY).set(key, localIndex, value);
         chunk.setUnsaved(true);
     }
 

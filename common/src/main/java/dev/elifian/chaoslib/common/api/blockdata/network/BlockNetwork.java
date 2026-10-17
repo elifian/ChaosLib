@@ -34,8 +34,7 @@ public final class BlockNetwork<S> {
     boolean valid = true;
     private final LongOpenHashSet changedEndpoints = new LongOpenHashSet();
 
-    BlockNetwork(ServerLevel level, BlockNetworkType<S> type, LongOpenHashSet nodes, List<Endpoint> endpoints,
-            long[] chunks) {
+    BlockNetwork(ServerLevel level, BlockNetworkType<S> type, LongOpenHashSet nodes, List<Endpoint> endpoints, long[] chunks) {
         this.level = level;
         this.type = type;
         this.nodes = nodes;

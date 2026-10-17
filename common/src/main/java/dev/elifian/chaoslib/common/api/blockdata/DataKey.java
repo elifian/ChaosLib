@@ -47,6 +47,7 @@ public final class DataKey<T> {
     private final ResourceLocation id;
     private final Kind kind;
     private final DenseWidth denseWidth;
+    private final int denseIntMax;
     private final int denseIntDefault;
     private final boolean denseBooleanDefault;
     private final Codec<T> sparseCodec;
@@ -56,6 +57,7 @@ public final class DataKey<T> {
             ResourceLocation id,
             Kind kind,
             DenseWidth denseWidth,
+            int denseIntMax,
             int denseIntDefault,
             boolean denseBooleanDefault,
             Codec<T> sparseCodec,
@@ -64,6 +66,7 @@ public final class DataKey<T> {
         this.id = id;
         this.kind = kind;
         this.denseWidth = denseWidth;
+        this.denseIntMax = denseIntMax;
         this.denseIntDefault = denseIntDefault;
         this.denseBooleanDefault = denseBooleanDefault;
         this.sparseCodec = sparseCodec;
@@ -79,7 +82,7 @@ public final class DataKey<T> {
             throw new IllegalArgumentException("defaultValue out of range for " + id);
         }
         DataKey<Integer> key = new DataKey<>(
-                id, Kind.DENSE_INT, DenseWidth.widthFor(maxValueInclusive), defaultValue, false, null, null
+                id, Kind.DENSE_INT, DenseWidth.widthFor(maxValueInclusive), maxValueInclusive, defaultValue, false, null, null
         );
         DataKeyRegistry.register(key);
         return key;
@@ -87,14 +90,14 @@ public final class DataKey<T> {
 
     /** A dense boolean field, packed one bit per position (4096 positions = 512 bytes per section). */
     public static DataKey<Boolean> denseBoolean(ResourceLocation id, boolean defaultValue) {
-        DataKey<Boolean> key = new DataKey<>(id, Kind.DENSE_BOOLEAN, null, 0, defaultValue, null, null);
+        DataKey<Boolean> key = new DataKey<>(id, Kind.DENSE_BOOLEAN, null, 0, 0, defaultValue, null, null);
         DataKeyRegistry.register(key);
         return key;
     }
 
     /** Only positions written with {@link BlockData#set} hold an entry; others read the default. */
     public static <T> DataKey<T> sparse(ResourceLocation id, Codec<T> codec, T defaultValue) {
-        DataKey<T> key = new DataKey<>(id, Kind.SPARSE, null, 0, false, codec, defaultValue);
+        DataKey<T> key = new DataKey<>(id, Kind.SPARSE, null, 0, 0, false, codec, defaultValue);
         DataKeyRegistry.register(key);
         return key;
     }
@@ -111,6 +114,11 @@ public final class DataKey<T> {
     /** Internal: valid only for {@link Kind#DENSE_INT} keys. */
     public DenseWidth denseWidth() {
         return denseWidth;
+    }
+
+    /** Internal: valid only for {@link Kind#DENSE_INT} keys. */
+    public int denseIntMax() {
+        return denseIntMax;
     }
 
     /** Internal: valid only for {@link Kind#DENSE_INT} keys. */

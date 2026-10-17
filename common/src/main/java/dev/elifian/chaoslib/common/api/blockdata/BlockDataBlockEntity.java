@@ -39,8 +39,7 @@ public final class BlockDataBlockEntity extends BlockEntity implements WorldlyCo
     private BlockDataContainer container;
     private long containerTick = Long.MIN_VALUE;
 
-    private BlockDataBlockEntity(BlockEntityType<BlockDataBlockEntity> type, BlockPos pos, BlockState state,
-            BlockDataContainerBlock owner) {
+    private BlockDataBlockEntity(BlockEntityType<BlockDataBlockEntity> type, BlockPos pos, BlockState state, BlockDataContainerBlock owner) {
         super(type, pos, state);
         this.owner = owner;
     }

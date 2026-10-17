@@ -161,8 +161,7 @@ public final class BlockNetworks {
         if (pendingByChunk.isEmpty()) {
             return;
         }
-        ObjectIterator<Long2ObjectMap.Entry<LongArrayList>> iterator = pendingByChunk.long2ObjectEntrySet()
-                .fastIterator();
+        ObjectIterator<Long2ObjectMap.Entry<LongArrayList>> iterator = pendingByChunk.long2ObjectEntrySet().fastIterator();
         while (iterator.hasNext()) {
             Long2ObjectMap.Entry<LongArrayList> entry = iterator.next();
             long chunk = entry.getLongKey();
