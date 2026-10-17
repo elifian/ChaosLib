@@ -264,8 +264,7 @@ public class AnimationController<T extends GeoAnimatable> implements AnimationPl
         return processGraphState(state, (GraphMode<T, AnimationGraphState<T>>) this.graphMode);
     }
 
-    private <S extends AnimationGraphState<T>> PlayState processGraphState(AnimationState<T> state, GraphMode<T,
-            S> graphMode) {
+    private <S extends AnimationGraphState<T>> PlayState processGraphState(AnimationState<T> state, GraphMode<T, S> graphMode) {
         this.startedTransitionThisTick = false;
         ensureGraphInitialized(state.getAnimationTick(), graphMode);
         S currentState = currentGraphState(graphMode);
@@ -347,8 +346,7 @@ public class AnimationController<T extends GeoAnimatable> implements AnimationPl
         return currentGraphTransitionLength(this.graphMode, previousState, currentState);
     }
 
-    private <S extends AnimationGraphState<T>> int currentGraphTransitionLength(GraphMode<T, S> graphMode,
-            AnimationGraphState<T> previousState, AnimationGraphState<T> currentState) {
+    private <S extends AnimationGraphState<T>> int currentGraphTransitionLength(GraphMode<T, S> graphMode, AnimationGraphState<T> previousState, AnimationGraphState<T> currentState) {
         @SuppressWarnings("unchecked")
         S typedPreviousState = (S) previousState;
         @SuppressWarnings("unchecked")
@@ -361,8 +359,7 @@ public class AnimationController<T extends GeoAnimatable> implements AnimationPl
         return 0;
     }
 
-    private <S extends AnimationGraphState<T>> void ensureGraphInitialized(double animationTick, GraphMode<T,
-            S> graphMode) {
+    private <S extends AnimationGraphState<T>> void ensureGraphInitialized(double animationTick, GraphMode<T, S> graphMode) {
         if (graphMode.currentStateIndex >= 0) {
             return;
         }
@@ -398,8 +395,7 @@ public class AnimationController<T extends GeoAnimatable> implements AnimationPl
         }
     }
 
-    private static <T extends GeoAnimatable> AnimationGraph<T,
-            AnimationGraphState<T>> fixedAnimationGraph(RawAnimation animation) {
+    private static <T extends GeoAnimatable> AnimationGraph<T, AnimationGraphState<T>> fixedAnimationGraph(RawAnimation animation) {
         AnimationGraphState<T> state = AnimationGraphState.of(animatable -> animation);
         return AnimationGraph.<T, AnimationGraphState<T>>builder(state)
                 .state(state)

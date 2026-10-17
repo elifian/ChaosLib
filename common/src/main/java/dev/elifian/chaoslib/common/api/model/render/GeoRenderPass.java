@@ -81,8 +81,7 @@ public final class GeoRenderPass<T extends GeoAnimatable> {
             return color;
         }
 
-        return LiveRenderColorInterpolator.resolve(animatable, this.name, color, partialTick,
-                this.liveColorTransitionRate);
+        return LiveRenderColorInterpolator.resolve(animatable, this.name, color, partialTick, this.liveColorTransitionRate);
     }
 
     public @Nullable ResourceLocation getLiveEmissiveTexture(T animatable, ResourceLocation liveTexture) {
@@ -116,12 +115,10 @@ public final class GeoRenderPass<T extends GeoAnimatable> {
     public static final class Builder<T extends GeoAnimatable> {
         private final String name;
         private Predicate<T> livePredicate = animatable -> true;
-        private Function<T, AnimatedBoneSelection> liveBoneSelectionResolver =
-                animatable -> AnimatedBoneSelection.all();
+        private Function<T, AnimatedBoneSelection> liveBoneSelectionResolver = animatable -> AnimatedBoneSelection.all();
         private LiveBoneScope liveBoneScope = LiveBoneScope.SELECTED_BONES;
         private Function<T, @Nullable ResourceLocation> liveTextureResolver = animatable -> null;
-        private BiFunction<T, ResourceLocation, RenderType> liveRenderLayerResolver = (animatable,
-                texture) -> RenderType.entityCutoutNoCull(texture);
+        private BiFunction<T, ResourceLocation, RenderType> liveRenderLayerResolver = (animatable, texture) -> RenderType.entityCutoutNoCull(texture);
         private ToIntFunction<T> liveColorResolver = animatable -> 0xFFFFFFFF;
         private ToDoubleFunction<T> liveOpacityResolver = animatable -> 1.0d;
         private float liveColorTransitionRate;

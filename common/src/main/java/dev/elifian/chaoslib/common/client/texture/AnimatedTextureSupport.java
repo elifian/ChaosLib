@@ -136,8 +136,7 @@ public final class AnimatedTextureSupport {
         return CACHE.computeIfAbsent(texture, id -> loadAnimationData(resourceManager, id).orElse(AnimationData.NONE));
     }
 
-    private static Optional<AnimationData> loadAnimationData(ResourceManager resourceManager,
-            ResourceLocation texture) {
+    private static Optional<AnimationData> loadAnimationData(ResourceManager resourceManager, ResourceLocation texture) {
         ResourceLocation textureId = resolveTextureResourceId(texture);
         ResourceLocation metadataId = resolveTextureMetadataId(texture);
 
@@ -186,8 +185,7 @@ public final class AnimatedTextureSupport {
         int frameCount = columns * rows;
         int defaultFrameTime = Math.max(1, animation.has("frametime") ? animation.get("frametime").getAsInt() : 1);
         Frame[] frames = parseFrames(animation.getAsJsonArray("frames"), frameCount, defaultFrameTime);
-        return Optional.of(new AnimationData(image, width, height, frameSize.width(), frameSize.height(), columns,
-                frameCount, frames));
+        return Optional.of(new AnimationData(image, width, height, frameSize.width(), frameSize.height(), columns, frameCount, frames));
     }
 
     private static void clearCache(@Nullable Minecraft client) {
@@ -309,8 +307,7 @@ public final class AnimatedTextureSupport {
         private @Nullable DynamicTexture frameTexture;
         private int uploadedFrame = -1;
 
-        private AnimationData(@Nullable NativeImage image, int imageWidth, int imageHeight, int frameWidth,
-                int frameHeight, int columns, int frameCount, Frame[] frames) {
+        private AnimationData(@Nullable NativeImage image, int imageWidth, int imageHeight, int frameWidth, int frameHeight, int columns, int frameCount, Frame[] frames) {
             this.image = image;
             this.imageWidth = imageWidth;
             this.imageHeight = imageHeight;

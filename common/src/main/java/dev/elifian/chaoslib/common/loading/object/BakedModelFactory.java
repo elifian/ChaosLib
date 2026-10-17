@@ -39,21 +39,14 @@ public interface BakedModelFactory {
 
     GeoCube constructCube(Cube cube, ModelProperties properties, GeoBone bone);
 
-    default GeoQuad[] buildQuads(UVUnion uvUnion, VertexSet vertices, Cube cube, float textureWidth,
-            float textureHeight, boolean mirror) {
+    default GeoQuad[] buildQuads(UVUnion uvUnion, VertexSet vertices, Cube cube, float textureWidth, float textureHeight, boolean mirror) {
         GeoQuad[] quads = new GeoQuad[6];
-        quads[0] = shouldRenderFace(cube, Direction.WEST) ? buildQuad(vertices, cube, uvUnion, textureWidth,
-                textureHeight, mirror, Direction.WEST) : null;
-        quads[1] = shouldRenderFace(cube, Direction.EAST) ? buildQuad(vertices, cube, uvUnion, textureWidth,
-                textureHeight, mirror, Direction.EAST) : null;
-        quads[2] = shouldRenderFace(cube, Direction.NORTH) ? buildQuad(vertices, cube, uvUnion, textureWidth,
-                textureHeight, mirror, Direction.NORTH) : null;
-        quads[3] = shouldRenderFace(cube, Direction.SOUTH) ? buildQuad(vertices, cube, uvUnion, textureWidth,
-                textureHeight, mirror, Direction.SOUTH) : null;
-        quads[4] = shouldRenderFace(cube, Direction.UP) ? buildQuad(vertices, cube, uvUnion, textureWidth,
-                textureHeight, mirror, Direction.UP) : null;
-        quads[5] = shouldRenderFace(cube, Direction.DOWN) ? buildQuad(vertices, cube, uvUnion, textureWidth,
-                textureHeight, mirror, Direction.DOWN) : null;
+        quads[0] = shouldRenderFace(cube, Direction.WEST) ? buildQuad(vertices, cube, uvUnion, textureWidth, textureHeight, mirror, Direction.WEST) : null;
+        quads[1] = shouldRenderFace(cube, Direction.EAST) ? buildQuad(vertices, cube, uvUnion, textureWidth, textureHeight, mirror, Direction.EAST) : null;
+        quads[2] = shouldRenderFace(cube, Direction.NORTH) ? buildQuad(vertices, cube, uvUnion, textureWidth, textureHeight, mirror, Direction.NORTH) : null;
+        quads[3] = shouldRenderFace(cube, Direction.SOUTH) ? buildQuad(vertices, cube, uvUnion, textureWidth, textureHeight, mirror, Direction.SOUTH) : null;
+        quads[4] = shouldRenderFace(cube, Direction.UP) ? buildQuad(vertices, cube, uvUnion, textureWidth, textureHeight, mirror, Direction.UP) : null;
+        quads[5] = shouldRenderFace(cube, Direction.DOWN) ? buildQuad(vertices, cube, uvUnion, textureWidth, textureHeight, mirror, Direction.DOWN) : null;
         dropFlatBackFace(cube, quads);
         return quads;
     }
@@ -81,8 +74,7 @@ public interface BakedModelFactory {
                     for (int j = 0; j < 6; j++) {
                         GeoQuad quadA = cubeA.quads()[i];
                         GeoQuad quadB = cubeB.quads()[j];
-                        if (quadA == null || quadB == null || quadA.direction().getAxis() != quadB.direction()
-                                .getAxis()) {
+                        if (quadA == null || quadB == null || quadA.direction().getAxis() != quadB.direction().getAxis()) {
                             continue;
                         }
                         float[] boundsA = faceBounds(quadA);
@@ -131,8 +123,7 @@ public interface BakedModelFactory {
     }
 
     private static boolean covers(float[] outer, float[] inner) {
-        return outer[1] <= inner[1] + PLANE_EPSILON && outer[2] >= inner[2] - PLANE_EPSILON
-                && outer[3] <= inner[3] + PLANE_EPSILON && outer[4] >= inner[4] - PLANE_EPSILON;
+        return outer[1] <= inner[1] + PLANE_EPSILON && outer[2] >= inner[2] - PLANE_EPSILON && outer[3] <= inner[3] + PLANE_EPSILON && outer[4] >= inner[4] - PLANE_EPSILON;
     }
 
     private static boolean shouldRenderFace(Cube cube, Direction direction) {
@@ -154,8 +145,7 @@ public interface BakedModelFactory {
         return true;
     }
 
-    default GeoQuad buildQuad(VertexSet vertices, Cube cube, UVUnion uvUnion, float textureWidth, float textureHeight,
-            boolean mirror, Direction direction) {
+    default GeoQuad buildQuad(VertexSet vertices, Cube cube, UVUnion uvUnion, float textureWidth, float textureHeight, boolean mirror, Direction direction) {
         if (!uvUnion.isBoxUV()) {
             FaceUV faceUV = uvUnion.faceUV() == null ? null : uvUnion.faceUV().fromDirection(direction);
             if (faceUV == null) {
@@ -291,10 +281,8 @@ public interface BakedModelFactory {
                     Math.toRadians(cube.rotation()[2])
             );
             Vector3d pivot = new Vector3d(-cube.pivot()[0], cube.pivot()[1], cube.pivot()[2]);
-            Vector3d vertexSize = fixZeroSizeCube(new Vector3d(cube.size()[0] / 16.0d, cube.size()[1] / 16.0d,
-                    cube.size()[2] / 16.0d));
-            GeoQuad[] quads = buildQuads(cube.uv(), new VertexSet(origin, vertexSize, inflate), cube,
-                    properties.textureWidth(), properties.textureHeight(), mirror);
+            Vector3d vertexSize = fixZeroSizeCube(new Vector3d(cube.size()[0] / 16.0d, cube.size()[1] / 16.0d, cube.size()[2] / 16.0d));
+            GeoQuad[] quads = buildQuads(cube.uv(), new VertexSet(origin, vertexSize, inflate), cube, properties.textureWidth(), properties.textureHeight(), mirror);
 
             return new GeoCube(quads, pivot, rotation, size, inflate, mirror);
         }
@@ -341,8 +329,7 @@ public interface BakedModelFactory {
         }
 
         public GeoVertex[] quadDown() {
-            return new GeoVertex[]{this.bottomLeftBack, this.bottomLeftFront, this.bottomRightFront,
-                    this.bottomRightBack};
+            return new GeoVertex[]{this.bottomLeftBack, this.bottomLeftFront, this.bottomRightFront, this.bottomRightBack};
         }
 
         public GeoVertex[] verticesForQuad(Direction direction, boolean boxUv, boolean mirror) {

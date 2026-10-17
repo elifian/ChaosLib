@@ -25,11 +25,9 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.jetbrains.annotations.Nullable;
 import java.util.List;
-import java.util.Optional;
 import java.util.function.Function;
 
-final class GeoAnimationMolangContext extends MolangRuntime.MutableContext
-        implements MolangQueryProvider, MolangAnimationQuerySource {
+final class GeoAnimationMolangContext extends MolangRuntime.MutableContext implements MolangQueryProvider, MolangAnimationQuerySource {
     private static Function<Entity, MolangQueryProvider> renderQueryProviderFactory = ignored -> null;
     private static final List<String> BONE_QUERY_VALUES = List.of(
             MolangQueryNames.BONE_ORIGIN,
@@ -48,7 +46,7 @@ final class GeoAnimationMolangContext extends MolangRuntime.MutableContext
     private @Nullable AnimationState<?> animationState;
     private @Nullable GeoAnimationData animationData;
     private @Nullable GeoBone currentBone;
-    private Function<String, Optional<GeoBone>> boneResolver = ignored -> Optional.empty();
+    private Function<String, GeoBone> boneResolver = ignored -> null;
     private MolangQueryProvider sharedQueryProvider = MolangQueryProviders.composite();
     private MolangQueryProvider boneQueryProvider = MolangQueryProviders.composite();
 
@@ -57,8 +55,8 @@ final class GeoAnimationMolangContext extends MolangRuntime.MutableContext
     }
 
     GeoAnimationMolangContext reset(float animTimeSeconds, double lifeTimeSeconds,
-            @Nullable AnimationState<?> animationState, @Nullable GeoAnimationData animationData, Function<String,
-            Optional<GeoBone>> boneResolver) {
+            @Nullable AnimationState<?> animationState, @Nullable GeoAnimationData animationData,
+            Function<String, GeoBone> boneResolver) {
         clearLocalState();
         this.animTime = MolangRuntime.MolangValue.number(animTimeSeconds);
         this.lifeTime = MolangRuntime.MolangValue.number(lifeTimeSeconds);
@@ -139,8 +137,7 @@ final class GeoAnimationMolangContext extends MolangRuntime.MutableContext
         if (this.animationState == null || this.animationState.getController() == null) {
             return 0.0d;
         }
-        double elapsedTicks = this.animationState.getController().getAccumulatedAnimationTick()
-                - this.animationState.getController().getAnimationStartedTick();
+        double elapsedTicks = this.animationState.getController().getAccumulatedAnimationTick() - this.animationState.getController().getAnimationStartedTick();
         return Math.max(0.0d, elapsedTicks / 20.0d);
     }
 
@@ -180,8 +177,7 @@ final class GeoAnimationMolangContext extends MolangRuntime.MutableContext
     private void seedScalarFrameQueries() {
         cacheQueryValueNormalized(MolangQueryNames.ANIM_TIME, this.animTime);
         cacheQueryValueNormalized(MolangQueryNames.LIFE_TIME, this.lifeTime);
-        cacheQueryValueNormalized(MolangQueryNames.DELTA_TIME,
-                MolangRuntime.MolangValue.number(ChaosRetainedRenderSettings.get().animationTickSeconds()));
+        cacheQueryValueNormalized(MolangQueryNames.DELTA_TIME, MolangRuntime.MolangValue.number(ChaosRetainedRenderSettings.get().animationTickSeconds()));
     }
 
     private static @Nullable MolangQueryProvider createEntityProvider(@Nullable AnimationState<?> animationState) {
@@ -246,8 +242,7 @@ final class GeoAnimationMolangContext extends MolangRuntime.MutableContext
         if (!(animatable instanceof BlockEntity blockEntity)) {
             return null;
         }
-        return new MolangBlockQueryProvider(blockEntity, animatable instanceof MolangPropertyAccess access ? access
-                : null);
+        return new MolangBlockQueryProvider(blockEntity, animatable instanceof MolangPropertyAccess access ? access : null);
     }
 
     static void setRenderQueryProviderFactory(Function<Entity, MolangQueryProvider> factory) {

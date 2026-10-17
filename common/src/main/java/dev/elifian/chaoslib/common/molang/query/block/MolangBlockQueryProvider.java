@@ -58,8 +58,7 @@ public final class MolangBlockQueryProvider implements MolangQueryProvider {
                 if (blockEntity.getLevel() == null) {
                     return false;
                 }
-                BlockState state = blockEntity.getLevel().getBlockState(blockEntity.getBlockPos().offset(relativeX,
-                        relativeY, relativeZ));
+                BlockState state = blockEntity.getLevel().getBlockState(blockEntity.getBlockPos().offset(relativeX, relativeY, relativeZ));
                 return MolangBlockQueryProvider.hasBlockTag(state, tagName);
             }
 
@@ -206,8 +205,7 @@ public final class MolangBlockQueryProvider implements MolangQueryProvider {
             ResourceLocation id = separator >= 0
                     ? ResourceLocation.tryBuild(tagName.substring(0, separator), tagName.substring(separator + 1))
                     : ResourceLocation.tryBuild("minecraft", tagName);
-            return this.blockEntity.getLevel().getBiome(this.blockEntity.getBlockPos())
-                    .is(TagKey.create(Registries.BIOME, id));
+            return this.blockEntity.getLevel().getBiome(this.blockEntity.getBlockPos()).is(TagKey.create(Registries.BIOME, id));
         } catch (RuntimeException ignored) {
             return false;
         }
@@ -237,8 +235,7 @@ public final class MolangBlockQueryProvider implements MolangQueryProvider {
             return false;
         }
         for (int i = offsetStartIndex; i < args.size(); i++) {
-            if (!this.access.hasBlockTag(relativeX(args, offsetStartIndex), relativeY(args, offsetStartIndex),
-                    relativeZ(args, offsetStartIndex), args.get(i).asString())) {
+            if (!this.access.hasBlockTag(relativeX(args, offsetStartIndex), relativeY(args, offsetStartIndex), relativeZ(args, offsetStartIndex), args.get(i).asString())) {
                 return false;
             }
         }
@@ -250,8 +247,7 @@ public final class MolangBlockQueryProvider implements MolangQueryProvider {
             return false;
         }
         for (int i = offsetStartIndex; i < args.size(); i++) {
-            if (this.access.hasBlockTag(relativeX(args, offsetStartIndex), relativeY(args, offsetStartIndex),
-                    relativeZ(args, offsetStartIndex), args.get(i).asString())) {
+            if (this.access.hasBlockTag(relativeX(args, offsetStartIndex), relativeY(args, offsetStartIndex), relativeZ(args, offsetStartIndex), args.get(i).asString())) {
                 return true;
             }
         }

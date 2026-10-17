@@ -127,8 +127,7 @@ public final class MolangItemQueryProvider implements MolangQueryProvider {
             case MolangQueryNames.MAX_DURABILITY -> number(this.access.getMainHandStack().getMaxDamage());
             case MolangQueryNames.REMAINING_DURABILITY -> number(remainingDurability(this.access.getMainHandStack()));
             case MolangQueryNames.EQUIPMENT_COUNT -> number(equipmentCount());
-            case MolangQueryNames.COOLDOWN_TIME,
-                 MolangQueryNames.COOLDOWN_TIME_REMAINING -> cooldownTime(this.access.getMainHandStack());
+            case MolangQueryNames.COOLDOWN_TIME, MolangQueryNames.COOLDOWN_TIME_REMAINING -> cooldownTime(this.access.getMainHandStack());
             default -> null;
         };
     }
@@ -142,12 +141,9 @@ public final class MolangItemQueryProvider implements MolangQueryProvider {
         return switch (normalizedName) {
             case MolangQueryNames.IS_ITEM_EQUIPPED -> bool(!resolveHand(args).isEmpty());
             case MolangQueryNames.ITEM_IS_CHARGED -> bool(resolveHand(args).isUsedOnRelease());
-            case MolangQueryNames.IS_ITEM_NAME_ANY -> bool(itemNameMatchesAny(resolveHand(args),
-                    args.size() > 1 ? args.subList(1, args.size()) : args));
-            case MolangQueryNames.EQUIPPED_ITEM_ALL_TAGS -> bool(itemHasAllTags(resolveSlot(args), args.subList(1,
-                    args.size())));
-            case MolangQueryNames.EQUIPPED_ITEM_ANY_TAG -> bool(itemHasAnyTag(resolveSlot(args), args.subList(1,
-                    args.size())));
+            case MolangQueryNames.IS_ITEM_NAME_ANY -> bool(itemNameMatchesAny(resolveHand(args), args.size() > 1 ? args.subList(1, args.size()) : args));
+            case MolangQueryNames.EQUIPPED_ITEM_ALL_TAGS -> bool(itemHasAllTags(resolveSlot(args), args.subList(1, args.size())));
+            case MolangQueryNames.EQUIPPED_ITEM_ANY_TAG -> bool(itemHasAnyTag(resolveSlot(args), args.subList(1, args.size())));
             case MolangQueryNames.EQUIPPED_ITEM_IS_ATTACHABLE -> bool(false);
             case MolangQueryNames.ARMOR_COLOR_SLOT -> armorColor(args);
             case MolangQueryNames.ARMOR_DAMAGE_SLOT -> armorDamage(args);
@@ -171,8 +167,7 @@ public final class MolangItemQueryProvider implements MolangQueryProvider {
     }
 
     private double mainHandItemUseDuration() {
-        if (this.access == null || !this.access.isUsingItem()
-                || this.access.getActiveHand() != InteractionHand.MAIN_HAND) {
+        if (this.access == null || !this.access.isUsingItem() || this.access.getActiveHand() != InteractionHand.MAIN_HAND) {
             return 0.0d;
         }
         return itemUseDuration();
@@ -397,8 +392,7 @@ public final class MolangItemQueryProvider implements MolangQueryProvider {
             @Override
             public @Nullable String getArmorMaterialName() {
 //#if MC >= 1.21.1
-                return stack.getItem() instanceof ArmorItem armorItem ? armorItem.getMaterial().getRegisteredName()
-                        : null;
+                return stack.getItem() instanceof ArmorItem armorItem ? armorItem.getMaterial().getRegisteredName() : null;
 //#else
                 //$$ return stack.getItem() instanceof ArmorItem armorItem ? armorItem.getMaterial().getName() : null;
 //#endif

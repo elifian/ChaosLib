@@ -54,10 +54,8 @@ import java.util.function.IntToDoubleFunction;
 @ChaosApi.Since("2.2.0")
 public abstract class GeoModel<T extends GeoAnimatable> {
     private static final ChaosLibCacheRegistry CACHE_REGISTRY = ChaosLibCacheRegistry.getInstance();
-    private static final Map<Class<?>, Boolean> CUSTOM_ANIMATION_OVERRIDE_CACHE =
-            Collections.synchronizedMap(new WeakHashMap<>());
-    private static final Map<Class<?>, Boolean> GPU_PROCEDURAL_OVERRIDE_CACHE =
-            Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<Class<?>, Boolean> CUSTOM_ANIMATION_OVERRIDE_CACHE = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<Class<?>, Boolean> GPU_PROCEDURAL_OVERRIDE_CACHE = Collections.synchronizedMap(new WeakHashMap<>());
     private static final Set<String> LOGGED_GPU_FALLBACKS = Collections.synchronizedSet(new HashSet<>());
     private static final Object REST_POSE_CPU_CACHE_KEY = new Object();
     private static BakedGeoModel lastPoseCacheModel;
@@ -71,8 +69,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     private GeoRenderPolicy<T> renderPolicy;
     private List<GeoRenderPass<T>> renderPasses;
     private final Map<T, LastAnimatedPose> lastAnimatedPoses = new WeakHashMap<>();
-    private final ThreadLocal<GpuProceduralCaptureContext> reusableGpuProceduralContext =
-            ThreadLocal.withInitial(GpuProceduralCaptureContext::new);
+    private final ThreadLocal<GpuProceduralCaptureContext> reusableGpuProceduralContext = ThreadLocal.withInitial(GpuProceduralCaptureContext::new);
     private GpuProceduralCaptureContext activeProceduralContext;
 
     public interface PoseCacheEntry {
@@ -270,23 +267,19 @@ public abstract class GeoModel<T extends GeoAnimatable> {
      * Offsets bone i along X by direction * retractedOffset * (1 - progress(i)), progress clamped to 0-1, so progress
      * 1 is the rest position. The Y and Z variants work the same way.
      */
-    protected final void applyLinearProgressBonesOnX(String[] bones, IntToDoubleFunction progressGetter,
-            float direction, float retractedOffset) {
+    protected final void applyLinearProgressBonesOnX(String[] bones, IntToDoubleFunction progressGetter, float direction, float retractedOffset) {
         applyLinearProgressBones(bones, progressGetter, direction, retractedOffset, GeoBone::setPosX);
     }
 
-    protected final void applyLinearProgressBonesOnY(String[] bones, IntToDoubleFunction progressGetter,
-            float direction, float retractedOffset) {
+    protected final void applyLinearProgressBonesOnY(String[] bones, IntToDoubleFunction progressGetter, float direction, float retractedOffset) {
         applyLinearProgressBones(bones, progressGetter, direction, retractedOffset, GeoBone::setPosY);
     }
 
-    protected final void applyLinearProgressBonesOnZ(String[] bones, IntToDoubleFunction progressGetter,
-            float direction, float retractedOffset) {
+    protected final void applyLinearProgressBonesOnZ(String[] bones, IntToDoubleFunction progressGetter, float direction, float retractedOffset) {
         applyLinearProgressBones(bones, progressGetter, direction, retractedOffset, GeoBone::setPosZ);
     }
 
-    private void applyLinearProgressBones(String[] bones, IntToDoubleFunction progressGetter, float direction,
-            float retractedOffset, BonePositionSetter positionSetter) {
+    private void applyLinearProgressBones(String[] bones, IntToDoubleFunction progressGetter, float direction, float retractedOffset, BonePositionSetter positionSetter) {
         for (int i = 0; i < bones.length; i++) {
             float progress = (float) progressGetter.applyAsDouble(i);
             float clamped = Math.max(0.0f, Math.min(1.0f, progress));
@@ -323,6 +316,10 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         }
 
         return this.currentModel.getBone(name);
+    }
+
+    private @Nullable GeoBone findBone(String name) {
+        return this.currentModel == null ? null : this.currentModel.boneIndex().get(name);
     }
 
     public Optional<GeoLocator> getLocator(String boneName, String locatorName) {
@@ -398,8 +395,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     }
 
     public boolean hasCapturedTransitionPose(T animatable) {
-        List<AnimationPlaybackController<T>> playbackControllers = getAnimatableManager(animatable)
-                .getPlaybackControllers();
+        List<AnimationPlaybackController<T>> playbackControllers = getAnimatableManager(animatable).getPlaybackControllers();
         for (AnimationPlaybackController<T> controller : playbackControllers) {
             if (!controller.getTransitionBonePoses().isEmpty()) {
                 return true;
@@ -416,8 +412,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         return GeoBoneTrackingHelper.collectWorldPositions(this.getTrackedBones(animatable), this::getBone);
     }
 
-    public Object prepareGpuBonePoseData(T animatable, ChaosGpuGeoMesh mesh, AnimationState<T> animationState,
-            Object poseCacheKey) {
+    public Object prepareGpuBonePoseData(T animatable, ChaosGpuGeoMesh mesh, AnimationState<T> animationState, Object poseCacheKey) {
         GeoAnimationData animationData = getAnimationData(animatable);
 
         ProceduralFramePoseDedupKey dedupKey = null;
@@ -439,8 +434,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         return result;
     }
 
-    private Object computeGpuBonePoseData(T animatable, ChaosGpuGeoMesh mesh, AnimationState<T> animationState,
-            GeoAnimationData animationData) {
+    private Object computeGpuBonePoseData(T animatable, ChaosGpuGeoMesh mesh, AnimationState<T> animationState, GeoAnimationData animationData) {
         GpuProceduralPoseLayer proceduralLayer = createGpuProceduralPoseLayer(animatable, animationState);
         if (animationData == null && proceduralLayer == null) {
             Object restPose = ChaosGpuAnimationPoseStorage.prepareRestPoseToken(mesh);
@@ -450,18 +444,15 @@ public abstract class GeoModel<T extends GeoAnimatable> {
             return ChaosGpuPoseDataCache.prepareBonePoseData(REST_POSE_CPU_CACHE_KEY, this.currentModel, mesh);
         }
         if (canUseCustomPoseOnGpu()) {
-            List<AnimationPlaybackController<T>> playbackControllers = getAnimatableManager(animatable)
-                    .getPlaybackControllers();
+            List<AnimationPlaybackController<T>> playbackControllers = getAnimatableManager(animatable).getPlaybackControllers();
             ChaosGpuAnimationPayload payload = animationData != null
                     ? ChaosGpuAnimationPayloadCache.getOrCreate(mesh, animationData)
                     : ChaosGpuAnimationPayload.empty(mesh.getIndexedBones().size());
             if (animationData != null && payload.requiresCpuPoseSampling()) {
                 logGpuFallbackWarning(animatable, "animation requires CPU pose sampling and cannot run on GPU");
                 Object animatedPoseCacheKey = createAnimationCacheKey(animatable, animationState);
-                float[] poseData = ChaosGpuPoseDataCache.prepareBonePoseData(animatedPoseCacheKey, this.currentModel,
-                        mesh);
-                Object uploadedPose = ChaosGpuAnimationPoseStorage.prepareUploadedPoseToken(mesh, poseData,
-                        animatedPoseCacheKey, animatable);
+                float[] poseData = ChaosGpuPoseDataCache.prepareBonePoseData(animatedPoseCacheKey, this.currentModel, mesh);
+                Object uploadedPose = ChaosGpuAnimationPoseStorage.prepareUploadedPoseToken(mesh, poseData, animatedPoseCacheKey, animatable);
                 return uploadedPose != null ? uploadedPose : poseData;
             }
             ChaosGpuAnimationPoseStorage.LocalPoseHandle token = ChaosGpuAnimationPoseStorage.preparePoseToken(
@@ -471,7 +462,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
                     playbackControllers,
                     animationState.getAnimationTick(),
                     animationState,
-                    this::getBone,
+                    this::findBone,
                     proceduralLayer,
                     proceduralLayer == null
                             ? createAnimationCacheKey(animatable, animationState)
@@ -488,8 +479,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
 
         Object animatedPoseCacheKey = createAnimationCacheKey(animatable, animationState);
         float[] poseData = ChaosGpuPoseDataCache.prepareBonePoseData(animatedPoseCacheKey, this.currentModel, mesh);
-        Object uploadedPose = ChaosGpuAnimationPoseStorage.prepareUploadedPoseToken(mesh, poseData,
-                animatedPoseCacheKey, animatable);
+        Object uploadedPose = ChaosGpuAnimationPoseStorage.prepareUploadedPoseToken(mesh, poseData, animatedPoseCacheKey, animatable);
         return uploadedPose != null ? uploadedPose : poseData;
     }
 
@@ -577,8 +567,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
             return requiresCpuCustomPoseFallback();
         }
 
-        return requiresCpuCustomPoseFallback() || ChaosGpuAnimationPayloadCache.getOrCreate(mesh,
-                animationData).requiresCpuPoseSampling();
+        return requiresCpuCustomPoseFallback() || ChaosGpuAnimationPayloadCache.getOrCreate(mesh, animationData).requiresCpuPoseSampling();
     }
 
     public static void clearProceduralFramePoseDedup() {
@@ -624,8 +613,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         GeoAnimationLoader.preloadUsed(resourceManager);
 
         for (ChaosResourcePaths.Folder folder : ChaosResourcePaths.modelFolders()) {
-            for (ResourceLocation id : resourceManager.listResources(folder.path(),
-                    path -> path.getPath().endsWith(folder.suffix())).keySet()) {
+            for (ResourceLocation id : resourceManager.listResources(folder.path(), path -> path.getPath().endsWith(folder.suffix())).keySet()) {
                 CACHE_REGISTRY.modelCache().get(id, resourceManager);
             }
         }
@@ -680,8 +668,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         }
 
         this.currentModel.resetPose();
-        GeoAnimationRuntime.applyAnimations(animationData, manager.getPlaybackControllers(), animationState,
-                this::getBone);
+        GeoAnimationRuntime.applyAnimations(animationData, manager.getPlaybackControllers(), animationState, this::findBone);
     }
 
     private void rememberAnimatedPose(T animatable, BakedGeoModel model) {
@@ -745,8 +732,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         return overridesCpuPose() && !overridesGpuPose();
     }
 
-    private @Nullable GpuProceduralPoseLayer createGpuProceduralPoseLayer(T animatable,
-            AnimationState<T> animationState) {
+    private @Nullable GpuProceduralPoseLayer createGpuProceduralPoseLayer(T animatable, AnimationState<T> animationState) {
         if (!overridesGpuPose()) {
             return null;
         }
@@ -763,8 +749,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     }
 
     private Object createAnimationCacheKey(T animatable, AnimationState<T> animationState) {
-        return createAnimationCacheKey(animatable.getPoseKey(), getAnimatableManager(animatable)
-                .getPlaybackControllers(), animationState);
+        return createAnimationCacheKey(animatable.getPoseKey(), getAnimatableManager(animatable).getPlaybackControllers(), animationState);
     }
 
     private @Nullable Object resolveProceduralPoseCacheKey(T animatable) {
@@ -774,8 +759,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         return null;
     }
 
-    private Object createAnimationCacheKey(Object boneMatrixCacheKey,
-            List<? extends AnimationPlaybackController<T>> playbackControllers, AnimationState<T> animationState) {
+    private Object createAnimationCacheKey(Object boneMatrixCacheKey, List<? extends AnimationPlaybackController<T>> playbackControllers, AnimationState<T> animationState) {
         return new AnimationCacheKey(
                 boneMatrixCacheKey,
                 GeoAnimationRuntime.createAnimationStateKey(playbackControllers, animationState.getAnimationTick())
@@ -804,8 +788,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
 
     private static boolean hasCpuPoseOverride(Class<?> modelClass) {
         try {
-            return modelClass.getMethod("applyCpuPose", GeoAnimatable.class, long.class,
-                    AnimationState.class).getDeclaringClass() != GeoModel.class;
+            return modelClass.getMethod("applyCpuPose", GeoAnimatable.class, long.class, AnimationState.class).getDeclaringClass() != GeoModel.class;
         } catch (NoSuchMethodException exception) {
             return false;
         }
@@ -813,8 +796,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
 
     private static boolean hasGpuPoseOverride(Class<?> modelClass) {
         try {
-            return modelClass.getMethod("applyGpuPose", GeoAnimatable.class,
-                    AnimationState.class).getDeclaringClass() != GeoModel.class;
+            return modelClass.getMethod("applyGpuPose", GeoAnimatable.class, AnimationState.class).getDeclaringClass() != GeoModel.class;
         } catch (NoSuchMethodException exception) {
             return false;
         }
@@ -874,8 +856,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
             if (!(other instanceof AnimationCacheKey key)) {
                 return false;
             }
-            return this.boneMatrixCacheKey.equals(key.boneMatrixCacheKey)
-                    && this.animationStateKey.equals(key.animationStateKey);
+            return this.boneMatrixCacheKey.equals(key.boneMatrixCacheKey) && this.animationStateKey.equals(key.animationStateKey);
         }
 
         @Override
@@ -1367,11 +1348,9 @@ public abstract class GeoModel<T extends GeoAnimatable> {
             }
         }
 
-        private Map<String,
-                AnimationPlaybackController.TransitionBonePose> toTransitionBonePoseMap(BakedGeoModel model) {
+        private Map<String, AnimationPlaybackController.TransitionBonePose> toTransitionBonePoseMap(BakedGeoModel model) {
             List<GeoBone> bones = model.orderedBones();
-            LinkedHashMap<String, AnimationPlaybackController.TransitionBonePose> poses =
-                    new LinkedHashMap<>(bones.size());
+            LinkedHashMap<String, AnimationPlaybackController.TransitionBonePose> poses = new LinkedHashMap<>(bones.size());
 
             for (int i = 0; i < bones.size(); i++) {
                 GeoBone bone = bones.get(i);
@@ -1394,8 +1373,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
 
     public static final class TextureTransparencyProfile {
         private static final Map<ResourceLocation, TextureTransparencyProfile> CACHE = new ConcurrentHashMap<>();
-        private static final TextureTransparencyProfile EMPTY = new TextureTransparencyProfile(0, 0, new byte[0], false,
-                false);
+        private static final TextureTransparencyProfile EMPTY = new TextureTransparencyProfile(0, 0, new byte[0], false, false);
 
         private final int width;
         private final int height;
@@ -1403,8 +1381,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         private final boolean fullyOpaque;
         private final boolean hasTranslucency;
 
-        private TextureTransparencyProfile(int width, int height, byte[] alpha, boolean fullyOpaque,
-                boolean hasTranslucency) {
+        private TextureTransparencyProfile(int width, int height, byte[] alpha, boolean fullyOpaque, boolean hasTranslucency) {
             this.width = width;
             this.height = height;
             this.alpha = alpha;

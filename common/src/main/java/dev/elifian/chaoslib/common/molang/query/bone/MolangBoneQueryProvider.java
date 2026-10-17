@@ -18,9 +18,9 @@ import java.util.function.Function;
 
 public final class MolangBoneQueryProvider implements MolangQueryProvider {
     private final @Nullable GeoBone currentBone;
-    private final Function<String, Optional<GeoBone>> boneResolver;
+    private final Function<String, GeoBone> boneResolver;
 
-    public MolangBoneQueryProvider(@Nullable GeoBone currentBone, Function<String, Optional<GeoBone>> boneResolver) {
+    public MolangBoneQueryProvider(@Nullable GeoBone currentBone, Function<String, GeoBone> boneResolver) {
         this.currentBone = currentBone;
         this.boneResolver = boneResolver;
     }
@@ -32,10 +32,8 @@ public final class MolangBoneQueryProvider implements MolangQueryProvider {
         }
 
         return switch (normalizedPath) {
-            case MolangQueryNames.BONE_ORIGIN -> vec(this.currentBone.getPivotX(), this.currentBone.getPivotY(),
-                    this.currentBone.getPivotZ());
-            case MolangQueryNames.BONE_ROTATION -> vec(this.currentBone.getRotX(), this.currentBone.getRotY(),
-                    this.currentBone.getRotZ());
+            case MolangQueryNames.BONE_ORIGIN -> vec(this.currentBone.getPivotX(), this.currentBone.getPivotY(), this.currentBone.getPivotZ());
+            case MolangQueryNames.BONE_ROTATION -> vec(this.currentBone.getRotX(), this.currentBone.getRotY(), this.currentBone.getRotZ());
             case MolangQueryNames.BONE_ORIENTATION_MATRIX -> matrixValue(this.currentBone);
             case MolangQueryNames.BONE_ORIENTATION_TRS -> trsValue(this.currentBone);
             case MolangQueryNames.BONE_AABB -> boneAabb(this.currentBone);
@@ -58,7 +56,10 @@ public final class MolangBoneQueryProvider implements MolangQueryProvider {
     }
 
     private MolangRuntime.MolangValue defaultBonePivot(List<MolangRuntime.MolangValue> args) {
-        GeoBone bone = resolveBoneArg(args).orElse(this.currentBone);
+        GeoBone bone = resolveBoneArg(args);
+        if (bone == null) {
+            bone = this.currentBone;
+        }
         return vec(bone.getInitialPivotX(), bone.getInitialPivotY(), bone.getInitialPivotZ());
     }
 
@@ -70,13 +71,12 @@ public final class MolangBoneQueryProvider implements MolangQueryProvider {
         String locatorName = args.get(0).asString();
         GeoBone targetBone = rootLocator ? rootBone(this.currentBone) : this.currentBone;
         Optional<GeoLocator> locator = targetBone.getLocator(locatorName);
-        return locator.map(value -> vec(value.getOffsetX(), value.getOffsetY(), value.getOffsetZ()))
-                .orElse(MolangRuntime.MolangValue.NULL);
+        return locator.map(value -> vec(value.getOffsetX(), value.getOffsetY(), value.getOffsetZ())).orElse(MolangRuntime.MolangValue.NULL);
     }
 
-    private Optional<GeoBone> resolveBoneArg(List<MolangRuntime.MolangValue> args) {
+    private @Nullable GeoBone resolveBoneArg(List<MolangRuntime.MolangValue> args) {
         if (args.isEmpty()) {
-            return Optional.empty();
+            return null;
         }
         return this.boneResolver.apply(args.get(0).asString());
     }

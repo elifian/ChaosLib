@@ -16,8 +16,7 @@ public class AnimationGraph<T extends GeoAnimatable, S extends AnimationGraphSta
     private final Map<S, List<Transition<T, S>>> transitions;
     private final int initialStateIndex;
 
-    protected AnimationGraph(List<S> states, Map<S, Integer> stateIndices, Map<S, List<Transition<T, S>>> transitions,
-            int initialStateIndex) {
+    protected AnimationGraph(List<S> states, Map<S, Integer> stateIndices, Map<S, List<Transition<T, S>>> transitions, int initialStateIndex) {
         this.states = List.copyOf(states);
         this.stateIndices = Map.copyOf(stateIndices);
         this.transitions = Map.copyOf(transitions);
@@ -72,10 +71,8 @@ public class AnimationGraph<T extends GeoAnimatable, S extends AnimationGraphSta
             return this;
         }
 
-        public Builder<T, S> transition(S fromState, S toState, AnimationCondition condition,
-                int transitionLengthTicks) {
-            this.transitions.computeIfAbsent(fromState, ignored -> new ArrayList<>())
-                    .add(new Transition<>(toState, condition, transitionLengthTicks));
+        public Builder<T, S> transition(S fromState, S toState, AnimationCondition condition, int transitionLengthTicks) {
+            this.transitions.computeIfAbsent(fromState, ignored -> new ArrayList<>()).add(new Transition<>(toState, condition, transitionLengthTicks));
             this.transitions.computeIfAbsent(toState, ignored -> new ArrayList<>());
             return this;
         }
@@ -96,8 +93,7 @@ public class AnimationGraph<T extends GeoAnimatable, S extends AnimationGraphSta
             for (Map.Entry<S, List<Transition<T, S>>> entry : this.transitions.entrySet()) {
                 for (Transition<T, S> transition : entry.getValue()) {
                     if (!indices.containsKey(transition.targetState())) {
-                        throw new IllegalStateException("Transition target state is not declared: "
-                                + transition.targetState());
+                        throw new IllegalStateException("Transition target state is not declared: " + transition.targetState());
                     }
                 }
                 builtTransitions.put(entry.getKey(), List.copyOf(entry.getValue()));

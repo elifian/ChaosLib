@@ -36,8 +36,7 @@ public final class GeoAnimationTimings {
     }
 
     public static int clipLengthTicks(ResourceLocation animationResource, String clipName) {
-        return clipLengthTicks(CACHE.computeIfAbsent(animationResource, GeoAnimationTimings::loadClipLengths),
-                clipName);
+        return clipLengthTicks(CACHE.computeIfAbsent(animationResource, GeoAnimationTimings::loadClipLengths), clipName);
     }
 
     static int clipLengthTicks(Map<String, Float> clipLengths, String clipName) {
@@ -46,8 +45,7 @@ public final class GeoAnimationTimings {
 
     public static float rawAnimationLengthSeconds(ResourceLocation animationResource,
             @Nullable RawAnimation animation) {
-        return rawAnimationLengthSeconds(CACHE.computeIfAbsent(animationResource, GeoAnimationTimings::loadClipLengths),
-                animation);
+        return rawAnimationLengthSeconds(CACHE.computeIfAbsent(animationResource, GeoAnimationTimings::loadClipLengths), animation);
     }
 
     static float rawAnimationLengthSeconds(Map<String, Float> clipLengths, @Nullable RawAnimation animation) {
@@ -67,8 +65,7 @@ public final class GeoAnimationTimings {
     }
 
     public static int rawAnimationLengthTicks(ResourceLocation animationResource, @Nullable RawAnimation animation) {
-        return rawAnimationLengthTicks(CACHE.computeIfAbsent(animationResource, GeoAnimationTimings::loadClipLengths),
-                animation);
+        return rawAnimationLengthTicks(CACHE.computeIfAbsent(animationResource, GeoAnimationTimings::loadClipLengths), animation);
     }
 
     static int rawAnimationLengthTicks(Map<String, Float> clipLengths, @Nullable RawAnimation animation) {
