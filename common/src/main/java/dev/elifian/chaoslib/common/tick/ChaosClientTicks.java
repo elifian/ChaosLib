@@ -2,9 +2,10 @@ package dev.elifian.chaoslib.common.tick;
 
 public final class ChaosClientTicks {
     private static final double RATE_SMOOTHING = 0.2d;
+    private static final double OFFSET_SMOOTHING = 0.1d;
     private static final double MIN_RATE = 0.25d;
     private static final double MAX_RATE = 4.0d;
-    private static final double MAX_LEAD_TICKS = 3.0d;
+    private static final double MAX_LEAD_TICKS = 5.0d;
     private static final double MAX_LAG_TICKS = 3.0d;
     private static final double RESYNC_TICKS = 6.0d;
 
@@ -31,14 +32,14 @@ public final class ChaosClientTicks {
         if (synced && serverTick <= latestServerTick && latestServerTick - serverTick <= RESYNC_TICKS) {
             return;
         }
-        if (!synced || Math.abs(serverTick - estimate) > RESYNC_TICKS
-                || clientTicks - latestClientTicks > RESYNC_TICKS) {
+        if (!synced || Math.abs(serverTick - estimate) > RESYNC_TICKS || clientTicks - latestClientTicks > RESYNC_TICKS) {
             synced = true;
             rate = 1.0d;
             estimate = serverTick;
         } else if (clientTicks > latestClientTicks) {
             double measured = (double) (serverTick - latestServerTick) / (clientTicks - latestClientTicks);
             rate += (Math.max(MIN_RATE, Math.min(MAX_RATE, measured)) - rate) * RATE_SMOOTHING;
+            estimate += (serverTick - estimate) * OFFSET_SMOOTHING;
         }
         latestServerTick = serverTick;
         latestClientTicks = clientTicks;
