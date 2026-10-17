@@ -34,8 +34,12 @@ public final class ChaosShaderPackRendering {
         return IrisCompatInternal.isIrisShaderPackActive() || activeRenderer() != null;
     }
 
-    public static void writeVanillaUniforms(
-            ShaderInstance shader, Matrix4f projectionMatrix, Matrix4f modelViewMatrix) {
+    public static boolean isRenderingShadow() {
+        ChaosShaderPackRenderer current = activeRenderer();
+        return current != null ? current.isRenderingShadow() : IrisCompatInternal.isShadowPassActive();
+    }
+
+    public static void writeVanillaUniforms(ShaderInstance shader, Matrix4f projectionMatrix, Matrix4f modelViewMatrix) {
         ChaosGpuHostGlobals host = ChaosGpu.executor().hostGlobals();
         for (int unit = 0; unit < ChaosGpuLayout.HOST_SAMPLER_COUNT; unit++) {
             shader.setSampler("Sampler" + unit, ChaosGlInterop.id(host.shaderTexture(unit)));

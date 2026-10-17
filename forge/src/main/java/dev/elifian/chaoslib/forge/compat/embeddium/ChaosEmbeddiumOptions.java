@@ -39,14 +39,12 @@ public final class ChaosEmbeddiumOptions {
         event.addPage(page("block_entity_rendering", "chaoslib.sodium.page.block_entity_rendering", globalGroups()));
         List<OptionGroup> individual = individualGroups();
         if (!individual.isEmpty()) {
-            event.addPage(page("block_entity_rendering_individual",
-                    "chaoslib.sodium.page.block_entity_rendering_individual", individual));
+            event.addPage(page("block_entity_rendering_individual", "chaoslib.sodium.page.block_entity_rendering_individual", individual));
         }
     }
 
     private static OptionPage page(String id, String title, List<OptionGroup> groups) {
-        return new OptionPage(OptionIdentifier.create(ChaosLib.MOD_ID, id),
-                Component.translatable(title), ImmutableList.copyOf(groups));
+        return new OptionPage(OptionIdentifier.create(ChaosLib.MOD_ID, id), Component.translatable(title), ImmutableList.copyOf(groups));
     }
 
     private static List<OptionGroup> globalGroups() {
@@ -136,8 +134,7 @@ public final class ChaosEmbeddiumOptions {
         return Component.translatable("chaoslib.sodium.option.block_render_distance.value", value);
     }
 
-    private static ChaosLibObjectOverride override(ChaosLibClientOptions options,
-                                                   ChaosSodiumBlockEntityOptionRegistry.Entry entry) {
+    private static ChaosLibObjectOverride override(ChaosLibClientOptions options, ChaosSodiumBlockEntityOptionRegistry.Entry entry) {
         return options.sodium.getOrCreateObjectOverride(entry.key());
     }
 

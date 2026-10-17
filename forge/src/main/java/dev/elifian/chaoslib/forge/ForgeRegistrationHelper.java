@@ -31,14 +31,10 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 public final class ForgeRegistrationHelper implements RegistrationHelper {
-    private static final DeferredRegister<EntityType<?>> ENTITY_TYPES =
-            DeferredRegister.create(Registries.ENTITY_TYPE, ChaosLib.MOD_ID);
-    private static final DeferredRegister<Block> BLOCKS =
-            DeferredRegister.create(Registries.BLOCK, ChaosLib.MOD_ID);
-    private static final DeferredRegister<Item> ITEMS =
-            DeferredRegister.create(Registries.ITEM, ChaosLib.MOD_ID);
-    private static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
-            DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, ChaosLib.MOD_ID);
+    private static final DeferredRegister<EntityType<?>> ENTITY_TYPES = DeferredRegister.create(Registries.ENTITY_TYPE, ChaosLib.MOD_ID);
+    private static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(Registries.BLOCK, ChaosLib.MOD_ID);
+    private static final DeferredRegister<Item> ITEMS = DeferredRegister.create(Registries.ITEM, ChaosLib.MOD_ID);
+    private static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, ChaosLib.MOD_ID);
 
     private static final List<Runnable> ATTRIBUTE_REGISTRATIONS = new ArrayList<>();
     private static final List<Runnable> RENDERER_REGISTRATIONS = new ArrayList<>();
@@ -67,8 +63,7 @@ public final class ForgeRegistrationHelper implements RegistrationHelper {
     }
 
     @Override
-    public <T extends Entity> Supplier<EntityType<T>> registerEntityType(ResourceLocation id,
-            Supplier<EntityType<T>> type) {
+    public <T extends Entity> Supplier<EntityType<T>> registerEntityType(ResourceLocation id, Supplier<EntityType<T>> type) {
         return ENTITY_TYPES.register(id.getPath(), type::get)::get;
     }
 
@@ -83,15 +78,12 @@ public final class ForgeRegistrationHelper implements RegistrationHelper {
     }
 
     @Override
-    public <T extends BlockEntity> Supplier<BlockEntityType<T>> registerBlockEntityType(
-            ResourceLocation id, ChaosBlockEntityFactory<T> factory, Supplier<Block> block) {
-        return BLOCK_ENTITIES.register(id.getPath(),
-                () -> BlockEntityType.Builder.of(factory::create, block.get()).build(null))::get;
+    public <T extends BlockEntity> Supplier<BlockEntityType<T>> registerBlockEntityType(ResourceLocation id, ChaosBlockEntityFactory<T> factory, Supplier<Block> block) {
+        return BLOCK_ENTITIES.register(id.getPath(), () -> BlockEntityType.Builder.of(factory::create, block.get()).build(null))::get;
     }
 
     @Override
-    public <T extends BlockEntity> void registerBlockEntityTypePerBlock(Predicate<Block> filter,
-            ChaosBlockEntityFactory<T> factory, BiConsumer<Block, BlockEntityType<T>> bound) {
+    public <T extends BlockEntity> void registerBlockEntityTypePerBlock(Predicate<Block> filter, ChaosBlockEntityFactory<T> factory, BiConsumer<Block, BlockEntityType<T>> bound) {
         modEventBus.addListener((RegisterEvent event) -> {
             if (!event.getRegistryKey().equals(Registries.BLOCK_ENTITY_TYPE)) {
                 return;
@@ -107,20 +99,17 @@ public final class ForgeRegistrationHelper implements RegistrationHelper {
     }
 
     @Override
-    public <T extends LivingEntity> void registerAttributes(Supplier<EntityType<T>> type,
-            Supplier<AttributeSupplier> attributes) {
+    public <T extends LivingEntity> void registerAttributes(Supplier<EntityType<T>> type, Supplier<AttributeSupplier> attributes) {
         ATTRIBUTE_REGISTRATIONS.add(() -> attributeEvent.put(type.get(), attributes.get()));
     }
 
     @Override
-    public <T extends Entity> void registerEntityRenderer(Supplier<EntityType<T>> type,
-            EntityRendererProvider<T> renderer) {
+    public <T extends Entity> void registerEntityRenderer(Supplier<EntityType<T>> type, EntityRendererProvider<T> renderer) {
         RENDERER_REGISTRATIONS.add(() -> rendererEvent.registerEntityRenderer(type.get(), renderer));
     }
 
     @Override
-    public <T extends BlockEntity> void registerBlockEntityRenderer(Supplier<BlockEntityType<T>> type,
-            BlockEntityRendererProvider<T> renderer) {
+    public <T extends BlockEntity> void registerBlockEntityRenderer(Supplier<BlockEntityType<T>> type, BlockEntityRendererProvider<T> renderer) {
         RENDERER_REGISTRATIONS.add(() -> rendererEvent.registerBlockEntityRenderer(type.get(), renderer));
     }
 

@@ -4,13 +4,11 @@ package dev.elifian.chaoslib.core.sodium;
 import net.caffeinemc.mods.sodium.api.config.ConfigEntryPoint;
 import net.caffeinemc.mods.sodium.api.config.ConfigEntryPointForge;
 import net.caffeinemc.mods.sodium.api.config.structure.ConfigBuilder;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
 @ConfigEntryPointForge("chaoslib_core")
 public class ChaosCoreConfigEntryPoint implements ConfigEntryPoint {
-    private static final String CHAOSLIB_ENTRY_POINT =
-            "dev.elifian.chaoslib.common.compat.sodium.ChaosSodiumConfigEntryPoint";
+    private static final String CHAOSLIB_ENTRY_POINT = "dev.elifian.chaoslib.common.compat.sodium.ChaosSodiumConfigEntryPoint";
     private static final ResourceLocation ICON = ResourceLocation.fromNamespaceAndPath("chaoslib", "icon/38.png");
     private static final int THEME_RGB = 0xE85A4A;
 
@@ -23,10 +21,6 @@ public class ChaosCoreConfigEntryPoint implements ConfigEntryPoint {
                 .setName("ChaosLib")
                 .setNonTintedIcon(ICON)
                 .setColorTheme(builder.createColorTheme().setBaseThemeRGB(THEME_RGB))
-                .addPage(builder.createOptionPage()
-                        .setName(Component.translatable("chaoslib.sodium.page.gpu"))
-                        .addOptionGroup(builder.createOptionGroup()
-                                .addOption(ChaosCoreSodiumOptions.graphicsApi(builder))))
                 .addPage(ChaosCoreSodiumOptions.additionalPage(builder));
     }
 

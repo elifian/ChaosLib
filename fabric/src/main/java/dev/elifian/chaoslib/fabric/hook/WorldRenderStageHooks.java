@@ -11,27 +11,19 @@ public final class WorldRenderStageHooks {
     private WorldRenderStageHooks() {
     }
 
-    public static void afterSky(Matrix4f projectionMatrix, Matrix4f viewMatrix, @Nullable PoseStack poseStack,
-                                Camera camera, float partialTick) {
-        ChaosWorldRenderStageDispatcher.dispatch(ChaosWorldRenderStage.AFTER_SKY, projectionMatrix, viewMatrix,
-                poseStack, camera, partialTick);
+    public static void afterSky(Matrix4f projectionMatrix, Matrix4f viewMatrix, @Nullable PoseStack poseStack, Camera camera, float partialTick) {
+        ChaosWorldRenderStageDispatcher.dispatch(ChaosWorldRenderStage.AFTER_SKY, projectionMatrix, viewMatrix, poseStack, camera, partialTick);
     }
 
-    public static void afterEntities(Matrix4f projectionMatrix, Matrix4f viewMatrix, PoseStack poseStack,
-                                     Camera camera, float partialTick) {
-        ChaosWorldRenderStageDispatcher.dispatch(ChaosWorldRenderStage.AFTER_ENTITIES, projectionMatrix, viewMatrix,
-                poseStack, camera, partialTick);
+    public static void afterEntities(Matrix4f projectionMatrix, Matrix4f viewMatrix, PoseStack poseStack, Camera camera, float partialTick) {
+        ChaosWorldRenderStageDispatcher.dispatch(ChaosWorldRenderStage.AFTER_ENTITIES, projectionMatrix, viewMatrix, poseStack, camera, partialTick);
     }
 
-    public static void afterBlockEntities(Matrix4f projectionMatrix, Matrix4f viewMatrix, PoseStack poseStack,
-                                          Camera camera, float partialTick) {
-        ChaosWorldRenderStageDispatcher.dispatch(ChaosWorldRenderStage.AFTER_BLOCK_ENTITIES, projectionMatrix,
-                viewMatrix, poseStack, camera, partialTick);
+    public static void afterBlockEntities(Matrix4f projectionMatrix, Matrix4f viewMatrix, PoseStack poseStack, Camera camera, float partialTick) {
+        ChaosWorldRenderStageDispatcher.dispatch(ChaosWorldRenderStage.AFTER_BLOCK_ENTITIES, projectionMatrix, viewMatrix, poseStack, camera, partialTick);
     }
 
-    public static void afterLevel(Matrix4f projectionMatrix, Matrix4f viewMatrix, @Nullable PoseStack poseStack,
-                                  Camera camera, float partialTick) {
-        ChaosWorldRenderStageDispatcher.dispatch(ChaosWorldRenderStage.AFTER_LEVEL, projectionMatrix, viewMatrix,
-                poseStack, camera, partialTick);
+    public static void afterLevel(Matrix4f projectionMatrix, Matrix4f viewMatrix, @Nullable PoseStack poseStack, Camera camera, float partialTick) {
+        ChaosWorldRenderStageDispatcher.dispatch(ChaosWorldRenderStage.AFTER_LEVEL, projectionMatrix, viewMatrix, poseStack, camera, partialTick);
     }
 }

@@ -52,8 +52,7 @@ public final class ChaosSodiumDebugOverlay {
         }
 
         Minecraft client = Minecraft.getInstance();
-        if (client.level == null || client.player == null
-                || client.options.hideGui || client.getDebugOverlay().showDebugScreen()) {
+        if (client.level == null || client.player == null || client.options.hideGui || client.getDebugOverlay().showDebugScreen()) {
             return 0;
         }
 
@@ -69,14 +68,11 @@ public final class ChaosSodiumDebugOverlay {
     public static void recordBlockEntityDecision(BlockEntity blockEntity, ChaosSodiumGpuSkinningMode mode,
                                                  String path, boolean gpuPathSupported, boolean gpuLiveCapable,
                                                  String reasonKey) {
-        SNAPSHOTS.put(blockEntity.getClass().getName(),
-                new Snapshot(mode, path, gpuPathSupported, gpuLiveCapable, reasonKey));
+        SNAPSHOTS.put(blockEntity.getClass().getName(), new Snapshot(mode, path, gpuPathSupported, gpuLiveCapable, reasonKey));
     }
 
-    public static void recordEntityDecision(Entity entity, String path, boolean gpuPathSupported,
-                                            boolean gpuLiveCapable, String reasonKey) {
-        SNAPSHOTS.put(entity.getClass().getName(),
-                new Snapshot(null, path, gpuPathSupported, gpuLiveCapable, reasonKey));
+    public static void recordEntityDecision(Entity entity, String path, boolean gpuPathSupported, boolean gpuLiveCapable, String reasonKey) {
+        SNAPSHOTS.put(entity.getClass().getName(), new Snapshot(null, path, gpuPathSupported, gpuLiveCapable, reasonKey));
     }
 
     public static void renderOverlay(GuiGraphics graphics, DeltaTracker deltaTracker) {
@@ -88,8 +84,7 @@ public final class ChaosSodiumDebugOverlay {
         }
 
         Minecraft client = Minecraft.getInstance();
-        if (client.level == null || client.player == null
-                || client.options.hideGui || client.getDebugOverlay().showDebugScreen()) {
+        if (client.level == null || client.player == null || client.options.hideGui || client.getDebugOverlay().showDebugScreen()) {
             return;
         }
 
@@ -117,8 +112,7 @@ public final class ChaosSodiumDebugOverlay {
         boolean blurred = ChaosGuiBlurRenderer.blur(graphics, left, top, right - left, bottom - top);
         graphics.fill(left, top, right, bottom, blurred ? BACKGROUND_COLOR : BACKGROUND_COLOR_NO_BLUR);
         for (int i = 0; i < lines.length; i++) {
-            graphics.drawString(client.font, lines[i], x, y + i * lineHeight,
-                    i == 0 ? TITLE_COLOR : TEXT_COLOR, true);
+            graphics.drawString(client.font, lines[i], x, y + i * lineHeight, i == 0 ? TITLE_COLOR : TEXT_COLOR, true);
         }
     }
 
@@ -156,8 +150,7 @@ public final class ChaosSodiumDebugOverlay {
         Entity bestEntity = null;
         AABB searchBox = new AABB(start, end).inflate(2.0);
 
-        for (Entity entity : client.level.getEntities(cameraEntity, searchBox,
-                candidate -> candidate instanceof GeoAnimatable && !candidate.isSpectator())) {
+        for (Entity entity : client.level.getEntities(cameraEntity, searchBox, candidate -> candidate instanceof GeoAnimatable && !candidate.isSpectator())) {
             AABB hitbox = entity.getBoundingBox().inflate(0.25d);
             Optional<Vec3> hit = hitbox.clip(start, end);
             if (hit.isEmpty()) {
@@ -210,8 +203,7 @@ public final class ChaosSodiumDebugOverlay {
     }
 
     private static OverlayState resolveBlockEntityOverlayState(BlockEntity blockEntity) {
-        ChaosSodiumBlockEntityOptionRegistry.Entry entry =
-                ChaosSodiumBlockEntityOptionRegistry.get(blockEntity.getClass().getName());
+        ChaosSodiumBlockEntityOptionRegistry.Entry entry = ChaosSodiumBlockEntityOptionRegistry.get(blockEntity.getClass().getName());
         if (entry == null) {
             return null;
         }
@@ -255,8 +247,7 @@ public final class ChaosSodiumDebugOverlay {
             return new DiagnosticState("CPU", false, false, "custom_cpu_pose");
         }
 
-        GeoModel.GpuLiveRenderAnimationSupport support =
-                model.getGpuLiveRenderAnimationSupport((GeoAnimatable) entity, mesh);
+        GeoModel.GpuLiveRenderAnimationSupport support = model.getGpuLiveRenderAnimationSupport((GeoAnimatable) entity, mesh);
         return fromGpuSupport(gpuPathSupported, support);
     }
 
@@ -267,8 +258,7 @@ public final class ChaosSodiumDebugOverlay {
             return snapshotToDiagnostic(snapshot);
         }
 
-        BlockEntityRenderer renderer =
-                Minecraft.getInstance().getBlockEntityRenderDispatcher().getRenderer(blockEntity);
+        BlockEntityRenderer renderer = Minecraft.getInstance().getBlockEntityRenderDispatcher().getRenderer(blockEntity);
         if (!(renderer instanceof GeoBlockRenderer geoRenderer)) {
             return new DiagnosticState("UNSEEN", false, false, "renderer_not_geo");
         }
@@ -278,8 +268,7 @@ public final class ChaosSodiumDebugOverlay {
             BakedGeoModel bakedModel = model.getBakedModel(model.getModelResource((GeoAnimatable) blockEntity));
             boolean gpuPathSupported = ChaosGpuRenderRuntime.isGpuPathSupported(bakedModel);
             ChaosGpuGeoMesh mesh = ChaosGpuGeoMesh.getOrCreate(bakedModel);
-            GeoModel.GpuLiveRenderAnimationSupport support =
-                    model.getGpuLiveRenderAnimationSupport((GeoAnimatable) blockEntity, mesh);
+            GeoModel.GpuLiveRenderAnimationSupport support = model.getGpuLiveRenderAnimationSupport((GeoAnimatable) blockEntity, mesh);
             ChaosSodiumGpuSkinningMode mode = ChaosSodiumBlockEntitySettings.resolveGpuSkinningMode(blockEntity);
             if (mode == ChaosSodiumGpuSkinningMode.FORCE_CPU) {
                 return new DiagnosticState("CPU", false, false, "forced_cpu");
@@ -291,8 +280,7 @@ public final class ChaosSodiumDebugOverlay {
         }
     }
 
-    private static DiagnosticState fromGpuSupport(boolean gpuPathSupported,
-                                                  GeoModel.GpuLiveRenderAnimationSupport support) {
+    private static DiagnosticState fromGpuSupport(boolean gpuPathSupported, GeoModel.GpuLiveRenderAnimationSupport support) {
         final DiagnosticState diagnosticState = gpuPathSupported
                 ? new DiagnosticState("GPU_LIVE", true, true, "gpu_animation")
                 : new DiagnosticState("CPU", false, false, "gpu_backend_unavailable");
@@ -308,16 +296,13 @@ public final class ChaosSodiumDebugOverlay {
 
     private static DiagnosticState snapshotToDiagnostic(Snapshot snapshot) {
         if ("UNSEEN".equals(snapshot.path())) {
-            return new DiagnosticState(snapshot.path(), snapshot.gpuPathSupported(), snapshot.gpuLiveCapable(),
-                    "not_rendered_yet");
+            return new DiagnosticState(snapshot.path(), snapshot.gpuPathSupported(), snapshot.gpuLiveCapable(), "not_rendered_yet");
         }
         if ("NONE".equals(snapshot.path())) {
-            return new DiagnosticState(snapshot.path(), snapshot.gpuPathSupported(), snapshot.gpuLiveCapable(),
-                    "no_animation");
+            return new DiagnosticState(snapshot.path(), snapshot.gpuPathSupported(), snapshot.gpuLiveCapable(), "no_animation");
         }
 
-        return new DiagnosticState(snapshot.path(), snapshot.gpuPathSupported(), snapshot.gpuLiveCapable(),
-                snapshot.reasonKey());
+        return new DiagnosticState(snapshot.path(), snapshot.gpuPathSupported(), snapshot.gpuLiveCapable(), snapshot.reasonKey());
     }
 
     private static int resolveSodiumConsoleOffset(Minecraft client) {
@@ -351,8 +336,7 @@ public final class ChaosSodiumDebugOverlay {
     }
 
     private static Component effectiveSkinningText(ChaosSodiumGpuSkinningMode mode, DiagnosticState state) {
-        return Component.translatable("chaoslib.sodium.debug.skinning_effective", mode.displayText(),
-                Component.translatable("chaoslib.sodium.debug.path." + state.path().toLowerCase()));
+        return Component.translatable("chaoslib.sodium.debug.skinning_effective", mode.displayText(), Component.translatable("chaoslib.sodium.debug.path." + state.path().toLowerCase()));
     }
 
     private static double currentHitDistanceSquared(Vec3 start, HitResult hitResult, double reach) {
@@ -366,8 +350,7 @@ public final class ChaosSodiumDebugOverlay {
     private static Component[] appendReason(Component[] lines, String reasonKey) {
         Component[] extended = new Component[lines.length + 1];
         System.arraycopy(lines, 0, extended, 0, lines.length);
-        extended[lines.length] = Component.translatable("chaoslib.sodium.debug.reason",
-                Component.translatable("chaoslib.sodium.debug.reason." + reasonKey));
+        extended[lines.length] = Component.translatable("chaoslib.sodium.debug.reason", Component.translatable("chaoslib.sodium.debug.reason." + reasonKey));
         return extended;
     }
 
@@ -383,8 +366,7 @@ public final class ChaosSodiumDebugOverlay {
         }
     }
 
-    private record Snapshot(ChaosSodiumGpuSkinningMode mode, String path, boolean gpuPathSupported,
-                            boolean gpuLiveCapable, String reasonKey) {
+    private record Snapshot(ChaosSodiumGpuSkinningMode mode, String path, boolean gpuPathSupported, boolean gpuLiveCapable, String reasonKey) {
     }
 }
 //#endif

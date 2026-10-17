@@ -32,8 +32,7 @@ abstract class WorldRenderStageMixin {
 //#endif
     ) {
 //#if MC >= 1.21.1
-        WorldRenderStageHooks.afterSky(projectionMatrix, frustumMatrix, null, camera,
-                deltaTracker.getGameTimeDeltaPartialTick(false));
+        WorldRenderStageHooks.afterSky(projectionMatrix, frustumMatrix, null, camera, deltaTracker.getGameTimeDeltaPartialTick(false));
 //#else
         //$$ WorldRenderStageHooks.afterSky(projectionMatrix, poseStack.last().pose(), poseStack, camera, partialTick);
 //#endif
@@ -52,11 +51,9 @@ abstract class WorldRenderStageMixin {
 //#endif
     ) {
 //#if MC >= 1.21.1
-        WorldRenderStageHooks.afterEntities(projectionMatrix, frustumMatrix, poseStack, camera,
-                deltaTracker.getGameTimeDeltaPartialTick(false));
+        WorldRenderStageHooks.afterEntities(projectionMatrix, frustumMatrix, poseStack, camera, deltaTracker.getGameTimeDeltaPartialTick(false));
 //#else
-        //$$ WorldRenderStageHooks.afterEntities(projectionMatrix, poseStack.last().pose(), poseStack, camera,
-                //$$ partialTick);
+        //$$ WorldRenderStageHooks.afterEntities(projectionMatrix, poseStack.last().pose(), poseStack, camera, partialTick);
 //#endif
     }
 
@@ -73,11 +70,9 @@ abstract class WorldRenderStageMixin {
 //#endif
     ) {
 //#if MC >= 1.21.1
-        WorldRenderStageHooks.afterBlockEntities(projectionMatrix, frustumMatrix, poseStack, camera,
-                deltaTracker.getGameTimeDeltaPartialTick(false));
+        WorldRenderStageHooks.afterBlockEntities(projectionMatrix, frustumMatrix, poseStack, camera, deltaTracker.getGameTimeDeltaPartialTick(false));
 //#else
-        //$$ WorldRenderStageHooks.afterBlockEntities(projectionMatrix, poseStack.last().pose(), poseStack, camera,
-                //$$ partialTick);
+        //$$ WorldRenderStageHooks.afterBlockEntities(projectionMatrix, poseStack.last().pose(), poseStack, camera, partialTick);
 //#endif
     }
 
@@ -93,11 +88,9 @@ abstract class WorldRenderStageMixin {
 //#endif
     ) {
 //#if MC >= 1.21.1
-        WorldRenderStageHooks.afterLevel(projectionMatrix, frustumMatrix, null, camera,
-                deltaTracker.getGameTimeDeltaPartialTick(false));
+        WorldRenderStageHooks.afterLevel(projectionMatrix, frustumMatrix, null, camera, deltaTracker.getGameTimeDeltaPartialTick(false));
 //#else
-        //$$ WorldRenderStageHooks.afterLevel(projectionMatrix, poseStack.last().pose(), poseStack, camera,
-                //$$ partialTick);
+        //$$ WorldRenderStageHooks.afterLevel(projectionMatrix, poseStack.last().pose(), poseStack, camera, partialTick);
 //#endif
     }
 }

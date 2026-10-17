@@ -7,7 +7,6 @@ import dev.elifian.chaoslib.common.config.ChaosLibClientOptions;
 import dev.elifian.chaoslib.common.config.ChaosLibObjectOverride;
 import dev.elifian.chaoslib.common.config.ChaosLibRenderingOptions;
 import dev.elifian.chaoslib.common.gpu.backend.ChaosGpuDriverInfo;
-import dev.elifian.chaoslib.core.sodium.ChaosCoreSodiumOptions;
 import net.caffeinemc.mods.sodium.api.config.option.OptionFlag;
 import net.caffeinemc.mods.sodium.api.config.option.OptionImpact;
 import net.caffeinemc.mods.sodium.api.config.structure.ConfigBuilder;
@@ -29,8 +28,7 @@ final class ChaosSodiumOptionGroupFactory {
     private static final ResourceLocation LOD_ID = ChaosLib.id("rendering/lod");
     private static final ResourceLocation OCCLUSION_CULLING_ID = ChaosLib.id("rendering/occlusion_culling");
     private static final ResourceLocation BLOCK_RENDER_DISTANCE_ID = ChaosLib.id("rendering/block_render_distance");
-    private static final ResourceLocation AMD_RENDERING_SAFETY_MODE_ID =
-            ChaosLib.id("rendering/amd_rendering_safety_mode");
+    private static final ResourceLocation AMD_RENDERING_SAFETY_MODE_ID = ChaosLib.id("rendering/amd_rendering_safety_mode");
 
     private ChaosSodiumOptionGroupFactory() {
     }
@@ -100,23 +98,19 @@ final class ChaosSodiumOptionGroupFactory {
                         .setStorageHandler(storage::save)
                         .setEnabled(ChaosGpuDriverInfo.isAmdAtiRadeon())
                         .setImpact(OptionImpact.HIGH)
-                        .setFlags(OptionFlag.REQUIRES_RENDERER_UPDATE))
-                .addOption(ChaosCoreSodiumOptions.graphicsApi(builder));
+                        .setFlags(OptionFlag.REQUIRES_RENDERER_UPDATE));
         return builder.createOptionPage()
                 .setName(Component.translatable("chaoslib.sodium.page.block_entity_rendering"))
                 .addOptionGroup(group);
     }
 
-    static @Nullable OptionPageBuilder createIndividualPage(ConfigBuilder builder,
-                                                            ChaosSodiumOptionsStorage storage) {
-        List<ChaosSodiumBlockEntityOptionRegistry.Entry> entries =
-                ChaosSodiumBlockEntityOptionRegistry.entries();
+    static @Nullable OptionPageBuilder createIndividualPage(ConfigBuilder builder, ChaosSodiumOptionsStorage storage) {
+        List<ChaosSodiumBlockEntityOptionRegistry.Entry> entries = ChaosSodiumBlockEntityOptionRegistry.entries();
         if (entries.isEmpty()) {
             return null;
         }
 
-        OptionPageBuilder page = builder.createOptionPage()
-                .setName(Component.translatable("chaoslib.sodium.page.block_entity_rendering_individual"));
+        OptionPageBuilder page = builder.createOptionPage().setName(Component.translatable("chaoslib.sodium.page.block_entity_rendering_individual"));
 
         for (ChaosSodiumBlockEntityOptionRegistry.Entry entry : entries) {
             page.addOptionGroup(createObjectGroup(builder, storage, entry));
@@ -158,8 +152,7 @@ final class ChaosSodiumOptionGroupFactory {
                 .addOption(skinningOption);
     }
 
-    private static ChaosLibObjectOverride override(ChaosLibClientOptions opts,
-                                                   ChaosSodiumBlockEntityOptionRegistry.Entry entry) {
+    private static ChaosLibObjectOverride override(ChaosLibClientOptions opts, ChaosSodiumBlockEntityOptionRegistry.Entry entry) {
         return opts.sodium.getOrCreateObjectOverride(entry.key());
     }
 

@@ -27,8 +27,7 @@ import java.util.function.Supplier;
 
 public final class FabricRegistrationHelper implements RegistrationHelper {
     @Override
-    public <T extends Entity> Supplier<EntityType<T>> registerEntityType(ResourceLocation id,
-            Supplier<EntityType<T>> type) {
+    public <T extends Entity> Supplier<EntityType<T>> registerEntityType(ResourceLocation id, Supplier<EntityType<T>> type) {
         EntityType<T> registered = Registry.register(BuiltInRegistries.ENTITY_TYPE, id, type.get());
         return () -> registered;
     }
@@ -46,8 +45,7 @@ public final class FabricRegistrationHelper implements RegistrationHelper {
     }
 
     @Override
-    public <T extends BlockEntity> Supplier<BlockEntityType<T>> registerBlockEntityType(
-            ResourceLocation id, ChaosBlockEntityFactory<T> factory, Supplier<Block> block) {
+    public <T extends BlockEntity> Supplier<BlockEntityType<T>> registerBlockEntityType(ResourceLocation id, ChaosBlockEntityFactory<T> factory, Supplier<Block> block) {
         BlockEntityType<T> registered = Registry.register(
                 BuiltInRegistries.BLOCK_ENTITY_TYPE,
                 id,
@@ -58,38 +56,31 @@ public final class FabricRegistrationHelper implements RegistrationHelper {
     }
 
     @Override
-    public <T extends BlockEntity> void registerBlockEntityTypePerBlock(Predicate<Block> filter,
-            ChaosBlockEntityFactory<T> factory, BiConsumer<Block, BlockEntityType<T>> bound) {
+    public <T extends BlockEntity> void registerBlockEntityTypePerBlock(Predicate<Block> filter, ChaosBlockEntityFactory<T> factory, BiConsumer<Block, BlockEntityType<T>> bound) {
         for (Block block : BuiltInRegistries.BLOCK) {
             registerPerBlock(block, BuiltInRegistries.BLOCK.getKey(block), filter, factory, bound);
         }
-        RegistryEntryAddedCallback.event(BuiltInRegistries.BLOCK).register(
-                (rawId, id, block) -> registerPerBlock(block, id, filter, factory, bound));
+        RegistryEntryAddedCallback.event(BuiltInRegistries.BLOCK).register((rawId, id, block) -> registerPerBlock(block, id, filter, factory, bound));
     }
 
-    private static <T extends BlockEntity> void registerPerBlock(Block block, ResourceLocation id,
-            Predicate<Block> filter, ChaosBlockEntityFactory<T> factory, BiConsumer<Block, BlockEntityType<T>> bound) {
+    private static <T extends BlockEntity> void registerPerBlock(Block block, ResourceLocation id, Predicate<Block> filter, ChaosBlockEntityFactory<T> factory, BiConsumer<Block, BlockEntityType<T>> bound) {
         if (filter.test(block)) {
-            bound.accept(block, Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, id,
-                    FabricBlockEntityTypeBuilder.create(factory::create, block).build()));
+            bound.accept(block, Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, id, FabricBlockEntityTypeBuilder.create(factory::create, block).build()));
         }
     }
 
     @Override
-    public <T extends LivingEntity> void registerAttributes(Supplier<EntityType<T>> type,
-            Supplier<AttributeSupplier> attributes) {
+    public <T extends LivingEntity> void registerAttributes(Supplier<EntityType<T>> type, Supplier<AttributeSupplier> attributes) {
         FabricDefaultAttributeRegistry.register(type.get(), attributes.get());
     }
 
     @Override
-    public <T extends Entity> void registerEntityRenderer(Supplier<EntityType<T>> type,
-            EntityRendererProvider<T> renderer) {
+    public <T extends Entity> void registerEntityRenderer(Supplier<EntityType<T>> type, EntityRendererProvider<T> renderer) {
         EntityRendererRegistry.register(type.get(), renderer);
     }
 
     @Override
-    public <T extends BlockEntity> void registerBlockEntityRenderer(Supplier<BlockEntityType<T>> type,
-            BlockEntityRendererProvider<T> renderer) {
+    public <T extends BlockEntity> void registerBlockEntityRenderer(Supplier<BlockEntityType<T>> type, BlockEntityRendererProvider<T> renderer) {
         BlockEntityRendererRegistry.register(type.get(), renderer);
     }
 

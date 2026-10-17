@@ -41,8 +41,7 @@ public final class ChaosSableSpaceProvider implements ChaosRenderSpaceProvider {
             Quaterniondc orientation = (Quaterniondc) Handles.ORIENTATION.invoke(pose);
             Vector3dc rotationPoint = (Vector3dc) Handles.ROTATION_POINT.invoke(pose);
             Vector3dc scale = (Vector3dc) Handles.SCALE.invoke(pose);
-            target.translation(position).rotate(orientation).scale(scale)
-                    .translate(-rotationPoint.x(), -rotationPoint.y(), -rotationPoint.z());
+            target.translation(position).rotate(orientation).scale(scale).translate(-rotationPoint.x(), -rotationPoint.y(), -rotationPoint.z());
             return true;
         } catch (Throwable failure) {
             throw Handles.fail(failure);
@@ -74,8 +73,7 @@ public final class ChaosSableSpaceProvider implements ChaosRenderSpaceProvider {
                     Class<?> companionType = Class.forName(COMPANION_CLASS);
                     Class<?> pose = Class.forName(POSE_CLASS);
                     clientSubLevel = Class.forName(CLIENT_SUB_LEVEL_CLASS);
-                    getContaining = lookup.unreflect(
-                            companionType.getMethod("getContaining", Level.class, int.class, int.class));
+                    getContaining = lookup.unreflect(companionType.getMethod("getContaining", Level.class, int.class, int.class));
                     renderPose = lookup.unreflect(clientSubLevel.getMethod("renderPose", float.class));
                     position = lookup.unreflect(pose.getMethod("position"));
                     orientation = lookup.unreflect(pose.getMethod("orientation"));
@@ -83,8 +81,7 @@ public final class ChaosSableSpaceProvider implements ChaosRenderSpaceProvider {
                     scale = lookup.unreflect(pose.getMethod("scale"));
                     companion = companionType.getField("INSTANCE").get(null);
                 } catch (ReflectiveOperationException | LinkageError | RuntimeException failure) {
-                    ChaosLib.LOGGER.warn("Sable is loaded but its companion API did not match; "
-                            + "sub-levels fall back to transforms detected from their section draws", failure);
+                    ChaosLib.LOGGER.warn("Sable is loaded but its companion API did not match; " + "sub-levels fall back to transforms detected from their section draws", failure);
                     companion = null;
                 }
             }

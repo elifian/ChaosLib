@@ -31,10 +31,8 @@
 //$$ import java.util.function.Supplier;
 //$$
 //$$ @Deprecated
-//$$ public final class LegacyIrisBridgeProvider implements
-        //$$ IrisBridge.Provider, ChaosShaderPackPrograms.Provider {
-    //$$ private static final Map<ChaosShaderRenderPhase, Map<RenderType, RenderType>> PHASED_RENDER_LAYER_CACHE =
-            //$$ new EnumMap<>(ChaosShaderRenderPhase.class);
+//$$ public final class LegacyIrisBridgeProvider implements IrisBridge.Provider, ChaosShaderPackPrograms.Provider {
+    //$$ private static final Map<ChaosShaderRenderPhase, Map<RenderType, RenderType>> PHASED_RENDER_LAYER_CACHE = new EnumMap<>(ChaosShaderRenderPhase.class);
 //$$
     //$$ public LegacyIrisBridgeProvider() {
     //$$ }
@@ -184,26 +182,22 @@
     //$$ }
 //$$
     //$$ @Override
-    //$$ public ShaderInstance getShader(
-            //$$ ChaosShaderRenderPhase phase, RenderType renderLayer) {
+    //$$ public ShaderInstance getShader(ChaosShaderRenderPhase phase, RenderType renderLayer) {
         //$$ return ChaosIrisShaderPackProgramCompiler.getShader(phase, renderLayer);
     //$$ }
 //$$
     //$$ @Override
-    //$$ public ShaderInstance getShader(
-            //$$ ChaosShaderRenderPhase phase, RenderType renderLayer, boolean skinned) {
+    //$$ public ShaderInstance getShader(ChaosShaderRenderPhase phase, RenderType renderLayer, boolean skinned) {
         //$$ return ChaosIrisShaderPackProgramCompiler.getShader(phase, renderLayer, skinned);
     //$$ }
 //$$
     //$$ @Override
-    //$$ public ShaderInstance getEngineShader(
-            //$$ ChaosShaderRenderPhase phase, RenderType renderLayer) {
+    //$$ public ShaderInstance getEngineShader(ChaosShaderRenderPhase phase, RenderType renderLayer) {
         //$$ return ChaosIrisShaderPackProgramCompiler.getEngineShader(phase, renderLayer);
     //$$ }
 //$$
     //$$ @Override
-    //$$ public ShaderInstance getEffectShader(
-            //$$ RenderType renderLayer, ChaosShaderEffect effect, boolean glow) {
+    //$$ public ShaderInstance getEffectShader(RenderType renderLayer, ChaosShaderEffect effect, boolean glow) {
         //$$ return ChaosIrisShaderPackProgramCompiler.getEffectShader(renderLayer, effect, glow);
     //$$ }
 //$$
@@ -213,8 +207,7 @@
     //$$ }
 //$$
     //$$ @Override
-    //$$ public ShaderInstance getShadowShader(
-            //$$ ChaosShaderRenderPhase phase) {
+    //$$ public ShaderInstance getShadowShader(ChaosShaderRenderPhase phase) {
         //$$ return ChaosIrisShaderPackProgramCompiler.getShadowShader(phase);
     //$$ }
 //$$

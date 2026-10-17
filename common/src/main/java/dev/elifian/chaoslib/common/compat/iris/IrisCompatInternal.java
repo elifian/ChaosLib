@@ -26,8 +26,7 @@ public final class IrisCompatInternal {
 //#if MC >= 1.21.1
         boolean loaded = Services.PLATFORM.isModLoaded("iris");
 //#else
-        //$$ boolean loaded = Services.PLATFORM.isModLoaded("iris")
-                //$$ || Services.PLATFORM.isModLoaded("oculus");
+        //$$ boolean loaded = Services.PLATFORM.isModLoaded("iris") || Services.PLATFORM.isModLoaded("oculus");
 //#endif
         irisLoaded = loaded;
         return loaded;
@@ -133,16 +132,13 @@ public final class IrisCompatInternal {
         }
 
 //#if MC >= 1.21.1
-        return ChaosIrisShaderPackProgramCompiler.getEngineShader(
-                ChaosShaderRenderPhase.BLOCK_ENTITIES, renderLayer);
+        return ChaosIrisShaderPackProgramCompiler.getEngineShader(ChaosShaderRenderPhase.BLOCK_ENTITIES, renderLayer);
 //#else
-        //$$ return ChaosShaderPackPrograms.getEngineShader(
-                //$$ ChaosShaderRenderPhase.BLOCK_ENTITIES, renderLayer);
+        //$$ return ChaosShaderPackPrograms.getEngineShader(ChaosShaderRenderPhase.BLOCK_ENTITIES, renderLayer);
 //#endif
     }
 
-    public static @Nullable ShaderInstance getEffectShader(
-            RenderType renderLayer, ChaosShaderEffect effect, boolean glow) {
+    public static @Nullable ShaderInstance getEffectShader(RenderType renderLayer, ChaosShaderEffect effect, boolean glow) {
         if (!isIrisShaderPackActive()) {
             return null;
         }

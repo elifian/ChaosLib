@@ -76,14 +76,11 @@
     //$$ public static void recordBlockEntityDecision(BlockEntity blockEntity, ChaosSodiumGpuSkinningMode mode,
                                                  //$$ String path, boolean gpuPathSupported, boolean gpuLiveCapable,
                                                  //$$ String reasonKey) {
-        //$$ SNAPSHOTS.put(blockEntity.getClass().getName(),
-                //$$ new Snapshot(mode, path, gpuPathSupported, gpuLiveCapable, reasonKey));
+        //$$ SNAPSHOTS.put(blockEntity.getClass().getName(), new Snapshot(mode, path, gpuPathSupported, gpuLiveCapable, reasonKey));
     //$$ }
 //$$
-    //$$ public static void recordEntityDecision(Entity entity, String path, boolean gpuPathSupported,
-                                            //$$ boolean gpuLiveCapable, String reasonKey) {
-        //$$ SNAPSHOTS.put(entity.getClass().getName(),
-                //$$ new Snapshot(null, path, gpuPathSupported, gpuLiveCapable, reasonKey));
+    //$$ public static void recordEntityDecision(Entity entity, String path, boolean gpuPathSupported, boolean gpuLiveCapable, String reasonKey) {
+        //$$ SNAPSHOTS.put(entity.getClass().getName(), new Snapshot(null, path, gpuPathSupported, gpuLiveCapable, reasonKey));
     //$$ }
 //$$
     //$$ public static void renderOverlay(GuiGraphics graphics, float partialTick) {
@@ -118,8 +115,7 @@
         //$$ boolean blurred = ChaosGuiBlurRenderer.blur(graphics, left, top, right - left, bottom - top);
         //$$ graphics.fill(left, top, right, bottom, blurred ? BACKGROUND_COLOR : BACKGROUND_COLOR_NO_BLUR);
         //$$ for (int i = 0; i < lines.length; i++) {
-            //$$ graphics.drawString(client.font, lines[i], x, y + i * 10,
-                    //$$ i == 0 ? TITLE_COLOR : TEXT_COLOR, true);
+            //$$ graphics.drawString(client.font, lines[i], x, y + i * 10, i == 0 ? TITLE_COLOR : TEXT_COLOR, true);
         //$$ }
     //$$ }
 //$$
@@ -163,8 +159,7 @@
         //$$ Entity bestEntity = null;
         //$$ AABB searchBox = new AABB(start, end).inflate(2.0);
 //$$
-        //$$ for (Entity entity : client.level.getEntities(camera, searchBox,
-                //$$ candidate -> candidate instanceof GeoAnimatable && !candidate.isSpectator())) {
+        //$$ for (Entity entity : client.level.getEntities(camera, searchBox, candidate -> candidate instanceof GeoAnimatable && !candidate.isSpectator())) {
             //$$ Optional<Vec3> hit = entity.getBoundingBox().inflate(0.25d).clip(start, end);
             //$$ if (hit.isPresent()) {
                 //$$ double distanceSquared = start.distanceToSqr(hit.get());
@@ -192,8 +187,7 @@
     //$$ }
 //$$
     //$$ private static OverlayState resolveBlockEntityOverlayState(BlockEntity blockEntity) {
-        //$$ ChaosSodiumBlockEntityOptionRegistry.Entry entry =
-                //$$ ChaosSodiumBlockEntityOptionRegistry.get(blockEntity.getClass().getName());
+        //$$ ChaosSodiumBlockEntityOptionRegistry.Entry entry = ChaosSodiumBlockEntityOptionRegistry.get(blockEntity.getClass().getName());
         //$$ if (entry == null) {
             //$$ return null;
         //$$ }
@@ -236,8 +230,7 @@
         //$$ if (model.requiresCpuPoseSampling((GeoAnimatable) entity, mesh)) {
             //$$ return new DiagnosticState("CPU", false, false, "custom_cpu_pose");
         //$$ }
-        //$$ return fromGpuSupport(gpuPathSupported,
-                //$$ model.getGpuLiveRenderAnimationSupport((GeoAnimatable) entity, mesh));
+        //$$ return fromGpuSupport(gpuPathSupported, model.getGpuLiveRenderAnimationSupport((GeoAnimatable) entity, mesh));
     //$$ }
 //$$
     //$$ @SuppressWarnings({"rawtypes", "unchecked"})
@@ -247,8 +240,7 @@
             //$$ return snapshotToDiagnostic(snapshot);
         //$$ }
 //$$
-        //$$ BlockEntityRenderer renderer = Minecraft.getInstance().getBlockEntityRenderDispatcher()
-                //$$ .getRenderer(blockEntity);
+        //$$ BlockEntityRenderer renderer = Minecraft.getInstance().getBlockEntityRenderDispatcher().getRenderer(blockEntity);
         //$$ if (!(renderer instanceof GeoBlockRenderer geoRenderer)) {
             //$$ return new DiagnosticState("UNSEEN", false, false, "renderer_not_geo");
         //$$ }
@@ -258,19 +250,16 @@
             //$$ BakedGeoModel bakedModel = model.getBakedModel(model.getModelResource((GeoAnimatable) blockEntity));
             //$$ boolean gpuPathSupported = ChaosGpuRenderRuntime.isGpuPathSupported(bakedModel);
             //$$ ChaosGpuGeoMesh mesh = ChaosGpuGeoMesh.getOrCreate(bakedModel);
-            //$$ if (ChaosSodiumBlockEntitySettings.resolveGpuSkinningMode(blockEntity)
-                    //$$ == ChaosSodiumGpuSkinningMode.FORCE_CPU) {
+            //$$ if (ChaosSodiumBlockEntitySettings.resolveGpuSkinningMode(blockEntity) == ChaosSodiumGpuSkinningMode.FORCE_CPU) {
                 //$$ return new DiagnosticState("CPU", false, false, "forced_cpu");
             //$$ }
-            //$$ return fromGpuSupport(gpuPathSupported,
-                    //$$ model.getGpuLiveRenderAnimationSupport((GeoAnimatable) blockEntity, mesh));
+            //$$ return fromGpuSupport(gpuPathSupported, model.getGpuLiveRenderAnimationSupport((GeoAnimatable) blockEntity, mesh));
         //$$ } catch (Throwable ignored) {
             //$$ return new DiagnosticState("UNSEEN", false, false, "not_rendered_yet");
         //$$ }
     //$$ }
 //$$
-    //$$ private static DiagnosticState fromGpuSupport(boolean gpuPathSupported,
-                                                  //$$ GeoModel.GpuLiveRenderAnimationSupport support) {
+    //$$ private static DiagnosticState fromGpuSupport(boolean gpuPathSupported, GeoModel.GpuLiveRenderAnimationSupport support) {
         //$$ return switch (support) {
             //$$ case NO_ANIMATION_DATA_AND_NO_GPU_PROCEDURAL ->
                     //$$ new DiagnosticState("NONE", gpuPathSupported, false, "no_animation");
@@ -289,8 +278,7 @@
             //$$ case "NONE" -> "no_animation";
             //$$ default -> snapshot.reasonKey();
         //$$ };
-        //$$ return new DiagnosticState(snapshot.path(), snapshot.gpuPathSupported(), snapshot.gpuLiveCapable(),
-                //$$ reason);
+        //$$ return new DiagnosticState(snapshot.path(), snapshot.gpuPathSupported(), snapshot.gpuLiveCapable(), reason);
     //$$ }
 //$$
     //$$ private static Component pathText(DiagnosticState state) {
@@ -302,30 +290,26 @@
     //$$ }
 //$$
     //$$ private static double currentHitDistanceSquared(Vec3 start, HitResult hitResult, double reach) {
-        //$$ return hitResult == null || hitResult.getType() == HitResult.Type.MISS
-                //$$ ? reach * reach : start.distanceToSqr(hitResult.getLocation());
+        //$$ return hitResult == null || hitResult.getType() == HitResult.Type.MISS ? reach * reach : start.distanceToSqr(hitResult.getLocation());
     //$$ }
 //$$
     //$$ private static Component[] appendReason(Component[] lines, String reasonKey) {
         //$$ Component[] extended = new Component[lines.length + 1];
         //$$ System.arraycopy(lines, 0, extended, 0, lines.length);
-        //$$ extended[lines.length] = Component.translatable("chaoslib.sodium.debug.reason",
-                //$$ Component.translatable("chaoslib.sodium.debug.reason." + reasonKey));
+        //$$ extended[lines.length] = Component.translatable("chaoslib.sodium.debug.reason", Component.translatable("chaoslib.sodium.debug.reason." + reasonKey));
         //$$ return extended;
     //$$ }
 //$$
     //$$ private record OverlayState(Component[] lines) {
     //$$ }
 //$$
-    //$$ private record DiagnosticState(String path, boolean gpuPathSupported, boolean gpuLiveCapable,
-            //$$ String reasonKey) {
+    //$$ private record DiagnosticState(String path, boolean gpuPathSupported, boolean gpuLiveCapable, String reasonKey) {
         //$$ private boolean shouldShowReason() {
             //$$ return !"runtime".equals(this.reasonKey) && !"gpu_animation".equals(this.reasonKey);
         //$$ }
     //$$ }
 //$$
-    //$$ private record Snapshot(ChaosSodiumGpuSkinningMode mode, String path, boolean gpuPathSupported,
-                            //$$ boolean gpuLiveCapable, String reasonKey) {
+    //$$ private record Snapshot(ChaosSodiumGpuSkinningMode mode, String path, boolean gpuPathSupported, boolean gpuLiveCapable, String reasonKey) {
     //$$ }
 //$$ }
 //#endif

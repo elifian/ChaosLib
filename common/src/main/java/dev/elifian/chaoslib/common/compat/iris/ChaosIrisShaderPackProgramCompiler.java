@@ -38,8 +38,7 @@ public final class ChaosIrisShaderPackProgramCompiler {
     private static final Pattern BLOCK_ENTITY_GENERATED_NORMALS_CALL = Pattern.compile(
             "(?m)^(\\s*)GenerateNormals\\(normalM, colorP\\);\\s*$"
     );
-    private static final Map<IrisRenderingPipeline, Map<CacheKey, Optional<ShaderInstance>>> SHADER_CACHE =
-            new WeakHashMap<>();
+    private static final Map<IrisRenderingPipeline, Map<CacheKey, Optional<ShaderInstance>>> SHADER_CACHE = new WeakHashMap<>();
     private static final Map<ProgramSet, ProgramFallbackResolver> RESOLVER_CACHE = new WeakHashMap<>();
     private static final Set<String> LOGGED_FAILURES = new HashSet<>();
     private static int programCounter;
@@ -53,23 +52,19 @@ public final class ChaosIrisShaderPackProgramCompiler {
         LOGGED_FAILURES.clear();
     }
 
-    public static synchronized @Nullable ShaderInstance getShader(
-            ChaosShaderRenderPhase phase, RenderType renderLayer) {
+    public static synchronized @Nullable ShaderInstance getShader(ChaosShaderRenderPhase phase, RenderType renderLayer) {
         return getShader(phase, renderLayer, Injection.NONE);
     }
 
-    public static synchronized @Nullable ShaderInstance getShader(
-            ChaosShaderRenderPhase phase, RenderType renderLayer, boolean skinned) {
+    public static synchronized @Nullable ShaderInstance getShader(ChaosShaderRenderPhase phase, RenderType renderLayer, boolean skinned) {
         return getShader(phase, renderLayer, skinned ? Injection.SKINNING : Injection.NONE);
     }
 
-    public static synchronized @Nullable ShaderInstance getEngineShader(
-            ChaosShaderRenderPhase phase, RenderType renderLayer) {
+    public static synchronized @Nullable ShaderInstance getEngineShader(ChaosShaderRenderPhase phase, RenderType renderLayer) {
         return getShader(phase, renderLayer, Injection.ENGINE);
     }
 
-    public static synchronized @Nullable ShaderInstance getEffectShader(
-            RenderType renderLayer, ChaosShaderEffect effect, boolean glow) {
+    public static synchronized @Nullable ShaderInstance getEffectShader(RenderType renderLayer, ChaosShaderEffect effect, boolean glow) {
         WorldRenderingPipeline pipeline = Iris.getPipelineManager().getPipelineNullable();
         if (!(pipeline instanceof IrisRenderingPipeline irisPipeline)) {
             return null;
@@ -82,8 +77,7 @@ public final class ChaosIrisShaderPackProgramCompiler {
         ShaderKey shaderKey = glow
                 ? ShaderKey.ENTITIES_EYES
                 : selectShaderKey(ChaosShaderRenderPhase.ENTITIES, renderLayer, shadowPass);
-        return getOrCreateShader(irisPipeline, new CacheKey(shaderKey, ChaosShaderRenderPhase.ENTITIES,
-                glow ? Injection.EFFECT_GLOW : Injection.EFFECT, effect));
+        return getOrCreateShader(irisPipeline, new CacheKey(shaderKey, ChaosShaderRenderPhase.ENTITIES, glow ? Injection.EFFECT_GLOW : Injection.EFFECT, effect));
     }
 
     public static synchronized void warmEngineShaders() {
@@ -92,14 +86,11 @@ public final class ChaosIrisShaderPackProgramCompiler {
             return;
         }
 
-        getOrCreateShader(irisPipeline, new CacheKey(ShaderKey.BLOCK_ENTITY_DIFFUSE,
-                ChaosShaderRenderPhase.BLOCK_ENTITIES, Injection.ENGINE, null));
-        getOrCreateShader(irisPipeline, new CacheKey(ShaderKey.BE_TRANSLUCENT,
-                ChaosShaderRenderPhase.BLOCK_ENTITIES, Injection.ENGINE, null));
+        getOrCreateShader(irisPipeline, new CacheKey(ShaderKey.BLOCK_ENTITY_DIFFUSE, ChaosShaderRenderPhase.BLOCK_ENTITIES, Injection.ENGINE, null));
+        getOrCreateShader(irisPipeline, new CacheKey(ShaderKey.BE_TRANSLUCENT, ChaosShaderRenderPhase.BLOCK_ENTITIES, Injection.ENGINE, null));
     }
 
-    private static @Nullable ShaderInstance getShader(
-            ChaosShaderRenderPhase phase, RenderType renderLayer, Injection injection) {
+    private static @Nullable ShaderInstance getShader(ChaosShaderRenderPhase phase, RenderType renderLayer, Injection injection) {
         WorldRenderingPipeline pipeline = Iris.getPipelineManager().getPipelineNullable();
         if (!(pipeline instanceof IrisRenderingPipeline irisPipeline)) {
             return null;
@@ -126,10 +117,8 @@ public final class ChaosIrisShaderPackProgramCompiler {
         );
     }
 
-    private static @Nullable ShaderInstance getOrCreateShader(
-            IrisRenderingPipeline pipeline, CacheKey key) {
-        Map<CacheKey, Optional<ShaderInstance>> pipelineCache =
-                SHADER_CACHE.computeIfAbsent(pipeline, ignored -> new HashMap<>());
+    private static @Nullable ShaderInstance getOrCreateShader(IrisRenderingPipeline pipeline, CacheKey key) {
+        Map<CacheKey, Optional<ShaderInstance>> pipelineCache = SHADER_CACHE.computeIfAbsent(pipeline, ignored -> new HashMap<>());
         Optional<ShaderInstance> cached = pipelineCache.get(key);
         if (cached != null) {
             return cached.orElse(null);
@@ -144,8 +133,7 @@ public final class ChaosIrisShaderPackProgramCompiler {
         IrisRenderingPipelineAccess pipelineAccess = (IrisRenderingPipelineAccess) pipeline;
         ProgramSet programSet = pipelineAccess.chaoslib$getProgramSet();
         if (programSet == null) {
-            logFailureOnce("missing-program-set",
-                    "Iris shader pack program unavailable: pipeline has no ProgramSet");
+            logFailureOnce("missing-program-set", "Iris shader pack program unavailable: pipeline has no ProgramSet");
             return null;
         }
 
@@ -215,8 +203,7 @@ public final class ChaosIrisShaderPackProgramCompiler {
             );
         } catch (IOException | RuntimeException exception) {
             if (LOGGED_FAILURES.add("compile-" + key.shaderKey() + "-" + key.effect())) {
-                ChaosLib.LOGGER.warn("ChaosLib: Failed to compile Iris shader pack program for {}{}",
-                        key.shaderKey(), key.effect() == null ? "" : " with " + key.effect().id(), exception);
+                ChaosLib.LOGGER.warn("ChaosLib: Failed to compile Iris shader pack program for {}{}", key.shaderKey(), key.effect() == null ? "" : " with " + key.effect().id(), exception);
             }
             return null;
         }
@@ -270,16 +257,13 @@ public final class ChaosIrisShaderPackProgramCompiler {
         }
 
         return switch (phase) {
-            case ENTITIES -> ENTITY_GENERATED_NORMALS_CALL.matcher(fragmentSource)
-                    .replaceAll("$1/* ChaosLib: generated normals disabled for geo entities */");
-            case BLOCK_ENTITIES -> BLOCK_ENTITY_GENERATED_NORMALS_CALL.matcher(fragmentSource)
-                    .replaceAll("$1/* ChaosLib: generated normals disabled for geo block entities */");
+            case ENTITIES -> ENTITY_GENERATED_NORMALS_CALL.matcher(fragmentSource).replaceAll("$1/* ChaosLib: generated normals disabled for geo entities */");
+            case BLOCK_ENTITIES -> BLOCK_ENTITY_GENERATED_NORMALS_CALL.matcher(fragmentSource).replaceAll("$1/* ChaosLib: generated normals disabled for geo block entities */");
             default -> fragmentSource;
         };
     }
 
-    private static ShaderKey selectShaderKey(
-            ChaosShaderRenderPhase phase, RenderType renderLayer, boolean shadowPass) {
+    private static ShaderKey selectShaderKey(ChaosShaderRenderPhase phase, RenderType renderLayer, boolean shadowPass) {
         if (shadowPass) {
             return ShaderKey.SHADOW_ENTITIES_CUTOUT;
         }

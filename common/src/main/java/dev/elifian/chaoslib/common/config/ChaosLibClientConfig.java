@@ -68,12 +68,10 @@ public final class ChaosLibClientConfig {
         if (value.rendering.amdRenderingSafetyMode == null) {
             value.rendering.amdRenderingSafetyMode = ChaosAmdRenderingSafetyMode.AUTO;
         }
-        value.rendering.lightVolumeRadiusSections = Math.max(2, Math.min(16,
-                value.rendering.lightVolumeRadiusSections));
-        value.rendering.lightVolumeUpdateBudgetMicros = Math.max(250, Math.min(20_000,
-                value.rendering.lightVolumeUpdateBudgetMicros));
-        value.rendering.coloredLightBudgetMicros = Math.max(250, Math.min(20_000,
-                value.rendering.coloredLightBudgetMicros));
+        value.rendering.lightVolumeRadiusSections = Math.max(2, Math.min(16, value.rendering.lightVolumeRadiusSections));
+        value.rendering.lightVolumeUpdateBudgetMicros = Math.max(250, Math.min(20_000, value.rendering.lightVolumeUpdateBudgetMicros));
+        value.rendering.coloredLightBudgetMicros = Math.max(250, Math.min(20_000, value.rendering.coloredLightBudgetMicros));
+        value.rendering.footPlantingDistance = Math.max(8, Math.min(128, value.rendering.footPlantingDistance));
         value.rendering.blockRenderDistance = Math.max(ChaosLibRenderingOptions.BLOCK_RENDER_DISTANCE_STEP,
                 Math.min(ChaosLibRenderingOptions.BLOCK_RENDER_DISTANCE_UNLIMITED,
                         value.rendering.blockRenderDistance));

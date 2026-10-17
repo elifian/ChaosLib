@@ -31,10 +31,8 @@ public final class ForgeNetworkHelper implements NetworkHelper {
             NetworkRegistry.acceptMissingOr(PROTOCOL_VERSION),
             NetworkRegistry.acceptMissingOr(PROTOCOL_VERSION));
 
-    private static final Map<ResourceLocation, Function<FriendlyByteBuf, ? extends ChaosPacket>> DECODERS =
-            new HashMap<>();
-    private static final Map<ResourceLocation, BiConsumer<ChaosPacket, ServerPlayer>> HANDLERS =
-            new HashMap<>();
+    private static final Map<ResourceLocation, Function<FriendlyByteBuf, ? extends ChaosPacket>> DECODERS = new HashMap<>();
+    private static final Map<ResourceLocation, BiConsumer<ChaosPacket, ServerPlayer>> HANDLERS = new HashMap<>();
     private static final Map<ResourceLocation, Consumer<ChaosPacket>> CLIENT_HANDLERS = new HashMap<>();
     private static boolean channelRegistered;
 
@@ -47,13 +45,11 @@ public final class ForgeNetworkHelper implements NetworkHelper {
             return;
         }
         channelRegistered = true;
-        CHANNEL.registerMessage(0, Envelope.class, Envelope::encode, Envelope::decode,
-                ForgeNetworkHelper::receive);
+        CHANNEL.registerMessage(0, Envelope.class, Envelope::encode, Envelope::decode, ForgeNetworkHelper::receive);
     }
 
     @Override
-    public <T extends ChaosPacket> void registerServerbound(
-            ResourceLocation id, Function<FriendlyByteBuf, T> decoder, BiConsumer<T, ServerPlayer> handler) {
+    public <T extends ChaosPacket> void registerServerbound(ResourceLocation id, Function<FriendlyByteBuf, T> decoder, BiConsumer<T, ServerPlayer> handler) {
         ensureChannel();
         DECODERS.put(id, decoder);
         @SuppressWarnings("unchecked")
@@ -91,8 +87,7 @@ public final class ForgeNetworkHelper implements NetworkHelper {
         double range = entity.getType().clientTrackingRange() * 16.0d;
         double rangeSquared = range * range;
         for (ServerPlayer player : level.players()) {
-            if ((player == entity || player.distanceToSqr(entity) <= rangeSquared)
-                    && CHANNEL.isRemotePresent(player.connection.connection)) {
+            if ((player == entity || player.distanceToSqr(entity) <= rangeSquared) && CHANNEL.isRemotePresent(player.connection.connection)) {
                 CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new Envelope(packet));
             }
         }

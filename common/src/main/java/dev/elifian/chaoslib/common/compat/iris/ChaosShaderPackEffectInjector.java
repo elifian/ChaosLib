@@ -10,17 +10,13 @@ import java.util.regex.Pattern;
 @Deprecated
 public final class ChaosShaderPackEffectInjector {
     private static final String EFFECT_API_PATH = "assets/chaoslib/shaders/internal/engine/effect_api.glsl";
-    private static final String EFFECT_INSTANCES_PATH =
-            "assets/chaoslib/shaders/internal/shaderpack_inject/effect_instances.glsl";
-    private static final String VERTEX_HOOK_STUB =
-            "void chaosEffectVertex(inout ChaosEffectVertex v, vec4 params, float time) {}\n";
+    private static final String EFFECT_INSTANCES_PATH = "assets/chaoslib/shaders/internal/shaderpack_inject/effect_instances.glsl";
+    private static final String VERTEX_HOOK_STUB = "void chaosEffectVertex(inout ChaosEffectVertex v, vec4 params, float time) {}\n";
 
-    private static final Pattern DIRECTIVE_PREFIX = Pattern.compile(
-            "(?s)\\A(\\s*(?:#version[^\\n]*\\n|#extension[^\\n]*\\n|//[^\\n]*\\n|/\\*.*?\\*/|\\s)*)");
+    private static final Pattern DIRECTIVE_PREFIX = Pattern.compile("(?s)\\A(\\s*(?:#version[^\\n]*\\n|#extension[^\\n]*\\n|//[^\\n]*\\n|/\\*.*?\\*/|\\s)*)");
     private static final Pattern FTRANSFORM_CALL = Pattern.compile("\\bftransform\\s*\\(\\s*\\)");
     private static final Pattern MAIN = Pattern.compile("\\bvoid\\s+main\\s*\\(\\s*(?:void)?\\s*\\)");
-    private static final Pattern LOCATION_ZERO_OUTPUT = Pattern.compile(
-            "layout\\s*\\(\\s*location\\s*=\\s*0\\s*\\)\\s*out\\s+vec4\\s+(\\w+)\\s*;");
+    private static final Pattern LOCATION_ZERO_OUTPUT = Pattern.compile("layout\\s*\\(\\s*location\\s*=\\s*0\\s*\\)\\s*out\\s+vec4\\s+(\\w+)\\s*;");
     private static final Pattern FIRST_OUTPUT = Pattern.compile("(?m)^\\s*out\\s+vec4\\s+(\\w+)\\s*;");
 
     private static @Nullable String effectApi;
@@ -73,14 +69,11 @@ public final class ChaosShaderPackEffectInjector {
         } else {
             rewritten = replaceIdentifier(rewritten, "gl_Vertex", position);
             rewritten = replaceIdentifier(rewritten, "gl_Normal", normal);
-            rewritten = replaceIdentifier(rewritten, "gl_MultiTexCoord0",
-                    "vec4(chaos_effectUvOut(), 0.0, 1.0)");
+            rewritten = replaceIdentifier(rewritten, "gl_MultiTexCoord0", "vec4(chaos_effectUvOut(), 0.0, 1.0)");
             rewritten = replaceIdentifier(rewritten, "gl_Color", color);
         }
-        rewritten = replaceIdentifier(rewritten, "at_tangent",
-                "vec4(chaos_effectTangentAxis(at_tangent.xyz), at_tangent.w)");
-        rewritten = rewritten.replace("CHAOS_FTRANSFORM_PLACEHOLDER", "(gl_ModelViewProjectionMatrix * " + position
-                + ")");
+        rewritten = replaceIdentifier(rewritten, "at_tangent", "vec4(chaos_effectTangentAxis(at_tangent.xyz), at_tangent.w)");
+        rewritten = rewritten.replace("CHAOS_FTRANSFORM_PLACEHOLDER", "(gl_ModelViewProjectionMatrix * " + position + ")");
 
         String resolver = "\nvoid chaos_effectResolve() {\n"
                 + "    if (chaos_effectResolved) {\n        return;\n    }\n"
