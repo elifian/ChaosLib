@@ -120,8 +120,7 @@ public final class ChaosRetainedWorldIndex {
                 if (state == null) {
                     continue;
                 }
-                cursor.set(baseX | (localIndex & 15), baseY | ((localIndex >> 8) & 15),
-                        baseZ | ((localIndex >> 4) & 15));
+                cursor.set(baseX | (localIndex & 15), baseY | ((localIndex >> 8) & 15), baseZ | ((localIndex >> 4) & 15));
                 consumer.accept(cursor, state);
             }
         }
@@ -147,8 +146,7 @@ public final class ChaosRetainedWorldIndex {
         if (!(state.getBlock() instanceof ChaosRetainedBlock retainedBlock)) {
             return;
         }
-        ChaosRetainedAppearance appearance =
-                ChaosRetainedAppearanceRegistry.resolve(retainedBlock, state.getBlock(), state);
+        ChaosRetainedAppearance appearance = ChaosRetainedAppearanceRegistry.resolve(retainedBlock, state.getBlock(), state);
         if (appearance == null || !appearance.triggered()) {
             return;
         }
@@ -166,8 +164,7 @@ public final class ChaosRetainedWorldIndex {
         if (!(state.getBlock() instanceof ChaosRetainedBlock retainedBlock)) {
             return;
         }
-        ChaosRetainedAppearance appearance =
-                ChaosRetainedAppearanceRegistry.resolve(retainedBlock, state.getBlock(), state);
+        ChaosRetainedAppearance appearance = ChaosRetainedAppearanceRegistry.resolve(retainedBlock, state.getBlock(), state);
         if (appearance == null || !appearance.triggered()) {
             return;
         }
@@ -179,8 +176,7 @@ public final class ChaosRetainedWorldIndex {
                 Math.max(0.0f, Math.min(1.0f, cycle)));
     }
 
-    public void predictAnimation(int blockX, int blockY, int blockZ, float activeCycle, float idleCycle,
-            BooleanSupplier isActive) {
+    public void predictAnimation(int blockX, int blockY, int blockZ, float activeCycle, float idleCycle, BooleanSupplier isActive) {
         boolean activeNow = isActive.getAsBoolean();
         this.predictedAnimations.put(
                 BlockPos.asLong(blockX, blockY, blockZ), new PredictedAnimation(activeCycle, idleCycle, isActive,
@@ -198,13 +194,11 @@ public final class ChaosRetainedWorldIndex {
             return;
         }
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        ObjectIterator<Long2ObjectMap.Entry<PredictedAnimation>> iterator =
-                this.predictedAnimations.long2ObjectEntrySet().iterator();
+        ObjectIterator<Long2ObjectMap.Entry<PredictedAnimation>> iterator = this.predictedAnimations.long2ObjectEntrySet().iterator();
         while (iterator.hasNext()) {
             Long2ObjectMap.Entry<PredictedAnimation> entry = iterator.next();
             pos.set(entry.getLongKey());
-            if (!currentLevel.isLoaded(pos) || !(currentLevel.getBlockState(pos)
-                    .getBlock() instanceof ChaosRetainedBlock)) {
+            if (!currentLevel.isLoaded(pos) || !(currentLevel.getBlockState(pos).getBlock() instanceof ChaosRetainedBlock)) {
                 iterator.remove();
                 continue;
             }
@@ -212,8 +206,7 @@ public final class ChaosRetainedWorldIndex {
             boolean activeNow = watch.isActive.getAsBoolean();
             if (activeNow != watch.lastActive) {
                 watch.lastActive = activeNow;
-                triggerBlockAnimation(pos.getX(), pos.getY(), pos.getZ(),
-                        activeNow ? watch.activeCycle : watch.idleCycle);
+                triggerBlockAnimation(pos.getX(), pos.getY(), pos.getZ(), activeNow ? watch.activeCycle : watch.idleCycle);
             }
         }
     }
@@ -233,14 +226,12 @@ public final class ChaosRetainedWorldIndex {
         this.pendingFinishes.poll(
                 key -> {
                     pos.set(key);
-                    return currentLevel.isLoaded(pos)
-                            && currentLevel.getBlockState(pos).getBlock() instanceof ChaosRetainedBlock;
+                    return currentLevel.isLoaded(pos) && currentLevel.getBlockState(pos).getBlock() instanceof ChaosRetainedBlock;
                 },
                 key -> animationCycle(pos.set(key)),
                 (key, cycle) -> {
                     BlockPos finished = BlockPos.of(key);
-                    ChaosRetainedEvents.fireAnimationFinished(currentLevel, finished,
-                            currentLevel.getBlockState(finished), cycle);
+                    ChaosRetainedEvents.fireAnimationFinished(currentLevel, finished, currentLevel.getBlockState(finished), cycle);
                 });
     }
 
@@ -478,8 +469,7 @@ public final class ChaosRetainedWorldIndex {
     }
 
     private static void forEachSection(Long2ObjectOpenHashMap<long[]> sections, MovedSectionConsumer consumer) {
-        for (ObjectIterator<Long2ObjectMap.Entry<long[]>> iterator =
-                sections.long2ObjectEntrySet().fastIterator(); iterator.hasNext(); ) {
+        for (ObjectIterator<Long2ObjectMap.Entry<long[]>> iterator = sections.long2ObjectEntrySet().fastIterator(); iterator.hasNext(); ) {
             Long2ObjectMap.Entry<long[]> entry = iterator.next();
             consumer.accept(entry.getLongKey(), entry.getValue());
         }
@@ -521,8 +511,7 @@ public final class ChaosRetainedWorldIndex {
                     if (state.getLightEmission() > 0) {
                         lights.add(cursor.asLong());
                     }
-                    if (state.getLightBlock(currentLevel, cursor) > 0
-                            || ChaosLightRegistry.filterColor(currentLevel, cursor, state) != ChaosLightFilter.NONE) {
+                    if (state.getLightBlock(currentLevel, cursor) > 0 || ChaosLightRegistry.filterColor(currentLevel, cursor, state) != ChaosLightFilter.NONE) {
                         blockers.add(cursor.asLong());
                     }
                 }
@@ -629,8 +618,7 @@ public final class ChaosRetainedWorldIndex {
                         continue;
                     }
 
-                    ChaosRetainedAppearance appearance = ChaosRetainedAppearanceRegistry.resolve(retainedBlock,
-                            state.getBlock(), state);
+                    ChaosRetainedAppearance appearance = ChaosRetainedAppearanceRegistry.resolve(retainedBlock, state.getBlock(), state);
                     if (appearance == null) {
                         continue;
                     }
@@ -640,8 +628,7 @@ public final class ChaosRetainedWorldIndex {
                     int worldZ = (sectionZ << 4) + localZ;
                     cursor.set(worldX, worldY, worldZ);
 
-                    ChaosShaderEffect.Applied appliedEffect = retainedBlock.getShaderEffect(currentLevel, cursor,
-                            state);
+                    ChaosShaderEffect.Applied appliedEffect = retainedBlock.getShaderEffect(currentLevel, cursor, state);
                     int drawSlot = resolveDrawSlot(appearance, appliedEffect == null ? null : appliedEffect.effect());
                     int packedLight = LevelRenderer.getLightColor(currentLevel, cursor);
                     int cullMask = 0;
@@ -656,8 +643,7 @@ public final class ChaosRetainedWorldIndex {
                     float phase = appearance.phaseByPosition()
                             ? ChaosEnginePhase.forPosition(worldX, worldY, worldZ)
                             : 0.0f;
-                    float animationCycle = Math.max(0.0f,
-                            Math.min(1.0f, retainedBlock.getAnimationCycle(currentLevel, cursor, state)));
+                    float animationCycle = Math.max(0.0f, Math.min(1.0f, retainedBlock.getAnimationCycle(currentLevel, cursor, state)));
                     int instanceSlot = -1;
                     float recordedCycle = animationCycle;
                     if (previous != null && appearance.triggered()) {
@@ -749,8 +735,7 @@ public final class ChaosRetainedWorldIndex {
         if (!(state.getBlock() instanceof ChaosRetainedBlock retainedBlock)) {
             return false;
         }
-        ChaosRetainedAppearance appearance =
-                ChaosRetainedAppearanceRegistry.resolve(retainedBlock, state.getBlock(), state);
+        ChaosRetainedAppearance appearance = ChaosRetainedAppearanceRegistry.resolve(retainedBlock, state.getBlock(), state);
         return appearance != null && appearance.occludesNeighbors();
     }
     public long revision() {

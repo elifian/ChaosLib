@@ -61,8 +61,7 @@ public final class ChaosRetainedBlockInteraction {
     }
 
     /** Interaction part whose rest-pose bounds contain the hit location. */
-    public static Optional<String> resolvePart(
-            ChaosRetainedBlock block, BlockState state, BlockHitResult hit) {
+    public static Optional<String> resolvePart(ChaosRetainedBlock block, BlockState state, BlockHitResult hit) {
         BlockPos pos = hit.getBlockPos();
         Vec3 local = hit.getLocation().subtract(pos.getX(), pos.getY(), pos.getZ());
         return resolvePart(block, state, local, hit.getDirection());
@@ -72,8 +71,7 @@ public final class ChaosRetainedBlockInteraction {
      * Interaction part whose rest-pose bounds contain localHit, the hit location minus the block position.
      * worldFace does not restrict matching.
      */
-    public static Optional<String> resolvePart(
-            ChaosRetainedBlock block, BlockState state, Vec3 localHit, @Nullable Direction worldFace) {
+    public static Optional<String> resolvePart(ChaosRetainedBlock block, BlockState state, Vec3 localHit, @Nullable Direction worldFace) {
         String[] parts = block.getInteractionParts(state);
         ChaosRetainedAppearance appearance = block.getAppearance(state);
         if (parts.length == 0 || appearance == null) {
@@ -91,8 +89,7 @@ public final class ChaosRetainedBlockInteraction {
         return Optional.empty();
     }
 
-    public static @Nullable String resolvePartOrNull(
-            ChaosRetainedBlock block, BlockState state, BlockHitResult hit) {
+    public static @Nullable String resolvePartOrNull(ChaosRetainedBlock block, BlockState state, BlockHitResult hit) {
         return resolvePart(block, state, hit).orElse(null);
     }
 
@@ -101,10 +98,8 @@ public final class ChaosRetainedBlockInteraction {
      * {@link ChaosRetainedBlock#usesAnimatedInteractionPose} and the rest pose for the others. Works on both sides;
      * use it for animated blocks, whose parts leave their rest-pose bounds.
      */
-    public static Optional<String> resolvePart(
-            Level level, ChaosRetainedBlock block, BlockState state, BlockHitResult hit) {
-        Optional<ChaosRetainedBlockCollision.AnimatedPartHit> animated = ChaosRetainedBlockCollision.animatedPartAt(
-                level, hit.getBlockPos(), hit.getLocation(), ANIMATED_HIT_TOLERANCE);
+    public static Optional<String> resolvePart(Level level, ChaosRetainedBlock block, BlockState state, BlockHitResult hit) {
+        Optional<ChaosRetainedBlockCollision.AnimatedPartHit> animated = ChaosRetainedBlockCollision.animatedPartAt(level, hit.getBlockPos(), hit.getLocation(), ANIMATED_HIT_TOLERANCE);
         if (animated.isPresent()) {
             return Optional.of(animated.get().partName());
         }
@@ -115,8 +110,7 @@ public final class ChaosRetainedBlockInteraction {
      * Clicked face in the part's own orientation: animated parts follow the current animation, so a spinning part
      * reports the side actually hit.
      */
-    public static Direction resolveLocalFace(
-            Level level, ChaosRetainedBlock block, BlockState state, BlockHitResult hit) {
+    public static Direction resolveLocalFace(Level level, ChaosRetainedBlock block, BlockState state, BlockHitResult hit) {
         return ChaosRetainedBlockCollision.animatedPartAt(
                         level, hit.getBlockPos(), hit.getLocation(), ANIMATED_HIT_TOLERANCE)
                 .map(ChaosRetainedBlockCollision.AnimatedPartHit::localFace)
@@ -141,8 +135,7 @@ public final class ChaosRetainedBlockInteraction {
         } else {
             boxes = new LinkedHashMap<>();
             for (String part : parts) {
-                ChaosRetainedBlockParts.boneBounds(appearance.model(), part)
-                        .ifPresent(local -> boxes.put(part, toWorld(local, block, state)));
+                ChaosRetainedBlockParts.boneBounds(appearance.model(), part).ifPresent(local -> boxes.put(part, toWorld(local, block, state)));
             }
         }
         PART_BOX_CACHE.put(state, boxes);

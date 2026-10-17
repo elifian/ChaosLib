@@ -62,18 +62,15 @@ public interface ChaosGpuExecutor {
 
     void writeTexture1D(ChaosGpuTexture texture, int x, int width, ChaosGpuTextureFormat format, ByteBuffer data);
 
-    void writeTexture2D(ChaosGpuTexture texture, int x, int y, int width, int height, ChaosGpuTextureFormat format,
-            ByteBuffer data);
+    void writeTexture2D(ChaosGpuTexture texture, int x, int y, int width, int height, ChaosGpuTextureFormat format, ByteBuffer data);
 
-    void writeTexture3D(ChaosGpuTexture texture, int x, int y, int z, int width, int height, int depth,
-            ChaosGpuTextureFormat format, ByteBuffer data);
+    void writeTexture3D(ChaosGpuTexture texture, int x, int y, int z, int width, int height, int depth, ChaosGpuTextureFormat format, ByteBuffer data);
 
     void setSampler(ChaosGpuTexture texture, ChaosGpuSampler sampler);
 
     void generateMipmaps(ChaosGpuTexture texture);
 
-    ChaosGpuRenderTarget createRenderTarget(String label, ChaosGpuTexture[] colorAttachments,
-            ChaosGpuTexture depthAttachment);
+    ChaosGpuRenderTarget createRenderTarget(String label, ChaosGpuTexture[] colorAttachments, ChaosGpuTexture depthAttachment);
 
     ChaosGpuRenderTarget mainRenderTarget();
 
@@ -85,8 +82,7 @@ public interface ChaosGpuExecutor {
 
     void copyDepth(ChaosGpuRenderTarget source, ChaosGpuRenderTarget target);
 
-    void blitColor(ChaosGpuRenderTarget source, int sourceAttachment, ChaosGpuRenderTarget target, int targetAttachment,
-            boolean linear);
+    void blitColor(ChaosGpuRenderTarget source, int sourceAttachment, ChaosGpuRenderTarget target, int targetAttachment, boolean linear);
 
     ChaosGpuTexture minecraftTexture(ResourceLocation location);
 
@@ -123,8 +119,6 @@ public interface ChaosGpuExecutor {
     void releaseVertexInput();
 
     void endFrame();
-
-    void flushCompute();
 
     void forgetHostBindings();
 

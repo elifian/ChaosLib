@@ -29,49 +29,42 @@ public final class BlockEntityRenderDispatcherHooks {
     private BlockEntityRenderDispatcherHooks() {
     }
 
-    public static <E extends BlockEntity> boolean render(BlockEntityRenderDispatcher dispatcher, E blockEntity,
-            float tickDelta, PoseStack matrices, MultiBufferSource vertexConsumers) {
+    public static <E extends BlockEntity> boolean render(BlockEntityRenderDispatcher dispatcher, E blockEntity, float tickDelta, PoseStack matrices, MultiBufferSource vertexConsumers) {
         if (!(blockEntity instanceof GeoBlockEntity)) {
             return false;
         }
 
         BlockEntityRenderer<E> renderer = dispatcher.getRenderer(blockEntity);
         if (!(renderer instanceof GeoBlockRenderer<?>)) {
-            ChaosBlockEntityRenderDispatch.record(blockEntity, ChaosBlockEntityRenderBackend.MINECRAFT,
-                    "renderer_not_geo");
+            ChaosBlockEntityRenderDispatch.record(blockEntity, ChaosBlockEntityRenderBackend.MINECRAFT, "renderer_not_geo");
         }
 
         if (renderer == null || renderer.shouldRenderOffScreen(blockEntity)) {
             if (renderer == null) {
-                ChaosBlockEntityRenderDispatch.record(blockEntity, ChaosBlockEntityRenderBackend.MINECRAFT,
-                        "renderer_missing");
+                ChaosBlockEntityRenderDispatch.record(blockEntity, ChaosBlockEntityRenderBackend.MINECRAFT, "renderer_missing");
             }
             return false;
         }
 
         if (renderer instanceof GeoBlockRenderer<?> geoRenderer) {
             if (IrisCompatInternal.isShadowPassActive()) {
-                ChaosBlockEntityRenderDispatch.record(blockEntity, ChaosBlockEntityRenderBackend.MINECRAFT,
-                        "shadow_pass");
+                ChaosBlockEntityRenderDispatch.record(blockEntity, ChaosBlockEntityRenderBackend.MINECRAFT, "shadow_pass");
                 return false;
             }
 
             if (!geoRenderer.shouldUseChaosBlockEntityDispatch(blockEntity)) {
-                ChaosBlockEntityRenderDispatch.record(blockEntity, ChaosBlockEntityRenderBackend.MINECRAFT,
-                        "renderer_opt_out");
+                ChaosBlockEntityRenderDispatch.record(blockEntity, ChaosBlockEntityRenderBackend.MINECRAFT, "renderer_opt_out");
                 return false;
             }
 
             if (!blockEntity.hasLevel() || !supportsCachedState(blockEntity)) {
-                ChaosBlockEntityRenderDispatch.record(blockEntity, ChaosBlockEntityRenderBackend.CULLED,
-                        "invalid_block_state");
+                ChaosBlockEntityRenderDispatch.record(blockEntity, ChaosBlockEntityRenderBackend.CULLED, "invalid_block_state");
                 return true;
             }
 
             Camera activeCamera = dispatcher.camera;
             if (activeCamera != null && !renderer.shouldRender(blockEntity, activeCamera.getPosition())) {
-                ChaosBlockEntityRenderDispatch.record(blockEntity, ChaosBlockEntityRenderBackend.CULLED,
-                        "render_distance");
+                ChaosBlockEntityRenderDispatch.record(blockEntity, ChaosBlockEntityRenderBackend.CULLED, "render_distance");
                 return true;
             }
 
@@ -80,16 +73,14 @@ public final class BlockEntityRenderDispatcherHooks {
                     ? 0xF000F0
                     : LevelRenderer.getLightColor(blockEntity.getLevel(), blockEntity.getBlockState(),
                             blockEntity.getBlockPos());
-            renderReported(renderer, blockEntity, tickDelta, matrices, vertexConsumers, light,
-                    OverlayTexture.NO_OVERLAY);
+            renderReported(renderer, blockEntity, tickDelta, matrices, vertexConsumers, light, OverlayTexture.NO_OVERLAY);
             return true;
         }
 
         return false;
     }
 
-    public static <E extends BlockEntity> boolean renderItem(BlockEntityRenderDispatcher dispatcher, E blockEntity,
-            PoseStack matrices, MultiBufferSource vertexConsumers, int light, int overlay) {
+    public static <E extends BlockEntity> boolean renderItem(BlockEntityRenderDispatcher dispatcher, E blockEntity, PoseStack matrices, MultiBufferSource vertexConsumers, int light, int overlay) {
         if (!(blockEntity instanceof GeoBlockEntity)) {
             return false;
         }
@@ -108,8 +99,7 @@ public final class BlockEntityRenderDispatcherHooks {
         }
 
         if (!geoRenderer.shouldUseChaosBlockEntityDispatch(blockEntity)) {
-            ChaosBlockEntityRenderDispatch.record(blockEntity, ChaosBlockEntityRenderBackend.MINECRAFT,
-                    "renderer_opt_out");
+            ChaosBlockEntityRenderDispatch.record(blockEntity, ChaosBlockEntityRenderBackend.MINECRAFT, "renderer_opt_out");
             return false;
         }
 
@@ -119,11 +109,9 @@ public final class BlockEntityRenderDispatcherHooks {
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
-    public static void renderReported(BlockEntityRenderer renderer, BlockEntity blockEntity, float tickDelta,
-            PoseStack matrices, MultiBufferSource vertexConsumers, int light, int overlay) {
+    public static void renderReported(BlockEntityRenderer renderer, BlockEntity blockEntity, float tickDelta, PoseStack matrices, MultiBufferSource vertexConsumers, int light, int overlay) {
         try {
-            IrisCompatInternal.withBlockEntityContext(blockEntity, () -> renderer.render(blockEntity, tickDelta,
-                    matrices, vertexConsumers, light, overlay));
+            IrisCompatInternal.withBlockEntityContext(blockEntity, () -> renderer.render(blockEntity, tickDelta, matrices, vertexConsumers, light, overlay));
         } catch (Throwable throwable) {
             CrashReport crashReport = CrashReport.forThrowable(throwable, "Rendering ChaosLib Block Entity");
             CrashReportCategory section = crashReport.addCategory("Block Entity Details");

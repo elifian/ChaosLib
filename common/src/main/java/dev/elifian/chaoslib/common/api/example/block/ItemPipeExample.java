@@ -63,8 +63,7 @@ import java.util.Map;
  * Using a pipe with an empty hand toggles {@link #EXTRACT}: such pipes pull items one at a time from touching
  * containers and send each to the nearest container that accepts it, preferring ones that already hold the item.
  */
-public class ItemPipeExample extends Block
-        implements BlockNetworkNode, ChaosBreakParticleProvider, SimpleWaterloggedBlock {
+public class ItemPipeExample extends Block implements BlockNetworkNode, ChaosBreakParticleProvider, SimpleWaterloggedBlock {
     private static final ResourceLocation TEXTURE = ChaosLib.id("textures/block/example_item_pipe.png");
     public static final BooleanProperty EXTRACT = BooleanProperty.create("extract");
     public static final EnumProperty<Link> NORTH = EnumProperty.create("north", Link.class);
@@ -113,8 +112,7 @@ public class ItemPipeExample extends Block
         private final LongOpenHashSet stale = new LongOpenHashSet();
     }
 
-    private record Route(List<BlockNetwork.Endpoint> ordered, Long2IntOpenHashMap rankByPos,
-            Long2ObjectOpenHashMap<BlockNetwork.Endpoint> nearestByPos) {
+    private record Route(List<BlockNetwork.Endpoint> ordered, Long2IntOpenHashMap rankByPos, Long2ObjectOpenHashMap<BlockNetwork.Endpoint> nearestByPos) {
     }
 
     public ItemPipeExample(Properties properties) {
@@ -182,11 +180,9 @@ public class ItemPipeExample extends Block
 
     @Override
     //#if MC >= 1.21.1
-    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
-            BlockHitResult hit) {
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
     //#else
-    //$$ public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand,
-            //$$ BlockHitResult hit) {
+    //$$ public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
     //#endif
         if (!level.isClientSide()) {
             level.setBlock(pos, state.cycle(EXTRACT), Block.UPDATE_ALL);
@@ -250,8 +246,7 @@ public class ItemPipeExample extends Block
         return moved ? TRANSFER_INTERVAL : BlockNetworkType.SLEEP;
     }
 
-    private static boolean transferOne(ServerLevel level, Cursor cursor, Container from, BlockNetwork.Endpoint source,
-            Route route, List<BlockNetwork.Endpoint> destinations) {
+    private static boolean transferOne(ServerLevel level, Cursor cursor, Container from, BlockNetwork.Endpoint source, Route route, List<BlockNetwork.Endpoint> destinations) {
         for (int slot : extractableSlots(from, source.side())) {
             ItemStack stack = from.getItem(slot);
             if (stack.isEmpty()
@@ -278,8 +273,7 @@ public class ItemPipeExample extends Block
     }
 
     @Nullable
-    private static BlockNetwork.Endpoint insertIntoHolders(ServerLevel level, Cursor cursor, Container from, int slot,
-            ItemStack stack, Route route, List<BlockNetwork.Endpoint> destinations) {
+    private static BlockNetwork.Endpoint insertIntoHolders(ServerLevel level, Cursor cursor, Container from, int slot, ItemStack stack, Route route, List<BlockNetwork.Endpoint> destinations) {
         LongOpenHashSet holding = cursor.holders.get(stack.getItem());
         if (holding == null) {
             return null;
@@ -296,16 +290,14 @@ public class ItemPipeExample extends Block
             return null;
         }
         for (BlockNetwork.Endpoint destination : route.ordered()) {
-            if (candidates.contains(destination.pos().asLong()) && destinations.contains(destination)
-                    && insert(level, from, slot, stack, destination)) {
+            if (candidates.contains(destination.pos().asLong()) && destinations.contains(destination) && insert(level, from, slot, stack, destination)) {
                 return destination;
             }
         }
         return null;
     }
 
-    private static boolean insert(ServerLevel level, Container from, int slot, ItemStack stack,
-            BlockNetwork.Endpoint destination) {
+    private static boolean insert(ServerLevel level, Container from, int slot, ItemStack stack, BlockNetwork.Endpoint destination) {
         Container to = HopperBlockEntity.getContainerAt(level, destination.pos());
         if (to == null) {
             return false;

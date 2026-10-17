@@ -76,20 +76,17 @@ public final class ChaosRetainedBlockZoneDebugRenderer {
         }
 
         Minecraft client = Minecraft.getInstance();
-        if (client.level == null || !client.getEntityRenderDispatcher().shouldRenderHitBoxes()
-                || !ChaosLibClientConfig.get().sodium.showBlockZones) {
+        if (client.level == null || !client.getEntityRenderDispatcher().shouldRenderHitBoxes() || !ChaosLibClientConfig.get().sodium.showBlockZones) {
             return;
         }
 
-        if (!(client.hitResult instanceof BlockHitResult hit)
-                || hit.getType() != HitResult.Type.BLOCK) {
+        if (!(client.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) {
             return;
         }
 
         BlockPos pos = hit.getBlockPos();
         BlockState state = client.level.getBlockState(pos);
-        if (!(state.getBlock() instanceof ChaosRetainedBlock block)
-                || block.getInteractionParts(state).length == 0) {
+        if (!(state.getBlock() instanceof ChaosRetainedBlock block) || block.getInteractionParts(state).length == 0) {
             return;
         }
 
@@ -186,8 +183,7 @@ public final class ChaosRetainedBlockZoneDebugRenderer {
                 float nx = (float) (to.x - from.x);
                 float ny = (float) (to.y - from.y);
                 float nz = (float) (to.z - from.z);
-                float inverseLength =
-                        (float) (1.0d / Math.max(1.0e-8d, Math.sqrt(nx * nx + ny * ny + nz * nz)));
+                float inverseLength = (float) (1.0d / Math.max(1.0e-8d, Math.sqrt(nx * nx + ny * ny + nz * nz)));
                 nx *= inverseLength;
                 ny *= inverseLength;
                 nz *= inverseLength;
@@ -198,8 +194,7 @@ public final class ChaosRetainedBlockZoneDebugRenderer {
         return true;
     }
 
-    private static void emitOutlineVertex(
-            VertexConsumer consumer, PoseStack.Pose pose, Vec3 point, float nx, float ny, float nz) {
+    private static void emitOutlineVertex(VertexConsumer consumer, PoseStack.Pose pose, Vec3 point, float nx, float ny, float nz) {
 //#if MC >= 1.21.1
         consumer.addVertex(pose.pose(), (float) point.x, (float) point.y, (float) point.z)
                 .setColor(0, 0, 0, 102)
@@ -257,15 +252,13 @@ public final class ChaosRetainedBlockZoneDebugRenderer {
 
     private static List<Zone> zonesFor(BlockPos pos, BlockState state, ChaosRetainedBlock block) {
         Map<String, AABB> boxes = ChaosRetainedBlockInteraction.resolvePartBoxes(block, state);
-        Map<String, ChaosAnimatedBlockInteraction.AnimatedPart> animated =
-                ChaosAnimatedBlockInteraction.resolve(pos, state, block);
+        Map<String, ChaosAnimatedBlockInteraction.AnimatedPart> animated = ChaosAnimatedBlockInteraction.resolve(pos, state, block);
         List<Zone> zones = new ArrayList<>(boxes.size());
         for (Map.Entry<String, AABB> entry : boxes.entrySet()) {
             float[] color = colorForKey(entry.getKey());
             ChaosAnimatedBlockInteraction.AnimatedPart animatedPart = animated.get(entry.getKey());
             if (animatedPart != null) {
-                AABB enclosing = animatedPart.pose().computeEnclosingBox(
-                        animatedPart.width(), animatedPart.height(), animatedPart.depth());
+                AABB enclosing = animatedPart.pose().computeEnclosingBox(animatedPart.width(), animatedPart.height(), animatedPart.depth());
                 zones.add(new Zone(
                         entry.getKey(), enclosing, orientedCorners(animatedPart), color,
                         block.usesInteractionFaces(state, entry.getKey())));
@@ -342,11 +335,9 @@ public final class ChaosRetainedBlockZoneDebugRenderer {
         emitVertex(fill, pose, point, r, g, b, FACE_FILL_ALPHA);
     }
 
-    private static void emitVertex(
-            BufferBuilder fill, PoseStack.Pose pose, Vec3 point, float r, float g, float b, float a) {
+    private static void emitVertex(BufferBuilder fill, PoseStack.Pose pose, Vec3 point, float r, float g, float b, float a) {
 //#if MC >= 1.21.1
-        fill.addVertex(pose.pose(), (float) point.x, (float) point.y, (float) point.z)
-                .setColor(r, g, b, a);
+        fill.addVertex(pose.pose(), (float) point.x, (float) point.y, (float) point.z).setColor(r, g, b, a);
 //#else
         //$$ fill.vertex(pose.pose(), (float) point.x, (float) point.y, (float) point.z)
                 //$$ .color(r, g, b, a)
@@ -368,8 +359,7 @@ public final class ChaosRetainedBlockZoneDebugRenderer {
         };
     }
 
-    private static void drawBoxEdges(
-            VertexConsumer lines, PoseStack.Pose pose, Vec3[] corners, float r, float g, float b) {
+    private static void drawBoxEdges(VertexConsumer lines, PoseStack.Pose pose, Vec3[] corners, float r, float g, float b) {
         for (int[] edge : BOX_EDGES) {
             Vec3 from = corners[edge[0]];
             Vec3 to = corners[edge[1]];
@@ -379,8 +369,7 @@ public final class ChaosRetainedBlockZoneDebugRenderer {
         }
     }
 
-    private static void emitLineVertex(
-            VertexConsumer lines, PoseStack.Pose pose, Vec3 point, Vec3 normal, float r, float g, float b) {
+    private static void emitLineVertex(VertexConsumer lines, PoseStack.Pose pose, Vec3 point, Vec3 normal, float r, float g, float b) {
 //#if MC >= 1.21.1
         lines.addVertex(pose.pose(), (float) point.x, (float) point.y, (float) point.z)
                 .setColor(r, g, b, 1.0f)
@@ -419,20 +408,17 @@ public final class ChaosRetainedBlockZoneDebugRenderer {
         return corners;
     }
 
-    private record Zone(
-            String part, AABB box, Vec3[] corners, float r, float g, float b, boolean usesFaces) {
+    private record Zone(String part, AABB box, Vec3[] corners, float r, float g, float b, boolean usesFaces) {
         Zone(String part, AABB box, Vec3[] corners, float[] rgb, boolean usesFaces) {
             this(part, box, corners, rgb[0], rgb[1], rgb[2], usesFaces);
         }
     }
 
-    public static boolean replacesHitOutline(PoseStack poseStack, VertexConsumer consumer, double camX, double camY,
-            double camZ, BlockPos pos, BlockState state) {
+    public static boolean replacesHitOutline(PoseStack poseStack, VertexConsumer consumer, double camX, double camY, double camZ, BlockPos pos, BlockState state) {
         if (!(state.getBlock() instanceof ChaosRetainedBlock block)) {
             return false;
         }
-        if (Minecraft.getInstance().getEntityRenderDispatcher().shouldRenderHitBoxes()
-                && ChaosLibClientConfig.get().sodium.showBlockZones) {
+        if (Minecraft.getInstance().getEntityRenderDispatcher().shouldRenderHitBoxes() && ChaosLibClientConfig.get().sodium.showBlockZones) {
             return true;
         }
         return renderRetainedOutline(poseStack, consumer, camX, camY, camZ, pos, state, block);

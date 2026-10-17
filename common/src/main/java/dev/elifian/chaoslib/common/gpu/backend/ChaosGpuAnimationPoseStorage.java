@@ -42,16 +42,13 @@ import java.util.function.Function;
 
 @ClientOnly
 public final class ChaosGpuAnimationPoseStorage {
-    private static final ThreadLocal<RequestUploadBuffer> REQUEST_UPLOAD_BUFFER =
-            ThreadLocal.withInitial(RequestUploadBuffer::new);
+    private static final ThreadLocal<RequestUploadBuffer> REQUEST_UPLOAD_BUFFER = ThreadLocal.withInitial(RequestUploadBuffer::new);
     private static int batchUploadTag;
     private static final int MAX_CACHED_POSES_PER_STATE = 16;
     private static final float[] EMPTY_TEXTURE_BUFFER_UPLOAD = new float[4];
     private static final String COMPUTE_SHADER = "assets/chaoslib/shaders/internal/animation_sample/compute.comp";
-    private static final String TRANSFORM_FEEDBACK_SHADER =
-            "assets/chaoslib/shaders/internal/animation_sample/transform_feedback.vsh";
-    private static final String TRANSFORM_FEEDBACK_FRAGMENT_SHADER =
-            "assets/chaoslib/shaders/internal/transform_feedback/passthrough_140.fsh";
+    private static final String TRANSFORM_FEEDBACK_SHADER = "assets/chaoslib/shaders/internal/animation_sample/transform_feedback.vsh";
+    private static final String TRANSFORM_FEEDBACK_FRAGMENT_SHADER = "assets/chaoslib/shaders/internal/transform_feedback/passthrough_140.fsh";
     private static final Map<ChaosGpuAnimationPayload, PayloadState> PAYLOAD_CACHE = new IdentityHashMap<>();
     private static final Map<ChaosGpuGeoMesh, MeshState> MESH_CACHE = new IdentityHashMap<>();
     private static final ThreadLocal<UploadBuffer> FLOAT_UPLOAD_BUFFER = ThreadLocal.withInitial(UploadBuffer::new);
@@ -107,13 +104,11 @@ public final class ChaosGpuAnimationPoseStorage {
         return localPoseHandle instanceof LocalPoseHandle handle ? handle.poseBase() : 0;
     }
 
-    public static @Nullable LocalPoseHandle prepareUploadedPoseToken(ChaosGpuGeoMesh mesh, float[] localPoseData,
-            Object poseCacheKey) {
+    public static @Nullable LocalPoseHandle prepareUploadedPoseToken(ChaosGpuGeoMesh mesh, float[] localPoseData, Object poseCacheKey) {
         return prepareUploadedPoseToken(mesh, localPoseData, poseCacheKey, null);
     }
 
-    public static @Nullable LocalPoseHandle prepareUploadedPoseToken(ChaosGpuGeoMesh mesh, float[] localPoseData,
-            Object poseCacheKey, @Nullable Object stableOwnerKey) {
+    public static @Nullable LocalPoseHandle prepareUploadedPoseToken(ChaosGpuGeoMesh mesh, float[] localPoseData, Object poseCacheKey, @Nullable Object stableOwnerKey) {
         if (!ChaosGpuRuntimePolicy.isTextureBufferSupported()) {
             return null;
         }
@@ -124,8 +119,7 @@ public final class ChaosGpuAnimationPoseStorage {
             if (!ownedPose.matches(poseCacheKey)) {
                 uploadLocalPoseData(ownedPose.pose().bufferId(), localPoseData);
                 ownedPose.updatePoseKey(poseCacheKey);
-                ChaosGpuBoneResolveDispatcher.invalidateLocalPose(ownedPose.pose().handle(),
-                        ownedPose.pose().textureId());
+                ChaosGpuBoneResolveDispatcher.invalidateLocalPose(ownedPose.pose().handle(), ownedPose.pose().textureId());
             }
             return ownedPose.pose().handle();
         }
@@ -250,11 +244,10 @@ public final class ChaosGpuAnimationPoseStorage {
             Iterable<? extends AnimationPlaybackController<T>> controllers,
             double animationTick,
             @Nullable AnimationState<T> animationState,
-            Function<String, Optional<GeoBone>> boneResolver,
+            Function<String, GeoBone> boneResolver,
             @Nullable GpuProceduralPoseLayer proceduralLayer
     ) {
-        return preparePoseToken(mesh, animationData, payload, controllers, animationTick, animationState, boneResolver,
-                proceduralLayer, null);
+        return preparePoseToken(mesh, animationData, payload, controllers, animationTick, animationState, boneResolver, proceduralLayer, null);
     }
 
     public static <T extends GeoAnimatable> @Nullable LocalPoseHandle preparePoseToken(
@@ -264,7 +257,7 @@ public final class ChaosGpuAnimationPoseStorage {
             Iterable<? extends AnimationPlaybackController<T>> controllers,
             double animationTick,
             @Nullable AnimationState<T> animationState,
-            Function<String, Optional<GeoBone>> boneResolver,
+            Function<String, GeoBone> boneResolver,
             @Nullable GpuProceduralPoseLayer proceduralLayer,
             @Nullable Object poseCacheKey
     ) {
@@ -280,8 +273,7 @@ public final class ChaosGpuAnimationPoseStorage {
         Object owner = animationState != null ? animationState.getAnimatable() : null;
         boolean retained = owner != null && ChaosGpuPoseSlotStore.isSupported();
         MeshState meshState = getOrCreateMeshState(mesh);
-        Object fastAnimationKey = poseCacheKey == null ? null : new AnimationPoseKey(backendMode, payload,
-                poseCacheKey);
+        Object fastAnimationKey = poseCacheKey == null ? null : new AnimationPoseKey(backendMode, payload, poseCacheKey);
 
         ChaosGpuPoseSlotStore.Slot slot = null;
         if (retained) {
@@ -298,14 +290,12 @@ public final class ChaosGpuAnimationPoseStorage {
             }
         }
 
-        ActiveStateCollection activeStateCollection = collectActiveStates(animationData, payload, controllers,
-                animationTick, animationState, boneResolver, mesh, proceduralLayer);
+        ActiveStateCollection activeStateCollection = collectActiveStates(animationData, payload, controllers, animationTick, animationState, boneResolver, mesh, proceduralLayer);
         if (activeStateCollection.clipStates().isEmpty() && !activeStateCollection.hasTransitionPoseData()) {
             return null;
         }
 
-        Object animationKey = fastAnimationKey != null ? fastAnimationKey : new AnimationPoseKey(backendMode, payload,
-                activeStateKey(activeStateCollection));
+        Object animationKey = fastAnimationKey != null ? fastAnimationKey : new AnimationPoseKey(backendMode, payload, activeStateKey(activeStateCollection));
 
         if (retained && slot != null) {
             if (slot.holds(animationKey)) {
@@ -390,8 +380,7 @@ public final class ChaosGpuAnimationPoseStorage {
         BatchStrides strides = uploadBatchState(groupState, requests, boneCount);
 
         ChaosGpu.executor().captureHostState(HOST_STATE, ChaosGpuHostState.PIPELINE);
-        try (ChaosGpuComputePass pass = ChaosGpu.executor()
-                .beginComputePass("ChaosGpuAnimationPoseStorage.dispatchGroup")) {
+        try (ChaosGpuComputePass pass = ChaosGpu.executor().beginComputePass("ChaosGpuAnimationPoseStorage.dispatchGroup")) {
             pass.setPipeline(computeProgram);
             try {
                 if (!bindComputeState(pass, payloadState, meshState, groupState, strides, boneCount, requests.size())) {
@@ -489,8 +478,7 @@ public final class ChaosGpuAnimationPoseStorage {
             requestData[requestIndex * 4 + 1] = controllerStates.size();
         }
 
-        groupState.uploadStates(activeStateData, controllerStateData, transitionPoseData, runtimeChannelData,
-                requestData);
+        groupState.uploadStates(activeStateData, controllerStateData, transitionPoseData, runtimeChannelData, requestData);
         return new BatchStrides(maxActiveStates, maxControllerStates, transitionStride, maxRuntimeTexels);
     }
 
@@ -536,13 +524,11 @@ public final class ChaosGpuAnimationPoseStorage {
         };
     }
 
-    private static boolean dispatchCompute(PayloadState payloadState, MeshState meshState, CachedPose cachedPose,
-            ActiveStateCollection activeStateCollection, int boneCount) {
+    private static boolean dispatchCompute(PayloadState payloadState, MeshState meshState, CachedPose cachedPose, ActiveStateCollection activeStateCollection, int boneCount) {
         return dispatchCompute(payloadState, meshState, cachedPose.bufferId(), 0, activeStateCollection, boneCount);
     }
 
-    private static boolean dispatchCompute(PayloadState payloadState, MeshState meshState,
-            ChaosGpuBuffer outputBufferId, int poseBase, ActiveStateCollection activeStateCollection, int boneCount) {
+    private static boolean dispatchCompute(PayloadState payloadState, MeshState meshState, ChaosGpuBuffer outputBufferId, int poseBase, ActiveStateCollection activeStateCollection, int boneCount) {
         BatchGroupState groupState = getOrCreateBatchGroupState(SINGLE_DISPATCH_GROUP_KEY);
         BatchStrides strides = uploadBatchState(
                 groupState,
@@ -551,8 +537,7 @@ public final class ChaosGpuAnimationPoseStorage {
         );
 
         ChaosGpu.executor().captureHostState(HOST_STATE, ChaosGpuHostState.PIPELINE);
-        try (ChaosGpuComputePass pass = ChaosGpu.executor()
-                .beginComputePass("ChaosGpuAnimationPoseStorage.dispatchCompute")) {
+        try (ChaosGpuComputePass pass = ChaosGpu.executor().beginComputePass("ChaosGpuAnimationPoseStorage.dispatchCompute")) {
             pass.setPipeline(computeProgram);
             try {
                 if (!bindComputeState(pass, payloadState, meshState, groupState, strides, boneCount, 1)) {
@@ -560,8 +545,7 @@ public final class ChaosGpuAnimationPoseStorage {
                 }
 
                 pass.bind(BINDINGS.clear().storage(0, outputBufferId).storage(1, groupState.requestBufferId()));
-                pass.dispatch(Math.max(1, (boneCount + ChaosGpuLayout.WORKGROUP_ANIMATION
-                        - 1) / ChaosGpuLayout.WORKGROUP_ANIMATION), 1, 1);
+                pass.dispatch(Math.max(1, (boneCount + ChaosGpuLayout.WORKGROUP_ANIMATION - 1) / ChaosGpuLayout.WORKGROUP_ANIMATION), 1, 1);
                 pass.barrier(ChaosGpuBarrier.SHADER_STORAGE
                         | ChaosGpuBarrier.TEXTURE_FETCH
                         | ChaosGpuBarrier.TEXTURE_UPDATE
@@ -602,14 +586,12 @@ public final class ChaosGpuAnimationPoseStorage {
         return !ChaosGpu.executor().failIfErrored("ChaosGpuAnimationPoseStorage.bindComputeState");
     }
 
-    private static boolean dispatchTransformFeedback(PayloadState payloadState, MeshState meshState,
-            CachedPose cachedPose, ActiveStateCollection activeStateCollection, int boneCount) {
+    private static boolean dispatchTransformFeedback(PayloadState payloadState, MeshState meshState, CachedPose cachedPose, ActiveStateCollection activeStateCollection, int boneCount) {
         ActiveStateTextureSet scratch = getOrCreateScratchActiveStateTextures();
         uploadActiveStateResources(activeStateCollection, scratch);
 
         ChaosGpu.executor().captureHostState(HOST_STATE, ChaosGpuHostState.PIPELINE);
-        try (ChaosGpuRenderPass pass = ChaosGpu.executor()
-                .beginRenderPass("ChaosGpuAnimationPoseStorage.dispatchTransformFeedback")) {
+        try (ChaosGpuRenderPass pass = ChaosGpu.executor().beginRenderPass("ChaosGpuAnimationPoseStorage.dispatchTransformFeedback")) {
             pass.setPipeline(transformFeedbackProgram);
             try {
                 bindInternalSamplers(pass, payloadState, meshState, scratch);
@@ -623,8 +605,7 @@ public final class ChaosGpuAnimationPoseStorage {
                 pass.uniformInt(tfControllerStateSamplerLocation, ChaosGpuLayout.UNIT_ANIMATION_CONTROLLER_STATE);
                 pass.uniformInt(tfBoneCountLocation, boneCount);
                 pass.uniformInt(tfControllerStateCountLocation, activeStateCollection.controllerStates().size());
-                if (ChaosGpu.executor()
-                        .failIfErrored("ChaosGpuAnimationPoseStorage.dispatchTransformFeedback.uniforms")) {
+                if (ChaosGpu.executor().failIfErrored("ChaosGpuAnimationPoseStorage.dispatchTransformFeedback.uniforms")) {
                     return false;
                 }
 
@@ -638,8 +619,7 @@ public final class ChaosGpuAnimationPoseStorage {
                 pass.setVertexInput(null);
                 pass.rasterizerDiscard(false);
                 ensureTransformFeedbackWritesVisible();
-                return !ChaosGpu.executor()
-                        .failIfErrored("ChaosGpuAnimationPoseStorage.dispatchTransformFeedback.draw");
+                return !ChaosGpu.executor().failIfErrored("ChaosGpuAnimationPoseStorage.dispatchTransformFeedback.draw");
             } finally {
                 unbindInternalSamplers(pass);
             }
@@ -668,10 +648,8 @@ public final class ChaosGpuAnimationPoseStorage {
             activeStateHash = 31 * activeStateHash + Float.floatToIntBits(activeStateData[offset + 3]);
         }
         scratch.uploadActiveState(activeStateData, activeStates.size() * 4, activeStateHash);
-        scratch.uploadTransitionPose(activeStateCollection.transitionPoseData(),
-                activeStateCollection.transitionPoseHash());
-        scratch.uploadRuntimeChannels(activeStateCollection.runtimeChannelData(),
-                activeStateCollection.runtimeChannelHash());
+        scratch.uploadTransitionPose(activeStateCollection.transitionPoseData(), activeStateCollection.transitionPoseHash());
+        scratch.uploadRuntimeChannels(activeStateCollection.runtimeChannelData(), activeStateCollection.runtimeChannelHash());
 
         List<ControllerState> controllerStates = activeStateCollection.controllerStates();
         float[] controllerStateData = scratch.prepareControllerStateBuffer(controllerStates.size() * 4);
@@ -726,7 +704,7 @@ public final class ChaosGpuAnimationPoseStorage {
             Iterable<? extends AnimationPlaybackController<T>> controllers,
             double animationTick,
             @Nullable AnimationState<T> animationState,
-            Function<String, Optional<GeoBone>> boneResolver,
+            Function<String, GeoBone> boneResolver,
             ChaosGpuGeoMesh mesh,
             @Nullable GpuProceduralPoseLayer proceduralLayer
     ) {
@@ -749,8 +727,7 @@ public final class ChaosGpuAnimationPoseStorage {
             AnimationPlaybackController<T> controller = orderedControllers.get(controllerIndex);
             int stateStart = states.size();
             double accumulatedAnimationTick = controller.getAccumulatedAnimationTick();
-            boolean hasTransitionPose = controller.getTransitionLengthTicks() > 0
-                    && !controller.getTransitionBonePoses().isEmpty();
+            boolean hasTransitionPose = controller.getTransitionLengthTicks() > 0 && !controller.getTransitionBonePoses().isEmpty();
             boolean transitioning = controller.getPreviousAnimation() != null;
             ControllerSample current = animationData == null
                     ? null
@@ -772,16 +749,12 @@ public final class ChaosGpuAnimationPoseStorage {
                     : 0.0f;
 
             if (current != null && currentWeight > 1.0e-4f) {
-                int runtimeBase = appendRuntimeSamples(runtimeChannelData, animationData, payload, current.clipIndex(),
-                        current.localTimeSeconds(), animationTick, animationState, controller, boneResolver);
-                states.add(new ActiveClipState(current.clipIndex(), current.localTimeSeconds(), currentWeight,
-                        runtimeBase));
+                int runtimeBase = appendRuntimeSamples(runtimeChannelData, animationData, payload, current.clipIndex(), current.localTimeSeconds(), animationTick, animationState, controller, boneResolver);
+                states.add(new ActiveClipState(current.clipIndex(), current.localTimeSeconds(), currentWeight, runtimeBase));
             }
             if (previous != null && previousWeight > 1.0e-4f) {
-                int runtimeBase = appendRuntimeSamples(runtimeChannelData, animationData, payload, previous.clipIndex(),
-                        previous.localTimeSeconds(), animationTick, animationState, controller, boneResolver);
-                states.add(new ActiveClipState(previous.clipIndex(), previous.localTimeSeconds(), previousWeight,
-                        runtimeBase));
+                int runtimeBase = appendRuntimeSamples(runtimeChannelData, animationData, payload, previous.clipIndex(), previous.localTimeSeconds(), animationTick, animationState, controller, boneResolver);
+                states.add(new ActiveClipState(previous.clipIndex(), previous.localTimeSeconds(), previousWeight, runtimeBase));
             }
             if (hasTransitionPose) {
                 accumulateTransitionPose(mesh, controllerIndex, controller, previousWeight, transitionPoseData);
@@ -802,8 +775,7 @@ public final class ChaosGpuAnimationPoseStorage {
                 );
             }
 
-            controllerStates.add(new ControllerState(stateStart, states.size() - stateStart,
-                    blendModeCode(controller.getBlendMode())));
+            controllerStates.add(new ControllerState(stateStart, states.size() - stateStart, blendModeCode(controller.getBlendMode())));
         }
 
         if (proceduralPoseActive) {
@@ -843,8 +815,7 @@ public final class ChaosGpuAnimationPoseStorage {
         return hash;
     }
 
-    private static void accumulateTransitionPose(ChaosGpuGeoMesh mesh, int controllerIndex,
-            AnimationPlaybackController<?> controller, float weight, float[] transitionPoseData) {
+    private static void accumulateTransitionPose(ChaosGpuGeoMesh mesh, int controllerIndex, AnimationPlaybackController<?> controller, float weight, float[] transitionPoseData) {
         if (weight <= 1.0e-4f) {
             return;
         }
@@ -901,10 +872,8 @@ public final class ChaosGpuAnimationPoseStorage {
             GeoBone bone = mesh.getIndexedBones().get(boneIndex);
             String boneName = bone.getName();
 
-            boolean currentHasPosition = clipHasChannel(animationData, payload, current, boneName,
-                    ChannelTarget.POSITION);
-            boolean currentHasRotation = clipHasChannel(animationData, payload, current, boneName,
-                    ChannelTarget.ROTATION);
+            boolean currentHasPosition = clipHasChannel(animationData, payload, current, boneName, ChannelTarget.POSITION);
+            boolean currentHasRotation = clipHasChannel(animationData, payload, current, boneName, ChannelTarget.ROTATION);
             boolean currentHasScale = clipHasChannel(animationData, payload, current, boneName, ChannelTarget.SCALE);
 
             AnimationPlaybackController.TransitionBonePose transitionPose = transitionPoses.get(boneName);
@@ -977,8 +946,7 @@ public final class ChaosGpuAnimationPoseStorage {
         return channel != null && !channel.isEmpty();
     }
 
-    private static void accumulateProceduralPose(ChaosGpuGeoMesh mesh, int controllerIndex,
-            GpuProceduralPoseLayer layer, float[] transitionPoseData) {
+    private static void accumulateProceduralPose(ChaosGpuGeoMesh mesh, int controllerIndex, GpuProceduralPoseLayer layer, float[] transitionPoseData) {
         float weight = layer.weight();
         if (weight <= 1.0e-4f) {
             return;
@@ -1026,7 +994,7 @@ public final class ChaosGpuAnimationPoseStorage {
             double animationTick,
             @Nullable AnimationState<T> animationState,
             AnimationPlaybackController<T> controller,
-            Function<String, Optional<GeoBone>> boneResolver
+            Function<String, GeoBone> boneResolver
     ) {
         ChaosGpuAnimationPayload.ClipRuntime clipRuntime = payload.runtimeClip(clipIndex);
         if (clipRuntime.dynamicChannelCount() <= 0) {
@@ -1098,12 +1066,9 @@ public final class ChaosGpuAnimationPoseStorage {
     }
 
     private static PayloadState createPayloadState(ChaosGpuAnimationPayload payload) {
-        TextureBufferHandle clip = createTextureBuffer("ChaosGpuAnimationPoseStorage.clip", payload.clipData(),
-                ChaosGpuBufferUsage.STATIC);
-        TextureBufferHandle channel = createTextureBuffer("ChaosGpuAnimationPoseStorage.channel", payload.channelData(),
-                ChaosGpuBufferUsage.STATIC);
-        TextureBufferHandle keyframe = createTextureBuffer("ChaosGpuAnimationPoseStorage.keyframe",
-                payload.keyframeData(), ChaosGpuBufferUsage.STATIC);
+        TextureBufferHandle clip = createTextureBuffer("ChaosGpuAnimationPoseStorage.clip", payload.clipData(), ChaosGpuBufferUsage.STATIC);
+        TextureBufferHandle channel = createTextureBuffer("ChaosGpuAnimationPoseStorage.channel", payload.channelData(), ChaosGpuBufferUsage.STATIC);
+        TextureBufferHandle keyframe = createTextureBuffer("ChaosGpuAnimationPoseStorage.keyframe", payload.keyframeData(), ChaosGpuBufferUsage.STATIC);
         return new PayloadState(clip, channel, keyframe);
     }
 
@@ -1129,8 +1094,7 @@ public final class ChaosGpuAnimationPoseStorage {
             combined[offset + 14] = 1.0f;
             combined[offset + 15] = 0.0f;
         }
-        return new MeshState(createTextureBuffer("ChaosGpuAnimationPoseStorage.boneDefinition", combined,
-                ChaosGpuBufferUsage.STATIC), mesh.getIndexedBones().size());
+        return new MeshState(createTextureBuffer("ChaosGpuAnimationPoseStorage.boneDefinition", combined, ChaosGpuBufferUsage.STATIC), mesh.getIndexedBones().size());
     }
 
     private static PayloadState getOrCreatePayloadState(ChaosGpuAnimationPayload payload) {
@@ -1167,8 +1131,7 @@ public final class ChaosGpuAnimationPoseStorage {
         FloatBuffer upload = FLOAT_UPLOAD_BUFFER.get().prepare(textureBufferData(data, data.length));
         ChaosGpuBuffer buffer = ChaosGpu.executor().createBuffer(label, (long) upload.remaining() * Float.BYTES, usage);
         ChaosGpu.executor().writeBuffer(buffer, 0L, upload);
-        ChaosGpuTexture texture = ChaosGpu.executor().createTextureBuffer(label, buffer,
-                ChaosGpuTextureBufferFormat.RGBA32F);
+        ChaosGpuTexture texture = ChaosGpu.executor().createTextureBuffer(label, buffer, ChaosGpuTextureBufferFormat.RGBA32F);
         ChaosGpu.executor().checkErrors("ChaosGpuAnimationPoseStorage.createTextureBuffer." + label);
         return new TextureBufferHandle(buffer, texture);
     }
@@ -1246,18 +1209,15 @@ public final class ChaosGpuAnimationPoseStorage {
 
     private static void ensureTransformFeedbackWritesVisible() {
         if (ChaosGpu.executor().supports(ChaosGpuFeature.MEMORY_BARRIER)) {
-            ChaosGpu.executor().barrier(ChaosGpuBarrier.TRANSFORM_FEEDBACK | ChaosGpuBarrier.TEXTURE_FETCH
-                    | ChaosGpuBarrier.BUFFER_UPDATE);
-            ChaosGpu.executor()
-                    .checkErrors("ChaosGpuAnimationPoseStorage.ensureTransformFeedbackWritesVisible.barrier");
+            ChaosGpu.executor().barrier(ChaosGpuBarrier.TRANSFORM_FEEDBACK | ChaosGpuBarrier.TEXTURE_FETCH | ChaosGpuBarrier.BUFFER_UPDATE);
+            ChaosGpu.executor().checkErrors("ChaosGpuAnimationPoseStorage.ensureTransformFeedbackWritesVisible.barrier");
             return;
         }
         ChaosGpu.executor().finish();
         ChaosGpu.executor().checkErrors("ChaosGpuAnimationPoseStorage.ensureTransformFeedbackWritesVisible.finish");
     }
 
-    private static void bindInternalSamplers(ChaosGpuPass pass, PayloadState payloadState, MeshState meshState,
-            ActiveStateTextureSet stateTextures) {
+    private static void bindInternalSamplers(ChaosGpuPass pass, PayloadState payloadState, MeshState meshState, ActiveStateTextureSet stateTextures) {
         pass.bind(BINDINGS.clear()
                 .textureBuffer(ChaosGpuLayout.UNIT_ANIMATION_CLIPS, payloadState.clipTextureId)
                 .textureBuffer(ChaosGpuLayout.UNIT_ANIMATION_CHANNELS, payloadState.channelTextureId)
@@ -1446,8 +1406,7 @@ public final class ChaosGpuAnimationPoseStorage {
         private MeshState(TextureBufferHandle definition, int boneCount) {
             this.definitionBufferId = definition.bufferId();
             this.definitionTextureId = definition.textureId();
-            this.vertexArrayId = ChaosGpu.executor()
-                    .createVertexInput(ChaosGpuVertexInputDescriptor.create("ChaosGpuAnimationPoseStorage.MeshState"));
+            this.vertexArrayId = ChaosGpu.executor().createVertexInput(ChaosGpuVertexInputDescriptor.create("ChaosGpuAnimationPoseStorage.MeshState"));
             for (int i = 0; i < MAX_CACHED_POSES_PER_STATE; i++) {
                 this.availablePoses.addLast(createPose(boneCount));
             }
@@ -1537,8 +1496,7 @@ public final class ChaosGpuAnimationPoseStorage {
 
                 iterator.remove();
                 this.ownedUploadedCache.remove(ownerKey);
-                ChaosGpuBoneResolveDispatcher.invalidateLocalPose(candidate.pose().handle(),
-                        candidate.pose().textureId());
+                ChaosGpuBoneResolveDispatcher.invalidateLocalPose(candidate.pose().handle(), candidate.pose().textureId());
                 candidate.pose().refreshHandle();
                 candidate.clearPoseKey();
                 return candidate.pose();
@@ -1558,10 +1516,8 @@ public final class ChaosGpuAnimationPoseStorage {
 
         private CachedPose createPose(int boneCount) {
             long byteSize = (long) boneCount * 16L * Float.BYTES;
-            ChaosGpuBuffer buffer = ChaosGpu.executor().createBuffer("ChaosGpuAnimationPoseStorage.pose", byteSize,
-                    ChaosGpuBufferUsage.DYNAMIC);
-            ChaosGpuTexture texture = ChaosGpu.executor().createTextureBuffer("ChaosGpuAnimationPoseStorage.pose",
-                    buffer, ChaosGpuTextureBufferFormat.RGBA32F);
+            ChaosGpuBuffer buffer = ChaosGpu.executor().createBuffer("ChaosGpuAnimationPoseStorage.pose", byteSize, ChaosGpuBufferUsage.DYNAMIC);
+            ChaosGpuTexture texture = ChaosGpu.executor().createTextureBuffer("ChaosGpuAnimationPoseStorage.pose", buffer, ChaosGpuTextureBufferFormat.RGBA32F);
             ChaosGpu.executor().checkErrors("ChaosGpuAnimationPoseStorage.MeshState.createPose");
             return new CachedPose(buffer, texture);
         }
@@ -1690,16 +1646,14 @@ public final class ChaosGpuAnimationPoseStorage {
                 float[] runtimeChannelData,
                 int[] requestData) {
             this.stateTextures.uploadActiveState(activeStateData, activeStateData.length, ++batchUploadTag);
-            this.stateTextures.uploadControllerStates(controllerStateData, controllerStateData.length,
-                    ++batchUploadTag);
+            this.stateTextures.uploadControllerStates(controllerStateData, controllerStateData.length, ++batchUploadTag);
             this.stateTextures.uploadTransitionPose(transitionPoseData, ++batchUploadTag);
             this.stateTextures.uploadRuntimeChannels(runtimeChannelData, ++batchUploadTag);
 
             IntBuffer buffer = REQUEST_UPLOAD_BUFFER.get().prepare(requestData);
             long bytes = (long) buffer.remaining() * Integer.BYTES;
             if (this.requestBufferId == null) {
-                this.requestBufferId = ChaosGpu.executor().createBuffer("ChaosGpuAnimationPoseStorage.request", bytes,
-                        ChaosGpuBufferUsage.DYNAMIC);
+                this.requestBufferId = ChaosGpu.executor().createBuffer("ChaosGpuAnimationPoseStorage.request", bytes, ChaosGpuBufferUsage.DYNAMIC);
             } else {
                 ChaosGpu.executor().resizeBuffer(this.requestBufferId, bytes, 0L);
             }
@@ -1753,20 +1707,16 @@ public final class ChaosGpuAnimationPoseStorage {
         private int lastControllerStateLength = -1;
 
         private ActiveStateTextureSet() {
-            TextureBufferHandle activeState = createTextureBuffer("ChaosGpuAnimationPoseStorage.activeState",
-                    EMPTY_TEXTURE_BUFFER_UPLOAD, ChaosGpuBufferUsage.DYNAMIC);
+            TextureBufferHandle activeState = createTextureBuffer("ChaosGpuAnimationPoseStorage.activeState", EMPTY_TEXTURE_BUFFER_UPLOAD, ChaosGpuBufferUsage.DYNAMIC);
             this.activeStateBufferId = activeState.bufferId();
             this.activeStateTextureId = activeState.textureId();
-            TextureBufferHandle transitionPose = createTextureBuffer("ChaosGpuAnimationPoseStorage.transitionPose",
-                    EMPTY_TEXTURE_BUFFER_UPLOAD, ChaosGpuBufferUsage.DYNAMIC);
+            TextureBufferHandle transitionPose = createTextureBuffer("ChaosGpuAnimationPoseStorage.transitionPose", EMPTY_TEXTURE_BUFFER_UPLOAD, ChaosGpuBufferUsage.DYNAMIC);
             this.transitionPoseBufferId = transitionPose.bufferId();
             this.transitionPoseTextureId = transitionPose.textureId();
-            TextureBufferHandle runtimeChannel = createTextureBuffer("ChaosGpuAnimationPoseStorage.runtimeChannel",
-                    EMPTY_TEXTURE_BUFFER_UPLOAD, ChaosGpuBufferUsage.DYNAMIC);
+            TextureBufferHandle runtimeChannel = createTextureBuffer("ChaosGpuAnimationPoseStorage.runtimeChannel", EMPTY_TEXTURE_BUFFER_UPLOAD, ChaosGpuBufferUsage.DYNAMIC);
             this.runtimeChannelBufferId = runtimeChannel.bufferId();
             this.runtimeChannelTextureId = runtimeChannel.textureId();
-            TextureBufferHandle controllerState = createTextureBuffer("ChaosGpuAnimationPoseStorage.controllerState",
-                    EMPTY_TEXTURE_BUFFER_UPLOAD, ChaosGpuBufferUsage.DYNAMIC);
+            TextureBufferHandle controllerState = createTextureBuffer("ChaosGpuAnimationPoseStorage.controllerState", EMPTY_TEXTURE_BUFFER_UPLOAD, ChaosGpuBufferUsage.DYNAMIC);
             this.controllerStateBufferId = controllerState.bufferId();
             this.controllerStateTextureId = controllerState.textureId();
         }

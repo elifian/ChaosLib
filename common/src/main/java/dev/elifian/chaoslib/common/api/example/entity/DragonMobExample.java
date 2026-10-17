@@ -36,12 +36,9 @@ import net.minecraft.world.phys.Vec3;
 import java.util.List;
 
 /** Flying multipart mob: /summon chaoslib:example_dragon, with {Rainbow:1b} for the rainbow shader effect. */
-public class DragonMobExample extends PathfinderMob implements GeoLivingEntity, GeoMultipartEntity,
-        ChaosPosedRetainedEntity {
-    private static final EntityDataAccessor<Float> ROOT_PITCH = SynchedEntityData.defineId(DragonMobExample.class,
-            EntityDataSerializers.FLOAT);
-    private static final EntityDataAccessor<Boolean> RAINBOW = SynchedEntityData.defineId(DragonMobExample.class,
-            EntityDataSerializers.BOOLEAN);
+public class DragonMobExample extends PathfinderMob implements GeoLivingEntity, GeoMultipartEntity, ChaosPosedRetainedEntity {
+    private static final EntityDataAccessor<Float> ROOT_PITCH = SynchedEntityData.defineId(DragonMobExample.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Boolean> RAINBOW = SynchedEntityData.defineId(DragonMobExample.class, EntityDataSerializers.BOOLEAN);
     private static final String RAINBOW_TAG = "Rainbow";
 
     private double smoothedForwardSpeed;
@@ -112,14 +109,10 @@ public class DragonMobExample extends PathfinderMob implements GeoLivingEntity, 
             BONE_LEG_BACK_RIGHT
     );
 
-    private static final ChaosRetainedEntityPose FLY =
-            new SimpleChaosRetainedEntityPose(RawAnimation.begin().thenLoop(ANIMATION_FLY), ANIMATION_FLY, 5);
-    private static final ChaosRetainedEntityPose GLIDE =
-            new SimpleChaosRetainedEntityPose(RawAnimation.begin().thenLoop(ANIMATION_GLIDE), ANIMATION_GLIDE, 5);
-    private static final ChaosRetainedEntityPose WALK =
-            new SimpleChaosRetainedEntityPose(RawAnimation.begin().thenLoop(ANIMATION_WALK), ANIMATION_WALK, 5);
-    private static final ChaosRetainedEntityPose IDLE =
-            new SimpleChaosRetainedEntityPose(RawAnimation.begin().thenLoop(ANIMATION_IDLE), ANIMATION_IDLE, 5);
+    private static final ChaosRetainedEntityPose FLY = new SimpleChaosRetainedEntityPose(RawAnimation.begin().thenLoop(ANIMATION_FLY), ANIMATION_FLY, 5);
+    private static final ChaosRetainedEntityPose GLIDE = new SimpleChaosRetainedEntityPose(RawAnimation.begin().thenLoop(ANIMATION_GLIDE), ANIMATION_GLIDE, 5);
+    private static final ChaosRetainedEntityPose WALK = new SimpleChaosRetainedEntityPose(RawAnimation.begin().thenLoop(ANIMATION_WALK), ANIMATION_WALK, 5);
+    private static final ChaosRetainedEntityPose IDLE = new SimpleChaosRetainedEntityPose(RawAnimation.begin().thenLoop(ANIMATION_IDLE), ANIMATION_IDLE, 5);
 
     public DragonMobExample(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);

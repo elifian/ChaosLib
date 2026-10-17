@@ -98,13 +98,17 @@ mat4 chaos_engineEntityBoneMatrix(int base, float time) {
     ivec4 misc = texelFetch(chaos_EngineInstancesI, base + 5);
     float cycle = fract(time * intBitsToFloat(misc.z) + intBitsToFloat(misc.y));
     int bucketCount = max(pose.y, 1);
-    int bucket = min(int(cycle * float(bucketCount)), bucketCount - 1);
+    int bucket = int(cycle * float(bucketCount) + 0.5) % bucketCount;
     int matrix = (pose.x + bucket * pose.z + chaos_engineBoneIndex()) * 4;
     return mat4(
         texelFetch(chaos_EnginePoses, matrix),
         texelFetch(chaos_EnginePoses, matrix + 1),
         texelFetch(chaos_EnginePoses, matrix + 2),
         texelFetch(chaos_EnginePoses, matrix + 3));
+}
+
+float chaos_engineEntityPartialTick(int base, float partialTick) {
+    return fract(partialTick - texelFetch(chaos_EngineInstancesF, base + 6).z);
 }
 
 mat3 chaos_engineEntityRotation(int base, float time, float partialTick) {
@@ -167,8 +171,9 @@ void chaos_engineResolve() {
         int base = instanceId * 9;
         chaos_engineCachedRecord = base;
         chaos_engineCachedBone = chaos_engineEntityBoneMatrix(base, chaos_EngineTime);
-        chaos_engineCachedRotation = chaos_engineEntityRotation(base, chaos_EngineTime, chaos_EnginePartialTick);
-        chaos_engineCachedCentre = chaos_engineEntityCentre(base, chaos_EnginePartialTick);
+        float partialTick = chaos_engineEntityPartialTick(base, chaos_EnginePartialTick);
+        chaos_engineCachedRotation = chaos_engineEntityRotation(base, chaos_EngineTime, partialTick);
+        chaos_engineCachedCentre = chaos_engineEntityCentre(base, partialTick);
     } else {
         chaos_engineCachedRecord = instanceId * 6;
         chaos_engineCachedBone = chaos_engineBoneMatrix(instanceId, chaos_EngineTime);
@@ -204,8 +209,9 @@ vec4 chaos_skinPreviousPosition(vec4 position) {
     if (chaos_EngineEntityLayout != 0) {
         int base = chaos_engineCachedRecord;
         bone = chaos_engineEntityBoneMatrix(base, chaos_EnginePreviousTime);
-        rotation = chaos_engineEntityRotation(base, chaos_EnginePreviousTime, chaos_EnginePreviousPartialTick);
-        centre = chaos_engineEntityCentre(base, chaos_EnginePreviousPartialTick);
+        float partialTick = chaos_engineEntityPartialTick(base, chaos_EnginePreviousPartialTick);
+        rotation = chaos_engineEntityRotation(base, chaos_EnginePreviousTime, partialTick);
+        centre = chaos_engineEntityCentre(base, partialTick);
     } else {
         bone = chaos_engineBoneMatrix(chaos_engineCachedInstance, chaos_EnginePreviousTime);
     }

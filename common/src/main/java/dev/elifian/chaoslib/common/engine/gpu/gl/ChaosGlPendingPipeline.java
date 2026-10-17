@@ -33,8 +33,7 @@ final class ChaosGlPendingPipeline implements ChaosGpuPendingPipeline {
     private boolean isLoadedFromCache;
     private boolean isFinished;
 
-    private ChaosGlPendingPipeline(ChaosGlExecutor executor, ChaosGlProgramCache programCache,
-            ChaosGpuPipelineDescriptor descriptor) {
+    private ChaosGlPendingPipeline(ChaosGlExecutor executor, ChaosGlProgramCache programCache, ChaosGpuPipelineDescriptor descriptor) {
         this.executor = executor;
         this.programCache = programCache;
         this.descriptor = descriptor;
@@ -42,8 +41,7 @@ final class ChaosGlPendingPipeline implements ChaosGpuPendingPipeline {
         this.program = GL20.glCreateProgram();
     }
 
-    static ChaosGlPendingPipeline begin(ChaosGlExecutor executor, ChaosGlProgramCache programCache,
-            ChaosGpuPipelineDescriptor descriptor) {
+    static ChaosGlPendingPipeline begin(ChaosGlExecutor executor, ChaosGlProgramCache programCache, ChaosGpuPipelineDescriptor descriptor) {
         enableParallelCompile();
         ChaosGlPendingPipeline pending = new ChaosGlPendingPipeline(executor, programCache, descriptor);
         try {
@@ -57,8 +55,7 @@ final class ChaosGlPendingPipeline implements ChaosGpuPendingPipeline {
 
     @Override
     public boolean isReady() {
-        return this.isLoadedFromCache || !compilesInParallel
-                || GL20.glGetProgrami(this.program, ARBParallelShaderCompile.GL_COMPLETION_STATUS_ARB) == GL11.GL_TRUE;
+        return this.isLoadedFromCache || !compilesInParallel || GL20.glGetProgrami(this.program, ARBParallelShaderCompile.GL_COMPLETION_STATUS_ARB) == GL11.GL_TRUE;
     }
 
     @Override
@@ -78,9 +75,16 @@ final class ChaosGlPendingPipeline implements ChaosGpuPendingPipeline {
         }
         releaseShaders();
         ChaosGlDebug.check("ChaosGlExecutor.createPipeline." + label);
-        return new ChaosGlPipeline(this.executor, label, this.program,
-                this.descriptor.compute() == null ? null : this.descriptor.compute().text(),
-                this.descriptor.tessellationEvaluation() != null, this.descriptor.renderState(), true);
+        return new ChaosGlPipeline(this.executor, label, this.program, this.descriptor.compute() != null, this.descriptor.tessellationEvaluation() != null, this.descriptor.renderState(), true);
+    }
+
+    @Override
+    public void cancel() {
+        if (this.isFinished) {
+            return;
+        }
+        this.isFinished = true;
+        release();
     }
 
     private static void enableParallelCompile() {
@@ -117,8 +121,7 @@ final class ChaosGlPendingPipeline implements ChaosGpuPendingPipeline {
             GL30.glBindFragDataLocation(this.program, output.getValue(), output.getKey());
         }
         if (!this.descriptor.feedbackVaryings().isEmpty()) {
-            GL30.glTransformFeedbackVaryings(this.program,
-                    this.descriptor.feedbackVaryings().toArray(new CharSequence[0]), GL30.GL_INTERLEAVED_ATTRIBS);
+            GL30.glTransformFeedbackVaryings(this.program, this.descriptor.feedbackVaryings().toArray(new CharSequence[0]), GL30.GL_INTERLEAVED_ATTRIBS);
         }
         this.programCache.prepareLink(this.program);
         GL20.glLinkProgram(this.program);
@@ -147,12 +150,10 @@ final class ChaosGlPendingPipeline implements ChaosGpuPendingPipeline {
         for (int index = 0; index < this.shaderCount; index++) {
             int shader = this.shaders[index];
             if (GL20.glGetShaderi(shader, GL20.GL_COMPILE_STATUS) == GL11.GL_FALSE) {
-                throw new IllegalStateException("ChaosEngine shader compile failed (" + label + " / "
-                        + this.shaderSources[index].label() + "): " + GL20.glGetShaderInfoLog(shader));
+                throw new IllegalStateException("ChaosEngine shader compile failed (" + label + " / " + this.shaderSources[index].label() + "): " + GL20.glGetShaderInfoLog(shader));
             }
         }
-        throw new IllegalStateException("ChaosEngine program link failed (" + label + "): "
-                + GL20.glGetProgramInfoLog(this.program));
+        throw new IllegalStateException("ChaosEngine program link failed (" + label + "): " + GL20.glGetProgramInfoLog(this.program));
     }
 
     private void release() {

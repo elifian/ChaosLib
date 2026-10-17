@@ -22,6 +22,8 @@ public final class ChaosEngineSectionVisibility implements AutoCloseable {
     private IntBuffer evaluated;
     private int usedWords;
     private boolean active;
+    private boolean built;
+    private boolean uploaded;
     private int originX;
     private int originY;
     private int originZ;
@@ -31,17 +33,18 @@ public final class ChaosEngineSectionVisibility implements AutoCloseable {
 
     public ChaosEngineSectionVisibility() {
         this.capacityWords = 1;
-        this.bufferId = ChaosGpu.executor().createBuffer("ChaosEngineSectionVisibility", Integer.BYTES,
-                ChaosGpuBufferUsage.DYNAMIC);
+        this.bufferId = ChaosGpu.executor().createBuffer("ChaosEngineSectionVisibility", Integer.BYTES, ChaosGpuBufferUsage.DYNAMIC);
         this.hidden = MemoryUtil.memAllocInt(1);
         this.evaluated = MemoryUtil.memAllocInt(1);
     }
 
     public boolean begin(double cameraX, double cameraZ, ClientLevel level, float maxDistanceBlocks) {
         this.active = level != null && ChaosSodiumVisibility.isAvailable();
+        this.built = this.active;
         if (!this.active) {
             return false;
         }
+        this.uploaded = false;
         int radius = (int) Math.ceil(maxDistanceBlocks / 16.0f) + 1;
         this.sizeX = radius * 2 + 1;
         this.sizeZ = this.sizeX;
@@ -61,8 +64,7 @@ public final class ChaosEngineSectionVisibility implements AutoCloseable {
         if (bit < 0 || (isSet(this.evaluated, bit) && !isSet(this.hidden, bit))) {
             return;
         }
-        boolean visible = ChaosSodiumVisibility.isBoxVisible(
-                x - radius, y - radius, z - radius, x + radius, y + radius, z + radius);
+        boolean visible = ChaosSodiumVisibility.isBoxVisible(x - radius, y - radius, z - radius, x + radius, y + radius, z + radius);
         if (visible) {
             clear(this.hidden, bit);
             set(this.evaluated, bit);
@@ -75,12 +77,19 @@ public final class ChaosEngineSectionVisibility implements AutoCloseable {
         this.active = false;
     }
 
+    void resume() {
+        this.active = this.built;
+    }
+
     void apply(ChaosGpuPass pass, int binding, int enabledLocation, int originLocation, int sizeLocation) {
         pass.uniformInt(enabledLocation, this.active ? 1 : 0);
         if (this.active) {
-            this.hidden.clear().limit(this.usedWords);
-            ChaosGpu.executor().writeBuffer(this.bufferId, 0L, this.hidden);
-            this.hidden.clear();
+            if (!this.uploaded) {
+                this.hidden.clear().limit(this.usedWords);
+                ChaosGpu.executor().writeBuffer(this.bufferId, 0L, this.hidden);
+                this.hidden.clear();
+                this.uploaded = true;
+            }
             pass.uniformInt3(originLocation, this.originX, this.originY, this.originZ);
             pass.uniformInt3(sizeLocation, this.sizeX, this.sizeY, this.sizeZ);
         }

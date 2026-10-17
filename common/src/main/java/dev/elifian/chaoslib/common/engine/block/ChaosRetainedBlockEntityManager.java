@@ -79,8 +79,7 @@ public final class ChaosRetainedBlockEntityManager {
         if (blockEntity.isRemoved() || blockEntity.getLevel() == null || !blockEntity.getLevel().isClientSide) {
             return;
         }
-        ChaosRetainedRenderer<BlockEntity, Object> renderer =
-                ChaosRetainedBlockEntityRenderers.resolve(blockEntity.getType());
+        ChaosRetainedRenderer<BlockEntity, Object> renderer = ChaosRetainedBlockEntityRenderers.resolve(blockEntity.getType());
         if (renderer == null) {
             return;
         }
@@ -95,15 +94,13 @@ public final class ChaosRetainedBlockEntityManager {
                 continue;
             }
             ChaosRetainedEntityAppearance appearance = definition.appearance(state, pass);
-            GeoAnimationData animation = appearance.animation() == null
-                    ? null : GeoAnimationLoader.load(appearance.animation());
+            GeoAnimationData animation = appearance.animation() == null ? null : GeoAnimationLoader.load(appearance.animation());
             int drawSlot = backend.registerDraw(
                     GeoModelLoader.load(appearance.model()), animation, appearance.clip(), appearance.texture(),
                     new ChaosMaterial(appearance.texture(), appearance.materialMode()).renderType(),
                     null,
                     appearance.boundingRadius(), appearance.model());
-            float phase = appearance.phaseByPosition() ? ChaosEnginePhase.forPosition(pos.getX(), pos.getY(),
-                    pos.getZ()) : 0.0f;
+            float phase = appearance.phaseByPosition() ? ChaosEnginePhase.forPosition(pos.getX(), pos.getY(), pos.getZ()) : 0.0f;
             int instanceSlot = backend.addInstance(
                     drawSlot, pos.getX(), pos.getY(), pos.getZ(), 0.0f, 0.0f, 0.0f, 1.0f,
                     phase, appearance.animationSpeed(), appearance.tint(), packedLight, 0.0f, faceLight, 0,

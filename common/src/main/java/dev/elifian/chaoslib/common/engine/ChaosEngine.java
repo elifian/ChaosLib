@@ -166,8 +166,7 @@ public final class ChaosEngine {
         switch (context.stage()) {
             case AFTER_SKY -> {
                 if (context.camera() != null) {
-                    ChaosSectionTransforms.INSTANCE.beginFrame(Minecraft.getInstance().level, context.viewMatrix(),
-                            context.camera().getPosition());
+                    ChaosSectionTransforms.INSTANCE.beginFrame(Minecraft.getInstance().level, context.viewMatrix(), context.camera().getPosition());
                 }
                 if (running) {
                     prepareBlockScene(context);
@@ -238,8 +237,7 @@ public final class ChaosEngine {
         }
     }
 
-    private static void updateRetainedWorld(ChaosRetainedRenderBackend activeBackend, ChaosRetainedWorldIndex index,
-            float partialTick) {
+    private static void updateRetainedWorld(ChaosRetainedRenderBackend activeBackend, ChaosRetainedWorldIndex index, float partialTick) {
         ClientLevel level = Minecraft.getInstance().level;
         index.setLevel(level);
         ChaosRetainedBlockEntityManager.flush(activeBackend);
@@ -267,7 +265,7 @@ public final class ChaosEngine {
         }
 
         try {
-            ChaosRetainedEntityManager.updateBlends(activeEntityScene);
+            ChaosRetainedEntityManager.updateTransientPoses(activeEntityScene, context);
             if (!ChaosShaderPackRendering.isShaderPackActive() || activeEntityScene.drawsWithShaderPack()) {
                 activeEntityScene.render(context);
             }
@@ -276,13 +274,13 @@ public final class ChaosEngine {
         }
     }
 
-    public static void renderEntityShadow(Camera camera, Matrix4f projection, Matrix4f modelView, float partialTick) {
+    public static void renderEntityShadow(Camera camera, Matrix4f projection, Matrix4f modelView, float partialTick, float maxDistance) {
         ChaosEngineEntityScene activeEntityScene = entityScene;
         if (!ChaosEngineConfig.isEnabled() || activeEntityScene == null || !activeEntityScene.drawsWithShaderPack()) {
             return;
         }
         try {
-            activeEntityScene.renderShadow(camera, projection, modelView, partialTick);
+            activeEntityScene.renderShadow(camera, projection, modelView, partialTick, maxDistance);
         } catch (RuntimeException exception) {
             disableAfterFailure("ChaosEngine entity shadow failed; disabling the retained renderer", exception);
         }
@@ -304,8 +302,7 @@ public final class ChaosEngine {
             } else {
                 created = new ChaosRetainedLegacyBackend();
             }
-            LOGGER.info("ChaosEngine retained renderer initialised (strategy={}, executor={})", strategy,
-                    ChaosGpu.executor().name());
+            LOGGER.info("ChaosEngine retained renderer initialised (strategy={}, executor={})", strategy, ChaosGpu.executor().name());
             backend = created;
             retainedIndex = new ChaosRetainedWorldIndex(created);
             coloredLightVolume = new ChaosColoredLightVolume(retainedIndex);

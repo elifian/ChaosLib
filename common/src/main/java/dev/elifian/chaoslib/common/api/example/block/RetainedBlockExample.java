@@ -34,8 +34,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 /** Animated retained block: chaoslib:example_retained_block. */
-public class RetainedBlockExample extends Block
-        implements ChaosRetainedBlock, ChaosBreakParticleProvider, SimpleWaterloggedBlock {
+public class RetainedBlockExample extends Block implements ChaosRetainedBlock, ChaosBreakParticleProvider, SimpleWaterloggedBlock {
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
 
     private static final ResourceLocation MODEL = ChaosLib.id("geo/example_animated_entity.geo.json");
@@ -44,8 +43,7 @@ public class RetainedBlockExample extends Block
     private static final String CLIP = "animation.example_animated_entity.idle";
     private static final float BOUNDING_RADIUS = 1.5f;
 
-    private static final ChaosRetainedAppearance APPEARANCE =
-            ChaosRetainedAppearance.animated(MODEL, TEXTURE, ANIMATION, CLIP, BOUNDING_RADIUS);
+    private static final ChaosRetainedAppearance APPEARANCE = ChaosRetainedAppearance.animated(MODEL, TEXTURE, ANIMATION, CLIP, BOUNDING_RADIUS);
     private static final String[] INTERACTION_PARTS = {"base", "torso", "head", "orb"};
     private static final ChaosShaderEffect.Applied ORB_GLOW = ChaosShaderEffects.glowMask(
             ChaosLib.id("example_retained_block_glow"),
@@ -53,8 +51,7 @@ public class RetainedBlockExample extends Block
 
     public RetainedBlockExample(Properties properties) {
         super(properties);
-        this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH)
-                .setValue(ChaosWaterlogging.WATERLOGGED, false));
+        this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(ChaosWaterlogging.WATERLOGGED, false));
     }
 
     @Override
@@ -69,8 +66,7 @@ public class RetainedBlockExample extends Block
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        return ChaosWaterlogging.placementState(
-                this.defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite()), context);
+        return ChaosWaterlogging.placementState(this.defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite()), context);
     }
 
     @Override
@@ -79,8 +75,7 @@ public class RetainedBlockExample extends Block
     }
 
     @Override
-    public BlockState updateShape(BlockState state, Direction direction, BlockState neighborState,
-            LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+    public BlockState updateShape(BlockState state, Direction direction, BlockState neighborState, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
         ChaosWaterlogging.scheduleFlow(state, level, pos);
         return super.updateShape(state, direction, neighborState, level, pos, neighborPos);
     }
@@ -144,11 +139,9 @@ public class RetainedBlockExample extends Block
 
     @Override
 //#if MC >= 1.21.1
-    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
-            BlockHitResult hit) {
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
 //#else
-    //$$ public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand,
-            //$$ BlockHitResult hit) {
+    //$$ public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
 //#endif
         if (!level.isClientSide()) {
             String part = ChaosRetainedBlockInteraction.resolvePart(level, this, state, hit).orElse("(none)");

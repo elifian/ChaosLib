@@ -20,8 +20,7 @@ public final class ChaosEngineEntityScene extends ChaosEngineRetainedScene {
     private final ChaosEngineEntityTable instances;
 
     public ChaosEngineEntityScene(int initialInstanceCapacity) {
-        super(initialInstanceCapacity, INITIAL_ARENA_VERTICES, INITIAL_POSE_BANK_CAPACITY,
-                CULL_SHADER, DRAW_VERTEX_SHADER, DRAW_FRAGMENT_SHADER);
+        super(initialInstanceCapacity, INITIAL_ARENA_VERTICES, INITIAL_POSE_BANK_CAPACITY, CULL_SHADER, DRAW_VERTEX_SHADER, DRAW_FRAGMENT_SHADER);
         this.instances = new ChaosEngineEntityTable(initialInstanceCapacity);
     }
 
@@ -104,12 +103,15 @@ public final class ChaosEngineEntityScene extends ChaosEngineRetainedScene {
         this.instances.tick(instanceSlot, blockX, blockY, blockZ, offsetX, offsetY, offsetZ, yaw, pitch);
     }
 
+    public void updateTickPhase(int instanceSlot, float tickPhase) {
+        this.instances.writeTickPhase(instanceSlot, tickPhase);
+    }
+
     public float interpolatedPitch(int instanceSlot, float partialTick) {
         return this.instances.interpolatedPitch(instanceSlot, partialTick);
     }
 
-    public void updateInstanceEffects(
-            int instanceSlot, int damageTint, float deathRoll, float deathStartSeconds, float transparency) {
+    public void updateInstanceEffects(int instanceSlot, int damageTint, float deathRoll, float deathStartSeconds, float transparency) {
         this.instances.writeEffects(instanceSlot, damageTint, deathRoll, deathStartSeconds, transparency);
     }
 

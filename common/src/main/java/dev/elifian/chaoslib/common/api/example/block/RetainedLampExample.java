@@ -27,16 +27,14 @@ import org.jetbrains.annotations.Nullable;
  * white light that takes the colour of stained glass it passes. {@link ChaosShaderEffects#GLOW} keeps the texture
  * at full brightness; the vanilla light level makes it a real light source.
  */
-public class RetainedLampExample extends Block
-        implements ChaosRetainedBlock, ChaosBreakParticleProvider, SimpleWaterloggedBlock {
+public class RetainedLampExample extends Block implements ChaosRetainedBlock, ChaosBreakParticleProvider, SimpleWaterloggedBlock {
     /** Blue light derived from the lamp texture's average colour, brightness-normalised to full strength. */
     public static final int BLUE_LIGHT = 0x4688FF;
     /** Neutral light; stained glass on its path filters it into the glass colour. */
     public static final int WHITE_LIGHT = 0xFFFFFF;
 
     public static final ResourceLocation BLUE_TEXTURE = ChaosLib.id("textures/block/example_retained_lamp.png");
-    public static final ResourceLocation WHITE_TEXTURE =
-            ChaosLib.id("textures/block/example_retained_white_lamp.png");
+    public static final ResourceLocation WHITE_TEXTURE = ChaosLib.id("textures/block/example_retained_white_lamp.png");
 
     private static final ResourceLocation MODEL = ChaosLib.id("geo/example_retained_lamp.geo.json");
     private static final float BOUNDING_RADIUS = 0.9f;
@@ -70,8 +68,7 @@ public class RetainedLampExample extends Block
     }
 
     @Override
-    public BlockState updateShape(BlockState state, Direction direction, BlockState neighborState,
-            LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+    public BlockState updateShape(BlockState state, Direction direction, BlockState neighborState, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
         ChaosWaterlogging.scheduleFlow(state, level, pos);
         return super.updateShape(state, direction, neighborState, level, pos, neighborPos);
     }

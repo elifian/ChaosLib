@@ -41,14 +41,12 @@ public final class ChaosEngineSpaces {
         PROVIDERS.add(provider);
     }
 
-    public static @Nullable Matrix4d storageToWorld(Level level, int sectionX, int sectionY, int sectionZ,
-            float partialTick) {
+    public static @Nullable Matrix4d storageToWorld(Level level, int sectionX, int sectionY, int sectionZ, float partialTick) {
         Matrix4d transform = new Matrix4d();
         return storageToWorld(level, sectionX, sectionY, sectionZ, partialTick, transform) ? transform : null;
     }
 
-    public static boolean storageToWorld(Level level, int sectionX, int sectionY, int sectionZ, float partialTick,
-            Matrix4d dest) {
+    public static boolean storageToWorld(Level level, int sectionX, int sectionY, int sectionZ, float partialTick, Matrix4d dest) {
         for (ChaosRenderSpaceProvider provider : PROVIDERS) {
             Object key = provider.spaceAt(level, sectionX, sectionY, sectionZ);
             if (key != null) {
@@ -157,12 +155,9 @@ public final class ChaosEngineSpaces {
             }
             Matrix4d matrix = space.plotToWorld;
             Vector3d anchor = matrix.transformPosition(this.scratch.set(space.anchorX, space.anchorY, space.anchorZ));
-            target.put((float) matrix.m00()).put((float) matrix.m10()).put((float) matrix.m20())
-                    .put((float) (anchor.x - cameraX));
-            target.put((float) matrix.m01()).put((float) matrix.m11()).put((float) matrix.m21())
-                    .put((float) (anchor.y - cameraY));
-            target.put((float) matrix.m02()).put((float) matrix.m12()).put((float) matrix.m22())
-                    .put((float) (anchor.z - cameraZ));
+            target.put((float) matrix.m00()).put((float) matrix.m10()).put((float) matrix.m20()).put((float) (anchor.x - cameraX));
+            target.put((float) matrix.m01()).put((float) matrix.m11()).put((float) matrix.m21()).put((float) (anchor.y - cameraY));
+            target.put((float) matrix.m02()).put((float) matrix.m12()).put((float) matrix.m22()).put((float) (anchor.z - cameraZ));
             Vector3d scale = matrix.getScale(this.scratch);
             target.put(Float.intBitsToFloat(space.anchorX)).put(Float.intBitsToFloat(space.anchorY))
                     .put(Float.intBitsToFloat(space.anchorZ))
@@ -180,8 +175,7 @@ public final class ChaosEngineSpaces {
         private final Matrix4d plotToWorld = new Matrix4d();
         private int references;
 
-        private Space(ChaosRenderSpaceProvider provider, Object key, int index, int anchorX, int anchorY,
-                int anchorZ) {
+        private Space(ChaosRenderSpaceProvider provider, Object key, int index, int anchorX, int anchorY, int anchorZ) {
             this.provider = provider;
             this.key = key;
             this.index = index;

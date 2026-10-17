@@ -56,33 +56,22 @@ import java.util.WeakHashMap;
  * Sneak-placing against a single chest with the same facing makes a 54-slot double chest like vanilla; each half
  * keeps its own data, they are joined with a CompoundContainer and drawn as one wide model.
  */
-public class RetainedChestExample extends Block implements ChaosRetainedBlock, BlockDataContainerBlock,
-        ChaosBreakParticleProvider, SimpleWaterloggedBlock {
+public class RetainedChestExample extends Block implements ChaosRetainedBlock, BlockDataContainerBlock, ChaosBreakParticleProvider, SimpleWaterloggedBlock {
     private static final int SLOTS = 27;
     private static final int OPEN_EVENT = 1;
     private static final float LID_TRANSITION_SECONDS = 10.0f / 20.0f;
 
-    private static final ResourceLocation SINGLE_MODEL =
-            ChaosLib.id("geo/example_retained_chest.geo.json");
-    private static final ResourceLocation LEFT_MODEL =
-            ChaosLib.id("geo/example_retained_chest_left.geo.json");
-    private static final ResourceLocation RIGHT_MODEL =
-            ChaosLib.id("geo/example_retained_chest_right.geo.json");
-    private static final ResourceLocation TEXTURE =
-            ChaosLib.id("textures/block/example_retained_chest.png");
-    private static final ResourceLocation LEFT_TEXTURE =
-            ChaosLib.id("textures/block/example_retained_chest_left.png");
-    private static final ResourceLocation RIGHT_TEXTURE =
-            ChaosLib.id("textures/block/example_retained_chest_right.png");
-    private static final ResourceLocation ANIMATION =
-            ChaosLib.id("animations/example_retained_chest.animation.json");
+    private static final ResourceLocation SINGLE_MODEL = ChaosLib.id("geo/example_retained_chest.geo.json");
+    private static final ResourceLocation LEFT_MODEL = ChaosLib.id("geo/example_retained_chest_left.geo.json");
+    private static final ResourceLocation RIGHT_MODEL = ChaosLib.id("geo/example_retained_chest_right.geo.json");
+    private static final ResourceLocation TEXTURE = ChaosLib.id("textures/block/example_retained_chest.png");
+    private static final ResourceLocation LEFT_TEXTURE = ChaosLib.id("textures/block/example_retained_chest_left.png");
+    private static final ResourceLocation RIGHT_TEXTURE = ChaosLib.id("textures/block/example_retained_chest_right.png");
+    private static final ResourceLocation ANIMATION = ChaosLib.id("animations/example_retained_chest.animation.json");
     private static final String LID_CLIP = "animation.example_retained_chest.lid";
-    private static final ChaosRetainedAppearance SINGLE_APPEARANCE = ChaosRetainedAppearance.triggered(
-            SINGLE_MODEL, TEXTURE, ANIMATION, LID_CLIP, LID_TRANSITION_SECONDS, 1.25f);
-    private static final ChaosRetainedAppearance LEFT_APPEARANCE = ChaosRetainedAppearance.triggered(
-            LEFT_MODEL, LEFT_TEXTURE, ANIMATION, LID_CLIP, LID_TRANSITION_SECONDS, 1.25f);
-    private static final ChaosRetainedAppearance RIGHT_APPEARANCE = ChaosRetainedAppearance.triggered(
-            RIGHT_MODEL, RIGHT_TEXTURE, ANIMATION, LID_CLIP, LID_TRANSITION_SECONDS, 1.25f);
+    private static final ChaosRetainedAppearance SINGLE_APPEARANCE = ChaosRetainedAppearance.triggered(SINGLE_MODEL, TEXTURE, ANIMATION, LID_CLIP, LID_TRANSITION_SECONDS, 1.25f);
+    private static final ChaosRetainedAppearance LEFT_APPEARANCE = ChaosRetainedAppearance.triggered(LEFT_MODEL, LEFT_TEXTURE, ANIMATION, LID_CLIP, LID_TRANSITION_SECONDS, 1.25f);
+    private static final ChaosRetainedAppearance RIGHT_APPEARANCE = ChaosRetainedAppearance.triggered(RIGHT_MODEL, RIGHT_TEXTURE, ANIMATION, LID_CLIP, LID_TRANSITION_SECONDS, 1.25f);
 
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final EnumProperty<ChestType> TYPE = BlockStateProperties.CHEST_TYPE;
@@ -94,8 +83,7 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock, B
     private static final VoxelShape SHAPE_WEST = Block.box(0.0, 0.0, 1.0, 15.0, 14.0, 15.0);
     private static final VoxelShape SHAPE_EAST = Block.box(1.0, 0.0, 1.0, 16.0, 14.0, 15.0);
 
-    private static final DataKey<CompoundTag> CONTENTS =
-            BlockDataContainer.key(ChaosLib.id("example_retained_chest_contents"));
+    private static final DataKey<CompoundTag> CONTENTS = BlockDataContainer.key(ChaosLib.id("example_retained_chest_contents"));
 
     private static final Map<ServerLevel, Long2IntOpenHashMap> OPEN_VIEWERS = new WeakHashMap<>();
 
@@ -231,8 +219,7 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock, B
             Direction candidate = candidatePartnerFacing(context, clickedFace.getOpposite());
             if (candidate != null && candidate.getAxis() != clickedFace.getAxis()) {
                 direction = candidate;
-                chestType = candidate.getCounterClockWise() == clickedFace.getOpposite() ? ChestType.RIGHT
-                        : ChestType.LEFT;
+                chestType = candidate.getCounterClockWise() == clickedFace.getOpposite() ? ChestType.RIGHT : ChestType.LEFT;
             }
         }
         if (chestType == ChestType.SINGLE && !secondaryUse) {
@@ -294,8 +281,7 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock, B
         return type == ChestType.RIGHT ? DoubleBlockCombiner.BlockType.FIRST : DoubleBlockCombiner.BlockType.SECOND;
     }
 
-    private DoubleBlockCombiner.NeighborCombineResult<BlockPos> combine(BlockState state, LevelAccessor level,
-            BlockPos pos) {
+    private DoubleBlockCombiner.NeighborCombineResult<BlockPos> combine(BlockState state, LevelAccessor level, BlockPos pos) {
         DoubleBlockCombiner.BlockType blockType = getBlockType(state);
         if (blockType == DoubleBlockCombiner.BlockType.SINGLE) {
             return new DoubleBlockCombiner.NeighborCombineResult.Single<>(pos);
@@ -358,17 +344,14 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock, B
             x += toPartner.getStepX() * 0.5;
             z += toPartner.getStepZ() * 0.5;
         }
-        level.playSound(null, x, pos.getY() + 0.5, z, sound, SoundSource.BLOCKS, 0.5F,
-                level.random.nextFloat() * 0.1F + 0.9F);
+        level.playSound(null, x, pos.getY() + 0.5, z, sound, SoundSource.BLOCKS, 0.5F, level.random.nextFloat() * 0.1F + 0.9F);
     }
 
     @Override
     //#if MC >= 1.21.1
-    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
-            BlockHitResult hit) {
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
     //#else
-    //$$ public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand,
-            //$$ BlockHitResult hit) {
+    //$$ public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
     //#endif
         if (level instanceof ServerLevel serverLevel) {
             DoubleBlockCombiner.NeighborCombineResult<BlockPos> combined = combine(state, serverLevel, pos.immutable());

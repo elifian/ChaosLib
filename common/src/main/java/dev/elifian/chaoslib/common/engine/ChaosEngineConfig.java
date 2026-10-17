@@ -59,6 +59,12 @@ public final class ChaosEngineConfig {
         return ChaosLibClientConfig.rendering().occlusionCulling;
     }
 
+    public static double footPlantingDistanceSquared() {
+        ChaosLibRenderingOptions rendering = ChaosLibClientConfig.rendering();
+        double distance = rendering.footPlantingDistance;
+        return rendering.footPlanting ? distance * distance : -1.0d;
+    }
+
     public static float getLodDistanceFraction(int level) {
         if (!isLodEnabled()) {
             return Float.POSITIVE_INFINITY;
@@ -90,8 +96,7 @@ public final class ChaosEngineConfig {
         double clientTicks = ChaosClientTicks.local() + partialTick;
         boolean continuous = hasFrame && !minecraft.isPaused();
         frameDeltaTicks = continuous ? Math.max(0.0d, Math.min(MAX_FRAME_DELTA_TICKS, ticks - frameTicks)) : 0.0d;
-        frameDeltaClientTicks = continuous
-                ? Math.max(0.0d, Math.min(1.0d, clientTicks - frameClientTicks)) : 0.0d;
+        frameDeltaClientTicks = continuous ? Math.max(0.0d, Math.min(1.0d, clientTicks - frameClientTicks)) : 0.0d;
         frameTicks = ticks;
         frameClientTicks = clientTicks;
         hasFrame = true;

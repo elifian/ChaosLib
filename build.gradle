@@ -12,7 +12,7 @@ chaosPreprocess.api {
     baseline = 'api-baseline/chaoslib-{loader}-{minecraft}-2.2.0.jar'
 }
 
-// ChaosLib Core is the GPU executor (OpenGL and Vulkan), the tick clock and the Sodium and Embeddium settings as a
+// ChaosLib Core is the GPU executor, the tick clock and the Sodium and Embeddium settings as a
 // small mod of its own. Avel and other mods nest it, so they run without the rest of ChaosLib; the shipped
 // ChaosLib jar nests it too instead of carrying those packages.
 chaosPreprocess.companion {
@@ -26,8 +26,7 @@ chaosPreprocess.companion {
             'dev.elifian.chaoslib.common.api.tick',
             'dev.elifian.chaoslib.common.tick',
             'dev.elifian.chaoslib.core.**'
-    files 'org/lwjgl/vulkan/**', 'org/lwjgl/util/shaderc/**', '**/org/lwjgl/shaderc/*',
-            'assets/chaoslib/icon/38.png', 'assets/chaoslib_core/**'
+    files 'assets/chaoslib/icon/38.png', 'assets/chaoslib_core/**'
     mixins 'mixins/chaoslib_core.mixins.json', 'mixins/chaoslib_core.sodium.mixins.json'
     entrypoint 'sodium:config_api_user', 'dev.elifian.chaoslib.core.sodium.ChaosCoreConfigEntryPoint'
 }
@@ -75,12 +74,6 @@ configure(chaosPreprocess.nodes) {
         toolchain {
             languageVersion = JavaLanguageVersion.of(project.java_version as int)
         }
-    }
-
-    // Vulkan and shaderc bindings must match the LWJGL that Minecraft ships.
-    dependencies {
-        compileOnly "org.lwjgl:lwjgl-vulkan:${project.lwjgl_version}"
-        compileOnly "org.lwjgl:lwjgl-shaderc:${project.lwjgl_version}"
     }
 
     tasks.withType(JavaCompile).configureEach {
@@ -147,60 +140,6 @@ configure(chaosPreprocess.loaderNodes) {
     apply plugin: 'maven-publish'
 
     ext.shippedLibs = rootProject.layout.buildDirectory.dir("libs/${chaosNode.loader}")
-
-    // LWJGL Vulkan has no natives, so its bindings ship inside the mod jar. ProGuard keeps only the bindings the
-    // Vulkan backend reaches; the full LWJGL Vulkan jar is about 5 MB. shaderc comes from natives/shaderc/build.py
-    // instead of LWJGL: GLSL only, without HLSL and the SPIR-V optimizer, about a third of the size. Rebuild it with
-    // `python3 natives/shaderc/build.py` (needs zig). macOS gets no shaderc: its OpenGL cannot share memory with
-    // Vulkan, so the backend stays on OpenGL there.
-    configurations {
-        lwjglBindings {
-            transitive = false
-        }
-        lwjglCore {
-            transitive = false
-        }
-        proguard
-    }
-    dependencies {
-        lwjglBindings "org.lwjgl:lwjgl-vulkan:${project.lwjgl_version}"
-        lwjglBindings "org.lwjgl:lwjgl-shaderc:${project.lwjgl_version}"
-        lwjglCore "org.lwjgl:lwjgl:${project.lwjgl_version}"
-        proguard 'com.guardsquare:proguard-base:7.10.0'
-    }
-    def shrunkBindings = layout.buildDirectory.file('chaos/lwjgl/bindings.jar')
-    def shrinkLwjglBindings = tasks.register('shrinkLwjglBindings', JavaExec) {
-        def launcher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }
-        def vulkanBackend = sourceSets.main.output.classesDirs
-        javaLauncher = launcher
-        classpath = configurations.proguard
-        mainClass = 'proguard.ProGuard'
-        inputs.files(vulkanBackend, configurations.lwjglBindings, configurations.lwjglCore)
-        outputs.file(shrunkBindings)
-        doFirst {
-            def jdk = launcher.get().metadata.installationPath.file('jmods/java.base.jmod').asFile
-            def config = []
-            vulkanBackend.each {
-                config << "-injars '${it}'(dev/elifian/chaoslib/common/engine/gpu/vk/**.class)"
-            }
-            configurations.lwjglBindings.each { config << "-injars '${it}'(**.class)" }
-            config << "-outjars '${shrunkBindings.get().asFile}'(org/lwjgl/**)"
-            config << "-libraryjars '${jdk}'(!**.jar;!module-info.class)"
-            configurations.lwjglCore.each { config << "-libraryjars '${it}'(**.class)" }
-            config += ['-keep class dev.elifian.chaoslib.common.engine.gpu.vk.** { *; }', '-keepattributes *',
-                       '-dontobfuscate', '-dontoptimize', '-dontnote', '-dontwarn', '-ignorewarnings']
-            def file = temporaryDir.toPath().resolve('lwjgl.pro').toFile()
-            file.text = config.join('\n')
-            args "@${file}"
-        }
-    }
-    tasks.named('jar', Jar) {
-        dependsOn shrinkLwjglBindings
-        from({ zipTree(shrunkBindings) })
-        from(rootProject.file('natives/shaderc')) {
-            include '*/*/org/lwjgl/shaderc/*'
-        }
-    }
 
     tasks.withType(Jar).configureEach {
         from(rootProject.file('LICENSE')) {

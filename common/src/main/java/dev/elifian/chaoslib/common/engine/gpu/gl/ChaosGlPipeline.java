@@ -2,6 +2,7 @@ package dev.elifian.chaoslib.common.engine.gpu.gl;
 
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuPipeline;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuRenderState;
+import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -11,19 +12,20 @@ import org.lwjgl.opengl.GL31;
 import org.lwjgl.system.MemoryStack;
 
 final class ChaosGlPipeline extends ChaosGlResource implements ChaosGpuPipeline {
+    private static final int UNRESOLVED_LOCATION = Integer.MIN_VALUE;
+
     final boolean compute;
     final boolean tessellated;
     final ChaosGpuRenderState renderState;
-    final String computeSource;
     private final Map<String, Integer> uniformBlockBindings = new HashMap<>();
+    private final Object2IntOpenHashMap<String> uniformLocations = new Object2IntOpenHashMap<>();
 
-    ChaosGlPipeline(ChaosGlExecutor owner, String label, int id, String computeSource, boolean tessellated,
-                    ChaosGpuRenderState renderState, boolean owned) {
+    ChaosGlPipeline(ChaosGlExecutor owner, String label, int id, boolean compute, boolean tessellated, ChaosGpuRenderState renderState, boolean owned) {
         super(owner, label, id, owned);
-        this.compute = computeSource != null;
-        this.computeSource = computeSource;
+        this.compute = compute;
         this.tessellated = tessellated;
         this.renderState = renderState;
+        this.uniformLocations.defaultReturnValue(UNRESOLVED_LOCATION);
     }
 
     @Override
@@ -33,7 +35,18 @@ final class ChaosGlPipeline extends ChaosGlResource implements ChaosGpuPipeline 
 
     @Override
     public int uniform(String name) {
-        return this.id == 0 ? -1 : GL20.glGetUniformLocation(this.id, name);
+        if (this.id == 0) {
+            return -1;
+        }
+        if (!this.owned) {
+            return GL20.glGetUniformLocation(this.id, name);
+        }
+        int location = this.uniformLocations.getInt(name);
+        if (location == UNRESOLVED_LOCATION) {
+            location = GL20.glGetUniformLocation(this.id, name);
+            this.uniformLocations.put(name, location);
+        }
+        return location;
     }
 
     @Override

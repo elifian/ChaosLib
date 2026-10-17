@@ -22,6 +22,7 @@ import java.util.Set;
 @ClientOnly
 public final class ChaosGlDebug {
     private static final Logger LOGGER = LoggerFactory.getLogger("ChaosLib");
+    private static final boolean CHECKS_ERRORS = ChaosGpuDebugExecutor.isEnabled();
 
     private static final Set<String> LOGGED_ERRORS = Collections.synchronizedSet(new HashSet<>());
     private static final Set<String> LOGGED_VERTEX_ARRAY_WARNINGS = Collections.synchronizedSet(new HashSet<>());
@@ -48,6 +49,12 @@ public final class ChaosGlDebug {
     }
 
     public static void check(String stage) {
+        if (CHECKS_ERRORS) {
+            drainErrors(stage);
+        }
+    }
+
+    public static void drain(String stage) {
         drainErrors(stage);
     }
 
@@ -127,8 +134,7 @@ public final class ChaosGlDebug {
             return "";
         }
 
-        boolean isNewMessage = !message.fingerprint().equals(lastCallbackFingerprint)
-                || message.count() != lastCallbackCount;
+        boolean isNewMessage = !message.fingerprint().equals(lastCallbackFingerprint) || message.count() != lastCallbackCount;
         lastCallbackFingerprint = message.fingerprint();
         lastCallbackCount = message.count();
         if (!isNewMessage) {
@@ -199,8 +205,7 @@ public final class ChaosGlDebug {
             String text = String.valueOf(callbackMessageField.get(lastMessage));
             String sourceName = source >= 0 ? invokeDebugStringMethod(glDebugSourceToStringMethod(), source) : "?";
             String typeName = type >= 0 ? invokeDebugStringMethod(glDebugTypeToStringMethod(), type) : "?";
-            String severityName = severity >= 0 ? invokeDebugStringMethod(glDebugSeverityToStringMethod(),
-                    severity) : "?";
+            String severityName = severity >= 0 ? invokeDebugStringMethod(glDebugSeverityToStringMethod(), severity) : "?";
             String fingerprint = id + "|" + source + "|" + type + "|" + severity + "|" + text;
             return new CallbackDebugMessage(
                     id >= 0 ? Integer.toString(id) : "?",
@@ -253,21 +258,15 @@ public final class ChaosGlDebug {
 
         glDebugEnabledField = findStaticField(glDebugClass, boolean.class, "debugEnabled", "g");
         glDebugLastEntryField = findLastEntryField(glDebugClass);
-        glDebugIsEnabledMethod = findStaticMethod(glDebugClass, boolean.class, new Class<?>[0], "isDebugEnabled",
-                "method_36479", "m_166226_", "b");
-        glDebugGetMessagesMethod = findStaticMethod(glDebugClass, List.class, new Class<?>[0],
-                "getLastOpenGlDebugMessages", "method_36478", "m_166225_", "a");
-        glDebugSourceToStringMethod = findStaticMethod(glDebugClass, String.class, new Class<?>[]{int.class},
-                "sourceToString", "method_4222", "m_84055_", "a");
-        glDebugTypeToStringMethod = findStaticMethod(glDebugClass, String.class, new Class<?>[]{int.class},
-                "typeToString", "method_4228", "m_84057_", "b");
-        glDebugSeverityToStringMethod = findStaticMethod(glDebugClass, String.class, new Class<?>[]{int.class},
-                "severityToString", "method_4226", "m_84059_", "c");
+        glDebugIsEnabledMethod = findStaticMethod(glDebugClass, boolean.class, new Class<?>[0], "isDebugEnabled", "method_36479", "m_166226_", "b");
+        glDebugGetMessagesMethod = findStaticMethod(glDebugClass, List.class, new Class<?>[0], "getLastOpenGlDebugMessages", "method_36478", "m_166225_", "a");
+        glDebugSourceToStringMethod = findStaticMethod(glDebugClass, String.class, new Class<?>[]{int.class}, "sourceToString", "method_4222", "m_84055_", "a");
+        glDebugTypeToStringMethod = findStaticMethod(glDebugClass, String.class, new Class<?>[]{int.class}, "typeToString", "method_4228", "m_84057_", "b");
+        glDebugSeverityToStringMethod = findStaticMethod(glDebugClass, String.class, new Class<?>[]{int.class}, "severityToString", "method_4226", "m_84059_", "c");
     }
 
     private static Class<?> loadGlDebugClass() {
-        for (String className : new String[]{"com.mojang.blaze3d.platform.GlDebug",
-                "com.mojang.blaze3d.platform.GlDebug"}) {
+        for (String className : new String[]{"com.mojang.blaze3d.platform.GlDebug", "com.mojang.blaze3d.platform.GlDebug"}) {
             try {
                 return Class.forName(className);
             } catch (ClassNotFoundException ignored) {
@@ -276,8 +275,7 @@ public final class ChaosGlDebug {
         return null;
     }
 
-    private static Method findStaticMethod(Class<?> owner, Class<?> returnType, Class<?>[] parameterTypes,
-            String... candidates) {
+    private static Method findStaticMethod(Class<?> owner, Class<?> returnType, Class<?>[] parameterTypes, String... candidates) {
         for (String candidate : candidates) {
             try {
                 Method method = owner.getDeclaredMethod(candidate, parameterTypes);
@@ -382,8 +380,7 @@ public final class ChaosGlDebug {
         callbackCountField = findIntField(entryClass, "count");
         callbackMessageField = findField(entryClass, "message", String.class);
 
-        if (callbackIdField == null || callbackSourceField == null || callbackTypeField == null
-                || callbackSeverityField == null || callbackMessageField == null || callbackCountField == null) {
+        if (callbackIdField == null || callbackSourceField == null || callbackTypeField == null || callbackSeverityField == null || callbackMessageField == null || callbackCountField == null) {
             List<Field> instanceFields = new ArrayList<>();
             for (Field field : entryClass.getDeclaredFields()) {
                 if (!Modifier.isStatic(field.getModifiers())) {
@@ -393,24 +390,19 @@ public final class ChaosGlDebug {
             if (callbackIdField == null && instanceFields.size() > 0 && instanceFields.get(0).getType() == int.class) {
                 callbackIdField = makeAccessible(instanceFields.get(0));
             }
-            if (callbackSourceField == null && instanceFields.size() > 1 && instanceFields.get(1)
-                    .getType() == int.class) {
+            if (callbackSourceField == null && instanceFields.size() > 1 && instanceFields.get(1).getType() == int.class) {
                 callbackSourceField = makeAccessible(instanceFields.get(1));
             }
-            if (callbackTypeField == null && instanceFields.size() > 2 && instanceFields.get(2)
-                    .getType() == int.class) {
+            if (callbackTypeField == null && instanceFields.size() > 2 && instanceFields.get(2).getType() == int.class) {
                 callbackTypeField = makeAccessible(instanceFields.get(2));
             }
-            if (callbackSeverityField == null && instanceFields.size() > 3 && instanceFields.get(3)
-                    .getType() == int.class) {
+            if (callbackSeverityField == null && instanceFields.size() > 3 && instanceFields.get(3).getType() == int.class) {
                 callbackSeverityField = makeAccessible(instanceFields.get(3));
             }
-            if (callbackMessageField == null && instanceFields.size() > 4 && instanceFields.get(4)
-                    .getType() == String.class) {
+            if (callbackMessageField == null && instanceFields.size() > 4 && instanceFields.get(4).getType() == String.class) {
                 callbackMessageField = makeAccessible(instanceFields.get(4));
             }
-            if (callbackCountField == null && instanceFields.size() > 5 && instanceFields.get(5)
-                    .getType() == int.class) {
+            if (callbackCountField == null && instanceFields.size() > 5 && instanceFields.get(5).getType() == int.class) {
                 callbackCountField = makeAccessible(instanceFields.get(5));
             }
         }

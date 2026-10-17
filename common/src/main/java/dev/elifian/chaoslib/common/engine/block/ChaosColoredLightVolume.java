@@ -74,8 +74,7 @@ public final class ChaosColoredLightVolume {
     public void onBlockChanged(ClientLevel level, BlockPos pos) {
         Propagation current = propagationFor(level);
         long key = pos.asLong();
-        boolean changed = sourceLight(level.getBlockState(pos)) != 0
-                ? this.knownSources.add(key) : this.knownSources.remove(key);
+        boolean changed = sourceLight(level.getBlockState(pos)) != 0 ? this.knownSources.add(key) : this.knownSources.remove(key);
         if (changed) {
             this.sourcesRevision++;
         }
@@ -118,8 +117,7 @@ public final class ChaosColoredLightVolume {
         Published ready = current.takePublished();
         if (ready != null) {
             if (ready.changed() && tintsVertices()) {
-                Minecraft.getInstance().levelRenderer.setBlocksDirty(
-                        ready.minX(), ready.minY(), ready.minZ(), ready.maxX(), ready.maxY(), ready.maxZ());
+                Minecraft.getInstance().levelRenderer.setBlocksDirty(ready.minX(), ready.minY(), ready.minZ(), ready.maxX(), ready.maxY(), ready.maxZ());
             }
             this.voxels = withEmittedSources(ready.voxels());
             if (ready.changed()) {
@@ -136,8 +134,7 @@ public final class ChaosColoredLightVolume {
         ChaosRenderSpaces.forEachMovedLight(level, partialTick, (storedPos, state, x, y, z, lightLevel, rgb) -> {
             int emission = emission(rgb, lightLevel);
             if (emission != 0) {
-                next.mergeInt(BlockPos.asLong(Mth.floor(x), Mth.floor(y), Mth.floor(z)), emission,
-                        ChaosColoredLightVolume::max);
+                next.mergeInt(BlockPos.asLong(Mth.floor(x), Mth.floor(y), Mth.floor(z)), emission, ChaosColoredLightVolume::max);
             }
         });
         if (next.equals(this.movedSources)) {
@@ -154,8 +151,7 @@ public final class ChaosColoredLightVolume {
         Long2IntOpenHashMap next = this.nextMovedBlockers;
         next.clear();
         this.index.forEachMovedBlockerSection((section, positions) -> {
-            if (!ChaosEngineSpaces.storageToWorld(level, SectionPos.x(section), SectionPos.y(section),
-                    SectionPos.z(section), partialTick, this.spaceTransform)) {
+            if (!ChaosEngineSpaces.storageToWorld(level, SectionPos.x(section), SectionPos.y(section), SectionPos.z(section), partialTick, this.spaceTransform)) {
                 return;
             }
             for (long position : positions) {
@@ -164,10 +160,8 @@ public final class ChaosColoredLightVolume {
                 if (occlusion == 0) {
                     continue;
                 }
-                this.spaceTransform.transformPosition(this.worldPosition.set(
-                        stored.getX() + 0.5, stored.getY() + 0.5, stored.getZ() + 0.5));
-                long key = BlockPos.asLong(Mth.floor(this.worldPosition.x), Mth.floor(this.worldPosition.y),
-                        Mth.floor(this.worldPosition.z));
+                this.spaceTransform.transformPosition(this.worldPosition.set(stored.getX() + 0.5, stored.getY() + 0.5, stored.getZ() + 0.5));
+                long key = BlockPos.asLong(Mth.floor(this.worldPosition.x), Mth.floor(this.worldPosition.y), Mth.floor(this.worldPosition.z));
                 next.mergeInt(key, occlusion, ChaosColoredLightVolume::denser);
             }
         });
@@ -224,8 +218,7 @@ public final class ChaosColoredLightVolume {
             int z = BlockPos.getZ(key);
             int outgoing = 0;
             for (Direction direction : DIRECTIONS) {
-                long neighbour = BlockPos.asLong(x + direction.getStepX(), y + direction.getStepY(),
-                        z + direction.getStepZ());
+                long neighbour = BlockPos.asLong(x + direction.getStepX(), y + direction.getStepY(), z + direction.getStepZ());
                 if (!this.knownSources.contains(neighbour)) {
                     outgoing = max(outgoing, voxels.get(neighbour));
                 }
@@ -328,8 +321,7 @@ public final class ChaosColoredLightVolume {
     }
 
     public static int unpackLevel(int packed) {
-        return Math.max(channel(packed, RED_SHIFT),
-                Math.max(channel(packed, GREEN_SHIFT), channel(packed, 0)));
+        return Math.max(channel(packed, RED_SHIFT), Math.max(channel(packed, GREEN_SHIFT), channel(packed, 0)));
     }
 
     private Propagation propagationFor(ClientLevel level) {
@@ -440,8 +432,7 @@ public final class ChaosColoredLightVolume {
         return map;
     }
 
-    private record Published(Long2IntOpenHashMap voxels, boolean changed,
-            int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {
+    private record Published(Long2IntOpenHashMap voxels, boolean changed, int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {
     }
 
     private final class Propagation {
@@ -483,8 +474,7 @@ public final class ChaosColoredLightVolume {
         }
 
         private void retryLoadedBorders() {
-            for (ObjectIterator<Long2ObjectOpenHashMap.Entry<LongOpenHashSet>> iterator =
-                    this.waitingChunks.long2ObjectEntrySet().fastIterator(); iterator.hasNext(); ) {
+            for (ObjectIterator<Long2ObjectOpenHashMap.Entry<LongOpenHashSet>> iterator = this.waitingChunks.long2ObjectEntrySet().fastIterator(); iterator.hasNext(); ) {
                 Long2ObjectOpenHashMap.Entry<LongOpenHashSet> entry = iterator.next();
                 long chunk = entry.getLongKey();
                 if (!this.level.getChunkSource().hasChunk(ChunkPos.getX(chunk), ChunkPos.getZ(chunk))) {
@@ -539,8 +529,7 @@ public final class ChaosColoredLightVolume {
             if (this.changed) {
                 Long2IntOpenHashMap snapshot = new Long2IntOpenHashMap(this.light);
                 snapshot.defaultReturnValue(0);
-                this.published = new Published(snapshot, true,
-                        this.minX, this.minY, this.minZ, this.maxX, this.maxY, this.maxZ);
+                this.published = new Published(snapshot, true, this.minX, this.minY, this.minZ, this.maxX, this.maxY, this.maxZ);
                 this.changed = false;
             }
         }
@@ -570,8 +559,7 @@ public final class ChaosColoredLightVolume {
                     Math.max(0, channel(request, GREEN_SHIFT) - 1),
                     Math.max(0, channel(request, 0) - 1));
             for (Direction direction : DIRECTIONS) {
-                long neighbour = BlockPos.asLong(
-                        x + direction.getStepX(), y + direction.getStepY(), z + direction.getStepZ());
+                long neighbour = BlockPos.asLong(x + direction.getStepX(), y + direction.getStepY(), z + direction.getStepZ());
                 if (next != 0) {
                     this.decreasePositions.enqueue(neighbour);
                     this.decreaseValues.enqueue(next);

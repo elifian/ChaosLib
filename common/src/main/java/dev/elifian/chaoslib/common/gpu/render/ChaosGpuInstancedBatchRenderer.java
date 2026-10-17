@@ -225,8 +225,7 @@ public final class ChaosGpuInstancedBatchRenderer {
         DrawScratch scratch = SCRATCH;
         scratch.ensureInstances(instanceCount);
         float[] matrices = flatten(matrixChunks, instanceCount, ChaosGpuLayout.MAT4_FLOATS, scratch.matrices);
-        float[] instanceColors = flatten(instanceColorChunks, instanceCount, ChaosGpuLayout.VEC4_FLOATS,
-                scratch.instanceColors);
+        float[] instanceColors = flatten(instanceColorChunks, instanceCount, ChaosGpuLayout.VEC4_FLOATS, scratch.instanceColors);
         int[] packedLight = flatten(packedLightChunks, instanceCount, 1, scratch.packedLight);
         Object[] poses = flatten(bonePoseDataChunks, instanceCount, 1, scratch.poses);
         int boneLightCount = useBoneLights ? packBoneLights(scratch, boneLightChunks, instanceCount) : 0;
@@ -239,8 +238,7 @@ public final class ChaosGpuInstancedBatchRenderer {
 
         boolean posesBuilt;
         try {
-            posesBuilt = ChaosGpuInstancedPoseBatchStorage.buildLocalPoseBatch(mesh, poses, instanceCount,
-                    scratch.poseBase);
+            posesBuilt = ChaosGpuInstancedPoseBatchStorage.buildLocalPoseBatch(mesh, poses, instanceCount, scratch.poseBase);
         } finally {
             if (poses == scratch.poses) {
                 Arrays.fill(scratch.poses, 0, instanceCount, null);
@@ -273,18 +271,14 @@ public final class ChaosGpuInstancedBatchRenderer {
             return false;
         }
 
-        try (ChaosGpuRenderPass pass = ChaosGpu.executor()
-                .beginRenderPass("ChaosGpuInstancedBatchRenderer.drawBatches")) {
+        try (ChaosGpuRenderPass pass = ChaosGpu.executor().beginRenderPass("ChaosGpuInstancedBatchRenderer.drawBatches")) {
             mesh.bindInstancedGeometry(pass);
-            ChaosGpuInstanceDataStorage.bindForInstancedShaders(pass,
-                    ChaosGpuInstancedPoseBatchStorage.getPoseTextureId());
+            ChaosGpuInstanceDataStorage.bindForInstancedShaders(pass, ChaosGpuInstancedPoseBatchStorage.getPoseTextureId());
             for (int offset = 0; offset < instanceCount; offset += MAX_INSTANCES_PER_BATCH) {
                 instanceBaseUniform.set(instanceBase + offset);
                 instanceBaseUniform.upload();
-                pass.drawInstanced(ChaosGpuPrimitive.TRIANGLES, 0, mesh.getInstancedVertexCount(),
-                        Math.min(MAX_INSTANCES_PER_BATCH, instanceCount - offset));
-                if (ChaosGpu.executor()
-                        .failIfErrored("ChaosGpuInstancedBatchRenderer.drawBatches.drawArraysInstanced")) {
+                pass.drawInstanced(ChaosGpuPrimitive.TRIANGLES, 0, mesh.getInstancedVertexCount(), Math.min(MAX_INSTANCES_PER_BATCH, instanceCount - offset));
+                if (ChaosGpu.executor().failIfErrored("ChaosGpuInstancedBatchRenderer.drawBatches.drawArraysInstanced")) {
                     return false;
                 }
             }

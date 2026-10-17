@@ -14,7 +14,6 @@ import dev.elifian.chaoslib.core.mixin.ShaderInstanceProgramAccessor;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL40;
-import org.lwjgl.opengl.GL43;
 
 @ClientOnly
 public final class ChaosGlInterop {
@@ -49,21 +48,11 @@ public final class ChaosGlInterop {
         if (!(resource instanceof ChaosGlResource glResource)) {
             return 0;
         }
-        if (glResource instanceof ChaosGlRenderTarget target) {
-            glResource.owner.touch(target);
-        } else {
-            glResource.owner.touch(glResource);
-        }
         return glResource.id;
     }
 
     public static ChaosGpuTextureFormat ownedTexture2DFormat(ChaosGpuTexture texture) {
-        return texture instanceof ChaosGlTexture glTexture && glTexture.owned && !glTexture.isClosed()
-                && glTexture.target == GL11.GL_TEXTURE_2D && glTexture.source == null ? glTexture.format : null;
-    }
-
-    public static String computeSource(ChaosGpuPipeline pipeline) {
-        return pipeline instanceof ChaosGlPipeline glPipeline ? glPipeline.computeSource : null;
+        return texture instanceof ChaosGlTexture glTexture && glTexture.owned && !glTexture.isClosed() && glTexture.target == GL11.GL_TEXTURE_2D && glTexture.source == null ? glTexture.format : null;
     }
 
     public static int textureLevels(ChaosGpuTexture texture) {
@@ -79,15 +68,6 @@ public final class ChaosGlInterop {
         return texture instanceof ChaosGlTexture glTexture && !glTexture.renderTargets.isEmpty();
     }
 
-    public static void copyTexture(ChaosGpuTexture source, int target) {
-        ChaosGlTexture from = (ChaosGlTexture) source;
-        from.owner.touch(from);
-        for (int level = 0; level < from.levels; level++) {
-            GL43.glCopyImageSubData(from.id, from.target, level, 0, 0, 0, target, from.target, level, 0, 0, 0,
-                    Math.max(1, from.width >> level), Math.max(1, from.height >> level), 1);
-        }
-    }
-
     public static int internalFormat(ChaosGpuTextureFormat format) {
         return ChaosGlTextureFormats.internal(format);
     }
@@ -101,7 +81,7 @@ public final class ChaosGlInterop {
     }
 
     public static ChaosGpuPipeline wrapProgram(int program, String label) {
-        return new ChaosGlPipeline(executor(), label, program, null, false, null, false);
+        return new ChaosGlPipeline(executor(), label, program, false, false, null, false);
     }
 
     public static ChaosGpuTexture wrapTexture(int texture, String label) {

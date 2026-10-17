@@ -5,7 +5,7 @@ import dev.elifian.chaoslib.common.compat.shaderpack.ChaosShaderPackRendering;
 import dev.elifian.chaoslib.common.compat.sodium.ChaosSodiumVisibility;
 import dev.elifian.chaoslib.common.engine.ChaosEngineConfig;
 import dev.elifian.chaoslib.common.engine.render.ChaosRetainedEntityRenderer;
-import dev.elifian.chaoslib.common.engine.render.ChaosRetainedRenderer;
+import dev.elifian.chaoslib.common.mixin.engine.client.FrustumInvoker;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.culling.Frustum;
@@ -14,6 +14,7 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
+import org.jetbrains.annotations.Nullable;
 
 @ClientOnly
 public final class ChaosRetainedEntityDispatcher<T extends Entity & ChaosRetainedEntity> extends EntityRenderer<T> {
@@ -35,15 +36,26 @@ public final class ChaosRetainedEntityDispatcher<T extends Entity & ChaosRetaine
         if (appearance == null) {
             appearance = ChaosRetainedEntityAppearanceRegistry.resolve(entity);
         }
-        AABB bounds = entity.getBoundingBoxForCulling();
-        if (appearance != null) {
-            double radius = appearance.boundingRadius();
-            bounds = bounds.minmax(new AABB(
-                    entity.getX() - radius, entity.getY() - radius, entity.getZ() - radius,
-                    entity.getX() + radius, entity.getY() + radius, entity.getZ() + radius));
-        }
-        return frustum.isVisible(bounds) && ChaosSodiumVisibility.isBoxVisible(
-                bounds.minX, bounds.minY, bounds.minZ, bounds.maxX, bounds.maxY, bounds.maxZ);
+        double radius = appearance == null ? 0.0 : appearance.boundingRadius();
+        AABB box = entity.getBoundingBoxForCulling();
+        double minX = Math.min(box.minX, entity.getX() - radius);
+        double minY = Math.min(box.minY, entity.getY() - radius);
+        double minZ = Math.min(box.minZ, entity.getZ() - radius);
+        double maxX = Math.max(box.maxX, entity.getX() + radius);
+        double maxY = Math.max(box.maxY, entity.getY() + radius);
+        double maxZ = Math.max(box.maxZ, entity.getZ() + radius);
+        return isVisible(frustum, minX, minY, minZ, maxX, maxY, maxZ)
+                && (ChaosShaderPackRendering.isRenderingShadow()
+                || ChaosSodiumVisibility.isBoxVisible(minX, minY, minZ, maxX, maxY, maxZ));
+    }
+
+    public boolean drawsOwnShadow(Entity entity) {
+        @SuppressWarnings("unchecked")
+        T retained = (T) entity;
+        ChaosRetainedEntityRenderer<T, Object> renderer = retainedRenderer(retained);
+        return ChaosRetainedEntityManager.drawsWithShaderPack(retained)
+                && (renderer == null || !renderer.hasImmediateAdditions(retained))
+                && !retained.displayFireAnimation() && !this.shouldShowName(retained);
     }
 
     @Override
@@ -59,13 +71,9 @@ public final class ChaosRetainedEntityDispatcher<T extends Entity & ChaosRetaine
         if (ChaosShaderPackRendering.isShaderPackActive() && !ChaosRetainedEntityManager.drawsWithShaderPack(entity)) {
             ChaosRetainedEntityManager.renderImmediate(entity, partialTick, poseStack, bufferSource, packedLight);
         }
-        ChaosRetainedRenderer<Entity, Object> renderer =
-                ChaosRetainedEntityRenderers.resolve(entity.getType());
-        if (renderer instanceof ChaosRetainedEntityRenderer<?, ?> populationRenderer) {
-            @SuppressWarnings("unchecked")
-            ChaosRetainedEntityRenderer<T, Object> typed =
-                    (ChaosRetainedEntityRenderer<T, Object>) populationRenderer;
-            typed.renderAdditions(entity, entityYaw, partialTick, poseStack, bufferSource, packedLight);
+        ChaosRetainedEntityRenderer<T, Object> renderer = retainedRenderer(entity);
+        if (renderer != null) {
+            renderer.renderAdditions(entity, entityYaw, partialTick, poseStack, bufferSource, packedLight);
         }
         if (this.shouldShowName(entity)) {
             super.render(entity, entityYaw, partialTick, poseStack, bufferSource, packedLight);
@@ -82,5 +90,19 @@ public final class ChaosRetainedEntityDispatcher<T extends Entity & ChaosRetaine
             throw new IllegalStateException("No population renderer/pass registered for " + entity.getType());
         }
         return appearance.texture();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <E extends Entity> @Nullable ChaosRetainedEntityRenderer<E, Object> retainedRenderer(E entity) {
+        return ChaosRetainedEntityRenderers.resolve(entity.getType())
+                instanceof ChaosRetainedEntityRenderer<?, ?> renderer
+                ? (ChaosRetainedEntityRenderer<E, Object>) renderer : null;
+    }
+
+    private static boolean isVisible(Frustum frustum, double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
+        if (frustum.getClass() == Frustum.class) {
+            return ((FrustumInvoker) frustum).invokeCubeInFrustum(minX, minY, minZ, maxX, maxY, maxZ);
+        }
+        return frustum.isVisible(new AABB(minX, minY, minZ, maxX, maxY, maxZ));
     }
 }

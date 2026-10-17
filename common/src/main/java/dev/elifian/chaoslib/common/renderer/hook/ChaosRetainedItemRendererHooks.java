@@ -19,22 +19,18 @@ public final class ChaosRetainedItemRendererHooks {
     private ChaosRetainedItemRendererHooks() {
     }
 
-    public static boolean renderRetainedBlockItem(ItemStack stack, PoseStack poseStack, MultiBufferSource bufferSource,
-            int packedLight, int packedOverlay) {
-        if (!(stack.getItem() instanceof BlockItem blockItem)
-                || !(blockItem.getBlock() instanceof ChaosRetainedBlock retainedBlock)) {
+    public static boolean renderRetainedBlockItem(ItemStack stack, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
+        if (!(stack.getItem() instanceof BlockItem blockItem) || !(blockItem.getBlock() instanceof ChaosRetainedBlock retainedBlock)) {
             return false;
         }
 
         BlockState state = itemDisplayState(blockItem.getBlock());
-        ChaosRetainedAppearance appearance = ChaosRetainedAppearanceRegistry.resolve(retainedBlock,
-                blockItem.getBlock(), state);
+        ChaosRetainedAppearance appearance = ChaosRetainedAppearanceRegistry.resolve(retainedBlock, blockItem.getBlock(), state);
         if (appearance == null) {
             return false;
         }
 
-        ChaosRetainedItemRenderer.render(
-                appearance, retainedBlock.getYawSteps(state), poseStack, bufferSource, packedLight, packedOverlay);
+        ChaosRetainedItemRenderer.render(appearance, retainedBlock.getYawSteps(state), poseStack, bufferSource, packedLight, packedOverlay);
         return true;
     }
 

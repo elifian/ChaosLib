@@ -9,11 +9,13 @@ import dev.elifian.chaoslib.common.api.example.block.RetainedLampExample;
 import dev.elifian.chaoslib.common.api.example.entity.AnimatedEntityExample;
 import dev.elifian.chaoslib.common.api.example.entity.DragonMobExample;
 import dev.elifian.chaoslib.common.api.example.entity.MultipartMobExample;
+import dev.elifian.chaoslib.common.api.example.entity.SpiderMobExample;
 import dev.elifian.chaoslib.common.api.example.entity.TridentProjectileExample;
 import dev.elifian.chaoslib.common.api.example.item.TridentItemExample;
 import dev.elifian.chaoslib.common.api.example.renderer.AnimatedEntityRetainedRenderer;
 import dev.elifian.chaoslib.common.api.example.renderer.DragonMobRetainedRenderer;
 import dev.elifian.chaoslib.common.api.example.renderer.MultipartMobRetainedRenderer;
+import dev.elifian.chaoslib.common.api.example.renderer.SpiderMobRetainedRenderer;
 import dev.elifian.chaoslib.common.api.example.renderer.TridentProjectileRetainedRenderer;
 import dev.elifian.chaoslib.common.engine.entity.ChaosRetainedEntityRenderers;
 import dev.elifian.chaoslib.common.engine.entity.ChaosRetainedEntityDispatcher;
@@ -34,6 +36,7 @@ import java.util.function.Supplier;
 public final class ChaosExampleRegistrations {
     private static Supplier<EntityType<MultipartMobExample>> multipartEntity;
     private static Supplier<EntityType<DragonMobExample>> dragonEntity;
+    private static Supplier<EntityType<SpiderMobExample>> spiderEntity;
     private static Supplier<EntityType<TridentProjectileExample>> tridentProjectile;
     private static Supplier<TridentItemExample> tridentItem;
     private static Supplier<EntityType<AnimatedEntityExample>> animatedEntity;
@@ -59,6 +62,14 @@ public final class ChaosExampleRegistrations {
                         .sized(1.6f, 1.4f)
                         .clientTrackingRange(12)
                         .build(ChaosExampleContent.DRAGON_ENTITY_ID)
+        );
+
+        spiderEntity = Services.REGISTRATION.registerEntityType(
+                ChaosLib.id(ChaosExampleContent.SPIDER_ENTITY_ID),
+                () -> EntityType.Builder.of(SpiderMobExample::new, MobCategory.CREATURE)
+                        .sized(1.0f, 0.8f)
+                        .clientTrackingRange(10)
+                        .build(ChaosExampleContent.SPIDER_ENTITY_ID)
         );
 
         animatedEntity = Services.REGISTRATION.registerEntityType(
@@ -156,8 +167,8 @@ public final class ChaosExampleRegistrations {
 
         Services.REGISTRATION.registerAttributes(multipartEntity, () -> MultipartMobExample.createAttributes().build());
         Services.REGISTRATION.registerAttributes(dragonEntity, () -> DragonMobExample.createAttributes().build());
-        Services.REGISTRATION.registerAttributes(animatedEntity, () -> AnimatedEntityExample.createAttributes()
-                .build());
+        Services.REGISTRATION.registerAttributes(spiderEntity, () -> SpiderMobExample.createAttributes().build());
+        Services.REGISTRATION.registerAttributes(animatedEntity, () -> AnimatedEntityExample.createAttributes().build());
     }
 
     public static void publish() {
@@ -166,6 +177,7 @@ public final class ChaosExampleRegistrations {
         }
         ChaosExampleContent.setMultipartEntity(multipartEntity.get());
         ChaosExampleContent.setDragonEntity(dragonEntity.get());
+        ChaosExampleContent.setSpiderEntity(spiderEntity.get());
         ChaosExampleContent.setAnimatedEntity(animatedEntity.get());
         ChaosExampleContent.setRetainedBlock(retainedBlock.get());
         ChaosExampleContent.setRetainedChest(retainedChest.get());
@@ -179,11 +191,13 @@ public final class ChaosExampleRegistrations {
         Services.REGISTRATION.onRegisterRenderers(() -> {
             ChaosRetainedEntityRenderers.register(multipartEntity.get(), new MultipartMobRetainedRenderer());
             ChaosRetainedEntityRenderers.register(dragonEntity.get(), new DragonMobRetainedRenderer());
+            ChaosRetainedEntityRenderers.register(spiderEntity.get(), new SpiderMobRetainedRenderer());
             ChaosRetainedEntityRenderers.register(animatedEntity.get(), new AnimatedEntityRetainedRenderer());
             ChaosRetainedEntityRenderers.register(tridentProjectile.get(), new TridentProjectileRetainedRenderer());
         });
         Services.REGISTRATION.registerEntityRenderer(multipartEntity, ChaosRetainedEntityDispatcher::new);
         Services.REGISTRATION.registerEntityRenderer(dragonEntity, ChaosRetainedEntityDispatcher::new);
+        Services.REGISTRATION.registerEntityRenderer(spiderEntity, ChaosRetainedEntityDispatcher::new);
         Services.REGISTRATION.registerEntityRenderer(animatedEntity, ChaosRetainedEntityDispatcher::new);
         Services.REGISTRATION.registerEntityRenderer(tridentProjectile, ChaosRetainedEntityDispatcher::new);
     }

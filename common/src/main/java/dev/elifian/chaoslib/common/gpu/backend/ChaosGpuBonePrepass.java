@@ -35,16 +35,12 @@ import java.util.Map;
 @ClientOnly
 final class ChaosGpuBonePrepass implements ChaosGpuBoneResolveBackend {
     private static final int MAX_CACHED_POSES_PER_MESH = 512;
-    private static final String PREPASS_VERTEX_SHADER =
-            "assets/chaoslib/shaders/internal/bone_resolve/transform_feedback.vsh";
-    private static final String PREPASS_FRAGMENT_SHADER =
-            "assets/chaoslib/shaders/internal/transform_feedback/passthrough_150.fsh";
+    private static final String PREPASS_VERTEX_SHADER = "assets/chaoslib/shaders/internal/bone_resolve/transform_feedback.vsh";
+    private static final String PREPASS_FRAGMENT_SHADER = "assets/chaoslib/shaders/internal/transform_feedback/passthrough_150.fsh";
     private static final Map<ChaosGpuGeoMesh, MeshState> CACHE = Collections.synchronizedMap(new IdentityHashMap<>());
-    private static final ThreadLocal<UploadBuffer> LOCAL_POSE_UPLOAD_BUFFER =
-            ThreadLocal.withInitial(UploadBuffer::new);
+    private static final ThreadLocal<UploadBuffer> LOCAL_POSE_UPLOAD_BUFFER = ThreadLocal.withInitial(UploadBuffer::new);
     private static final ThreadLocal<UploadBuffer> IDENTITY_UPLOAD_BUFFER = ThreadLocal.withInitial(UploadBuffer::new);
-    private static final ThreadLocal<ReadbackBuffer> RESOLVED_READBACK_BUFFER =
-            ThreadLocal.withInitial(ReadbackBuffer::new);
+    private static final ThreadLocal<ReadbackBuffer> RESOLVED_READBACK_BUFFER = ThreadLocal.withInitial(ReadbackBuffer::new);
     private static final ChaosGpuBindings BINDINGS = new ChaosGpuBindings();
     private static final ChaosGpuHostState HOST_STATE = new ChaosGpuHostState();
     private static ChaosGpuPipeline pipeline;
@@ -57,8 +53,7 @@ final class ChaosGpuBonePrepass implements ChaosGpuBoneResolveBackend {
 
     @Override
     public boolean isSupported() {
-        return ChaosGpu.executor().supports(ChaosGpuFeature.TEXTURE_BUFFER) && ChaosGpu.executor()
-                .supports(ChaosGpuFeature.GLSL_150);
+        return ChaosGpu.executor().supports(ChaosGpuFeature.TEXTURE_BUFFER) && ChaosGpu.executor().supports(ChaosGpuFeature.GLSL_150);
     }
 
     @Override
@@ -104,16 +99,14 @@ final class ChaosGpuBonePrepass implements ChaosGpuBoneResolveBackend {
         }
 
         ensureProgram();
-        if (pipeline == null || localPoseSamplerLocation == -1 || previousResolvedSamplerLocation == -1
-                || resolveDepthLocation == -1) {
+        if (pipeline == null || localPoseSamplerLocation == -1 || previousResolvedSamplerLocation == -1 || resolveDepthLocation == -1) {
             return null;
         }
 
         MeshState state = CACHE.computeIfAbsent(mesh, MeshState::new);
         CachedResolvedPose cachedPose = state.cacheByPoseRef.get(localPoseData);
         if (cachedPose != null) {
-            ChaosGpu.executor().bindHost(BINDINGS.clear().textureBuffer(ChaosGpuLayout.UNIT_BONE_POSES,
-                    cachedPose.texture()));
+            ChaosGpu.executor().bindHost(BINDINGS.clear().textureBuffer(ChaosGpuLayout.UNIT_BONE_POSES, cachedPose.texture()));
             return cachedPose.texture();
         }
 
@@ -145,8 +138,7 @@ final class ChaosGpuBonePrepass implements ChaosGpuBoneResolveBackend {
                 int previousIndex = 0;
                 int currentIndex = 1;
                 for (int depth = 0; depth <= state.maxBoneDepth; depth++) {
-                    pass.bind(BINDINGS.clear().textureBuffer(ChaosGpuLayout.UNIT_BONE_RESOLVE_PREVIOUS,
-                            state.workingTextures[previousIndex]));
+                    pass.bind(BINDINGS.clear().textureBuffer(ChaosGpuLayout.UNIT_BONE_RESOLVE_PREVIOUS, state.workingTextures[previousIndex]));
                     pass.uniformInt(previousResolvedSamplerLocation, ChaosGpuLayout.UNIT_BONE_RESOLVE_PREVIOUS);
                     pass.uniformInt(resolveDepthLocation, depth);
 
@@ -168,8 +160,7 @@ final class ChaosGpuBonePrepass implements ChaosGpuBoneResolveBackend {
                     previousIndex = currentIndex;
                     currentIndex = swap;
                 }
-                CachedResolvedPose resolvedPose = state.cacheResolvedPose(localPoseData,
-                        state.workingBuffers[previousIndex]);
+                CachedResolvedPose resolvedPose = state.cacheResolvedPose(localPoseData, state.workingBuffers[previousIndex]);
                 pass.bind(BINDINGS.clear().textureBuffer(ChaosGpuLayout.UNIT_BONE_POSES, resolvedPose.texture()));
                 return resolvedPose.texture();
             } finally {
@@ -188,8 +179,7 @@ final class ChaosGpuBonePrepass implements ChaosGpuBoneResolveBackend {
         }
 
         ensureProgram();
-        if (pipeline == null || localPoseSamplerLocation == -1 || previousResolvedSamplerLocation == -1
-                || resolveDepthLocation == -1) {
+        if (pipeline == null || localPoseSamplerLocation == -1 || previousResolvedSamplerLocation == -1 || resolveDepthLocation == -1) {
             return null;
         }
 
@@ -210,8 +200,7 @@ final class ChaosGpuBonePrepass implements ChaosGpuBoneResolveBackend {
 
     private static void ensureTransformFeedbackWritesVisible(ChaosGpuPass pass) {
         if (ChaosGpu.executor().supports(ChaosGpuFeature.MEMORY_BARRIER)) {
-            pass.barrier(ChaosGpuBarrier.TRANSFORM_FEEDBACK | ChaosGpuBarrier.TEXTURE_FETCH
-                    | ChaosGpuBarrier.BUFFER_UPDATE);
+            pass.barrier(ChaosGpuBarrier.TRANSFORM_FEEDBACK | ChaosGpuBarrier.TEXTURE_FETCH | ChaosGpuBarrier.BUFFER_UPDATE);
             return;
         }
 
@@ -248,10 +237,8 @@ final class ChaosGpuBonePrepass implements ChaosGpuBoneResolveBackend {
         FloatBuffer buffer = LOCAL_POSE_UPLOAD_BUFFER.get().prepare(localPoseData);
         if (localPoseBuffer == null) {
             ChaosGpuExecutor gpu = ChaosGpu.executor();
-            localPoseBuffer = gpu.createBuffer("ChaosGpuBonePrepass.localPose", (long) buffer.remaining() * Float.BYTES,
-                    ChaosGpuBufferUsage.DYNAMIC);
-            localPoseTexture = gpu.createTextureBuffer("ChaosGpuBonePrepass.localPose", localPoseBuffer,
-                    ChaosGpuTextureBufferFormat.RGBA32F);
+            localPoseBuffer = gpu.createBuffer("ChaosGpuBonePrepass.localPose", (long) buffer.remaining() * Float.BYTES, ChaosGpuBufferUsage.DYNAMIC);
+            localPoseTexture = gpu.createTextureBuffer("ChaosGpuBonePrepass.localPose", localPoseBuffer, ChaosGpuTextureBufferFormat.RGBA32F);
         }
         uploadTextureBufferData(localPoseBuffer, localPoseTexture, buffer, "ChaosGpuBonePrepass.uploadLocalPoseData");
     }
@@ -266,12 +253,10 @@ final class ChaosGpuBonePrepass implements ChaosGpuBoneResolveBackend {
             identityData[offset + 15] = 1.0f;
         }
 
-        uploadTextureBufferData(buffer, texture, IDENTITY_UPLOAD_BUFFER.get().prepare(identityData),
-                "ChaosGpuBonePrepass.uploadIdentityPoseData");
+        uploadTextureBufferData(buffer, texture, IDENTITY_UPLOAD_BUFFER.get().prepare(identityData), "ChaosGpuBonePrepass.uploadIdentityPoseData");
     }
 
-    private static void uploadTextureBufferData(ChaosGpuBuffer buffer, ChaosGpuTexture texture, FloatBuffer data,
-            String stage) {
+    private static void uploadTextureBufferData(ChaosGpuBuffer buffer, ChaosGpuTexture texture, FloatBuffer data, String stage) {
         ChaosGpuExecutor gpu = ChaosGpu.executor();
         gpu.resizeBuffer(buffer, (long) data.remaining() * Float.BYTES, 0L);
         gpu.writeBuffer(buffer, 0L, data);
@@ -295,10 +280,8 @@ final class ChaosGpuBonePrepass implements ChaosGpuBoneResolveBackend {
             ChaosGpuExecutor gpu = ChaosGpu.executor();
             long byteSize = (long) this.boneCount * 16L * Float.BYTES;
             for (int index = 0; index < 2; index++) {
-                this.workingBuffers[index] = gpu.createBuffer("ChaosGpuBonePrepass.working." + index, byteSize,
-                        ChaosGpuBufferUsage.DYNAMIC);
-                this.workingTextures[index] = gpu.createTextureBuffer("ChaosGpuBonePrepass.working." + index,
-                        this.workingBuffers[index], ChaosGpuTextureBufferFormat.RGBA32F);
+                this.workingBuffers[index] = gpu.createBuffer("ChaosGpuBonePrepass.working." + index, byteSize, ChaosGpuBufferUsage.DYNAMIC);
+                this.workingTextures[index] = gpu.createTextureBuffer("ChaosGpuBonePrepass.working." + index, this.workingBuffers[index], ChaosGpuTextureBufferFormat.RGBA32F);
             }
             this.boneVertexBuffer = createBoneIndexBuffer(mesh, this.boneCount);
             this.boneVertexInput =
@@ -316,8 +299,7 @@ final class ChaosGpuBonePrepass implements ChaosGpuBoneResolveBackend {
                     buffer.putInt(mesh.getBoneDepth(boneIndex));
                 }
                 buffer.flip();
-                return ChaosGpu.executor().createBuffer("ChaosGpuBonePrepass.boneVertex", buffer,
-                        ChaosGpuBufferUsage.STATIC);
+                return ChaosGpu.executor().createBuffer("ChaosGpuBonePrepass.boneVertex", buffer, ChaosGpuBufferUsage.STATIC);
             } finally {
                 MemoryUtil.memFree(buffer);
             }
@@ -361,10 +343,8 @@ final class ChaosGpuBonePrepass implements ChaosGpuBoneResolveBackend {
         private CachedResolvedPose createCachedPose() {
             ChaosGpuExecutor gpu = ChaosGpu.executor();
             long byteSize = (long) this.boneCount * 16L * Float.BYTES;
-            ChaosGpuBuffer cacheBuffer = gpu.createBuffer("ChaosGpuBonePrepass.cachedPose", byteSize,
-                    ChaosGpuBufferUsage.DYNAMIC);
-            ChaosGpuTexture cacheTexture = gpu.createTextureBuffer("ChaosGpuBonePrepass.cachedPose", cacheBuffer,
-                    ChaosGpuTextureBufferFormat.RGBA32F);
+            ChaosGpuBuffer cacheBuffer = gpu.createBuffer("ChaosGpuBonePrepass.cachedPose", byteSize, ChaosGpuBufferUsage.DYNAMIC);
+            ChaosGpuTexture cacheTexture = gpu.createTextureBuffer("ChaosGpuBonePrepass.cachedPose", cacheBuffer, ChaosGpuTextureBufferFormat.RGBA32F);
             return new CachedResolvedPose(cacheBuffer, cacheTexture);
         }
 

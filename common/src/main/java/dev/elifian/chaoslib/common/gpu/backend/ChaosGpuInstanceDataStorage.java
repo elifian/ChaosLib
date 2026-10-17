@@ -193,16 +193,13 @@ public final class ChaosGpuInstanceDataStorage {
 
     private static void ensureInitialized() {
         if (instances == null) {
-            instances = new ChaosGpuStreamingTextureBuffer("ChaosGpuInstanceDataStorage.instances",
-                    INSTANCE_LANE_FORMATS, INSTANCE_LANE_TEXELS);
+            instances = new ChaosGpuStreamingTextureBuffer("ChaosGpuInstanceDataStorage.instances", INSTANCE_LANE_FORMATS, INSTANCE_LANE_TEXELS);
         }
         if (boneLights == null) {
-            boneLights = new ChaosGpuStreamingTextureBuffer("ChaosGpuInstanceDataStorage.boneLights",
-                    ChaosGpuTextureBufferFormat.R32I, 1);
+            boneLights = new ChaosGpuStreamingTextureBuffer("ChaosGpuInstanceDataStorage.boneLights", ChaosGpuTextureBufferFormat.R32I, 1);
         }
         if (emissiveMasks == null) {
-            emissiveMasks = new ChaosGpuStreamingTextureBuffer("ChaosGpuInstanceDataStorage.emissiveMasks",
-                    ChaosGpuTextureBufferFormat.R32F, 1);
+            emissiveMasks = new ChaosGpuStreamingTextureBuffer("ChaosGpuInstanceDataStorage.emissiveMasks", ChaosGpuTextureBufferFormat.R32F, 1);
         }
     }
 

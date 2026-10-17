@@ -35,10 +35,8 @@ public final class ChaosRenderSpaces {
     }
 
     /** Transform from stored to world coordinates of the block's section, or null when it renders in place. */
-    public static @Nullable Matrix4d storageToWorld(Level level, int blockX, int blockY, int blockZ,
-            float partialTick) {
-        return ChaosEngineSpaces.storageToWorld(level, SectionPos.blockToSectionCoord(blockX),
-                SectionPos.blockToSectionCoord(blockY), SectionPos.blockToSectionCoord(blockZ), partialTick);
+    public static @Nullable Matrix4d storageToWorld(Level level, int blockX, int blockY, int blockZ, float partialTick) {
+        return ChaosEngineSpaces.storageToWorld(level, SectionPos.blockToSectionCoord(blockX), SectionPos.blockToSectionCoord(blockY), SectionPos.blockToSectionCoord(blockZ), partialTick);
     }
 
     /**
@@ -57,8 +55,7 @@ public final class ChaosRenderSpaces {
             int sectionY = SectionPos.y(section);
             int sectionZ = SectionPos.z(section);
             int sectionIndex = level.getSectionIndexFromSectionY(sectionY);
-            if (sectionIndex < 0 || sectionIndex >= level.getSectionsCount()
-                    || !ChaosEngineSpaces.storageToWorld(level, sectionX, sectionY, sectionZ, partialTick, transform)) {
+            if (sectionIndex < 0 || sectionIndex >= level.getSectionsCount() || !ChaosEngineSpaces.storageToWorld(level, sectionX, sectionY, sectionZ, partialTick, transform)) {
                 return;
             }
             LevelChunkSection blocks = level.getChunk(sectionX, sectionZ).getSection(sectionIndex);
@@ -72,21 +69,18 @@ public final class ChaosRenderSpaces {
                     continue;
                 }
                 int color = ChaosLightRegistry.emittedColor(state);
-                if (color == ChaosLightEmitter.NONE && state.getBlock() instanceof ChaosRetainedBlock retained
-                        && retained.getLightColor(state) != ChaosRetainedBlock.NO_LIGHT_COLOR) {
+                if (color == ChaosLightEmitter.NONE && state.getBlock() instanceof ChaosRetainedBlock retained && retained.getLightColor(state) != ChaosRetainedBlock.NO_LIGHT_COLOR) {
                     color = retained.getLightColor(state);
                 }
                 transform.transformPosition(world.set(x + 0.5, y + 0.5, z + 0.5));
-                sink.accept(position, state, world.x, world.y, world.z, lightLevel,
-                        color == ChaosLightEmitter.NONE ? WHITE : color);
+                sink.accept(position, state, world.x, world.y, world.z, lightLevel, color == ChaosLightEmitter.NONE ? WHITE : color);
             }
         });
     }
 
     /** Where a stored position is seen in the world; the position itself when its section renders in place. */
     public static Vec3 toWorld(Level level, Vec3 stored, float partialTick) {
-        Matrix4d transform = storageToWorld(level, (int) Math.floor(stored.x), (int) Math.floor(stored.y),
-                (int) Math.floor(stored.z), partialTick);
+        Matrix4d transform = storageToWorld(level, (int) Math.floor(stored.x), (int) Math.floor(stored.y), (int) Math.floor(stored.z), partialTick);
         if (transform == null) {
             return stored;
         }

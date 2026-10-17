@@ -110,7 +110,7 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
                 model.resetPose();
                 if (clip != null) {
                     float time = clipLength * bucket / bucketCount;
-                    GeoAnimationRuntime.applyClipPose(animationData, clipName, time, model::getBone);
+                    GeoAnimationRuntime.applyClipPose(animationData, clipName, time, model.boneIndex()::get);
                 }
                 rawPoses[bucket] = ChaosGpuPoseDataCache.createBonePoseData(model, mesh);
                 poseKeys[bucket] = new PoseKey(key, bucket);
@@ -120,8 +120,7 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
         }
 
         int slot = this.groups.size();
-        this.groups.add(new DrawGroup(
-                mesh, texture, renderType, effect, boundingRadius, rawPoses, poseKeys, new Object[bucketCount]));
+        this.groups.add(new DrawGroup(mesh, texture, renderType, effect, boundingRadius, rawPoses, poseKeys, new Object[bucketCount]));
         this.groupByKey.put(key, slot);
         return slot;
     }
@@ -178,8 +177,7 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
 
     @Override
     public void retrigger(int instanceSlot, float targetCycle) {
-        if (instanceSlot < 0 || instanceSlot >= this.highWater
-                || this.drawSlot[instanceSlot] < 0 || !this.triggered[instanceSlot]) {
+        if (instanceSlot < 0 || instanceSlot >= this.highWater || this.drawSlot[instanceSlot] < 0 || !this.triggered[instanceSlot]) {
             return;
         }
 
@@ -277,8 +275,7 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
 
             DrawGroup group = this.groups.get(groupIndex);
             Matrix4dc storageToWorld = this.spaces.plotToWorld(this.space[slot]);
-            Vector3d position = this.spacePosition.set(this.blockX[slot] + (double) this.offsetX[slot],
-                    this.blockY[slot] + (double) this.offsetY[slot], this.blockZ[slot] + (double) this.offsetZ[slot]);
+            Vector3d position = this.spacePosition.set(this.blockX[slot] + (double) this.offsetX[slot], this.blockY[slot] + (double) this.offsetY[slot], this.blockZ[slot] + (double) this.offsetZ[slot]);
             if (storageToWorld != null) {
                 storageToWorld.transformPosition(position);
             }
@@ -286,15 +283,13 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
             float relativeY = (float) (position.y - cameraY);
             float relativeZ = (float) (position.z - cameraZ);
             float distanceSquared = relativeX * relativeX + relativeY * relativeY + relativeZ * relativeZ;
-            if (distanceSquared > maxDistanceSquared
-                    || !this.frustum.testSphere(relativeX, relativeY, relativeZ, group.boundingRadius)) {
+            if (distanceSquared > maxDistanceSquared || !this.frustum.testSphere(relativeX, relativeY, relativeZ, group.boundingRadius)) {
                 continue;
             }
 
             int packedTint = this.tint[slot];
             if (group.effect != null) {
-                ChaosShaderEffect.Applied applied = group.effect.with(
-                        this.effectX[slot], this.effectY[slot], this.effectZ[slot], this.effectW[slot]);
+                ChaosShaderEffect.Applied applied = group.effect.with(this.effectX[slot], this.effectY[slot], this.effectZ[slot], this.effectW[slot]);
                 packedTint = ChaosTints.multiply(packedTint, group.effect.fallbackTint(applied, animationTime));
             }
             RenderSystem.setShaderColor(

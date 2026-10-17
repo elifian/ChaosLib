@@ -16,6 +16,7 @@
   "item.chaoslib.example_trident": "Пример: трезубец",
   "entity.chaoslib.example_trident_projectile": "Пример: трезубец",
   "entity.chaoslib.example_dragon": "Пример: дракон",
+  "entity.chaoslib.example_spider": "Пример: паук",
   "chaoslib.sodium.page.block_entity_rendering": "Основные настройки",
   "chaoslib.sodium.page.block_entity_rendering_individual": "Объекты Block Entity",
   "chaoslib.sodium.option.object_override.tooltip": "Использует настройки ниже для этого объекта. Если выключено, используются значения по умолчанию из мода.",
@@ -23,7 +24,7 @@
   "chaoslib.sodium.option.debug_overlay.tooltip": "Показывает небольшой экранный оверлей для объекта ChaosLib под прицелом с итоговым состоянием анимации и GPU.",
   "chaoslib.sodium.option.block_zones": "Показывать зоны взаимодействия",
   "chaoslib.sodium.option.block_zones.tooltip": "Когда включены хитбоксы сущностей (F3+B), рисует зоны и грани взаимодействия у всех блоков, которые предоставляют их через ChaosLib.",
-  "chaoslib.sodium.option.lod": "LOD",
+  "chaoslib.sodium.option.lod": "Упрощение дальних моделей",
   "chaoslib.sodium.option.lod.tooltip": "Упрощает дальние модели ChaosLib: сначала пропадают мелкие детали. Выключите, чтобы модели всегда рисовались целиком.",
   "chaoslib.sodium.option.occlusion_culling": "Отсечение невидимых объектов",
   "chaoslib.sodium.option.occlusion_culling.tooltip": "Не рисует модели ChaosLib, закрытые ландшафтом и блочными сущностями, используя пирамиду глубины текущего кадра.",
@@ -92,5 +93,10 @@
   "chaoslib.sodium.debug.reason.block_breaking_overlay": "Активен overlay ломания блока, нужен Minecraft BER",
   "chaoslib.sodium.debug.reason.custom_outline": "Активен custom outline, нужен Minecraft BER",
   "chaoslib.sodium.debug.yes": "Да",
-  "chaoslib.sodium.debug.no": "Нет"
+  "chaoslib.sodium.debug.no": "Нет",
+  "commands.chaoslib.retained.modified": "Retained-информация о блоке в точке %s, %s, %s изменена",
+  "commands.chaoslib.retained.query": "Блок в точке %s, %s, %s содержит следующую retained-информацию: %s",
+  "commands.chaoslib.retained.get": "Значение %s у retained-данных блока %s, %s, %s, умноженное на %s, равно %s",
+  "commands.chaoslib.retained.unknown_key": "Неизвестный ключ retained-данных: %s",
+  "commands.chaoslib.retained.invalid": "Недопустимое значение ключа retained-данных %s: %s"
 }

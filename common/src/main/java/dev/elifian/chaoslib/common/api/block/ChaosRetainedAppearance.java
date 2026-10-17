@@ -43,8 +43,7 @@ public record ChaosRetainedAppearance(
             String clip,
             float boundingRadius
     ) {
-        return new ChaosRetainedAppearance(
-                model, texture, animation, clip, 1.0f, boundingRadius, NO_TINT, true, true, false, false);
+        return new ChaosRetainedAppearance(model, texture, animation, clip, 1.0f, boundingRadius, NO_TINT, true, true, false, false);
     }
 
     /** Cycle driven by {@link ChaosRetainedBlock#predictAnimation}, such as a chest lid. */
@@ -66,8 +65,7 @@ public record ChaosRetainedAppearance(
             ResourceLocation texture,
             float boundingRadius
     ) {
-        return new ChaosRetainedAppearance(
-                model, texture, null, null, 0.0f, boundingRadius, NO_TINT, false, false, false, false);
+        return new ChaosRetainedAppearance(model, texture, null, null, 0.0f, boundingRadius, NO_TINT, false, false, false, false);
     }
 
     /** Fixed pose that culls faces touching identical neighbours. */
@@ -76,7 +74,6 @@ public record ChaosRetainedAppearance(
             ResourceLocation texture,
             float boundingRadius
     ) {
-        return new ChaosRetainedAppearance(
-                model, texture, null, null, 0.0f, boundingRadius, NO_TINT, false, false, true, false);
+        return new ChaosRetainedAppearance(model, texture, null, null, 0.0f, boundingRadius, NO_TINT, false, false, true, false);
     }
 }

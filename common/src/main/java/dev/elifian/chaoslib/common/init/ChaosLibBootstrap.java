@@ -17,11 +17,14 @@ import dev.elifian.chaoslib.common.gpu.backend.ChaosGpuRuntimePolicy;
 import dev.elifian.chaoslib.common.gpu.shader.ChaosGpuShaderManager;
 import dev.elifian.chaoslib.common.gpu.shader.ChaosGuiShaderManager;
 import dev.elifian.chaoslib.common.loading.GeoModelLoader;
+import dev.elifian.chaoslib.common.locomotion.GeoWalkerClientHandler;
 import dev.elifian.chaoslib.common.molang.query.render.MolangRenderQueryProvider;
 import dev.elifian.chaoslib.common.multipart.registry.GeoMultipartDefinitionClientSync;
 import dev.elifian.chaoslib.common.network.GeoClientPacketDispatcher;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import dev.elifian.chaoslib.common.platform.Services;
+import dev.elifian.chaoslib.common.renderer.hook.ChaosLibTickSpreadPolicy;
+import dev.elifian.chaoslib.common.tick.ChaosClientTickSpreader;
 import net.minecraft.client.Minecraft;
 
 //#if MC >= 1.21.1
@@ -38,8 +41,7 @@ public final class ChaosLibBootstrap {
 
     public static void init() {
         ChaosLibCommonConfig.load();
-        Services.REGISTRATION.registerBlockEntityTypePerBlock(block -> block instanceof BlockDataContainerBlock,
-                BlockDataBlockEntity::of, BlockDataBlockEntity::bindType);
+        Services.REGISTRATION.registerBlockEntityTypePerBlock(block -> block instanceof BlockDataContainerBlock, BlockDataBlockEntity::of, BlockDataBlockEntity::bindType);
         BlockNetworks.bootstrap();
         ChaosNetworkRegistrations.register();
         ChaosNetworkRegistrations.registerClientbound();
@@ -54,13 +56,15 @@ public final class ChaosLibBootstrap {
                 GeoMultipartDefinitionClientSync::handleManifest,
                 GeoMultipartDefinitionClientSync::handleChunk,
                 GeoMultipartPoseClientHandler::handle,
-                GeoAnimationClientHandler::handle
+                GeoAnimationClientHandler::handle,
+                GeoWalkerClientHandler::handle
         );
         GeoModelLoader.setClientResourceManager(() -> Minecraft.getInstance().getResourceManager());
         GeoAnimationLoader.setClientResourceManager(() -> Minecraft.getInstance().getResourceManager());
         GeoAnimationRuntime.setRenderQueryProviderFactory(MolangRenderQueryProvider::new);
         Services.NETWORK.activateClientReceivers();
         ChaosLibClientConfig.load();
+        ChaosClientTickSpreader.setPolicy(new ChaosLibTickSpreadPolicy());
 
         Services.CLIENT_LIFECYCLE.onRegisterShaders(registry -> {
             ChaosGpuRuntimePolicy.initialize();

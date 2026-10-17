@@ -45,7 +45,7 @@ void main() {
     float speed = uintBitsToFloat(instance.misc.z);
     uint bucketCount = max(instance.pose.y, 1u);
     float cycle = fract(EngineTime * speed + phase);
-    uint bucket = min(uint(cycle * float(bucketCount)), bucketCount - 1u);
+    uint bucket = uint(cycle * float(bucketCount) + 0.5) % bucketCount;
     uint matrixIndex = instance.pose.x + bucket * instance.pose.z + uint(max(BoneIndex, 0));
 
     mat4 boneMatrix = poses[matrixIndex];
@@ -72,7 +72,8 @@ void main() {
                 localNormal.z);
     }
 
-    float pitch = mix(instance.pitch.x, instance.pitch.y, PartialTick);
+    float partialTick = fract(PartialTick - instance.pitch.z);
+    float pitch = mix(instance.pitch.x, instance.pitch.y, partialTick);
     float sinPitch = sin(pitch);
     float cosPitch = cos(pitch);
     local = vec3(local.x, cosPitch * local.y - sinPitch * local.z, sinPitch * local.y + cosPitch * local.z);
@@ -85,7 +86,7 @@ void main() {
     float currYaw = instance.currOffsetAndYaw.w;
     float yawDelta = currYaw - prevYaw;
     yawDelta -= 6.28318530718 * floor((yawDelta + 3.14159265359) / 6.28318530718);
-    float yaw = prevYaw + yawDelta * PartialTick;
+    float yaw = prevYaw + yawDelta * partialTick;
     float sinYaw = sin(yaw);
     float cosYaw = cos(yaw);
     local = vec3(cosYaw * local.x + sinYaw * local.z, local.y, -sinYaw * local.x + cosYaw * local.z);
@@ -98,7 +99,7 @@ void main() {
             instance.prevBlockAndSlot.xyz, instance.prevOffsetAndYaw.xyz, CameraBlock, CameraFrac);
     vec3 currCentre = chaosEngineEntityCentre(
             instance.currBlockAndFlags.xyz, instance.currOffsetAndYaw.xyz, CameraBlock, CameraFrac);
-    vec3 relative = mix(prevCentre, currCentre, PartialTick) + local;
+    vec3 relative = mix(prevCentre, currCentre, partialTick) + local;
     vec4 viewPosition = ModelViewMat * vec4(relative, 1.0);
 
     gl_Position = ProjMat * viewPosition;

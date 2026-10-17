@@ -20,14 +20,12 @@ public record ChaosRetainedRenderSettings(
         float light1X, float light1Y, float light1Z,
         double animationTickSeconds) {
     /** Defaults matching vanilla entity shading. */
-    public static final ChaosRetainedRenderSettings DEFAULT = new ChaosRetainedRenderSettings(
-            0.1f, 0.4f, 0.6f, 0.2f, 1.0f, -0.7f, -0.2f, 1.0f, 0.7f, 1.0d / 20.0d);
+    public static final ChaosRetainedRenderSettings DEFAULT = new ChaosRetainedRenderSettings(0.1f, 0.4f, 0.6f, 0.2f, 1.0f, -0.7f, -0.2f, 1.0f, 0.7f, 1.0d / 20.0d);
 
     private static volatile ChaosRetainedRenderSettings current = DEFAULT;
 
     public ChaosRetainedRenderSettings {
-        if (alphaCutoff < 0.0f || alphaCutoff > 1.0f || ambient < 0.0f || ambient > 1.0f
-                || diffuse < 0.0f || diffuse > 1.0f || !(animationTickSeconds > 0.0d)) {
+        if (alphaCutoff < 0.0f || alphaCutoff > 1.0f || ambient < 0.0f || ambient > 1.0f || diffuse < 0.0f || diffuse > 1.0f || !(animationTickSeconds > 0.0d)) {
             throw new IllegalArgumentException("Invalid retained render settings");
         }
     }
@@ -41,17 +39,14 @@ public record ChaosRetainedRenderSettings(
     }
 
     public ChaosRetainedRenderSettings withAlphaCutoff(float value) {
-        return new ChaosRetainedRenderSettings(value, ambient, diffuse,
-                light0X, light0Y, light0Z, light1X, light1Y, light1Z, animationTickSeconds);
+        return new ChaosRetainedRenderSettings(value, ambient, diffuse, light0X, light0Y, light0Z, light1X, light1Y, light1Z, animationTickSeconds);
     }
 
     public ChaosRetainedRenderSettings withShading(float ambientValue, float diffuseValue) {
-        return new ChaosRetainedRenderSettings(alphaCutoff, ambientValue, diffuseValue,
-                light0X, light0Y, light0Z, light1X, light1Y, light1Z, animationTickSeconds);
+        return new ChaosRetainedRenderSettings(alphaCutoff, ambientValue, diffuseValue, light0X, light0Y, light0Z, light1X, light1Y, light1Z, animationTickSeconds);
     }
 
     public ChaosRetainedRenderSettings withAnimationTickSeconds(double value) {
-        return new ChaosRetainedRenderSettings(alphaCutoff, ambient, diffuse,
-                light0X, light0Y, light0Z, light1X, light1Y, light1Z, value);
+        return new ChaosRetainedRenderSettings(alphaCutoff, ambient, diffuse, light0X, light0Y, light0Z, light1X, light1Y, light1Z, value);
     }
 }

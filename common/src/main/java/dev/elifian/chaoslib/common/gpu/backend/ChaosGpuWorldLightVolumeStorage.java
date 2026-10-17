@@ -54,14 +54,11 @@ public final class ChaosGpuWorldLightVolumeStorage {
     private static int sectionDiameterXZ = sectionRadiusXZ * 2 + 1;
     private static final int BLOCKS_PER_SECTION = 16;
     private static final int VOXELS_PER_SECTION = ChaosGpuLayout.LIGHT_VOLUME_SECTION_VOXELS;
-    private static final String COLOR_SCATTER_SHADER =
-            "assets/chaoslib/shaders/internal/light_volume/color_scatter.comp";
+    private static final String COLOR_SCATTER_SHADER = "assets/chaoslib/shaders/internal/light_volume/color_scatter.comp";
     private static final byte INVALID_LIGHT = (byte) -1;
     private static final Matrix4f VIEW_INVERSE = new Matrix4f();
-    private static final ThreadLocal<ByteUploadBuffer> BLOCK_UPLOAD_BUFFER =
-            ThreadLocal.withInitial(ByteUploadBuffer::new);
-    private static final ThreadLocal<ByteUploadBuffer> SKY_UPLOAD_BUFFER =
-            ThreadLocal.withInitial(ByteUploadBuffer::new);
+    private static final ThreadLocal<ByteUploadBuffer> BLOCK_UPLOAD_BUFFER = ThreadLocal.withInitial(ByteUploadBuffer::new);
+    private static final ThreadLocal<ByteUploadBuffer> SKY_UPLOAD_BUFFER = ThreadLocal.withInitial(ByteUploadBuffer::new);
     private static final ChaosGpuBindings BINDINGS = new ChaosGpuBindings();
     private static ClientLevel currentWorld;
     private static int currentCameraSectionX = Integer.MIN_VALUE;
@@ -260,8 +257,7 @@ public final class ChaosGpuWorldLightVolumeStorage {
         }
 
         lightUpdateListenerRegistered = true;
-        ChaosGpuWorldLightUpdateDispatcher.registerSectionListener(
-                ChaosGpuWorldLightVolumeStorage::onSectionLightDirty);
+        ChaosGpuWorldLightUpdateDispatcher.registerSectionListener(ChaosGpuWorldLightVolumeStorage::onSectionLightDirty);
         ChaosGpuWorldLightUpdateDispatcher.registerColumnListener(ChaosGpuWorldLightVolumeStorage::onColumnLightDirty);
     }
 
@@ -370,8 +366,7 @@ public final class ChaosGpuWorldLightVolumeStorage {
         }
 
         Vec3 cameraPos = client.gameRenderer.getMainCamera().getPosition();
-        if (world != currentWorld || blockLightTexture == null || skyLightTexture == null
-                || sizeX < 1 || sizeY < 1 || sizeZ < 1) {
+        if (world != currentWorld || blockLightTexture == null || skyLightTexture == null || sizeX < 1 || sizeY < 1 || sizeZ < 1) {
             pass.uniformInt(useWorldLightVolumeUniformLocation, 0);
             return false;
         }
@@ -382,8 +377,7 @@ public final class ChaosGpuWorldLightVolumeStorage {
         pass.uniformInt(useWorldLightVolumeUniformLocation, 1);
         pass.uniformInt3(lightVolumeBlockOriginUniformLocation, blockOriginX, blockOriginY, blockOriginZ);
         pass.uniformInt3(lightVolumeSizeUniformLocation, sizeX, sizeY, sizeZ);
-        pass.uniformFloat3(cameraWorldPosUniformLocation, (float) cameraPos.x, (float) cameraPos.y,
-                (float) cameraPos.z);
+        pass.uniformFloat3(cameraWorldPosUniformLocation, (float) cameraPos.x, (float) cameraPos.y, (float) cameraPos.z);
         pass.uniformInt(blockLightVolumeSamplerUniformLocation, blockLightTextureUnit);
         pass.uniformInt(skyLightVolumeSamplerUniformLocation, skyLightTextureUnit);
         return true;
@@ -419,8 +413,7 @@ public final class ChaosGpuWorldLightVolumeStorage {
 
     public static void propagate() {
         ChaosColoredLightVolume colorVolume = ChaosEngine.getColoredLightVolume();
-        if (!propagatedOnGpu || colorVolume == null || !colorVolume.onGpu() || currentWorld == null
-                || colorLightBuffer == null || uploadedVoxelCapacity != sizeX * sizeY * sizeZ) {
+        if (!propagatedOnGpu || colorVolume == null || !colorVolume.onGpu() || currentWorld == null || colorLightBuffer == null || uploadedVoxelCapacity != sizeX * sizeY * sizeZ) {
             return;
         }
         COLOR_PROPAGATION.update(currentWorld, colorVolume, colorLightBuffer);
@@ -564,8 +557,7 @@ public final class ChaosGpuWorldLightVolumeStorage {
     }
 
     private static boolean isInColumnRange(int sectionX, int sectionZ, int originX, int originZ) {
-        return sectionX >= originX && sectionX < originX + sectionDiameterXZ
-                && sectionZ >= originZ && sectionZ < originZ + sectionDiameterXZ;
+        return sectionX >= originX && sectionX < originX + sectionDiameterXZ && sectionZ >= originZ && sectionZ < originZ + sectionDiameterXZ;
     }
 
     private static void copyLightColumn(LevelLightEngine lightingProvider, int sectionX, int sectionZ) {
@@ -678,8 +670,7 @@ public final class ChaosGpuWorldLightVolumeStorage {
         synchronized (PENDING_SECTION_UPDATES_LOCK) {
             if (!pendingSectionUpdates.isEmpty() || !pendingColumnUpdates.isEmpty()) {
                 for (Long2IntMap.Entry entry : pendingSectionUpdates.long2IntEntrySet()) {
-                    sectionBacklog.put(entry.getLongKey(),
-                            sectionBacklog.get(entry.getLongKey()) | entry.getIntValue());
+                    sectionBacklog.put(entry.getLongKey(), sectionBacklog.get(entry.getLongKey()) | entry.getIntValue());
                 }
                 if (!pendingColumnUpdates.isEmpty()) {
                     mergeColumnUpdatesIntoSections(pendingColumnUpdates, sectionBacklog);
@@ -727,8 +718,7 @@ public final class ChaosGpuWorldLightVolumeStorage {
         }
     }
 
-    private static void mergeColumnUpdatesIntoSections(Long2IntOpenHashMap columnUpdates,
-            Long2IntOpenHashMap sectionUpdates) {
+    private static void mergeColumnUpdatesIntoSections(Long2IntOpenHashMap columnUpdates, Long2IntOpenHashMap sectionUpdates) {
         int minSectionY = SectionPos.blockToSectionCoord(blockOriginY);
         int maxSectionY = minSectionY + sectionsY - 1;
         int minSectionX = SectionPos.blockToSectionCoord(blockOriginX);
@@ -755,8 +745,7 @@ public final class ChaosGpuWorldLightVolumeStorage {
     private static void ensureInitialized() {
         ChaosGpuExecutor gpu = ChaosGpu.executor();
         if (blockLightBuffer == null) {
-            blockLightBuffer = gpu.createBuffer("ChaosGpuWorldLightVolumeStorage.block", 0L,
-                    ChaosGpuBufferUsage.DYNAMIC);
+            blockLightBuffer = gpu.createBuffer("ChaosGpuWorldLightVolumeStorage.block", 0L, ChaosGpuBufferUsage.DYNAMIC);
         }
         if (skyLightBuffer == null) {
             skyLightBuffer = gpu.createBuffer("ChaosGpuWorldLightVolumeStorage.sky", 0L, ChaosGpuBufferUsage.DYNAMIC);
@@ -766,22 +755,18 @@ public final class ChaosGpuWorldLightVolumeStorage {
         }
 
         colorLightBuffer = gpu.createBuffer("ChaosGpuWorldLightVolumeStorage.color", 0L, ChaosGpuBufferUsage.DYNAMIC);
-        colorChangesBuffer = gpu.createBuffer("ChaosGpuWorldLightVolumeStorage.colorChanges", 0L,
-                ChaosGpuBufferUsage.DYNAMIC);
+        colorChangesBuffer = gpu.createBuffer("ChaosGpuWorldLightVolumeStorage.colorChanges", 0L, ChaosGpuBufferUsage.DYNAMIC);
     }
 
     private static void uploadIfNeeded() {
         int voxelCount = sizeX * sizeY * sizeZ;
         if (uploadedVoxelCapacity != voxelCount) {
             ByteBuffer blockBuffer = BLOCK_UPLOAD_BUFFER.get().prepare(blockLightVolume, 0, voxelCount);
-            blockLightTexture = allocateTextureBuffer(blockLightBuffer, blockLightTexture,
-                    ChaosGpuTextureBufferFormat.R8I, blockBuffer);
+            blockLightTexture = allocateTextureBuffer(blockLightBuffer, blockLightTexture, ChaosGpuTextureBufferFormat.R8I, blockBuffer);
             ByteBuffer skyBuffer = SKY_UPLOAD_BUFFER.get().prepare(skyLightVolume, 0, voxelCount);
-            skyLightTexture = allocateTextureBuffer(skyLightBuffer, skyLightTexture, ChaosGpuTextureBufferFormat.R8I,
-                    skyBuffer);
+            skyLightTexture = allocateTextureBuffer(skyLightBuffer, skyLightTexture, ChaosGpuTextureBufferFormat.R8I, skyBuffer);
             ChaosGpu.executor().resizeBuffer(colorLightBuffer, voxelCount * 4L, 0L);
-            colorLightTexture = attachTextureBuffer(colorLightBuffer, colorLightTexture,
-                    ChaosGpuTextureBufferFormat.RGBA8);
+            colorLightTexture = attachTextureBuffer(colorLightBuffer, colorLightTexture, ChaosGpuTextureBufferFormat.RGBA8);
             colorVolumeReset = true;
             uploadedVoxelCapacity = voxelCount;
             clearDirtyRanges();
@@ -843,7 +828,6 @@ public final class ChaosGpuWorldLightVolumeStorage {
         int clears = colorClears.size();
         int writes = colorWrites.size() / 2;
         try (ChaosGpuComputePass pass = gpu.beginComputePass("ChaosGpuWorldLightVolumeStorage.colorScatter")) {
-            pass.async();
             pass.setPipeline(colorScatterProgram);
             pass.bind(BINDINGS.clear()
                     .storage(ChaosGpuLayout.BINDING_LIGHT_VOLUME_COLOR, colorLightBuffer)
@@ -868,8 +852,7 @@ public final class ChaosGpuWorldLightVolumeStorage {
         int clears = colorClears.size();
         IntBuffer section = MemoryUtil.memCallocInt(VOXELS_PER_SECTION);
         for (int clear = 0; clear < clears; clear++) {
-            gpu.writeBuffer(colorLightBuffer, (long) colorClears.getInt(clear) * VOXELS_PER_SECTION * Integer.BYTES,
-                    section);
+            gpu.writeBuffer(colorLightBuffer, (long) colorClears.getInt(clear) * VOXELS_PER_SECTION * Integer.BYTES, section);
             section.rewind();
         }
         MemoryUtil.memFree(section);
@@ -883,16 +866,14 @@ public final class ChaosGpuWorldLightVolumeStorage {
         lightDirtySections.clear();
     }
 
-    private static ChaosGpuTexture allocateTextureBuffer(ChaosGpuBuffer buffer, ChaosGpuTexture texture,
-                                                         ChaosGpuTextureBufferFormat internalFormat, ByteBuffer data) {
+    private static ChaosGpuTexture allocateTextureBuffer(ChaosGpuBuffer buffer, ChaosGpuTexture texture, ChaosGpuTextureBufferFormat internalFormat, ByteBuffer data) {
         ChaosGpuExecutor gpu = ChaosGpu.executor();
         gpu.resizeBuffer(buffer, data.remaining(), 0L);
         gpu.writeBuffer(buffer, 0L, data);
         return attachTextureBuffer(buffer, texture, internalFormat);
     }
 
-    private static ChaosGpuTexture attachTextureBuffer(ChaosGpuBuffer buffer, ChaosGpuTexture texture,
-                                                       ChaosGpuTextureBufferFormat internalFormat) {
+    private static ChaosGpuTexture attachTextureBuffer(ChaosGpuBuffer buffer, ChaosGpuTexture texture, ChaosGpuTextureBufferFormat internalFormat) {
         ChaosGpuExecutor gpu = ChaosGpu.executor();
         if (texture == null) {
             return gpu.createTextureBuffer(buffer.label(), buffer, internalFormat);

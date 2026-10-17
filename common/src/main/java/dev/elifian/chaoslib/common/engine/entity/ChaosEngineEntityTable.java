@@ -60,6 +60,7 @@ public final class ChaosEngineEntityTable extends ChaosEngineSlotTable {
         buffer.putFloat(base + 92, radius);
         buffer.putFloat(base + 96, pitch);
         buffer.putFloat(base + 100, pitch);
+        buffer.putFloat(base + 104, 0.0f);
         buffer.putInt(base + 112, 0);
         buffer.putFloat(base + 128, 0.0f);
         buffer.putFloat(base + 132, 0.0f);
@@ -122,13 +123,11 @@ public final class ChaosEngineEntityTable extends ChaosEngineSlotTable {
         this.mirror.putInt(base + 72, boneCount);
         markDirty(slot);
     }
-    public void writeEffects(
-            int slot, int damageTint, float deathRoll, float deathStartSeconds, float transparency) {
+    public void writeEffects(int slot, int damageTint, float deathRoll, float deathStartSeconds, float transparency) {
         int base = recordOffset(slot);
         ByteBuffer buffer = this.mirror;
         float storedRoll = buffer.getFloat(base + 120);
-        float deathStart = deathRoll == 0.0f ? 0.0f
-                : storedRoll == 0.0f ? deathStartSeconds : buffer.getFloat(base + 116);
+        float deathStart = deathRoll == 0.0f ? 0.0f : storedRoll == 0.0f ? deathStartSeconds : buffer.getFloat(base + 116);
         if (buffer.getInt(base + 112) == damageTint
                 && buffer.getFloat(base + 116) == deathStart
                 && storedRoll == deathRoll
@@ -145,8 +144,7 @@ public final class ChaosEngineEntityTable extends ChaosEngineSlotTable {
     public void writeEffectParams(int slot, float x, float y, float z, float w) {
         int base = recordOffset(slot);
         ByteBuffer buffer = this.mirror;
-        if (buffer.getFloat(base + 128) == x && buffer.getFloat(base + 132) == y
-                && buffer.getFloat(base + 136) == z && buffer.getFloat(base + 140) == w) {
+        if (buffer.getFloat(base + 128) == x && buffer.getFloat(base + 132) == y && buffer.getFloat(base + 136) == z && buffer.getFloat(base + 140) == w) {
             return;
         }
         buffer.putFloat(base + 128, x);
@@ -154,6 +152,14 @@ public final class ChaosEngineEntityTable extends ChaosEngineSlotTable {
         buffer.putFloat(base + 136, z);
         buffer.putFloat(base + 140, w);
         markDirty(slot);
+    }
+
+    public void writeTickPhase(int slot, float tickPhase) {
+        int base = recordOffset(slot);
+        if (this.mirror.getFloat(base + 104) != tickPhase) {
+            this.mirror.putFloat(base + 104, tickPhase);
+            markDirty(slot);
+        }
     }
 
     public float interpolatedPitch(int slot, float partialTick) {

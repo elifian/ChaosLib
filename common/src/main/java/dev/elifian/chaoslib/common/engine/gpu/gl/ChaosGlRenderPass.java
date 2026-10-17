@@ -72,18 +72,15 @@ final class ChaosGlRenderPass extends ChaosGlPass implements ChaosGpuRenderPass 
         }
         if (target == null) {
             if (!this.restoresFramebuffer) {
-                throw new IllegalStateException("ChaosGpu pass '" + this.label
-                        + "' retains its target and has no host framebuffer to rebind");
+                throw new IllegalStateException("ChaosGpu pass '" + this.label + "' retains its target and has no host framebuffer to rebind");
             }
             this.boundTarget = null;
             GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, this.initialFramebuffer);
             return;
         }
         ChaosGlRenderTarget glTarget = (ChaosGlRenderTarget) ChaosGlExecutor.gl(target);
-        this.executor.touch(glTarget);
         this.boundTarget = glTarget;
-        if (GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING) != glTarget.id
-                || GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING) != glTarget.id) {
+        if (GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING) != glTarget.id || GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING) != glTarget.id) {
             GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, glTarget.id);
         }
         setViewport(0, 0, glTarget.width, glTarget.height);
@@ -149,7 +146,6 @@ final class ChaosGlRenderPass extends ChaosGlPass implements ChaosGpuRenderPass 
             BufferUploader.invalidate();
         } else {
             ChaosGlVertexInput vertexInput = (ChaosGlVertexInput) ChaosGlExecutor.gl(input);
-            this.executor.touch(vertexInput);
             GL30.glBindVertexArray(vertexInput.id);
         }
     }
@@ -186,8 +182,7 @@ final class ChaosGlRenderPass extends ChaosGlPass implements ChaosGpuRenderPass 
     @Override
     public void drawInstanced(ChaosGpuPrimitive primitive, int first, int count, int instances) {
         countDraw();
-        ChaosGlExecutor.drawInstanced(ChaosGlInterop.drawMode(ChaosGlExecutor.glPrimitive(primitive)), first, count,
-                instances);
+        ChaosGlExecutor.drawInstanced(ChaosGlInterop.drawMode(ChaosGlExecutor.glPrimitive(primitive)), first, count, instances);
     }
 
     @Override
@@ -199,8 +194,7 @@ final class ChaosGlRenderPass extends ChaosGlPass implements ChaosGpuRenderPass 
     @Override
     public void multiDrawIndexedIndirect(long byteOffset, int drawCount, int stride) {
         countDraw();
-        GL43.glMultiDrawElementsIndirect(ChaosGlInterop.drawMode(GL11.GL_TRIANGLES), GL11.GL_UNSIGNED_INT, byteOffset,
-                drawCount, stride);
+        GL43.glMultiDrawElementsIndirect(ChaosGlInterop.drawMode(GL11.GL_TRIANGLES), GL11.GL_UNSIGNED_INT, byteOffset, drawCount, stride);
     }
 
     private void countDraw() {

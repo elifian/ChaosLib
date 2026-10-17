@@ -1,7 +1,7 @@
 package dev.elifian.chaoslib.common.renderer.hook;
 
 import dev.elifian.chaoslib.common.api.animatable.GeoLivingEntity;
-import dev.elifian.chaoslib.common.compat.iris.IrisCompatInternal;
+import dev.elifian.chaoslib.common.compat.shaderpack.ChaosShaderPackRendering;
 import dev.elifian.chaoslib.common.mixin.render.client.WorldRendererAccessor;
 import dev.elifian.chaoslib.common.multipart.hook.GeoMultipartClientHooks;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
@@ -14,19 +14,23 @@ import net.minecraft.world.phys.Vec3;
 
 @ClientOnly
 public final class EntityRenderDispatcherCullingHooks {
+    private static final int NO_ENTITY = Integer.MIN_VALUE;
+    private static int frustumCheckedEntityId = NO_ENTITY;
+
     private EntityRenderDispatcherCullingHooks() {
     }
 
     public static boolean shouldForceRender(Entity entity, double x, double y, double z, boolean vanillaResult) {
+        frustumCheckedEntityId = entity.getId();
         return !vanillaResult && GeoMultipartClientHooks.shouldForceRender(entity, x, y, z);
     }
 
     public static boolean shouldCull(EntityRenderDispatcher dispatcher, Entity entity) {
-        if (!(entity instanceof LivingEntity) || !(entity instanceof GeoLivingEntity)) {
+        if (entity.getId() == frustumCheckedEntityId) {
+            frustumCheckedEntityId = NO_ENTITY;
             return false;
         }
-
-        if (IrisCompatInternal.isShadowPassActive()) {
+        if (!(entity instanceof LivingEntity) || !(entity instanceof GeoLivingEntity) || ChaosShaderPackRendering.isRenderingShadow()) {
             return false;
         }
 
@@ -37,6 +41,8 @@ public final class EntityRenderDispatcherCullingHooks {
         }
 
         Vec3 cameraPos = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-        return !dispatcher.shouldRender(entity, frustum, cameraPos.x, cameraPos.y, cameraPos.z);
+        boolean isVisible = dispatcher.shouldRender(entity, frustum, cameraPos.x, cameraPos.y, cameraPos.z);
+        frustumCheckedEntityId = NO_ENTITY;
+        return !isVisible;
     }
 }

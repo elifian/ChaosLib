@@ -31,8 +31,7 @@ final class ChaosEngineHiZ implements AutoCloseable {
     private int depthHeight;
 
     ChaosEngineHiZ() {
-        this.program = ChaosGpu.executor().createPipeline(ChaosGpuPipelineDescriptor.compute(
-                "ChaosEngineHiZ.reduce", ChaosGpuShaderSource.resource(REDUCE_SHADER)));
+        this.program = ChaosGpu.executor().createPipeline(ChaosGpuPipelineDescriptor.compute("ChaosEngineHiZ.reduce", ChaosGpuShaderSource.resource(REDUCE_SHADER)));
         this.fromDepthUniform = this.program.uniform("FromDepth");
         this.sourceSizeUniform = this.program.uniform("SourceSize");
         this.depthSamplerUniform = this.program.uniform("DepthSampler");
@@ -64,8 +63,7 @@ final class ChaosEngineHiZ implements AutoCloseable {
             pass.bind(this.bindings.clear()
                     .image(0, this.texture, Math.max(level - 1, 0), false, ChaosGpuTextureFormat.R32F)
                     .image(1, this.texture, level, true, ChaosGpuTextureFormat.R32F));
-            pass.dispatch((targetWidth + ChaosGpuLayout.WORKGROUP_HIZ - 1) / ChaosGpuLayout.WORKGROUP_HIZ,
-                    (targetHeight + ChaosGpuLayout.WORKGROUP_HIZ - 1) / ChaosGpuLayout.WORKGROUP_HIZ, 1);
+            pass.dispatch((targetWidth + ChaosGpuLayout.WORKGROUP_HIZ - 1) / ChaosGpuLayout.WORKGROUP_HIZ, (targetHeight + ChaosGpuLayout.WORKGROUP_HIZ - 1) / ChaosGpuLayout.WORKGROUP_HIZ, 1);
             levelWidth = targetWidth;
             levelHeight = targetHeight;
             targetWidth = Math.max(targetWidth / 2, 1);
@@ -104,8 +102,7 @@ final class ChaosEngineHiZ implements AutoCloseable {
         this.width = Integer.highestOneBit(Math.max(sourceWidth - 1, 1));
         this.height = Integer.highestOneBit(Math.max(sourceHeight - 1, 1));
         this.levels = 32 - Integer.numberOfLeadingZeros(Math.max(this.width, this.height));
-        this.texture = ChaosGpu.executor().createTexture2D(
-                "ChaosEngineHiZ.pyramid", ChaosGpuTextureFormat.R32F, this.width, this.height, this.levels);
+        this.texture = ChaosGpu.executor().createTexture2D("ChaosEngineHiZ.pyramid", ChaosGpuTextureFormat.R32F, this.width, this.height, this.levels);
     }
 
     @Override

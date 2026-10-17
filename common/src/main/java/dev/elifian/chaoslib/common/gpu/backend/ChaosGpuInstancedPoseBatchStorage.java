@@ -38,8 +38,7 @@ public final class ChaosGpuInstancedPoseBatchStorage {
         }
     }
 
-    public static boolean buildLocalPoseBatch(ChaosGpuGeoMesh mesh, Object[] poseData, int count,
-            int[] poseBaseOutput) {
+    public static boolean buildLocalPoseBatch(ChaosGpuGeoMesh mesh, Object[] poseData, int count, int[] poseBaseOutput) {
         if (!isSupported()) {
             return false;
         }
@@ -52,8 +51,7 @@ public final class ChaosGpuInstancedPoseBatchStorage {
         }
 
         if (poses == null) {
-            poses = new ChaosGpuStreamingTextureBuffer("ChaosGpuInstancedPoseBatchStorage.poses",
-                    ChaosGpuTextureBufferFormat.RGBA32F, 1);
+            poses = new ChaosGpuStreamingTextureBuffer("ChaosGpuInstancedPoseBatchStorage.poses", ChaosGpuTextureBufferFormat.RGBA32F, 1);
         }
         int texelBase = poses.allocate(uniqueCount * texelsPerPose);
         if (texelBase < 0) {
@@ -71,8 +69,7 @@ public final class ChaosGpuInstancedPoseBatchStorage {
                 if (sourceBuffer != null) {
                     long sourceByteOffset = (long) ChaosGpuAnimationPoseStorage.poseBaseFor(pose)
                             * ChaosGpuLayout.VEC4_BYTES;
-                    gpu.copyBuffer(sourceBuffer, poses.buffer(0), sourceByteOffset,
-                            (long) texel * ChaosGpuLayout.VEC4_BYTES, bytesPerPose);
+                    gpu.copyBuffer(sourceBuffer, poses.buffer(0), sourceByteOffset, (long) texel * ChaosGpuLayout.VEC4_BYTES, bytesPerPose);
                     copiedAnyGpuPose = true;
                 } else if (!poses.write(0, texel, (float[]) pose, floatsPerPose)) {
                     return false;

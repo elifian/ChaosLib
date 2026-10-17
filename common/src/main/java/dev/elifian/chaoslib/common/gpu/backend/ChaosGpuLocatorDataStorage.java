@@ -32,8 +32,7 @@ public final class ChaosGpuLocatorDataStorage {
     private static final int MAX_CACHED_LOCATOR_POSES_PER_MESH = 16;
     private static final String COMPUTE_SHADER = "assets/chaoslib/shaders/internal/locator_resolve/compute.comp";
     private static final Map<ChaosGpuGeoMesh, MeshState> CACHE = Collections.synchronizedMap(new IdentityHashMap<>());
-    private static final ThreadLocal<UploadBuffer> DEFINITION_UPLOAD_BUFFER =
-            ThreadLocal.withInitial(UploadBuffer::new);
+    private static final ThreadLocal<UploadBuffer> DEFINITION_UPLOAD_BUFFER = ThreadLocal.withInitial(UploadBuffer::new);
     private static final ChaosGpuBindings BINDINGS = new ChaosGpuBindings();
     private static final ChaosGpuHostState HOST_STATE = new ChaosGpuHostState();
     private static ChaosGpuPipeline pipeline;
@@ -74,8 +73,7 @@ public final class ChaosGpuLocatorDataStorage {
         ChaosGpu.executor().bindHost(BINDINGS.clear().textureBuffer(ChaosGpuLayout.UNIT_LOCATORS, null));
     }
 
-    private static void dispatchResolve(MeshState state, ChaosGpuTexture resolvedBoneTexture,
-            CachedLocatorPose output) {
+    private static void dispatchResolve(MeshState state, ChaosGpuTexture resolvedBoneTexture, CachedLocatorPose output) {
         ChaosGpuExecutor gpu = ChaosGpu.executor();
         gpu.captureHostState(HOST_STATE, ChaosGpuHostState.PIPELINE);
         try (ChaosGpuComputePass pass = gpu.beginComputePass("ChaosGpuLocatorDataStorage.dispatchResolve")) {
@@ -88,8 +86,7 @@ public final class ChaosGpuLocatorDataStorage {
                 pass.uniformInt(locatorDefinitionSamplerLocation, ChaosGpuLayout.UNIT_LOCATOR_DEFINITIONS);
                 pass.uniformInt(locatorCountLocation, state.locatorCount);
                 pass.bind(BINDINGS.clear().storage(0, output.buffer()));
-                pass.dispatch(Math.max(1, (state.locatorCount + ChaosGpuLayout.WORKGROUP_LOCATOR_RESOLVE
-                        - 1) / ChaosGpuLayout.WORKGROUP_LOCATOR_RESOLVE), 1, 1);
+                pass.dispatch(Math.max(1, (state.locatorCount + ChaosGpuLayout.WORKGROUP_LOCATOR_RESOLVE - 1) / ChaosGpuLayout.WORKGROUP_LOCATOR_RESOLVE), 1, 1);
                 pass.barrier(ChaosGpuBarrier.SHADER_STORAGE | ChaosGpuBarrier.TEXTURE_FETCH);
             } finally {
                 pass.bind(BINDINGS.clear()
@@ -120,10 +117,8 @@ public final class ChaosGpuLocatorDataStorage {
 
         ChaosGpuExecutor gpu = ChaosGpu.executor();
         FloatBuffer upload = DEFINITION_UPLOAD_BUFFER.get().prepare(definitionData);
-        ChaosGpuBuffer definitionBuffer = gpu.createBuffer("ChaosGpuLocatorDataStorage.definition",
-                MemoryUtil.memByteBuffer(upload), ChaosGpuBufferUsage.STATIC);
-        ChaosGpuTexture definitionTexture = gpu.createTextureBuffer("ChaosGpuLocatorDataStorage.definition",
-                definitionBuffer, ChaosGpuTextureBufferFormat.RGBA32F);
+        ChaosGpuBuffer definitionBuffer = gpu.createBuffer("ChaosGpuLocatorDataStorage.definition", MemoryUtil.memByteBuffer(upload), ChaosGpuBufferUsage.STATIC);
+        ChaosGpuTexture definitionTexture = gpu.createTextureBuffer("ChaosGpuLocatorDataStorage.definition", definitionBuffer, ChaosGpuTextureBufferFormat.RGBA32F);
         return new MeshState(mesh.getIndexedLocators().size(), definitionBuffer, definitionTexture);
     }
 
@@ -132,8 +127,7 @@ public final class ChaosGpuLocatorDataStorage {
             return;
         }
 
-        pipeline = ChaosGpu.executor().createPipeline(ChaosGpuPipelineDescriptor.compute(
-                "ChaosGpuLocatorDataStorage.locatorResolve", ChaosGpuShaderSource.resource(COMPUTE_SHADER)));
+        pipeline = ChaosGpu.executor().createPipeline(ChaosGpuPipelineDescriptor.compute("ChaosGpuLocatorDataStorage.locatorResolve", ChaosGpuShaderSource.resource(COMPUTE_SHADER)));
         resolvedBoneSamplerLocation = pipeline.uniform("ResolvedBoneSampler");
         locatorDefinitionSamplerLocation = pipeline.uniform("LocatorDefinitionSampler");
         locatorCountLocation = pipeline.uniform("LocatorCount");
@@ -178,10 +172,8 @@ public final class ChaosGpuLocatorDataStorage {
         private CachedLocatorPose createPose() {
             ChaosGpuExecutor gpu = ChaosGpu.executor();
             long byteSize = (long) this.locatorCount * 16L * Float.BYTES;
-            ChaosGpuBuffer buffer = gpu.createBuffer("ChaosGpuLocatorDataStorage.pose", byteSize,
-                    ChaosGpuBufferUsage.DYNAMIC);
-            ChaosGpuTexture texture = gpu.createTextureBuffer("ChaosGpuLocatorDataStorage.pose", buffer,
-                    ChaosGpuTextureBufferFormat.RGBA32F);
+            ChaosGpuBuffer buffer = gpu.createBuffer("ChaosGpuLocatorDataStorage.pose", byteSize, ChaosGpuBufferUsage.DYNAMIC);
+            ChaosGpuTexture texture = gpu.createTextureBuffer("ChaosGpuLocatorDataStorage.pose", buffer, ChaosGpuTextureBufferFormat.RGBA32F);
             return new CachedLocatorPose(buffer, texture);
         }
 

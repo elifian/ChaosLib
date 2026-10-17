@@ -91,16 +91,13 @@ public final class ChaosShaderPackEffectDraw {
         beginPending(IrisCompatInternal.isShadowPassActive());
 
         if (locations.bone >= 0) {
-            drawPerBone(shader, locations, renderType, model, modelMatrix, worldNormalMatrix, applied,
-                    packedLight, overlay, tint);
+            drawPerBone(shader, locations, renderType, model, modelMatrix, worldNormalMatrix, applied, packedLight, overlay, tint);
             return true;
         }
 
-        Batch batch = PENDING.computeIfAbsent(
-                new BatchKey(shader, renderType, applied.effect()), ChaosShaderPackEffectDraw::acquireBatch);
+        Batch batch = PENDING.computeIfAbsent(new BatchKey(shader, renderType, applied.effect()), ChaosShaderPackEffectDraw::acquireBatch);
         batch.addInstance(modelMatrix, worldNormalMatrix, applied, 0);
-        batch.vertices += GeoImmediateRenderer.renderModel(
-                model, new PoseStack(), batch.builder, packedLight, overlay, tint);
+        batch.vertices += GeoImmediateRenderer.renderModel(model, new PoseStack(), batch.builder, packedLight, overlay, tint);
         return true;
     }
 
@@ -115,13 +112,11 @@ public final class ChaosShaderPackEffectDraw {
             int tint
     ) {
         beginPending(false);
-        Batch batch = PENDING.computeIfAbsent(
-                new BatchKey(null, renderType, applied.effect()), ChaosShaderPackEffectDraw::acquireBatch);
+        Batch batch = PENDING.computeIfAbsent(new BatchKey(null, renderType, applied.effect()), ChaosShaderPackEffectDraw::acquireBatch);
         GeoImmediateRenderer.forEachBone(model, new PoseStack(), (index, bone, pose) -> {
             if (!bone.getCubes().isEmpty()) {
                 batch.addInstance(modelMatrix, worldNormalMatrix, applied, index);
-                batch.vertices += GeoImmediateRenderer.renderCubes(
-                        pose, bone, batch.builder, packedLight, overlay, tint);
+                batch.vertices += GeoImmediateRenderer.renderCubes(pose, bone, batch.builder, packedLight, overlay, tint);
             }
         });
     }
@@ -146,8 +141,7 @@ public final class ChaosShaderPackEffectDraw {
         PENDING.clear();
 
         ChaosGpuHostGlobals host = ChaosGpu.executor().hostGlobals();
-        boolean restoreMatrices = !PENDING_MODEL_VIEW.equals(host.modelViewMatrix())
-                || !PENDING_PROJECTION.equals(host.projectionMatrix());
+        boolean restoreMatrices = !PENDING_MODEL_VIEW.equals(host.modelViewMatrix()) || !PENDING_PROJECTION.equals(host.projectionMatrix());
         Matrix4f savedModelView = null;
         if (restoreMatrices) {
             savedModelView = new Matrix4f(host.modelViewMatrix());
@@ -264,8 +258,7 @@ public final class ChaosShaderPackEffectDraw {
         }
     }
 
-    private static void bindProgramState(
-            Locations locations, ChaosShaderEffect effect, int instances, float time, int bone) {
+    private static void bindProgramState(Locations locations, ChaosShaderEffect effect, int instances, float time, int bone) {
         ChaosGpuExecutor gpu = ChaosGpu.executor();
         ResourceLocation mask = effect.maskTexture();
         BINDINGS.clear().textureBuffer(instanceUnit, instanceTexture);
@@ -300,8 +293,7 @@ public final class ChaosShaderPackEffectDraw {
             long capacity = Math.max(bytes, instanceBufferBytes + (instanceBufferBytes >> 1));
             ChaosGpu.executor().resizeBuffer(instanceBuffer, capacity, 0L);
             instanceBufferBytes = capacity;
-            ChaosGpu.executor().retargetTextureBuffer(
-                    instanceTexture, instanceBuffer, ChaosGpuTextureBufferFormat.RGBA32F);
+            ChaosGpu.executor().retargetTextureBuffer(instanceTexture, instanceBuffer, ChaosGpuTextureBufferFormat.RGBA32F);
         }
         if (instanceStaging == null || instanceStaging.capacity() < bytes) {
             if (instanceStaging != null) {
@@ -326,10 +318,8 @@ public final class ChaosShaderPackEffectDraw {
             return;
         }
         instanceBufferBytes = 64L * 1024L;
-        instanceBuffer = ChaosGpu.executor().createBuffer(
-                "ChaosShaderPackEffectDraw.instances", instanceBufferBytes, ChaosGpuBufferUsage.DYNAMIC);
-        instanceTexture = ChaosGpu.executor().createTextureBuffer(
-                "ChaosShaderPackEffectDraw.instances", instanceBuffer, ChaosGpuTextureBufferFormat.RGBA32F);
+        instanceBuffer = ChaosGpu.executor().createBuffer("ChaosShaderPackEffectDraw.instances", instanceBufferBytes, ChaosGpuBufferUsage.DYNAMIC);
+        instanceTexture = ChaosGpu.executor().createTextureBuffer("ChaosShaderPackEffectDraw.instances", instanceBuffer, ChaosGpuTextureBufferFormat.RGBA32F);
         int units = ChaosGpu.executor().maxVertexTextureUnits();
         instanceUnit = units - 1;
         maskUnit = units - 2;
@@ -451,8 +441,7 @@ public final class ChaosShaderPackEffectDraw {
         }
     }
 
-    private record Locations(ChaosGpuPipeline pipeline, int instances, int instanceCount, int time, int bone, int mask,
-                             int hasMask) {
+    private record Locations(ChaosGpuPipeline pipeline, int instances, int instanceCount, int time, int bone, int mask, int hasMask) {
         Locations(ShaderInstance shader) {
             this(ChaosGlInterop.wrapProgram(shader.getId(), shader.getName()));
         }

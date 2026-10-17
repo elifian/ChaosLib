@@ -46,10 +46,8 @@ public final class ChaosAnimatedCollisionBlocks {
             return;
         }
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-        for (int chunkX =
-                SectionPos.blockToSectionCoord(minX); chunkX <= SectionPos.blockToSectionCoord(maxX); chunkX++) {
-            for (int chunkZ =
-                    SectionPos.blockToSectionCoord(minZ); chunkZ <= SectionPos.blockToSectionCoord(maxZ); chunkZ++) {
+        for (int chunkX = SectionPos.blockToSectionCoord(minX); chunkX <= SectionPos.blockToSectionCoord(maxX); chunkX++) {
+            for (int chunkZ = SectionPos.blockToSectionCoord(minZ); chunkZ <= SectionPos.blockToSectionCoord(maxZ); chunkZ++) {
                 LevelChunk chunk = level.getChunkSource().getChunkNow(chunkX, chunkZ);
                 if (chunk == null) {
                     continue;
@@ -72,8 +70,7 @@ public final class ChaosAnimatedCollisionBlocks {
                             for (int x = fromX; x <= toX; x++) {
                                 BlockState state = section.getBlockState(x & 15, y & 15, z & 15);
                                 if (current.states().contains(state)) {
-                                    visitor.visit(cursor.set(x, y, z).immutable(), state,
-                                            (ChaosRetainedBlock) state.getBlock());
+                                    visitor.visit(cursor.set(x, y, z).immutable(), state, (ChaosRetainedBlock) state.getBlock());
                                 }
                             }
                         }
@@ -100,8 +97,7 @@ public final class ChaosAnimatedCollisionBlocks {
                 continue;
             }
             for (BlockState state : block.getStateDefinition().getPossibleStates()) {
-                ChaosRetainedAppearance appearance = retained.hasAnimatedCollision(state)
-                        ? retained.getAppearance(state) : null;
+                ChaosRetainedAppearance appearance = retained.hasAnimatedCollision(state) ? retained.getAppearance(state) : null;
                 if (appearance != null) {
                     states.add(state);
                     radius = Math.max(radius, appearance.boundingRadius());

@@ -76,8 +76,7 @@ public final class ChaosGpuColoredLightPropagation {
     }
 
     public static boolean isAvailable() {
-        return !ChaosColoredLightVolume.tintsVertices() && ChaosGpuWorldLightVolumeStorage.isSupported()
-                && ChaosGpu.executor().supports(ChaosGpuFeature.COMPUTE);
+        return !ChaosColoredLightVolume.tintsVertices() && ChaosGpuWorldLightVolumeStorage.isSupported() && ChaosGpu.executor().supports(ChaosGpuFeature.COMPUTE);
     }
 
     boolean hasLight() {
@@ -213,8 +212,7 @@ public final class ChaosGpuColoredLightPropagation {
         int cameraX = SectionPos.blockToSectionCoord(camera.x);
         int cameraY = SectionPos.blockToSectionCoord(camera.y);
         int cameraZ = SectionPos.blockToSectionCoord(camera.z);
-        added.sort((a, b) -> Integer.compare(distanceSquared(a, cameraX, cameraY, cameraZ),
-                distanceSquared(b, cameraX, cameraY, cameraZ)));
+        added.sort((a, b) -> Integer.compare(distanceSquared(a, cameraX, cameraY, cameraZ), distanceSquared(b, cameraX, cameraY, cameraZ)));
         this.mediumQueue.addAll(added);
     }
 
@@ -244,13 +242,10 @@ public final class ChaosGpuColoredLightPropagation {
         if (this.mediumBuffer != null) {
             return;
         }
-        this.mediumBuffer = gpu.createBuffer("ChaosGpuColoredLightPropagation.medium", 0L,
-                ChaosGpuBufferUsage.DYNAMIC);
-        this.levelsBuffer = gpu.createBuffer("ChaosGpuColoredLightPropagation.levels", 0L,
-                ChaosGpuBufferUsage.DYNAMIC);
+        this.mediumBuffer = gpu.createBuffer("ChaosGpuColoredLightPropagation.medium", 0L, ChaosGpuBufferUsage.DYNAMIC);
+        this.levelsBuffer = gpu.createBuffer("ChaosGpuColoredLightPropagation.levels", 0L, ChaosGpuBufferUsage.DYNAMIC);
         this.pagesBuffer = gpu.createBuffer("ChaosGpuColoredLightPropagation.pages", 0L, ChaosGpuBufferUsage.DYNAMIC);
-        this.regionBuffer = gpu.createBuffer("ChaosGpuColoredLightPropagation.region", 0L,
-                ChaosGpuBufferUsage.DYNAMIC);
+        this.regionBuffer = gpu.createBuffer("ChaosGpuColoredLightPropagation.region", 0L, ChaosGpuBufferUsage.DYNAMIC);
     }
 
     private void retryLoaded(ClientLevel level) {
@@ -305,8 +300,7 @@ public final class ChaosGpuColoredLightPropagation {
             for (int z = 0; z < 16; z++) {
                 for (int x = 0; x < 16; x++) {
                     this.cursor.set(baseX + x, baseY + y, baseZ + z);
-                    this.mediumUpload.put(x | (z << 4) | (y << 8),
-                            volume.medium(level, this.cursor, blocks.getBlockState(x, y, z)));
+                    this.mediumUpload.put(x | (z << 4) | (y << 8), volume.medium(level, this.cursor, blocks.getBlockState(x, y, z)));
                 }
             }
         }
@@ -345,10 +339,8 @@ public final class ChaosGpuColoredLightPropagation {
             return;
         }
         ChaosGpuExecutor gpu = ChaosGpu.executor();
-        this.program = gpu.createPipeline(ChaosGpuPipelineDescriptor.compute("ChaosGpuColoredLightPropagation",
-                ChaosGpuShaderSource.resource(SHADER)));
+        this.program = gpu.createPipeline(ChaosGpuPipelineDescriptor.compute("ChaosGpuColoredLightPropagation", ChaosGpuShaderSource.resource(SHADER)));
         try (ChaosGpuComputePass pass = gpu.beginComputePass("ChaosGpuColoredLightPropagation")) {
-            pass.async();
             pass.setPipeline(this.program);
         }
     }
@@ -378,8 +370,7 @@ public final class ChaosGpuColoredLightPropagation {
             this.regionUpload = MemoryUtil.memAllocInt(entries * 8);
         }
         this.regionUpload.clear();
-        int[] bounds = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE,
-                Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
+        int[] bounds = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
         putEntries(this.lit, true, bounds);
         putEntries(this.cleared, false, bounds);
         this.regionUpload.flip();
@@ -390,7 +381,6 @@ public final class ChaosGpuColoredLightPropagation {
 
         int groups = VOXELS / ChaosGpuLayout.WORKGROUP_LIGHT_VOLUME;
         try (ChaosGpuComputePass pass = gpu.beginComputePass("ChaosGpuColoredLightPropagation")) {
-            pass.async();
             pass.setPipeline(this.program);
             pass.bind(BINDINGS.clear()
                     .storage(ChaosGpuLayout.BINDING_LIGHT_VOLUME_COLOR, colors)
@@ -399,8 +389,7 @@ public final class ChaosGpuColoredLightPropagation {
                     .storage(ChaosGpuLayout.BINDING_LIGHT_VOLUME_PAGES, this.pagesBuffer)
                     .storage(ChaosGpuLayout.BINDING_LIGHT_VOLUME_REGION, this.regionBuffer));
             pass.uniformInt3(this.program.uniform("VolumeSections"), this.diameter, this.sectionsY, this.diameter);
-            pass.uniformInt3(this.program.uniform("VolumeRing"), Math.floorMod(this.originX, this.diameter),
-                    Math.floorMod(this.originY, this.sectionsY), Math.floorMod(this.originZ, this.diameter));
+            pass.uniformInt3(this.program.uniform("VolumeRing"), Math.floorMod(this.originX, this.diameter), Math.floorMod(this.originY, this.sectionsY), Math.floorMod(this.originZ, this.diameter));
             int phase = this.program.uniform("Phase");
             if (litCount > 0) {
                 pass.uniformInt(phase, PHASE_SEED);
@@ -416,9 +405,7 @@ public final class ChaosGpuColoredLightPropagation {
             pass.dispatch(groups, entries, 1);
             pass.barrier(ChaosGpuBarrier.SHADER_STORAGE | ChaosGpuBarrier.TEXTURE_FETCH);
         }
-        gpu.flushCompute();
-        ChaosRetainedEvents.fireColoredLightChanged(level, new BlockPos(bounds[0], bounds[1], bounds[2]),
-                new BlockPos(bounds[3], bounds[4], bounds[5]));
+        ChaosRetainedEvents.fireColoredLightChanged(level, new BlockPos(bounds[0], bounds[1], bounds[2]), new BlockPos(bounds[3], bounds[4], bounds[5]));
     }
 
     private void putEntries(LongOpenHashSet sections, boolean paged, int[] bounds) {
@@ -427,8 +414,7 @@ public final class ChaosGpuColoredLightPropagation {
             int sectionX = SectionPos.x(section);
             int sectionY = SectionPos.y(section);
             int sectionZ = SectionPos.z(section);
-            this.regionUpload.put(sectionX - this.originX).put(sectionY - this.originY).put(sectionZ - this.originZ)
-                    .put(paged ? this.pages.get(section) : NO_PAGE);
+            this.regionUpload.put(sectionX - this.originX).put(sectionY - this.originY).put(sectionZ - this.originZ).put(paged ? this.pages.get(section) : NO_PAGE);
             bounds[0] = Math.min(bounds[0], SectionPos.sectionToBlockCoord(sectionX));
             bounds[1] = Math.min(bounds[1], SectionPos.sectionToBlockCoord(sectionY));
             bounds[2] = Math.min(bounds[2], SectionPos.sectionToBlockCoord(sectionZ));

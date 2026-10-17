@@ -43,8 +43,7 @@ abstract class ChaosGlPass implements ChaosGpuPass {
 
     void start(String label) {
         if (this.open) {
-            throw new IllegalStateException("ChaosGpu pass '" + this.label + "' is still open while beginning '" + label
-                    + "'");
+            throw new IllegalStateException("ChaosGpu pass '" + this.label + "' is still open while beginning '" + label + "'");
         }
         this.label = label;
         this.open = true;
@@ -53,8 +52,7 @@ abstract class ChaosGlPass implements ChaosGpuPass {
     }
 
     void setViewport(int x, int y, int width, int height) {
-        if (x == this.viewportX && y == this.viewportY && width == this.viewportWidth
-                && height == this.viewportHeight) {
+        if (x == this.viewportX && y == this.viewportY && width == this.viewportWidth && height == this.viewportHeight) {
             return;
         }
         this.viewportX = x;
@@ -122,8 +120,7 @@ abstract class ChaosGlPass implements ChaosGpuPass {
         if (state.has(ChaosGpuRenderState.COLOR_MASKS)) {
             for (int attachment = 0; attachment < attachmentCount; attachment++) {
                 int channels = state.colorMask(attachment);
-                GL30.glColorMaski(attachment, (channels & 1) != 0, (channels & 2) != 0, (channels & 4) != 0,
-                        (channels & 8) != 0);
+                GL30.glColorMaski(attachment, (channels & 1) != 0, (channels & 2) != 0, (channels & 4) != 0, (channels & 8) != 0);
             }
         }
         if (state.has(ChaosGpuRenderState.DEPTH_WRITE)) {
@@ -135,8 +132,7 @@ abstract class ChaosGlPass implements ChaosGpuPass {
         }
         if (state.has(ChaosGpuRenderState.DEPTH_TEST)) {
             ChaosGpuCompare compare = state.depthCompare();
-            if (compare == ChaosGpuCompare.ALWAYS && !(state.has(ChaosGpuRenderState.DEPTH_WRITE)
-                    && state.depthWriteEnabled())) {
+            if (compare == ChaosGpuCompare.ALWAYS && !(state.has(ChaosGpuRenderState.DEPTH_WRITE) && state.depthWriteEnabled())) {
                 RenderSystem.disableDepthTest();
             } else {
                 RenderSystem.enableDepthTest();
@@ -160,8 +156,7 @@ abstract class ChaosGlPass implements ChaosGpuPass {
         }
         if (state.has(ChaosGpuRenderState.SCISSOR)) {
             if (state.scissorEnabled()) {
-                RenderSystem.enableScissor(state.scissorX(), state.scissorY(), state.scissorWidth(),
-                        state.scissorHeight());
+                RenderSystem.enableScissor(state.scissorX(), state.scissorY(), state.scissorWidth(), state.scissorHeight());
             } else {
                 RenderSystem.disableScissor();
             }
@@ -176,8 +171,7 @@ abstract class ChaosGlPass implements ChaosGpuPass {
                 return;
             }
             RenderSystem.enableBlend();
-            RenderSystem.blendFuncSeparate(glFactor(blend.srcRgb()), glFactor(blend.dstRgb()),
-                    glFactor(blend.srcAlpha()), glFactor(blend.dstAlpha()));
+            RenderSystem.blendFuncSeparate(glFactor(blend.srcRgb()), glFactor(blend.dstRgb()), glFactor(blend.srcAlpha()), glFactor(blend.dstAlpha()));
             return;
         }
         RenderSystem.enableBlend();
@@ -237,10 +231,6 @@ abstract class ChaosGlPass implements ChaosGpuPass {
         for (int index = 0; index < bindings.size(); index++) {
             int slot = bindings.slot(index);
             ChaosGpuResource resource = bindings.resource(index);
-            if (resource instanceof ChaosGlTexture view) {
-                executor.touch(view.source);
-            }
-            executor.touch((ChaosGlResource) resource);
             int id = ChaosGlExecutor.id(resource);
             switch (bindings.kind(index)) {
                 case STORAGE -> GL30.glBindBufferBase(GL43.GL_SHADER_STORAGE_BUFFER, slot, id);
@@ -249,10 +239,8 @@ abstract class ChaosGlPass implements ChaosGpuPass {
                 case IMAGE -> GL42.glBindImageTexture(slot, id, bindings.level(index), false, 0,
                         bindings.write(index) ? GL42.GL_WRITE_ONLY : GL42.GL_READ_ONLY,
                         ChaosGlExecutor.glTextureFormat(bindings.format(index)));
-                case TEXTURE_BUFFER -> previousUnit = bindRawTexture(executor, previousUnit, slot,
-                        ChaosGlExecutor.RAW_TEXTURE_BUFFER, GL31.GL_TEXTURE_BUFFER, id);
-                case TEXTURE_1D -> previousUnit = bindRawTexture(executor, previousUnit, slot,
-                        ChaosGlExecutor.RAW_TEXTURE_1D, GL11.GL_TEXTURE_1D, id);
+                case TEXTURE_BUFFER -> previousUnit = bindRawTexture(executor, previousUnit, slot, ChaosGlExecutor.RAW_TEXTURE_BUFFER, GL31.GL_TEXTURE_BUFFER, id);
+                case TEXTURE_1D -> previousUnit = bindRawTexture(executor, previousUnit, slot, ChaosGlExecutor.RAW_TEXTURE_1D, GL11.GL_TEXTURE_1D, id);
                 case TEXTURE_2D -> {
                     if (slot < ChaosGlExecutor.CACHED_TEXTURE_UNITS) {
                         if (previousUnit < 0) {
@@ -261,12 +249,10 @@ abstract class ChaosGlPass implements ChaosGpuPass {
                         RenderSystem.activeTexture(GL13.GL_TEXTURE0 + slot);
                         RenderSystem.bindTexture(id);
                     } else {
-                        previousUnit = bindRawTexture(executor, previousUnit, slot,
-                                ChaosGlExecutor.RAW_TEXTURE_2D, GL11.GL_TEXTURE_2D, id);
+                        previousUnit = bindRawTexture(executor, previousUnit, slot, ChaosGlExecutor.RAW_TEXTURE_2D, GL11.GL_TEXTURE_2D, id);
                     }
                 }
-                case TEXTURE_3D -> previousUnit = bindRawTexture(executor, previousUnit, slot,
-                        ChaosGlExecutor.RAW_TEXTURE_3D, GL12.GL_TEXTURE_3D, id);
+                case TEXTURE_3D -> previousUnit = bindRawTexture(executor, previousUnit, slot, ChaosGlExecutor.RAW_TEXTURE_3D, GL12.GL_TEXTURE_3D, id);
             }
         }
         if (previousUnit >= 0) {
@@ -274,8 +260,7 @@ abstract class ChaosGlPass implements ChaosGpuPass {
         }
     }
 
-    private static int bindRawTexture(ChaosGlExecutor executor, int previousUnit, int slot, int kind, int target,
-            int id) {
+    private static int bindRawTexture(ChaosGlExecutor executor, int previousUnit, int slot, int kind, int target, int id) {
         if (executor.isRawTextureBound(slot, kind, id)) {
             return previousUnit;
         }
