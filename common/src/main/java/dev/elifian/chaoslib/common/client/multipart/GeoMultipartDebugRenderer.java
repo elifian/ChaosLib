@@ -7,6 +7,7 @@ import dev.elifian.chaoslib.common.api.multipart.GeoTrackedBonePose;
 import dev.elifian.chaoslib.common.api.multipart.GeoEntityPart;
 import dev.elifian.chaoslib.common.api.multipart.GeoCompositeEntityPart;
 import dev.elifian.chaoslib.common.api.multipart.GeoMultipartLocalBox;
+import dev.elifian.chaoslib.common.api.tick.ChaosTickSpreading;
 import dev.elifian.chaoslib.common.multipart.collision.GeoMultipartCollisionView;
 import dev.elifian.chaoslib.common.multipart.runtime.GeoMultipartManagerStore;
 import net.minecraft.client.Minecraft;
@@ -64,7 +65,7 @@ public final class GeoMultipartDebugRenderer {
         poseStack.translate(-cameraPos.x, -cameraPos.y, -cameraPos.z);
         RenderSystem.disableCull();
 
-        for (GeoMultipartEntity multipart : GeoMultipartManagerStore.snapshotEntities()) {
+        for (GeoMultipartEntity multipart : GeoMultipartManagerStore.entitiesIn(client.level)) {
             if (!((Object) multipart instanceof Entity entity)
                     || entity.level() != client.level
                     || entity.isRemoved()
@@ -74,13 +75,13 @@ public final class GeoMultipartDebugRenderer {
                 continue;
             }
 
-            if (entity.distanceToSqr(cameraPos) > NEAR_CAMERA_RADIUS_SQUARED
-                    && !frustum.isVisible(multipart.getMultipartBroadPhaseBoundingBox())) {
+            if (entity.distanceToSqr(cameraPos) > NEAR_CAMERA_RADIUS_SQUARED && !frustum.isVisible(multipart.getMultipartBroadPhaseBoundingBox())) {
                 continue;
             }
 
+            float partialTick = ChaosTickSpreading.partialTick(entity, context.partialTick());
             if (multipart.writesOwnMultipartPoses()) {
-                drawSelfPosedHitboxes(poseStack, lines, multipart, context.partialTick());
+                drawSelfPosedHitboxes(poseStack, lines, multipart, partialTick);
                 continue;
             }
 
@@ -94,8 +95,7 @@ public final class GeoMultipartDebugRenderer {
                     continue;
                 }
 
-                GeoTrackedBonePose trackedPose =
-                        snapshot.getPoseOrNull(part.getTrackedBoneName(), context.partialTick());
+                GeoTrackedBonePose trackedPose = snapshot.getPoseOrNull(part.getTrackedBoneName(), partialTick);
                 if (trackedPose == null) {
                     continue;
                 }

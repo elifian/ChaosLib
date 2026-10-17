@@ -48,8 +48,7 @@ public final class GeoMultipartDefinitionCodec {
     }
 
     public static GeoMultipartDefinition decode(byte[] encoded) {
-        if (encoded == null || encoded.length == 0
-                || encoded.length > ChaosMultipartLimits.get().maxDefinitionBytes()) {
+        if (encoded == null || encoded.length == 0 || encoded.length > ChaosMultipartLimits.get().maxDefinitionBytes()) {
             throw new IllegalArgumentException("Invalid multipart definition byte length");
         }
         try {
@@ -105,8 +104,7 @@ public final class GeoMultipartDefinitionCodec {
     }
 
     public static boolean hashMatches(byte[] encoded, byte[] expected) {
-        return expected != null && expected.length == GeoMultipartDefinitionLimits.HASH_BYTES
-                && MessageDigest.isEqual(hash(encoded), expected);
+        return expected != null && expected.length == GeoMultipartDefinitionLimits.HASH_BYTES && MessageDigest.isEqual(hash(encoded), expected);
     }
 
     public static long compactHash(byte[] hash) {
@@ -155,12 +153,10 @@ public final class GeoMultipartDefinitionCodec {
 
     private static void writePart(DataOutputStream output, GeoMultipartDefinition.Part part) throws IOException {
         writeString(output, part.boneName());
-        writeFloats(output, part.width(), part.height(), part.depth(), part.offsetX(), part.offsetY(), part.offsetZ(),
-                part.qx(), part.qy(), part.qz(), part.qw());
+        writeFloats(output, part.width(), part.height(), part.depth(), part.offsetX(), part.offsetY(), part.offsetZ(), part.qx(), part.qy(), part.qz(), part.qw());
         output.writeByte(part.boxes().size());
         for (GeoMultipartLocalBox box : part.boxes()) {
-            writeFloats(output, box.width(), box.height(), box.depth(), box.centerX(), box.centerY(), box.centerZ(),
-                    box.qx(), box.qy(), box.qz(), box.qw());
+            writeFloats(output, box.width(), box.height(), box.depth(), box.centerX(), box.centerY(), box.centerZ(), box.qx(), box.qy(), box.qz(), box.qw());
         }
     }
 
@@ -174,11 +170,9 @@ public final class GeoMultipartDefinitionCodec {
         ArrayList<GeoMultipartLocalBox> boxes = new ArrayList<>(boxCount);
         for (int boxIndex = 0; boxIndex < boxCount; boxIndex++) {
             float[] box = readFloats(input, 10);
-            boxes.add(new GeoMultipartLocalBox(box[0], box[1], box[2], box[3], box[4], box[5],
-                    box[6], box[7], box[8], box[9]));
+            boxes.add(new GeoMultipartLocalBox(box[0], box[1], box[2], box[3], box[4], box[5], box[6], box[7], box[8], box[9]));
         }
-        return new GeoMultipartDefinition.Part(name, values[0], values[1], values[2], values[3], values[4],
-                values[5], values[6], values[7], values[8], values[9], boxes);
+        return new GeoMultipartDefinition.Part(name, values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7], values[8], values[9], boxes);
     }
 
     private static void writeFloats(DataOutputStream output, float... values) throws IOException {

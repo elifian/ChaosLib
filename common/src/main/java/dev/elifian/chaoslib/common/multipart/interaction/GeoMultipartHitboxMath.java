@@ -20,8 +20,7 @@ public final class GeoMultipartHitboxMath {
     private GeoMultipartHitboxMath() {
     }
 
-    public static Optional<Vec3> raycast(GeoTrackedBonePose pose, double width, double height, double depth, Vec3 from,
-            Vec3 to) {
+    public static Optional<Vec3> raycast(GeoTrackedBonePose pose, double width, double height, double depth, Vec3 from, Vec3 to) {
         Quaternionf inverseRotation = new Quaternionf(pose.rotation()).conjugate();
         Vec3 center = pose.position();
         Vec3 localFrom = toLocalSpace(from.subtract(center), inverseRotation);
@@ -38,14 +37,12 @@ public final class GeoMultipartHitboxMath {
             return Optional.empty();
         }
 
-        Vector3f localHitVector = new Vector3f((float) localHit.get().x, (float) localHit.get().y,
-                (float) localHit.get().z);
+        Vector3f localHitVector = new Vector3f((float) localHit.get().x, (float) localHit.get().y, (float) localHit.get().z);
         pose.rotation().transform(localHitVector);
         return Optional.of(center.add(localHitVector.x, localHitVector.y, localHitVector.z));
     }
 
-    public static boolean containsPoint(GeoTrackedBonePose pose, double width, double height, double depth,
-            Vec3 point) {
+    public static boolean containsPoint(GeoTrackedBonePose pose, double width, double height, double depth, Vec3 point) {
         double[] matrix = rotationMatrix(pose);
         double offsetX = point.x - pose.x();
         double offsetY = point.y - pose.y();
@@ -88,8 +85,7 @@ public final class GeoMultipartHitboxMath {
             double axisY = axes[index + 1];
             double axisZ = axes[index + 2];
 
-            double radius = projectAabbRadius(axisX, axisY, axisZ, halfExtentX, halfExtentY, halfExtentZ)
-                    + projectObbRadius(axisX, axisY, axisZ, matrix, width, height, depth);
+            double radius = projectAabbRadius(axisX, axisY, axisZ, halfExtentX, halfExtentY, halfExtentZ) + projectObbRadius(axisX, axisY, axisZ, matrix, width, height, depth);
             double distance = offsetX * axisX + offsetY * axisY + offsetZ * axisZ;
             double speed = movement.x * axisX + movement.y * axisY + movement.z * axisZ;
 
@@ -123,8 +119,7 @@ public final class GeoMultipartHitboxMath {
 
         if (enterTime <= 0.0d) {
             Vec3 contactAxis = orientedAxis(axes, enterAxis, enterDistance);
-            Vec3 penetration = penetrationVector(pose, width, height, depth, aabbCenter, halfExtentX, halfExtentY,
-                    halfExtentZ);
+            Vec3 penetration = penetrationVector(pose, width, height, depth, aabbCenter, halfExtentX, halfExtentY, halfExtentZ);
             Vec3 normal = penetration.lengthSqr() > SAT_EPSILON * SAT_EPSILON
                     ? penetration.normalize()
                     : contactAxis;
@@ -165,8 +160,7 @@ public final class GeoMultipartHitboxMath {
             double axisY = axes[index + 1];
             double axisZ = axes[index + 2];
 
-            double radius = projectAabbRadius(axisX, axisY, axisZ, halfExtentX, halfExtentY, halfExtentZ)
-                    + projectObbRadius(axisX, axisY, axisZ, matrix, width, height, depth);
+            double radius = projectAabbRadius(axisX, axisY, axisZ, halfExtentX, halfExtentY, halfExtentZ) + projectObbRadius(axisX, axisY, axisZ, matrix, width, height, depth);
             double distance = offsetX * axisX + offsetY * axisY + offsetZ * axisZ;
             double overlap = radius - Math.abs(distance);
             if (overlap <= 0.0d) {
@@ -292,8 +286,7 @@ public final class GeoMultipartHitboxMath {
                     normalX, normalY, normalZ, halfExtentX, halfExtentY, halfExtentZ
             );
             double faceGap = relativeX * normalX + relativeY * normalY + relativeZ * normalZ - aabbRadiusOnNormal;
-            if (faceGap < -maximumPenetration * normalY - SAT_EPSILON
-                    || faceGap > probeDepth * normalY + SAT_EPSILON) {
+            if (faceGap < -maximumPenetration * normalY - SAT_EPSILON || faceGap > probeDepth * normalY + SAT_EPSILON) {
                 continue;
             }
 
@@ -496,8 +489,7 @@ public final class GeoMultipartHitboxMath {
     }
 
     private static Vec3 toLocalSpace(Vec3 worldOffset, Quaternionf inverseRotation) {
-        Vector3f rotated = inverseRotation.transform(new Vector3f((float) worldOffset.x, (float) worldOffset.y,
-                (float) worldOffset.z));
+        Vector3f rotated = inverseRotation.transform(new Vector3f((float) worldOffset.x, (float) worldOffset.y, (float) worldOffset.z));
         return new Vec3(rotated.x, rotated.y, rotated.z);
     }
 

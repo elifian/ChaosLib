@@ -17,12 +17,10 @@ public final class GeoMultipartDefinitionAssembler {
     public synchronized boolean acceptManifest(GeoMultipartDefinitionManifestS2CPacket manifest, long nowTick) {
         this.expire(nowTick);
         Key key = keyOf(manifest.definitionId(), manifest.hash());
-        if (this.pending.size() >= GeoMultipartDefinitionLimits.MAX_PENDING_DEFINITIONS
-                && !this.pending.containsKey(key)) {
+        if (this.pending.size() >= GeoMultipartDefinitionLimits.MAX_PENDING_DEFINITIONS && !this.pending.containsKey(key)) {
             return false;
         }
-        int expectedChunks = (manifest.encodedBytes() + GeoMultipartDefinitionLimits.CHUNK_BYTES - 1)
-                / GeoMultipartDefinitionLimits.CHUNK_BYTES;
+        int expectedChunks = (manifest.encodedBytes() + GeoMultipartDefinitionLimits.CHUNK_BYTES - 1) / GeoMultipartDefinitionLimits.CHUNK_BYTES;
         if (manifest.chunkCount() != expectedChunks) {
             return false;
         }
@@ -38,8 +36,7 @@ public final class GeoMultipartDefinitionAssembler {
         byte[] chunkHash = chunk.hash();
         Key key = keyOf(chunk.definitionId(), chunkHash);
         Pending state = this.pending.get(key);
-        if (state == null || state.manifest.chunkCount() != chunk.chunkCount()
-                || !Arrays.equals(state.manifest.hash(), chunkHash)) {
+        if (state == null || state.manifest.chunkCount() != chunk.chunkCount() || !Arrays.equals(state.manifest.hash(), chunkHash)) {
             return Optional.empty();
         }
         byte[] data = chunk.data();
@@ -67,13 +64,11 @@ public final class GeoMultipartDefinitionAssembler {
             output.write(piece, 0, piece.length);
         }
         byte[] encoded = output.toByteArray();
-        if (encoded.length != state.manifest.encodedBytes()
-                || !GeoMultipartDefinitionCodec.hashMatches(encoded, state.manifest.hash())) {
+        if (encoded.length != state.manifest.encodedBytes() || !GeoMultipartDefinitionCodec.hashMatches(encoded, state.manifest.hash())) {
             return Optional.empty();
         }
         GeoMultipartDefinition decoded = GeoMultipartDefinitionCodec.decode(encoded);
-        if (!decoded.id().equals(state.manifest.definitionId())
-                || decoded.revision() != state.manifest.revision()) {
+        if (!decoded.id().equals(state.manifest.definitionId()) || decoded.revision() != state.manifest.revision()) {
             return Optional.empty();
         }
         GeoMultipartDefinitionRegistry.Entry entry = GeoMultipartDefinitionRegistry.registerClientEncoded(
@@ -91,8 +86,7 @@ public final class GeoMultipartDefinitionAssembler {
     }
 
     private void expire(long nowTick) {
-        this.pending.entrySet().removeIf(entry -> nowTick - entry.getValue().startedTick
-                > GeoMultipartDefinitionLimits.ASSEMBLY_TIMEOUT_TICKS);
+        this.pending.entrySet().removeIf(entry -> nowTick - entry.getValue().startedTick > GeoMultipartDefinitionLimits.ASSEMBLY_TIMEOUT_TICKS);
     }
 
     private static Key keyOf(ResourceLocation id, byte[] hash) {

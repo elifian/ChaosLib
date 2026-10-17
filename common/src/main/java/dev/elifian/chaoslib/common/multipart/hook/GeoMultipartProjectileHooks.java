@@ -22,24 +22,19 @@ public final class GeoMultipartProjectileHooks {
     private GeoMultipartProjectileHooks() {
     }
 
-    public static EntityHitResult mergeEntityHitResult(Level world, Entity source, Vec3 from, Vec3 to,
-            AABB searchBox, Predicate<Entity> predicate, float margin, EntityHitResult vanillaHit) {
+    public static EntityHitResult mergeEntityHitResult(Level world, Entity source, Vec3 from, Vec3 to, AABB searchBox, Predicate<Entity> predicate, float margin, EntityHitResult vanillaHit) {
         Predicate<Entity> entityFilter = source instanceof Projectile projectile
                 ? candidate -> canProjectileHit(projectile, candidate)
                 : predicate;
 
-        return mergeHit(world, source, from, to, searchBox, entityFilter, margin, vanillaHit,
-                part -> part.canBeHitByProjectile(source));
+        return mergeHit(world, source, from, to, searchBox, entityFilter, margin, vanillaHit, part -> part.canBeHitByProjectile(source));
     }
 
-    public static EntityHitResult mergeArrowHitResult(AbstractArrow arrow, Vec3 from, Vec3 to,
-            EntityHitResult vanillaHit, IntOpenHashSet piercingIgnoreEntityIds) {
+    public static EntityHitResult mergeArrowHitResult(AbstractArrow arrow, Vec3 from, Vec3 to, EntityHitResult vanillaHit, IntOpenHashSet piercingIgnoreEntityIds) {
         AABB searchBox = arrow.getBoundingBox().expandTowards(arrow.getDeltaMovement()).inflate(1.0d);
-        Predicate<Entity> entityFilter = candidate -> canProjectileHit(arrow, candidate)
-                && (piercingIgnoreEntityIds == null || !piercingIgnoreEntityIds.contains(candidate.getId()));
+        Predicate<Entity> entityFilter = candidate -> canProjectileHit(arrow, candidate) && (piercingIgnoreEntityIds == null || !piercingIgnoreEntityIds.contains(candidate.getId()));
 
-        return mergeHit(arrow.level(), arrow, from, to, searchBox, entityFilter, 0.0f, vanillaHit,
-                part -> part.canBeHitByProjectile(arrow));
+        return mergeHit(arrow.level(), arrow, from, to, searchBox, entityFilter, 0.0f, vanillaHit, part -> part.canBeHitByProjectile(arrow));
     }
 
     public static boolean canProjectileHit(Projectile projectile, Entity candidate) {
@@ -68,8 +63,7 @@ public final class GeoMultipartProjectileHooks {
 
         GeoEntityPart<?> part = multipartHit.get().part();
         if (source instanceof Projectile projectile) {
-            GeoMultipartProjectileHitHintStore.put(projectile, part.getOwner(), part.getTrackedBoneName(),
-                    ChaosTicks.of(world));
+            GeoMultipartProjectileHitHintStore.put(projectile, part.getOwner(), part.getTrackedBoneName(), ChaosTicks.of(world));
         }
 
         return new EntityHitResult(part.getOwner(), multipartHit.get().hitPos());

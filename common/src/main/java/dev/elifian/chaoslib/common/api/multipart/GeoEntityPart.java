@@ -2,6 +2,7 @@ package dev.elifian.chaoslib.common.api.multipart;
 
 import dev.elifian.chaoslib.common.api.ChaosApi;
 import dev.elifian.chaoslib.common.multipart.interaction.GeoMultipartHitboxMath;
+import dev.elifian.chaoslib.common.multipart.interaction.GeoPoseMemo;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
@@ -30,6 +31,8 @@ public class GeoEntityPart<T extends Entity & GeoMultipartEntity> {
     private final float localRotationQy;
     private final float localRotationQz;
     private final float localRotationQw;
+    private final GeoPoseMemo<GeoTrackedBonePose> resolvedPoses = new GeoPoseMemo<>();
+    private final GeoPoseMemo<AABB> enclosingBoxes = new GeoPoseMemo<>();
     private GeoTrackedBonePose pose = GeoTrackedBonePose.IDENTITY;
     private GeoTrackedBonePose previousPose = GeoTrackedBonePose.IDENTITY;
     private boolean poseAlreadyInterpolated;
@@ -272,16 +275,25 @@ public class GeoEntityPart<T extends Entity & GeoMultipartEntity> {
     }
 
     public GeoTrackedBonePose resolveTrackedPose(GeoTrackedBonePose pose) {
-        GeoTrackedBonePose offsetPose = pose.withLocalOffset(this.localOffsetX, this.localOffsetY, this.localOffsetZ);
-        if (this.localRotationQx == 0.0f && this.localRotationQy == 0.0f && this.localRotationQz == 0.0f
-                && this.localRotationQw == 1.0f) {
-            return offsetPose;
+        GeoTrackedBonePose resolved = this.resolvedPoses.get(pose);
+        if (resolved != null) {
+            return resolved;
         }
-        return offsetPose.withLocalRotation(this.localRotationQx, this.localRotationQy, this.localRotationQz,
-                this.localRotationQw);
+        resolved = pose.withLocalOffset(this.localOffsetX, this.localOffsetY, this.localOffsetZ);
+        if (this.localRotationQx != 0.0f || this.localRotationQy != 0.0f || this.localRotationQz != 0.0f || this.localRotationQw != 1.0f) {
+            resolved = resolved.withLocalRotation(this.localRotationQx, this.localRotationQy, this.localRotationQz, this.localRotationQw);
+        }
+        return this.resolvedPoses.put(pose, resolved);
     }
 
+    /** World box around the part at the given pose; repeated calls with the same pose instance reuse the result. */
     public AABB computeEnclosingBox(GeoTrackedBonePose pose) {
+        AABB box = this.enclosingBoxes.get(pose);
+        return box != null ? box : this.enclosingBoxes.put(pose, this.buildEnclosingBox(pose));
+    }
+
+    /** Builds the box computeEnclosingBox caches; override this to change the part's shape. */
+    protected AABB buildEnclosingBox(GeoTrackedBonePose pose) {
         return pose.computeEnclosingBox(this.boxWidth, this.boxHeight, this.boxDepth);
     }
 
@@ -312,8 +324,7 @@ public class GeoEntityPart<T extends Entity & GeoMultipartEntity> {
         return GeoMultipartHitboxMath.containsPoint(pose, this.boxWidth, this.boxHeight, this.boxDepth, point);
     }
 
-    public Optional<Vec3> sweepAabbAgainst(GeoTrackedBonePose pose, Vec3 from, Vec3 to, double halfExtentX,
-            double halfExtentY, double halfExtentZ) {
+    public Optional<Vec3> sweepAabbAgainst(GeoTrackedBonePose pose, Vec3 from, Vec3 to, double halfExtentX, double halfExtentY, double halfExtentZ) {
         return GeoMultipartHitboxMath.sweepAabbAgainstOrientedBox(
                 pose,
                 this.boxWidth,
@@ -350,8 +361,7 @@ public class GeoEntityPart<T extends Entity & GeoMultipartEntity> {
     }
 
     /** Shortest translation that pushes an overlapping box out of this hitbox. */
-    public Vec3 computePenetration(GeoTrackedBonePose pose, Vec3 center, double halfExtentX, double halfExtentY,
-            double halfExtentZ) {
+    public Vec3 computePenetration(GeoTrackedBonePose pose, Vec3 center, double halfExtentX, double halfExtentY, double halfExtentZ) {
         return GeoMultipartHitboxMath.penetrationVector(
                 pose,
                 this.boxWidth,
@@ -364,8 +374,7 @@ public class GeoEntityPart<T extends Entity & GeoMultipartEntity> {
         );
     }
 
-    public boolean intersectsAabb(GeoTrackedBonePose pose, Vec3 center, double halfExtentX, double halfExtentY,
-            double halfExtentZ) {
+    public boolean intersectsAabb(GeoTrackedBonePose pose, Vec3 center, double halfExtentX, double halfExtentY, double halfExtentZ) {
         return GeoMultipartHitboxMath.intersectsAabbAndOrientedBox(
                 pose,
                 this.boxWidth,
@@ -453,8 +462,7 @@ public class GeoEntityPart<T extends Entity & GeoMultipartEntity> {
         target.add(computeDebugCorners(pose, this.boxWidth, this.boxHeight, this.boxDepth));
     }
 
-    protected void onPoseUpdated(GeoTrackedBonePose previousPose, GeoTrackedBonePose currentPose,
-            boolean alreadyInterpolated) {
+    protected void onPoseUpdated(GeoTrackedBonePose previousPose, GeoTrackedBonePose currentPose, boolean alreadyInterpolated) {
     }
 
     public void assignIdentity(int ownerEntityId, int partIndex) {

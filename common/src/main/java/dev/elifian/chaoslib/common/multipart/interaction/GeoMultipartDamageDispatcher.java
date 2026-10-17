@@ -22,8 +22,7 @@ public final class GeoMultipartDamageDispatcher {
         return REENTRANT.get();
     }
 
-    public static <T extends Entity & GeoMultipartEntity> Optional<Boolean> dispatch(T owner, DamageSource source,
-            float amount) {
+    public static <T extends Entity & GeoMultipartEntity> Optional<Boolean> dispatch(T owner, DamageSource source, float amount) {
         if (isReentrant()) {
             return Optional.empty();
         }
@@ -45,8 +44,7 @@ public final class GeoMultipartDamageDispatcher {
     }
 
     @SuppressWarnings("unchecked")
-    private static <T extends Entity & GeoMultipartEntity> Optional<GeoEntityPart<T>> resolveHitPart(T owner,
-            DamageSource source) {
+    private static <T extends Entity & GeoMultipartEntity> Optional<GeoEntityPart<T>> resolveHitPart(T owner, DamageSource source) {
         Entity directSource = source.getDirectEntity();
         if (directSource instanceof Projectile projectile) {
             Optional<GeoEntityPart<?>> hintedPart = GeoMultipartProjectileHitHintStore.take(
@@ -88,8 +86,7 @@ public final class GeoMultipartDamageDispatcher {
         return Optional.empty();
     }
 
-    private static <T extends Entity & GeoMultipartEntity> boolean canApplyMultipartDamage(T owner,
-            DamageSource source) {
+    private static <T extends Entity & GeoMultipartEntity> boolean canApplyMultipartDamage(T owner, DamageSource source) {
         if (!(source.getEntity() instanceof Player playerAttacker)) {
             return true;
         }

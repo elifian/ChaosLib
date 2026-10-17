@@ -13,6 +13,7 @@ import dev.elifian.chaoslib.common.client.animation.GeoAnimationLoader;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import dev.elifian.chaoslib.common.client.animation.GeoAnimationRuntime;
 import dev.elifian.chaoslib.common.client.multipart.GeoMultipartClientPoseStore;
+import dev.elifian.chaoslib.common.locomotion.GeoFootPlanting;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
@@ -28,8 +29,7 @@ import java.util.WeakHashMap;
 public final class GeoMultipartClientAnimationRuntime {
     private static final Set<Entity> FAILED = Collections.newSetFromMap(new WeakHashMap<>());
     private static final GeoMultipartModelCache CACHE = new GeoMultipartModelCache();
-    private static final ThreadLocal<Object2ObjectOpenHashMap<String, GeoTrackedBonePose>> WORLD_POSES =
-            ThreadLocal.withInitial(Object2ObjectOpenHashMap::new);
+    private static final ThreadLocal<Object2ObjectOpenHashMap<String, GeoTrackedBonePose>> WORLD_POSES = ThreadLocal.withInitial(Object2ObjectOpenHashMap::new);
 
     private GeoMultipartClientAnimationRuntime() {
     }
@@ -40,6 +40,24 @@ public final class GeoMultipartClientAnimationRuntime {
         if (poses != null && !poses.isEmpty()) {
             GeoMultipartClientPoseStore.updatePredicted(entity, poses);
         }
+    }
+
+    public static void publishVisualClipPose(
+            Entity entity,
+            GeoMultipartEntity multipart,
+            ResourceLocation modelResource,
+            BakedGeoModel model,
+            GeoAnimationData animations,
+            String clipName,
+            float animationTime
+    ) {
+        Set<String> trackedBones = multipart.getTrackedBones();
+        Map<String, GeoAnimationRuntime.EvaluatedBonePose> evaluated = GeoAnimationRuntime.evaluateClipPoseTransient(
+                animations, clipName, animationTime, model.boneIndex()::get,
+                CACHE.posedBones(modelResource, model, GeoFootPlanting.withRigBones(entity, trackedBones)));
+        Object2ObjectOpenHashMap<String, GeoTrackedBonePose> worldPoses = WORLD_POSES.get();
+        buildPlantedWorldPoses(entity, multipart, model, evaluated, trackedBones, worldPoses);
+        GeoMultipartClientPoseStore.updateVisual(entity, worldPoses);
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
@@ -57,14 +75,12 @@ public final class GeoMultipartClientAnimationRuntime {
             model = CACHE.loadModel(modelResource, resourceManager);
             animations = GeoAnimationLoader.load(animationResource, resourceManager);
         } catch (RuntimeException exception) {
-            reportOnce(entity, "Failed to load client-side multipart prediction assets " + modelResource + " / "
-                    + animationResource);
+            reportOnce(entity, "Failed to load client-side multipart prediction assets " + modelResource + " / " + animationResource);
             return null;
         }
 
         AnimationState animationState = GeoMultipartServerAnimationRuntime.createAnimationState(animatable, entity);
-        AnimatableManager manager = animatable.getAnimatableInstanceCache()
-                .getManager(AnimationRuntimeSide.CLIENT_PREDICTED_HITBOX);
+        AnimatableManager manager = animatable.getAnimatableInstanceCache().getManager(AnimationRuntimeSide.CLIENT_PREDICTED_HITBOX);
         manager.process(animationState);
         Set<String> trackedBones = multipart.getTrackedBones();
         Map<String, GeoAnimationRuntime.EvaluatedBonePose> evaluated = GeoAnimationRuntime.evaluateBonePosesTransient(
@@ -72,19 +88,32 @@ public final class GeoMultipartClientAnimationRuntime {
                 manager.getPlaybackControllers(),
                 animationState.getAnimationTick(),
                 animationState,
-                model::getBone,
-                CACHE.posedBones(modelResource, model, trackedBones)
+                model.boneIndex()::get,
+                CACHE.posedBones(modelResource, model, GeoFootPlanting.withRigBones(entity, trackedBones))
         );
 
         Object2ObjectOpenHashMap<String, GeoTrackedBonePose> worldPoses = WORLD_POSES.get();
-        GeoMultipartServerAnimationRuntime.buildWorldPosesInto(
-                model, evaluated, trackedBones,
-                entity.getX(), entity.getY(), entity.getZ(),
-                GeoMultipartServerAnimationRuntime.resolveBodyYaw(entity),
-                multipart.getMultipartRootPitchDegrees(),
-                worldPoses
-        );
+        buildPlantedWorldPoses(entity, multipart, model, evaluated, trackedBones, worldPoses);
         return worldPoses;
+    }
+
+    private static void buildPlantedWorldPoses(
+            Entity entity,
+            GeoMultipartEntity multipart,
+            BakedGeoModel model,
+            Map<String, GeoAnimationRuntime.EvaluatedBonePose> evaluated,
+            Set<String> trackedBones,
+            Map<String, GeoTrackedBonePose> worldPoses
+    ) {
+        float bodyYaw = GeoMultipartServerAnimationRuntime.resolveBodyYaw(entity);
+        float pitch = multipart.getMultipartRootPitchDegrees();
+        GeoFootPlanting.applyEvaluated(entity, model, evaluated,
+                GeoMultipartServerAnimationRuntime.rootTransform(entity.getX(), entity.getY(), entity.getZ(),
+                        bodyYaw, pitch),
+                GeoFootPlanting.Channel.CLIENT_TICK);
+        GeoMultipartServerAnimationRuntime.buildWorldPosesInto(
+                model, evaluated, trackedBones, entity.getX(), entity.getY(), entity.getZ(), bodyYaw, pitch,
+                worldPoses);
     }
 
     private static void reportOnce(Entity entity, String message) {

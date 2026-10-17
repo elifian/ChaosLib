@@ -26,6 +26,9 @@ import java.util.Optional;
 import java.util.Set;
 
 public final class GeoMultipartPartManager<T extends Entity & GeoMultipartEntity> implements GeoMultipartPartRegistrar {
+    private static final double BROAD_PHASE_REACH_SLACK = 1.5d;
+    private static final double BROAD_PHASE_REACH_MARGIN = 4.0d;
+
     private final T owner;
     private final LinkedHashMap<String, GeoEntityPart<T>> partsByBone = new LinkedHashMap<>();
     private final GeoMultipartPositionWriter<T> positionWriter = new GeoMultipartPositionWriter<>(this);
@@ -44,6 +47,11 @@ public final class GeoMultipartPartManager<T extends Entity & GeoMultipartEntity
     private long rigHash;
     private boolean rigHashDirty = true;
     private GeoMultipartDefinition cachedDefinition;
+    private AABB clientBroadPhaseBox;
+    private boolean clientBroadPhaseValid;
+    private double broadPhaseReach = -1.0d;
+    private GeoMultipartSpatialIndex spatialIndex;
+    private long spatialSection;
 
     public GeoMultipartPartManager(T owner) {
         this.owner = owner;
@@ -239,12 +247,66 @@ public final class GeoMultipartPartManager<T extends Entity & GeoMultipartEntity
         return this.partsByBone.values();
     }
 
-    public Optional<AABB> getMultipartEnclosingBox() {
+    public AABB getMultipartEnclosingBoxOrNull() {
         if (this.multipartEnclosingBoxDirty || this.partSnapshotsDirty) {
             this.rebuildPartSnapshots();
         }
 
-        return Optional.ofNullable(this.cachedMultipartEnclosingBox);
+        return this.cachedMultipartEnclosingBox;
+    }
+
+    public boolean mayReach(Entity owner, AABB searchBox) {
+        if (this.broadPhaseReach < 0.0d) {
+            return true;
+        }
+        double reach = this.broadPhaseReachBound();
+        return searchBox.intersects(owner.getX() - reach, owner.getY() - reach, owner.getZ() - reach, owner.getX() + reach, owner.getY() + reach, owner.getZ() + reach);
+    }
+
+    public void rememberBroadPhaseReach(Entity owner, AABB box) {
+        double x = owner.getX();
+        double y = owner.getY();
+        double z = owner.getZ();
+        this.broadPhaseReach = Math.max(Math.max(Math.max(x - box.minX, box.maxX - x), Math.max(y - box.minY, box.maxY - y)), Math.max(z - box.minZ, box.maxZ - z));
+        if (this.spatialIndex != null) {
+            this.spatialIndex.reachChanged(this, this.broadPhaseReachBound());
+        }
+    }
+
+    double broadPhaseReachBound() {
+        return this.broadPhaseReach < 0.0d
+                ? -1.0d
+                : this.broadPhaseReach * BROAD_PHASE_REACH_SLACK + BROAD_PHASE_REACH_MARGIN;
+    }
+
+    public AABB clientBroadPhaseBoxOrNull() {
+        return this.clientBroadPhaseValid ? this.clientBroadPhaseBox : null;
+    }
+
+    public void rememberClientBroadPhaseBox(AABB box) {
+        this.clientBroadPhaseBox = box;
+        this.clientBroadPhaseValid = true;
+    }
+
+    public void invalidateClientBroadPhaseBox() {
+        this.clientBroadPhaseValid = false;
+    }
+
+    GeoMultipartSpatialIndex spatialIndex() {
+        return this.spatialIndex;
+    }
+
+    long spatialSection() {
+        return this.spatialSection;
+    }
+
+    void attachSpatialIndex(GeoMultipartSpatialIndex index, long section) {
+        this.spatialIndex = index;
+        this.spatialSection = section;
+    }
+
+    void detachSpatialIndex() {
+        this.spatialIndex = null;
     }
 
     public List<PartSnapshot> getPartSnapshots() {
@@ -359,6 +421,7 @@ public final class GeoMultipartPartManager<T extends Entity & GeoMultipartEntity
     public void invalidateMultipartEnclosingBox() {
         this.multipartEnclosingBoxDirty = true;
         this.partSnapshotsDirty = true;
+        this.clientBroadPhaseValid = false;
     }
 
     public void tickParts() {
@@ -420,16 +483,26 @@ public final class GeoMultipartPartManager<T extends Entity & GeoMultipartEntity
         }
 
         ArrayList<PartSnapshot> snapshots = new ArrayList<>(this.partsByBone.size());
-        AABB union = null;
+        double minX = Double.POSITIVE_INFINITY;
+        double minY = Double.POSITIVE_INFINITY;
+        double minZ = Double.POSITIVE_INFINITY;
+        double maxX = Double.NEGATIVE_INFINITY;
+        double maxY = Double.NEGATIVE_INFINITY;
+        double maxZ = Double.NEGATIVE_INFINITY;
         for (GeoEntityPart<T> part : this.partsByBone.values()) {
             GeoTrackedBonePose pose = part.getTrackedPose();
             AABB enclosingBox = part.computeEnclosingBox(pose);
             snapshots.add(new PartSnapshot(part, pose, part.getPreviousTrackedPose(), enclosingBox));
-            union = union == null ? enclosingBox : union.minmax(enclosingBox);
+            minX = Math.min(minX, enclosingBox.minX);
+            minY = Math.min(minY, enclosingBox.minY);
+            minZ = Math.min(minZ, enclosingBox.minZ);
+            maxX = Math.max(maxX, enclosingBox.maxX);
+            maxY = Math.max(maxY, enclosingBox.maxY);
+            maxZ = Math.max(maxZ, enclosingBox.maxZ);
         }
 
         this.cachedPartSnapshots = List.copyOf(snapshots);
-        this.cachedMultipartEnclosingBox = union;
+        this.cachedMultipartEnclosingBox = new AABB(minX, minY, minZ, maxX, maxY, maxZ);
         this.multipartEnclosingBoxDirty = false;
         this.partSnapshotsDirty = false;
     }

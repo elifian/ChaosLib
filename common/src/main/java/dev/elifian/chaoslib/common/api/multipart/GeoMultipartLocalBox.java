@@ -43,8 +43,7 @@ public record GeoMultipartLocalBox(
         return GeoMultipartHitboxMath.containsPoint(resolved, this.width, this.height, this.depth, point);
     }
 
-    public Optional<Vec3> sweepAabbAgainst(GeoTrackedBonePose pose, Vec3 from, Vec3 to, double halfExtentX,
-            double halfExtentY, double halfExtentZ) {
+    public Optional<Vec3> sweepAabbAgainst(GeoTrackedBonePose pose, Vec3 from, Vec3 to, double halfExtentX, double halfExtentY, double halfExtentZ) {
         GeoTrackedBonePose resolved = this.resolve(pose);
         return GeoMultipartHitboxMath.sweepAabbAgainstOrientedBox(
                 resolved,
@@ -81,8 +80,7 @@ public record GeoMultipartLocalBox(
         );
     }
 
-    public Vec3 computePenetration(GeoTrackedBonePose pose, Vec3 center, double halfExtentX, double halfExtentY,
-            double halfExtentZ) {
+    public Vec3 computePenetration(GeoTrackedBonePose pose, Vec3 center, double halfExtentX, double halfExtentY, double halfExtentZ) {
         GeoTrackedBonePose resolved = this.resolve(pose);
         return GeoMultipartHitboxMath.penetrationVector(
                 resolved,
@@ -96,8 +94,7 @@ public record GeoMultipartLocalBox(
         );
     }
 
-    public boolean intersectsAabb(GeoTrackedBonePose pose, Vec3 center, double halfExtentX, double halfExtentY,
-            double halfExtentZ) {
+    public boolean intersectsAabb(GeoTrackedBonePose pose, Vec3 center, double halfExtentX, double halfExtentY, double halfExtentZ) {
         GeoTrackedBonePose resolved = this.resolve(pose);
         return GeoMultipartHitboxMath.intersectsAabbAndOrientedBox(
                 resolved,

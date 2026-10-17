@@ -2,6 +2,7 @@ package dev.elifian.chaoslib.common.client.multipart;
 
 import dev.elifian.chaoslib.common.api.multipart.GeoMultipartEntity;
 import dev.elifian.chaoslib.common.api.multipart.GeoTrackedBonePose;
+import dev.elifian.chaoslib.common.api.tick.ChaosTickSpreading;
 import dev.elifian.chaoslib.common.multipart.interaction.GeoMultipartHitResult;
 import dev.elifian.chaoslib.common.api.multipart.GeoEntityPart;
 import net.minecraft.client.Minecraft;
@@ -21,12 +22,10 @@ public final class GeoMultipartRaycastHelper {
     }
 
     public static Optional<EntityHitResult> findMultipartHit(Minecraft client, Entity cameraEntity, float tickDelta) {
-        return findMultipartPartHit(client, cameraEntity, tickDelta)
-                .map(hit -> new EntityHitResult(hit.part().getOwner(), hit.hitPos()));
+        return findMultipartPartHit(client, cameraEntity, tickDelta).map(hit -> new EntityHitResult(hit.part().getOwner(), hit.hitPos()));
     }
 
-    public static Optional<GeoMultipartHitResult> findMultipartPartHit(Minecraft client, Entity cameraEntity,
-            float tickDelta) {
+    public static Optional<GeoMultipartHitResult> findMultipartPartHit(Minecraft client, Entity cameraEntity, float tickDelta) {
         if (client.level == null || client.gameMode == null) {
             return Optional.empty();
         }
@@ -46,8 +45,7 @@ public final class GeoMultipartRaycastHelper {
         double bestDistanceSquared = vanillaDistanceSquared;
 
         for (Entity entity : client.level.getEntities(cameraEntity, searchBox)) {
-            if (!(entity instanceof GeoMultipartEntity multipart)
-                    || entity.isSpectator()) {
+            if (!(entity instanceof GeoMultipartEntity multipart) || entity.isSpectator()) {
                 continue;
             }
 
@@ -56,12 +54,13 @@ public final class GeoMultipartRaycastHelper {
                 continue;
             }
 
+            float partialTick = ChaosTickSpreading.partialTick(entity, tickDelta);
             for (GeoEntityPart<?> part : multipart.getMultipartPartManager().getTrackedParts()) {
                 if (!part.canBeTargetedBy(cameraEntity)) {
                     continue;
                 }
 
-                GeoTrackedBonePose trackedPose = snapshot.getPoseOrNull(part.getTrackedBoneName(), tickDelta);
+                GeoTrackedBonePose trackedPose = snapshot.getPoseOrNull(part.getTrackedBoneName(), partialTick);
                 Optional<Vec3> hitPos = trackedPose != null
                         ? GeoMultipartHitboxHelper.raycast(GeoMultipartHitboxHelper.resolvePartPose(trackedPose, part),
                                 part, start, end)

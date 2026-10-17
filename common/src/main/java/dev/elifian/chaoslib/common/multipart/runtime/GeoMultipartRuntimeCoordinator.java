@@ -2,8 +2,8 @@ package dev.elifian.chaoslib.common.multipart.runtime;
 
 import dev.elifian.chaoslib.common.api.tick.ChaosTicks;
 import dev.elifian.chaoslib.common.multipart.collision.GeoMultipartPhysics;
-import dev.elifian.chaoslib.common.client.multipart.GeoMultipartClientBroadPhaseCache;
 import dev.elifian.chaoslib.common.client.multipart.GeoMultipartClientPoseStore;
+import dev.elifian.chaoslib.common.client.multipart.GeoMultipartClientThrottle;
 import dev.elifian.chaoslib.common.client.multipart.GeoMultipartHitboxHelper;
 import dev.elifian.chaoslib.common.api.multipart.GeoEntityPart;
 import dev.elifian.chaoslib.common.api.multipart.GeoMultipartEntity;
@@ -17,6 +17,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.List;
 import java.util.Map;
 
 public final class GeoMultipartRuntimeCoordinator {
@@ -29,41 +30,58 @@ public final class GeoMultipartRuntimeCoordinator {
     }
 
     public static AABB getBroadPhaseBoundingBox(GeoMultipartEntity multipart) {
-        if ((Object) multipart instanceof Entity entity) {
-            if (!entity.level().isClientSide) {
-                return multipart.getMultipartPartManager().getMultipartEnclosingBox().orElse(entity.getBoundingBox());
+        if (!((Object) multipart instanceof Entity entity)) {
+            AABB box = multipart.getMultipartPartManager().getMultipartEnclosingBoxOrNull();
+            if (box == null) {
+                throw new IllegalStateException("Multipart broad-phase box requested for non-entity owner");
             }
-
-            GeoMultipartClientPoseStore.PoseSnapshot snapshot = GeoMultipartClientPoseStore.snapshot(entity);
-            if (snapshot == null) {
-                return multipart.getMultipartPartManager().getMultipartEnclosingBox().orElse(entity.getBoundingBox());
-            }
-
-            AABB cached = GeoMultipartClientBroadPhaseCache.get(entity, snapshot.cacheToken());
-            if (cached != null) {
-                return cached;
-            }
-
-            AABB union = null;
-            for (GeoEntityPart<?> part : multipart.getMultipartParts()) {
-                GeoTrackedBonePose trackedPose = snapshot.getCurrentPoseOrNull(part.getTrackedBoneName());
-                GeoTrackedBonePose collisionPose = trackedPose != null
-                        ? GeoMultipartHitboxHelper.resolvePartPose(trackedPose, part)
-                        : part.getTrackedPose();
-                AABB partBox = part.computeEnclosingBox(collisionPose);
-                union = union == null ? partBox : union.minmax(partBox);
-            }
-
-            if (union != null) {
-                GeoMultipartClientBroadPhaseCache.put(entity, snapshot.cacheToken(), union);
-            }
-
-            return union != null ? union : entity.getBoundingBox();
+            return box;
         }
 
-        return multipart.getMultipartPartManager().getMultipartEnclosingBox()
-                .orElseThrow(() ->
-                        new IllegalStateException("Multipart broad-phase box requested for non-entity owner"));
+        GeoMultipartPartManager<?> manager = multipart.getMultipartPartManager();
+        if (!entity.level().isClientSide) {
+            AABB box = manager.getMultipartEnclosingBoxOrNull();
+            return box != null ? box : entity.getBoundingBox();
+        }
+        AABB remembered = manager.clientBroadPhaseBoxOrNull();
+        return remembered != null ? remembered : refreshClientBroadPhaseBox(entity, multipart, manager);
+    }
+
+    static AABB refreshClientBroadPhaseBox(Entity entity, GeoMultipartEntity multipart, GeoMultipartPartManager<?> manager) {
+        GeoMultipartClientPoseStore.PoseSnapshot snapshot = GeoMultipartClientPoseStore.snapshot(entity);
+        if (snapshot == null) {
+            AABB box = manager.getMultipartEnclosingBoxOrNull();
+            return box != null ? box : entity.getBoundingBox();
+        }
+
+        List<? extends GeoEntityPart<?>> parts = multipart.getMultipartParts();
+        if (parts.isEmpty()) {
+            return entity.getBoundingBox();
+        }
+
+        double minX = Double.POSITIVE_INFINITY;
+        double minY = Double.POSITIVE_INFINITY;
+        double minZ = Double.POSITIVE_INFINITY;
+        double maxX = Double.NEGATIVE_INFINITY;
+        double maxY = Double.NEGATIVE_INFINITY;
+        double maxZ = Double.NEGATIVE_INFINITY;
+        for (GeoEntityPart<?> part : parts) {
+            GeoTrackedBonePose trackedPose = snapshot.getCurrentPoseOrNull(part.getTrackedBoneName());
+            GeoTrackedBonePose collisionPose = trackedPose != null
+                    ? GeoMultipartHitboxHelper.resolvePartPose(trackedPose, part)
+                    : part.getTrackedPose();
+            AABB partBox = part.computeEnclosingBox(collisionPose);
+            minX = Math.min(minX, partBox.minX);
+            minY = Math.min(minY, partBox.minY);
+            minZ = Math.min(minZ, partBox.minZ);
+            maxX = Math.max(maxX, partBox.maxX);
+            maxY = Math.max(maxY, partBox.maxY);
+            maxZ = Math.max(maxZ, partBox.maxZ);
+        }
+
+        AABB union = new AABB(minX, minY, minZ, maxX, maxY, maxZ);
+        manager.rememberClientBroadPhaseBox(union);
+        return union;
     }
 
     public static GeoTrackedBonePose getCollisionPose(GeoMultipartEntity multipart, GeoEntityPart<?> part) {
@@ -120,8 +138,7 @@ public final class GeoMultipartRuntimeCoordinator {
     }
 
     public static void tickPartPositions(GeoMultipartEntity multipart) {
-        multipart.writeMultipartPositions((GeoMultipartPositionWriter<?>) multipart.getMultipartPartManager()
-                .getPositionWriter());
+        multipart.writeMultipartPositions((GeoMultipartPositionWriter<?>) multipart.getMultipartPartManager().getPositionWriter());
     }
 
     public static void onTickStart(GeoMultipartEntity multipart) {
@@ -146,20 +163,27 @@ public final class GeoMultipartRuntimeCoordinator {
         }
 
         if (entity.level().isClientSide) {
+            boolean fullRate = GeoMultipartClientThrottle.isFullRate(entity, multipart);
             if (multipart.writesOwnMultipartPoses()) {
-                GeoMultipartPartManager<?> clientManager = multipart.getMultipartPartManager();
-                clientManager.syncPreviousPartPositions();
-                multipart.writeMultipartPositions(clientManager.getPositionWriter());
-                clientManager.invalidateMultipartEnclosingBox();
-            } else if (multipart.getMultipartPoseSource() == GeoMultipartPoseSource.SERVER_ANIMATION) {
+                GeoMultipartPartManager<?> ownManager = multipart.getMultipartPartManager();
+                ownManager.syncPreviousPartPositions();
+                multipart.writeMultipartPositions(ownManager.getPositionWriter());
+                ownManager.invalidateMultipartEnclosingBox();
+            } else if (multipart.getMultipartPoseSource() == GeoMultipartPoseSource.SERVER_ANIMATION && (fullRate || GeoMultipartClientThrottle.isReducedTick(entity, multipart))) {
                 GeoMultipartClientAnimationRuntime.predict(entity, multipart);
             }
 
-            GeoMultipartPhysics.tick(multipart);
+            if (fullRate) {
+                GeoMultipartPhysics.tick(multipart);
+            }
+            GeoMultipartPartManager<?> clientManager = multipart.getMultipartPartManager();
+            GeoMultipartManagerStore.refresh(entity, clientManager);
+            refreshClientBroadPhaseBox(entity, multipart, clientManager);
             return;
         }
 
         GeoMultipartPartManager<?> manager = multipart.getMultipartPartManager();
+        GeoMultipartManagerStore.refresh(entity, manager);
         GeoMultipartPoseSource poseSource = multipart.getMultipartPoseSource();
         if (poseSource == GeoMultipartPoseSource.CLIENT_VISUAL_ONLY) {
             manager.finishServerUpdate();
@@ -173,8 +197,7 @@ public final class GeoMultipartRuntimeCoordinator {
             manager.followOwnerMovement();
         }
         if (GeoMultipartDefinitionRegistry.hasServerOverrides()) {
-            GeoMultipartDefinitionRegistry.Entry override = GeoMultipartDefinitionRegistry
-                    .getServerOverride(multipart.getMultipartDefinitionId()).orElse(null);
+            GeoMultipartDefinitionRegistry.Entry override = GeoMultipartDefinitionRegistry.getServerOverride(multipart.getMultipartDefinitionId()).orElse(null);
             if (override != null && override.compactHash() != manager.getRigHash()) {
                 manager.applyDefinition(override.definition());
             }
@@ -196,8 +219,7 @@ public final class GeoMultipartRuntimeCoordinator {
             GeoMultipartPartManager<?> manager,
             GeoMultipartPoseSource poseSource
     ) {
-        if (poseSource == GeoMultipartPoseSource.SERVER_ANIMATION
-                && GeoMultipartServerAnimationRuntime.write(entity, multipart, manager.getPositionWriter())) {
+        if (poseSource == GeoMultipartPoseSource.SERVER_ANIMATION && GeoMultipartServerAnimationRuntime.write(entity, multipart, manager.getPositionWriter())) {
             return;
         }
         GeoMultipartPoseProvider provider = multipart.getMultipartPoseProvider();

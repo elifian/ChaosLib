@@ -68,8 +68,7 @@ public final class GeoMultipartClientPoseStore {
             GeoMultipartPoseSnapshotS2CPacket packet
     ) {
         if (packet.rigHash() != multipart.getMultipartPartManager().getRigHash()) {
-            GeoMultipartDefinitionRegistry.Entry definition = GeoMultipartDefinitionRegistry
-                    .getClient(multipart.getMultipartDefinitionId(), packet.rigHash()).orElse(null);
+            GeoMultipartDefinitionRegistry.Entry definition = GeoMultipartDefinitionRegistry.getClient(multipart.getMultipartDefinitionId(), packet.rigHash()).orElse(null);
             if (definition != null) {
                 multipart.getMultipartPartManager().applyDefinition(definition.definition());
                 SERVER_POSES.remove(entity);
@@ -107,8 +106,7 @@ public final class GeoMultipartClientPoseStore {
     public static void onDefinitionAvailable(ResourceLocation definitionId, long compactHash) {
         ArrayList<Entity> owners = new ArrayList<>(PENDING_SNAPSHOTS.keySet());
         for (Entity owner : owners) {
-            if (!(owner instanceof GeoMultipartEntity multipart)
-                    || !multipart.getMultipartDefinitionId().equals(definitionId)) {
+            if (!(owner instanceof GeoMultipartEntity multipart) || !multipart.getMultipartDefinitionId().equals(definitionId)) {
                 continue;
             }
             GeoMultipartPoseSnapshotS2CPacket packet = PENDING_SNAPSHOTS.get(owner);
@@ -124,6 +122,7 @@ public final class GeoMultipartClientPoseStore {
         SERVER_POSES.clear();
         PENDING_SNAPSHOTS.clear();
     }
+
 
     public static PoseSnapshot snapshot(Entity entity) {
         EntityPoseFrame frame = PREDICTED_POSES.get(entity);
@@ -181,10 +180,8 @@ public final class GeoMultipartClientPoseStore {
         private int sampledAge = Integer.MIN_VALUE;
         private long sampledServerTick = Long.MIN_VALUE;
 
-        void update(
-                int age, long serverTick, Map<String, GeoTrackedBonePose> poses, boolean authoritative) {
-            Object2ObjectOpenHashMap<String, GeoTrackedBonePose> target =
-                    this.current == this.localA ? this.localB : this.localA;
+        void update(int age, long serverTick, Map<String, GeoTrackedBonePose> poses, boolean authoritative) {
+            Object2ObjectOpenHashMap<String, GeoTrackedBonePose> target = this.current == this.localA ? this.localB : this.localA;
             if (this.lastAge != age || this.lastServerTick != serverTick) {
                 this.previous = this.current;
                 this.lastAge = age;
@@ -194,8 +191,7 @@ public final class GeoMultipartClientPoseStore {
             target.putAll(poses);
             this.current = target;
             if (this.previous.isEmpty()) {
-                Object2ObjectOpenHashMap<String, GeoTrackedBonePose> initialPrevious =
-                        target == this.localA ? this.localB : this.localA;
+                Object2ObjectOpenHashMap<String, GeoTrackedBonePose> initialPrevious = target == this.localA ? this.localB : this.localA;
                 initialPrevious.clear();
                 initialPrevious.putAll(poses);
                 this.previous = initialPrevious;

@@ -24,8 +24,7 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 final class GeoMultipartBoneShapeResolver {
-    private static final Map<ResourceLocation, Map<String, List<GeoMultipartLocalBox>>> CACHE =
-            new ConcurrentHashMap<>();
+    private static final Map<ResourceLocation, Map<String, List<GeoMultipartLocalBox>>> CACHE = new ConcurrentHashMap<>();
 
     private GeoMultipartBoneShapeResolver() {
     }
@@ -40,8 +39,7 @@ final class GeoMultipartBoneShapeResolver {
             return Optional.empty();
         }
 
-        return Optional.ofNullable(CACHE.computeIfAbsent(modelResource, GeoMultipartBoneShapeResolver::loadShapes)
-                .get(trackedBoneName));
+        return Optional.ofNullable(CACHE.computeIfAbsent(modelResource, GeoMultipartBoneShapeResolver::loadShapes).get(trackedBoneName));
     }
 
     private static Map<String, List<GeoMultipartLocalBox>> loadShapes(ResourceLocation modelResource) {
@@ -58,8 +56,7 @@ final class GeoMultipartBoneShapeResolver {
             }
             return Map.copyOf(shapesByBone);
         } catch (Exception exception) {
-            throw new IllegalStateException("Failed to resolve multipart bone shape for model " + modelResource,
-                    exception);
+            throw new IllegalStateException("Failed to resolve multipart bone shape for model " + modelResource, exception);
         }
     }
 

@@ -13,6 +13,7 @@ import dev.elifian.chaoslib.common.cache.object.GeoBone;
 import dev.elifian.chaoslib.common.client.animation.GeoAnimationData;
 import dev.elifian.chaoslib.common.client.animation.GeoAnimationLoader;
 import dev.elifian.chaoslib.common.client.animation.GeoAnimationRuntime;
+import dev.elifian.chaoslib.common.locomotion.GeoFootPlanting;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -46,10 +47,8 @@ public final class GeoMultipartServerAnimationRuntime {
     ) {
         ResourceLocation modelResource = multipart.getMultipartModelResource();
         ResourceLocation animationResource = multipart.getMultipartAnimationResource();
-        if (!(entity instanceof GeoAnimatable animatable) || !(entity.level() instanceof ServerLevel serverLevel)
-                || modelResource == null || animationResource == null) {
-            reportOnce(entity,
-                    "SERVER_ANIMATION requires a server-side GeoAnimatable with model and animation resources");
+        if (!(entity instanceof GeoAnimatable animatable) || !(entity.level() instanceof ServerLevel serverLevel) || modelResource == null || animationResource == null) {
+            reportOnce(entity, "SERVER_ANIMATION requires a server-side GeoAnimatable with model and animation resources");
             return false;
         }
 
@@ -65,8 +64,7 @@ public final class GeoMultipartServerAnimationRuntime {
         }
 
         AnimationState animationState = createAnimationState(animatable, entity);
-        AnimatableManager manager = animatable.getAnimatableInstanceCache()
-                .getManager(AnimationRuntimeSide.SERVER_AUTHORITATIVE);
+        AnimatableManager manager = animatable.getAnimatableInstanceCache().getManager(AnimationRuntimeSide.SERVER_AUTHORITATIVE);
         manager.process(animationState);
         Set<String> trackedBones = multipart.getTrackedBones();
         Map<String, GeoAnimationRuntime.EvaluatedBonePose> evaluated = GeoAnimationRuntime.evaluateBonePoses(
@@ -74,17 +72,16 @@ public final class GeoMultipartServerAnimationRuntime {
                 manager.getPlaybackControllers(),
                 animationState.getAnimationTick(),
                 animationState,
-                model::getBone,
-                CACHE.posedBones(modelResource, model, trackedBones)
+                model.boneIndex()::get,
+                CACHE.posedBones(modelResource, model, GeoFootPlanting.withRigBones(entity, trackedBones))
         );
+        float bodyYaw = resolveBodyYaw(entity);
+        float pitch = multipart.getMultipartRootPitchDegrees();
+        GeoFootPlanting.applyEvaluated(entity, model, evaluated,
+                rootTransform(entity.getX(), entity.getY(), entity.getZ(), bodyYaw, pitch),
+                GeoFootPlanting.Channel.SERVER);
 
-        writer.setPoses(buildWorldPoses(
-                model,
-                evaluated,
-                trackedBones,
-                entity.getX(), entity.getY(), entity.getZ(), resolveBodyYaw(entity),
-                multipart.getMultipartRootPitchDegrees()
-        ));
+        writer.setPoses(buildWorldPoses(model, evaluated, trackedBones, entity.getX(), entity.getY(), entity.getZ(), bodyYaw, pitch));
         return true;
     }
 

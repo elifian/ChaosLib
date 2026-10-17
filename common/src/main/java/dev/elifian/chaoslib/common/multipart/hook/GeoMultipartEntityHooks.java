@@ -5,6 +5,7 @@ import dev.elifian.chaoslib.common.multipart.collision.GeoMultipartCollisionShap
 import dev.elifian.chaoslib.common.multipart.collision.GeoMultipartCollisionSolver;
 import dev.elifian.chaoslib.common.multipart.collision.GeoOrientedVoxelShape;
 import dev.elifian.chaoslib.common.engine.block.ChaosRetainedBlockCollision;
+import dev.elifian.chaoslib.common.locomotion.GeoWalkerRuntime;
 import dev.elifian.chaoslib.common.multipart.interaction.GeoMultipartAttackStrength;
 import dev.elifian.chaoslib.common.multipart.interaction.GeoMultipartDamageDispatcher;
 import dev.elifian.chaoslib.common.multipart.interaction.GeoMultipartServerHitHelper;
@@ -33,12 +34,21 @@ public final class GeoMultipartEntityHooks {
     }
 
     public static Vec3 collide(CollisionGetter world, Entity entity, AABB box, Vec3 resolvedMovement) {
+        if (isServerDriven(entity)) {
+            return resolvedMovement;
+        }
         return GeoMultipartServerHitHelper.adjustMovementForMultipartCollisions(world, entity, box, resolvedMovement);
     }
 
-    public static List<VoxelShape> collectCollisionShapes(Entity entity, AABB searchBox,
-            List<VoxelShape> vanillaShapes) {
+    public static List<VoxelShape> collectCollisionShapes(Entity entity, AABB searchBox, List<VoxelShape> vanillaShapes) {
+        if (isServerDriven(entity)) {
+            return ChaosRetainedBlockCollision.appendCollisionShapes(entity.level(), entity, searchBox, vanillaShapes);
+        }
         return GeoMultipartCollisionShapes.appendCollisionShapes(entity.level(), entity, searchBox, vanillaShapes);
+    }
+
+    private static boolean isServerDriven(Entity entity) {
+        return entity.level().isClientSide && !entity.isControlledByLocalInstance();
     }
 
     public static List<VoxelShape> filterVanillaStepHeightShapes(List<VoxelShape> shapes) {
@@ -65,6 +75,9 @@ public final class GeoMultipartEntityHooks {
     }
 
     public static Vec3 resolveSlopeAscent(Entity entity, Vec3 desiredMovement, Vec3 resolvedMovement) {
+        if (isServerDriven(entity)) {
+            return resolvedMovement;
+        }
         return GeoMultipartCollisionSolver.resolveSlopeAscent(entity, desiredMovement, resolvedMovement);
     }
 
@@ -94,8 +107,7 @@ public final class GeoMultipartEntityHooks {
     }
 
     public static Vec3 backOffFromEdge(Entity entity, Vec3 movement) {
-        return GeoMultipartServerHitHelper.clipMovementForMultipartSneaking(
-                entity.level(), entity, entity.getBoundingBox(), movement);
+        return GeoMultipartServerHitHelper.clipMovementForMultipartSneaking(entity.level(), entity, entity.getBoundingBox(), movement);
     }
 
     public static void tickStart(Entity entity) {
@@ -106,6 +118,7 @@ public final class GeoMultipartEntityHooks {
     }
 
     public static void tickEnd(Entity entity) {
+        GeoWalkerRuntime.tick(entity);
         if (entity instanceof GeoMultipartEntity multipart) {
             multipart.onMultipartTickEnd();
             GeoMultipartChunkTickets.tick(entity, multipart);
@@ -146,8 +159,7 @@ public final class GeoMultipartEntityHooks {
         return GeoMultipartUseDispatcher.dispatch((Entity & GeoMultipartEntity) entity, player, hand);
     }
 
-    public static Optional<InteractionResult> interactAt(Entity entity, Player player, Vec3 hitPos,
-            InteractionHand hand) {
+    public static Optional<InteractionResult> interactAt(Entity entity, Player player, Vec3 hitPos, InteractionHand hand) {
         if (!isInteractableMultipart(entity)) {
             return Optional.empty();
         }
@@ -161,9 +173,15 @@ public final class GeoMultipartEntityHooks {
         }
     }
 
-    public static void onClientRemoval(Entity entity) {
-        if (entity instanceof GeoMultipartEntity multipart) {
-            GeoMultipartManagerStore.remove(multipart);
+    public static void onRemoved(Entity entity) {
+        if (entity instanceof GeoMultipartEntity) {
+            GeoMultipartManagerStore.remove(entity);
+        }
+    }
+
+    public static void onMoved(Entity entity, double x, double y, double z) {
+        if (entity instanceof GeoMultipartEntity) {
+            GeoMultipartManagerStore.moved(entity, x, y, z);
         }
     }
 

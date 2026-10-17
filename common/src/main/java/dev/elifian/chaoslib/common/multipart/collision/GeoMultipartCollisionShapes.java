@@ -23,12 +23,7 @@ public final class GeoMultipartCollisionShapes {
             List<VoxelShape> vanillaShapes
     ) {
         ArrayList<VoxelShape> shapes = null;
-        List<GeoMultipartEntity> worldEntities = GeoMultipartServerHitHelper.multipartEntitiesIn(world);
-        for (GeoMultipartEntity multipart : worldEntities) {
-            if (!GeoMultipartServerHitHelper.isMultipartCandidate(world, entity, multipart, searchBox)) {
-                continue;
-            }
-
+        for (GeoMultipartEntity multipart : GeoMultipartServerHitHelper.collectMultipartCandidates(world, entity, searchBox, null)) {
             for (GeoMultipartPartState state : GeoMultipartCollisionView.statesOf(multipart)) {
                 if (!state.enclosingBoxIntersects(searchBox, 0.0d) || !state.part().canCollideWith(entity)) {
                     continue;

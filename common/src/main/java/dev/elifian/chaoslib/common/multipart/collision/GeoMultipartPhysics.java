@@ -27,17 +27,14 @@ public final class GeoMultipartPhysics {
     private static final double STUCK_DEPTH = 0.05d;
     private static final double MIN_UPWARD_NORMAL_Y = 0.0872d;
     private static final double MIN_RISE_BUDGET = 0.02d;
-    private static final Map<Entity, SlideState> SLIDE_STATES =
-            Collections.synchronizedMap(new WeakHashMap<>());
-    private static final Map<Entity, CarrySupport> CARRY_SUPPORTS =
-            Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<Entity, SlideState> SLIDE_STATES = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<Entity, CarrySupport> CARRY_SUPPORTS = Collections.synchronizedMap(new WeakHashMap<>());
 
     private GeoMultipartPhysics() {
     }
 
     public static void tick(GeoMultipartEntity multipart) {
-        if (!((Object) multipart instanceof Entity owner) || owner.isRemoved()
-                || !multipart.hasMultipartCollisions()) {
+        if (!((Object) multipart instanceof Entity owner) || owner.isRemoved() || !multipart.hasMultipartCollisions()) {
             return;
         }
 
@@ -82,10 +79,25 @@ public final class GeoMultipartPhysics {
             List<? extends GeoMultipartPartState> states
     ) {
         AABB bounds = multipart.getMultipartBroadPhaseBoundingBox();
-        for (GeoMultipartPartState state : states) {
-            bounds = bounds.minmax(state.part().computeEnclosingBox(state.previousPose()));
+        if (states.isEmpty()) {
+            return bounds;
         }
-        return bounds;
+        double minX = bounds.minX;
+        double minY = bounds.minY;
+        double minZ = bounds.minZ;
+        double maxX = bounds.maxX;
+        double maxY = bounds.maxY;
+        double maxZ = bounds.maxZ;
+        for (GeoMultipartPartState state : states) {
+            AABB previous = state.part().computeEnclosingBox(state.previousPose());
+            minX = Math.min(minX, previous.minX);
+            minY = Math.min(minY, previous.minY);
+            minZ = Math.min(minZ, previous.minZ);
+            maxX = Math.max(maxX, previous.maxX);
+            maxY = Math.max(maxY, previous.maxY);
+            maxZ = Math.max(maxZ, previous.maxZ);
+        }
+        return new AABB(minX, minY, minZ, maxX, maxY, maxZ);
     }
 
     private static void addRememberedRiders(
@@ -115,8 +127,7 @@ public final class GeoMultipartPhysics {
             return false;
         }
 
-        Optional<GeoMultipartCollisionSolver.SupportContact> support =
-                GeoMultipartCollisionSolver.findSupport(multipart, entity, entity.getBoundingBox());
+        Optional<GeoMultipartCollisionSolver.SupportContact> support = GeoMultipartCollisionSolver.findSupport(multipart, entity, entity.getBoundingBox());
         if (support.isEmpty()) {
             retainSlideState(entity, multipart);
             return false;
@@ -231,8 +242,7 @@ public final class GeoMultipartPhysics {
     }
 
     public static void applyCarry(GeoMultipartEntity multipart, Entity entity) {
-        Optional<GeoMultipartPartState> detected =
-                GeoMultipartCollisionSolver.findPreviousSupportingPart(multipart, entity, entity.getBoundingBox());
+        Optional<GeoMultipartPartState> detected = GeoMultipartCollisionSolver.findPreviousSupportingPart(multipart, entity, entity.getBoundingBox());
         GeoMultipartPartState state = detected
                 .filter(candidate -> multipart.canMultipartCarry(candidate.part(), entity))
                 .orElse(null);
@@ -240,8 +250,7 @@ public final class GeoMultipartPhysics {
         CarrySupport remembered = supportOf(entity, multipart);
         if (state != null) {
             rememberSupport(entity, multipart, state);
-        } else if (remembered != null
-                && entity.tickCount - remembered.lastSupportedTick <= multipart.getMultipartCarryGraceTicks()) {
+        } else if (remembered != null && entity.tickCount - remembered.lastSupportedTick <= multipart.getMultipartCarryGraceTicks()) {
             state = findState(multipart, remembered.boneName);
         } else {
             if (remembered != null) {
@@ -297,8 +306,7 @@ public final class GeoMultipartPhysics {
 
             Vec3 surfaceMotion = state.part().surfaceDeltaAt(state.previousPose(), state.pose(), center);
             double motionSquared = surfaceMotion.lengthSqr();
-            if (motionSquared < MIN_DELTA_SQUARED
-                    || motionSquared > MAX_CARRY_DISTANCE * MAX_CARRY_DISTANCE) {
+            if (motionSquared < MIN_DELTA_SQUARED || motionSquared > MAX_CARRY_DISTANCE * MAX_CARRY_DISTANCE) {
                 continue;
             }
 
@@ -316,8 +324,7 @@ public final class GeoMultipartPhysics {
 
             GeoMultipartSweepResult hit = swept.get();
             double normalMotion = surfaceMotion.dot(hit.normal());
-            if (normalMotion <= SKIN_WIDTH
-                    || !GeoMultipartCollisionSolver.isStandableSlope(multipart, hit.normal())) {
+            if (normalMotion <= SKIN_WIDTH || !GeoMultipartCollisionSolver.isStandableSlope(multipart, hit.normal())) {
                 continue;
             }
 
@@ -371,6 +378,10 @@ public final class GeoMultipartPhysics {
         }
     }
 
+    public static boolean isCarrying(GeoMultipartEntity multipart, Entity entity) {
+        return hasCarrySupport(entity, multipart);
+    }
+
     private static boolean hasCarrySupport(Entity entity, GeoMultipartEntity multipart) {
         return supportOf(entity, multipart) != null;
     }
@@ -411,8 +422,7 @@ public final class GeoMultipartPhysics {
 
     public static void applyPushOut(GeoMultipartEntity multipart, Entity entity) {
         AABB box = entity.getBoundingBox();
-        GeoMultipartCollisionSolver.Penetration penetration =
-                GeoMultipartCollisionSolver.resolveDeepestPenetration(multipart, entity, box);
+        GeoMultipartCollisionSolver.Penetration penetration = GeoMultipartCollisionSolver.resolveDeepestPenetration(multipart, entity, box);
         if (penetration == null) {
             return;
         }
@@ -463,8 +473,7 @@ public final class GeoMultipartPhysics {
             return;
         }
 
-        if (behaviour == GeoMultipartPushBehaviour.PUSH_OUT
-                || (depth > STUCK_DEPTH && multipart.freesStuckMultipartEntities(entity))) {
+        if (behaviour == GeoMultipartPushBehaviour.PUSH_OUT || (depth > STUCK_DEPTH && multipart.freesStuckMultipartEntities(entity))) {
             separate(entity, direction, correctedDepth);
         }
 

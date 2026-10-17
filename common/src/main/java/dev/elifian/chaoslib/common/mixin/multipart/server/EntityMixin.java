@@ -4,6 +4,8 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import dev.elifian.chaoslib.common.multipart.hook.GeoMultipartEntityHooks;
+import dev.elifian.chaoslib.common.multipart.runtime.GeoMultipartManagerStore;
+import dev.elifian.chaoslib.common.multipart.runtime.GeoMultipartPartManager;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.InteractionResult;
@@ -13,6 +15,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -21,7 +24,20 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import java.util.List;
 
 @Mixin(Entity.class)
-abstract class EntityMixin {
+abstract class EntityMixin implements GeoMultipartManagerStore.ManagedEntity {
+    @Unique
+    private GeoMultipartPartManager<?> chaoslib$multipartManager;
+
+    @Override
+    public GeoMultipartPartManager<?> chaoslib$multipartManager() {
+        return this.chaoslib$multipartManager;
+    }
+
+    @Override
+    public void chaoslib$setMultipartManager(GeoMultipartPartManager<?> manager) {
+        this.chaoslib$multipartManager = manager;
+    }
+
     //#if MC < 1.21.1
     //$$ @WrapOperation(
             //$$ method = "canEnterPose",
@@ -70,8 +86,7 @@ abstract class EntityMixin {
             float stepHeightToSkip,
             Operation<float[]> original
     ) {
-        return original.call(box, GeoMultipartEntityHooks.filterVanillaStepHeightShapes(shapes), maxStepHeight,
-                stepHeightToSkip);
+        return original.call(box, GeoMultipartEntityHooks.filterVanillaStepHeightShapes(shapes), maxStepHeight, stepHeightToSkip);
     }
     //#endif
 
@@ -124,8 +139,13 @@ abstract class EntityMixin {
         GeoMultipartEntityHooks.assignPartIds((Entity) (Object) this, id);
     }
 
-    @Inject(method = "onClientRemoval", at = @At("TAIL"))
-    private void cleanupMultipartManager(CallbackInfo ci) {
-        GeoMultipartEntityHooks.onClientRemoval((Entity) (Object) this);
+    @Inject(method = "setRemoved", at = @At("TAIL"))
+    private void cleanupMultipartManager(Entity.RemovalReason reason, CallbackInfo ci) {
+        GeoMultipartEntityHooks.onRemoved((Entity) (Object) this);
+    }
+
+    @Inject(method = "setPosRaw", at = @At("TAIL"))
+    private void trackMultipartSection(double x, double y, double z, CallbackInfo ci) {
+        GeoMultipartEntityHooks.onMoved((Entity) (Object) this, x, y, z);
     }
 }
