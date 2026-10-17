@@ -26,6 +26,11 @@ public interface GeoAnimatable {
         return this;
     }
 
+    /** For entities: false ticks this mob on the client together with the game tick instead of spreading it. */
+    default boolean spreadsClientTicks() {
+        return true;
+    }
+
     default void triggerAnimation(RawAnimation animation) {
         triggerAnimation(animation, AnimationPlaybackController.BlendMode.ADDITIVE);
     }

@@ -29,8 +29,7 @@ public abstract class ChaosEngineSlotTable implements ChaosEngineInstanceStorage
         this.capacity = Math.max(MIN_CAPACITY, initialCapacity);
         this.mirror = MemoryUtil.memAlloc(this.capacity * recordBytes).order(ByteOrder.nativeOrder());
         MemoryUtil.memSet(this.mirror, 0);
-        this.bufferId = ChaosGpu.executor().createBuffer(label, (long) this.capacity * recordBytes,
-                ChaosGpuBufferUsage.DYNAMIC);
+        this.bufferId = ChaosGpu.executor().createBuffer(label, (long) this.capacity * recordBytes, ChaosGpuBufferUsage.DYNAMIC);
     }
 
     @Override
@@ -119,8 +118,7 @@ public abstract class ChaosEngineSlotTable implements ChaosEngineInstanceStorage
         grown.clear();
         MemoryUtil.memFree(this.mirror);
         this.mirror = grown;
-        ChaosGpu.executor().resizeBuffer(this.bufferId, (long) newCapacity * this.recordBytes,
-                (long) this.highWater * this.recordBytes);
+        ChaosGpu.executor().resizeBuffer(this.bufferId, (long) newCapacity * this.recordBytes, (long) this.highWater * this.recordBytes);
         this.capacity = newCapacity;
     }
 

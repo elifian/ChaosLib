@@ -17,8 +17,7 @@ public final class LiveRenderColorInterpolator {
     private LiveRenderColorInterpolator() {
     }
 
-    public static int resolve(GeoAnimatable animatable, String channel, int targetColor, float partialTick,
-            float transitionRate) {
+    public static int resolve(GeoAnimatable animatable, String channel, int targetColor, float partialTick, float transitionRate) {
         if (!Float.isFinite(transitionRate) || transitionRate <= 0.0f) {
             return targetColor;
         }

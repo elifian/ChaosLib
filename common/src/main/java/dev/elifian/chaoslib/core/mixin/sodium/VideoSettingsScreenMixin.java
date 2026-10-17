@@ -40,8 +40,7 @@ public abstract class VideoSettingsScreenMixin {
 
     @Inject(method = "updateScreenDimensions", at = @At("TAIL"))
     private void stretchToFullWidth(CallbackInfo ci) {
-        ScreenDimensions dims = VideoSettingsScreenHooks.updateScreenDimensions((Screen) (Object) this, this.dim,
-                this.insetX, this.insetY);
+        ScreenDimensions dims = VideoSettingsScreenHooks.updateScreenDimensions((Screen) (Object) this, this.dim, this.insetX, this.insetY);
         this.dim = dims.dim();
         this.insetX = dims.insetX();
         this.insetY = dims.insetY();

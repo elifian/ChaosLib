@@ -4,4 +4,6 @@ public interface ChaosGpuPendingPipeline {
     boolean isReady();
 
     ChaosGpuPipeline finish();
+
+    void cancel();
 }

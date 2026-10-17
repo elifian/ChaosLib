@@ -115,8 +115,7 @@ public final class ChaosGpuPoseArena {
         }
 
         ChaosGpuExecutor gpu = ChaosGpu.executor();
-        buffer = gpu.createBuffer("ChaosGpuPoseArena", (long) INITIAL_TEXEL_CAPACITY * 4 * Float.BYTES,
-                ChaosGpuBufferUsage.DYNAMIC);
+        buffer = gpu.createBuffer("ChaosGpuPoseArena", (long) INITIAL_TEXEL_CAPACITY * 4 * Float.BYTES, ChaosGpuBufferUsage.DYNAMIC);
         texture = gpu.createTextureBuffer("ChaosGpuPoseArena", buffer, ChaosGpuTextureBufferFormat.RGBA32F);
         texelCapacity = INITIAL_TEXEL_CAPACITY;
     }

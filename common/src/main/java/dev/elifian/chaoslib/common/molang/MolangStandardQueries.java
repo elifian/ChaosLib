@@ -90,8 +90,7 @@ final class MolangStandardQueries {
     }
 
     private static boolean equalsValue(MolangRuntime.MolangValue left, MolangRuntime.MolangValue right) {
-        if (left.type() == MolangRuntime.MolangValue.Type.STRING
-                || right.type() == MolangRuntime.MolangValue.Type.STRING) {
+        if (left.type() == MolangRuntime.MolangValue.Type.STRING || right.type() == MolangRuntime.MolangValue.Type.STRING) {
             return left.asString().equals(right.asString());
         }
         return Double.compare(left.asNumber(), right.asNumber()) == 0;

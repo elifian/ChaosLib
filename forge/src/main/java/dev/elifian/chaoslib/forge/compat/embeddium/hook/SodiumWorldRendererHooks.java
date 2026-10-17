@@ -22,13 +22,11 @@ public final class SodiumWorldRendererHooks {
             Long2ObjectMap<SortedSet<BlockDestructionProgress>> blockBreakingProgressions, float tickDelta,
             MultiBufferSource.BufferSource immediate, double cameraX, double cameraY, double cameraZ,
             BlockEntityRenderDispatcher dispatcher, BlockEntity blockEntity) {
-        if (!(blockEntity instanceof GeoBlockEntity)
-                || ChaosGpuRenderRuntime.isShaderPackPipelineActive()) {
+        if (!(blockEntity instanceof GeoBlockEntity) || ChaosGpuRenderRuntime.isShaderPackPipelineActive()) {
             return false;
         }
 
-        SortedSet<BlockDestructionProgress> breaking =
-                blockBreakingProgressions.get(blockEntity.getBlockPos().asLong());
+        SortedSet<BlockDestructionProgress> breaking = blockBreakingProgressions.get(blockEntity.getBlockPos().asLong());
         if (breaking != null && !breaking.isEmpty() && breaking.last().getProgress() >= 0) {
             return false;
         }

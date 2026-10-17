@@ -19,8 +19,7 @@ final class ChlorideBridge {
             return 0;
         }
 
-        int lineCount = fpsLineCount(ChlorideConfig.fpsDisplayMode)
-                + systemLineCount(ChlorideConfig.fpsDisplaySystemMode);
+        int lineCount = fpsLineCount(ChlorideConfig.fpsDisplayMode) + systemLineCount(ChlorideConfig.fpsDisplaySystemMode);
         if (lineCount == 0) {
             return 0;
         }

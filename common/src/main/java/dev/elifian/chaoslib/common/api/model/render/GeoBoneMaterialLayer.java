@@ -32,8 +32,7 @@ public final class GeoBoneMaterialLayer {
         this.liveColorResolver = builder.liveColorResolver;
         this.liveOpacityResolver = builder.liveOpacityResolver;
         this.liveColorTransitionRate = builder.liveColorTransitionRate;
-        this.liveRequiresTranslucentLayer = builder.liveRequiresTranslucentLayer
-                || builder.material == GeoBoneMaterial.TRANSLUCENT;
+        this.liveRequiresTranslucentLayer = builder.liveRequiresTranslucentLayer || builder.material == GeoBoneMaterial.TRANSLUCENT;
     }
 
     public static Builder builder(String name, AnimatedBoneSelection liveBones, GeoBoneMaterial material) {

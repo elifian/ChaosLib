@@ -83,8 +83,7 @@ final class ChaosGlTextureFormats {
             case R8, R8UI, R8I -> 1;
             case R16, R16UI, R16F, RG8 -> 2;
             case RGB8 -> 3;
-            case R32F, R32UI, R32I, RG16, RG16F, RGBA8, RGBA8_SNORM, RGBA8UI, R11F_G11F_B10F, RGB10_A2, DEPTH24,
-                    DEPTH32F, DEPTH24_STENCIL8 -> 4;
+            case R32F, R32UI, R32I, RG16, RG16F, RGBA8, RGBA8_SNORM, RGBA8UI, R11F_G11F_B10F, RGB10_A2, DEPTH24, DEPTH32F, DEPTH24_STENCIL8 -> 4;
             case RGB16, RGB16F -> 6;
             case RG32F, RGBA16, RGBA16F, RGBA16UI -> 8;
             case RGB32F -> 12;

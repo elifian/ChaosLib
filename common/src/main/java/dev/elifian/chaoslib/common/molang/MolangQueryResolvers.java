@@ -15,8 +15,7 @@ public final class MolangQueryResolvers {
         }
 
         @Override
-        public @Nullable MolangRuntime.MolangValue resolveCall(String normalizedName,
-                List<MolangRuntime.MolangValue> args, MolangRuntime.Context context) {
+        public @Nullable MolangRuntime.MolangValue resolveCall(String normalizedName, List<MolangRuntime.MolangValue> args, MolangRuntime.Context context) {
             if (context instanceof MolangQueryProvider provider) {
                 return provider.callQuery(normalizedName, args);
             }
@@ -31,8 +30,7 @@ public final class MolangQueryResolvers {
         }
 
         @Override
-        public @Nullable MolangRuntime.MolangValue resolveCall(String normalizedName,
-                List<MolangRuntime.MolangValue> args, MolangRuntime.Context context) {
+        public @Nullable MolangRuntime.MolangValue resolveCall(String normalizedName, List<MolangRuntime.MolangValue> args, MolangRuntime.Context context) {
             MolangRuntime.MolangValue builtin = MolangStandardQueries.resolveCall(normalizedName, args);
             if (builtin != null) {
                 return builtin;

@@ -24,8 +24,7 @@ public final class ChaosGpuAnimationBatchScheduler {
             ChaosGpuAnimationPayload payload,
             int poseBase,
             Object activeStateCollection) {
-        PENDING.computeIfAbsent(new GroupKey(mesh, payload), ignored -> new ArrayList<>())
-                .add(new PendingRequest(poseBase, activeStateCollection));
+        PENDING.computeIfAbsent(new GroupKey(mesh, payload), ignored -> new ArrayList<>()).add(new PendingRequest(poseBase, activeStateCollection));
     }
 
     public static boolean hasPendingWork() {

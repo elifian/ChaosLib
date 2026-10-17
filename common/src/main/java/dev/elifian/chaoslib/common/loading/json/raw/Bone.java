@@ -8,8 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-public record Bone(String name, String parent, double[] pivot, double[] rotation, Cube[] cubes,
-        LocatorValue[] locators) {
+public record Bone(String name, String parent, double[] pivot, double[] rotation, Cube[] cubes, LocatorValue[] locators) {
     public static Bone fromJson(JsonObject json) {
         List<Cube> cubes = new ArrayList<>();
         if (json.has("cubes")) {

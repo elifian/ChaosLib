@@ -13,8 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 abstract class IntegerOptionDefaultMixin {
     @Inject(method = "formatValue", at = @At("RETURN"), cancellable = true, remap = false)
     private void chaosLib$markDefault(int value, CallbackInfoReturnable<Component> cir) {
-        if (ChaosSodiumDefaults.defaultValueOf((IntegerOption) (Object) this) instanceof Integer defaultValue
-                && defaultValue == value) {
+        if (ChaosSodiumDefaults.defaultValueOf((IntegerOption) (Object) this) instanceof Integer defaultValue && defaultValue == value) {
             cir.setReturnValue(ChaosSodiumDefaults.markDefault(cir.getReturnValue()));
         }
     }

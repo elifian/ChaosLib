@@ -143,8 +143,7 @@ public final class GeoPoseCacheKeyBuilder {
 
         @Override
         public boolean equals(Object other) {
-            return other instanceof PackedKey4 key
-                    && this.a0 == key.a0 && this.a1 == key.a1 && this.a2 == key.a2 && this.a3 == key.a3;
+            return other instanceof PackedKey4 key && this.a0 == key.a0 && this.a1 == key.a1 && this.a2 == key.a2 && this.a3 == key.a3;
         }
 
         @Override

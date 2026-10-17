@@ -18,8 +18,7 @@ public final class GeoAnimationClientHandler {
         }
         Entity entity = minecraft.level.getEntity(packet.entityId());
         if (entity instanceof GeoAnimatable animatable) {
-            animatable.getAnimatableInstanceCache().getManager()
-                    .triggerAnimation(packet.animation(), packet.blendMode());
+            animatable.getAnimatableInstanceCache().getManager().triggerAnimation(packet.animation(), packet.blendMode());
         }
     }
 }

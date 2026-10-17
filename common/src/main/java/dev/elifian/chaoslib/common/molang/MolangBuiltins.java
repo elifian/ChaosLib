@@ -73,8 +73,7 @@ final class MolangBuiltins {
                 double t = arg(args, size, 0);
                 yield t * t * (3.0d - 2.0d * t);
             }
-            case "math.lerp" -> arg(args, size, 0)
-                    + (arg(args, size, 1) - arg(args, size, 0)) * arg(args, size, 2);
+            case "math.lerp" -> arg(args, size, 0) + (arg(args, size, 1) - arg(args, size, 0)) * arg(args, size, 2);
             case "math.lerprotate" -> lerpRotate(arg(args, size, 0), arg(args, size, 1), arg(args, size, 2));
             case "math.ln" -> Math.log(arg(args, size, 0));
             case "math.max" -> max(args, size);

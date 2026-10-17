@@ -13,8 +13,7 @@ public final class TerrainParticleProviderHooks {
     private TerrainParticleProviderHooks() {
     }
 
-    public static @Nullable Particle createParticle(BlockParticleOption options, ClientLevel level,
-            double x, double y, double z, double xSpeed, double ySpeed, double zSpeed) {
+    public static @Nullable Particle createParticle(BlockParticleOption options, ClientLevel level, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed) {
         BlockState state = options.getState();
         BlockPos pos = sourcePos(state, level, x, y, z);
         if (pos == null) {

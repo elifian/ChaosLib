@@ -40,8 +40,7 @@ public final class ChaosSodiumDefaults {
     }
 
     public static Component withDefaultLine(Component tooltip, boolean defaultValue) {
-        return Component.translatable("chaoslib.sodium.default_tooltip", tooltip,
-                defaultValue ? CommonComponents.OPTION_ON : CommonComponents.OPTION_OFF);
+        return Component.translatable("chaoslib.sodium.default_tooltip", tooltip, defaultValue ? CommonComponents.OPTION_ON : CommonComponents.OPTION_OFF);
     }
 }
 //#endif

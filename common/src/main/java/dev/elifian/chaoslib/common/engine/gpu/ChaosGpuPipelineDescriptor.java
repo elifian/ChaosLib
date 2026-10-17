@@ -18,16 +18,14 @@ public final class ChaosGpuPipelineDescriptor {
     private final List<String> feedbackVaryings = new ArrayList<>();
     private ChaosGpuRenderState renderState;
 
-    private ChaosGpuPipelineDescriptor(String label, ChaosGpuShaderSource vertex,
-                                       ChaosGpuShaderSource fragment, ChaosGpuShaderSource compute) {
+    private ChaosGpuPipelineDescriptor(String label, ChaosGpuShaderSource vertex, ChaosGpuShaderSource fragment, ChaosGpuShaderSource compute) {
         this.label = label;
         this.vertex = vertex;
         this.fragment = fragment;
         this.compute = compute;
     }
 
-    public static ChaosGpuPipelineDescriptor draw(String label, ChaosGpuShaderSource vertex,
-            ChaosGpuShaderSource fragment) {
+    public static ChaosGpuPipelineDescriptor draw(String label, ChaosGpuShaderSource vertex, ChaosGpuShaderSource fragment) {
         return new ChaosGpuPipelineDescriptor(label, vertex, fragment, null);
     }
 

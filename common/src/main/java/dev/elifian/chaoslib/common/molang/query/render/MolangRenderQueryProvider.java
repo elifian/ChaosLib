@@ -105,10 +105,8 @@ public final class MolangRenderQueryProvider implements MolangQueryProvider {
             case MolangQueryNames.AVERAGE_FRAME_TIME -> number(averageFrameTime());
             case MolangQueryNames.MAXIMUM_FRAME_TIME -> number(maximumFrameTime());
             case MolangQueryNames.MINIMUM_FRAME_TIME -> number(minimumFrameTime());
-            case MolangQueryNames.DISTANCE_FROM_CAMERA -> this.access.getDistanceFromCamera() == null ? null
-                    : number(this.access.getDistanceFromCamera());
-            case MolangQueryNames.CAMERA_ROTATION -> vec(this.access.getCameraPitch(), this.access.getCameraYaw(),
-                    0.0d);
+            case MolangQueryNames.DISTANCE_FROM_CAMERA -> this.access.getDistanceFromCamera() == null ? null : number(this.access.getDistanceFromCamera());
+            case MolangQueryNames.CAMERA_ROTATION -> vec(this.access.getCameraPitch(), this.access.getCameraYaw(), 0.0d);
             case MolangQueryNames.ROTATION_TO_CAMERA -> this.access.getRotationToCamera();
             case MolangQueryNames.ACTOR_COUNT -> number(this.access.getActorCount());
             case MolangQueryNames.TIME_STAMP -> number(ChaosTicks.client());

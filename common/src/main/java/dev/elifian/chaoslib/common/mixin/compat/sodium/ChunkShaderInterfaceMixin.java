@@ -27,8 +27,7 @@
    //$$ private GlUniformInt chaosLib$colorVolumeSampler;
 //$$
    //$$ @Inject(method = "<init>", at = @At("RETURN"), remap = false)
-   //$$ private void chaosLib$bindColorVolumeUniforms(ShaderBindingContext context, ChunkShaderOptions options,
-           //$$ CallbackInfo ci) {
+   //$$ private void chaosLib$bindColorVolumeUniforms(ShaderBindingContext context, ChunkShaderOptions options, CallbackInfo ci) {
        //$$ chaosLib$cameraWorldPos = context.bindUniform("chaos_CameraWorldPos", GlUniformFloat3v::new);
        //$$ chaosLib$colorVolumeOrigin = context.bindUniform("chaos_ColorVolumeOrigin", GlUniformFloat3v::new);
        //$$ chaosLib$colorVolumeSize = context.bindUniform("chaos_ColorVolumeSize", GlUniformFloat3v::new);
@@ -37,8 +36,7 @@
 //$$
    //$$ @Inject(method = "setupState", at = @At("RETURN"), remap = false)
    //$$ private void chaosLib$setupColorVolume(CallbackInfo ci) {
-       //$$ if (chaosLib$colorVolumeOrigin == null || chaosLib$colorVolumeSize == null
-               //$$ || chaosLib$colorVolumeSampler == null || chaosLib$cameraWorldPos == null) {
+       //$$ if (chaosLib$colorVolumeOrigin == null || chaosLib$colorVolumeSize == null || chaosLib$colorVolumeSampler == null || chaosLib$cameraWorldPos == null) {
            //$$ return;
        //$$ }
 //$$

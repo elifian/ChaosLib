@@ -48,8 +48,7 @@ public final class MolangWorldQueryProvider implements MolangQueryProvider {
 
             @Override
             public int getEntityCount() {
-                return world.getEntities(null, new AABB(-30_000_000, world.getMinBuildHeight(), -30_000_000, 30_000_000,
-                        world.getMaxBuildHeight(), 30_000_000)).size();
+                return world.getEntities(null, new AABB(-30_000_000, world.getMinBuildHeight(), -30_000_000, 30_000_000, world.getMaxBuildHeight(), 30_000_000)).size();
             }
         };
     }

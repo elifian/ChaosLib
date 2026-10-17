@@ -27,8 +27,7 @@ public final class ChaosBreakParticles {
     private ChaosBreakParticles() {
     }
 
-    public static void spawnDestroyEffects(ClientLevel level, BlockPos pos, BlockState state,
-            ResourceLocation texture) {
+    public static void spawnDestroyEffects(ClientLevel level, BlockPos pos, BlockState state, ResourceLocation texture) {
         VoxelShape shape = state.getShape(level, pos);
         shape.forAllBoxes((minX, minY, minZ, maxX, maxY, maxZ) -> {
             double sizeX = Math.min(1.0d, maxX - minX);

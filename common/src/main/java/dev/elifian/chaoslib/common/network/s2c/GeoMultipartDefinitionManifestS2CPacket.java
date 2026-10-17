@@ -23,8 +23,7 @@ public record GeoMultipartDefinitionManifestS2CPacket(
         byte[] hash
 //#if MC >= 1.21.1
 ) implements CustomPacketPayload {
-    public static final Type<GeoMultipartDefinitionManifestS2CPacket> TYPE =
-            new Type<>(ChaosLib.id("multipart_definition_manifest"));
+    public static final Type<GeoMultipartDefinitionManifestS2CPacket> TYPE = new Type<>(ChaosLib.id("multipart_definition_manifest"));
     public static final StreamCodec<FriendlyByteBuf, GeoMultipartDefinitionManifestS2CPacket> STREAM_CODEC =
             CustomPacketPayload.codec(GeoMultipartDefinitionManifestS2CPacket::encode,
                     GeoMultipartDefinitionManifestS2CPacket::decode);

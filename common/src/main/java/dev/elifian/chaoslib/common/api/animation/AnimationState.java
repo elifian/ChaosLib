@@ -36,8 +36,7 @@ public final class AnimationState<T extends GeoAnimatable> {
     }
 
     public AnimationState(T animatable, float limbSwing, float limbSwingAmount, float partialTick, boolean moving) {
-        this(animatable, limbSwing, limbSwingAmount, partialTick, moving, true, animatable.getTick() + partialTick,
-                null);
+        this(animatable, limbSwing, limbSwingAmount, partialTick, moving, true, animatable.getTick() + partialTick, null);
     }
 
     private AnimationState(

@@ -4,8 +4,7 @@ import dev.elifian.chaoslib.common.platform.ClientOnly;
 import net.minecraft.world.entity.Entity;
 
 @ClientOnly
-public abstract class ChaosStatefulRetainedEntityRenderer<E extends Entity, S> extends ChaosRetainedEntityRenderer<E,
-        S> {
+public abstract class ChaosStatefulRetainedEntityRenderer<E extends Entity, S> extends ChaosRetainedEntityRenderer<E, S> {
     protected abstract ChaosRetainedModel model();
 
     protected abstract S state(E entity);

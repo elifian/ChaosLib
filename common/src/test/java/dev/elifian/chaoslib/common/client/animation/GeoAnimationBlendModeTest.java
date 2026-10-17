@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -36,7 +35,7 @@ final class GeoAnimationBlendModeTest {
 
         GeoAnimationData data = new GeoAnimationData(Map.of("first", clip(30.0d), "second", clip(10.0d)));
         GeoBone bone = new GeoBone(null, "root", 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
-        GeoAnimationRuntime.applyAnimations(data, List.of(first, second), state, name -> Optional.of(bone));
+        GeoAnimationRuntime.applyAnimations(data, List.of(first, second), state, name -> bone);
         return bone.getRotZ();
     }
 

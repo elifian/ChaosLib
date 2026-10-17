@@ -29,8 +29,7 @@ public final class SodiumWorldRendererHooks {
         if (ChaosGpuRenderRuntime.isShaderPackPipelineActive()) {
             return false;
         }
-        SortedSet<BlockDestructionProgress> breaking =
-                blockBreakingProgressions.get(blockEntity.getBlockPos().asLong());
+        SortedSet<BlockDestructionProgress> breaking = blockBreakingProgressions.get(blockEntity.getBlockPos().asLong());
         if (breaking != null && !breaking.isEmpty() && breaking.last().getProgress() >= 0) {
             return false;
         }

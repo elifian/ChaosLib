@@ -85,6 +85,6 @@ public final class ChaosRetainedItemRenderer {
             }
         }
 
-        GeoAnimationRuntime.applyClipPose(animationData, appearance.clip(), time, model::getBone);
+        GeoAnimationRuntime.applyClipPose(animationData, appearance.clip(), time, model.boneIndex()::get);
     }
 }

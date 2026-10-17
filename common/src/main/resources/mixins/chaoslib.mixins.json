@@ -12,6 +12,8 @@
     "engine.client.ClientLevelBlockUpdateMixin",
     "engine.client.ClientLevelChunkMixin",
     "engine.client.ClientChunkCacheMixin",
+    "engine.client.FrustumInvoker",
+    "engine.client.EntityRetainedRegistrationMixin",
     "multipart.client.ClientPlayerInteractionManagerMixin",
     "multipart.client.EntityRenderDispatcherMixin",
     "multipart.client.GameRendererMixin",
@@ -22,7 +24,6 @@
     "render.client.EntityLifecycleMixin",
     "render.client.EntityRemovalLifecycleMixin",
     "render.client.EntityRenderDispatcherCullingMixin",
-    "render.client.DebugScreenOverlayMixin",
     "render.client.GameRendererMixin",
     "render.client.JsonUnbakedModelAccessor",
     "render.client.LightingProviderMixin",
@@ -35,6 +36,7 @@
     "render.client.WorldRendererMixin"
   ],
   "mixins": [
+    "engine.server.DataCommandsMixin",
     "engine.server.LevelBlockDataMixin",
     "engine.server.ChunkAccessBlockDataMixin",
     "engine.server.ChunkSerializerBlockDataMixin",

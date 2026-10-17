@@ -31,8 +31,7 @@ public record GeometryTree(Map<String, BoneStructure> topLevelBones, ModelProper
             }
 
             if (parentName.equals(bone.name())) {
-                throw new IllegalArgumentException("Invalid model definition. Bone has defined itself as its own " +
-                        "parent: " + bone.name());
+                throw new IllegalArgumentException("Invalid model definition. Bone has defined itself as its own " + "parent: " + bone.name());
             }
 
             BoneStructure parentStructure = lookup.get(parentName);

@@ -10,8 +10,7 @@ import net.caffeinemc.mods.sodium.client.render.SodiumWorldRenderer;
 
 @ClientOnly
 public final class ChaosSodiumVisibility {
-    private static final boolean LOADED =
-            Services.PLATFORM.isModLoaded("sodium") || Services.PLATFORM.isModLoaded("embeddium");
+    private static final boolean LOADED = Services.PLATFORM.isModLoaded("sodium") || Services.PLATFORM.isModLoaded("embeddium");
 
     private ChaosSodiumVisibility() {
     }
@@ -32,8 +31,7 @@ public final class ChaosSodiumVisibility {
             return SodiumWorldRenderer.instanceNullable();
         }
 
-        private static boolean isBoxVisible(
-                double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
+        private static boolean isBoxVisible(double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
             SodiumWorldRenderer renderer = SodiumWorldRenderer.instanceNullable();
             return renderer == null || renderer.isBoxVisible(minX, minY, minZ, maxX, maxY, maxZ);
         }

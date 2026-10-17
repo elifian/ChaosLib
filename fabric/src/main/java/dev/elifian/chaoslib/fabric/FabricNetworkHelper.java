@@ -44,8 +44,7 @@ public final class FabricNetworkHelper implements NetworkHelper {
         ServerPlayNetworking.registerGlobalReceiver(type, (payload, context) ->
                 handler.accept(payload, context.player()));
 //#else
-    //$$ public <T extends ChaosPacket> void registerServerbound(
-            //$$ ResourceLocation id, Function<FriendlyByteBuf, T> decoder, BiConsumer<T, ServerPlayer> handler) {
+    //$$ public <T extends ChaosPacket> void registerServerbound(ResourceLocation id, Function<FriendlyByteBuf, T> decoder, BiConsumer<T, ServerPlayer> handler) {
         //$$ ServerPlayNetworking.registerGlobalReceiver(id, (server, player, listener, buf, responseSender) -> {
             //$$ T packet = decoder.apply(buf);
             //$$ server.execute(() -> handler.accept(packet, player));

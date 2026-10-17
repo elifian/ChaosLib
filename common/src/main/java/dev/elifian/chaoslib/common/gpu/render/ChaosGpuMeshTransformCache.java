@@ -153,8 +153,7 @@ final class ChaosGpuMeshTransformCache implements AutoCloseable {
         private TransformedMesh(ChaosGpuGeoMesh mesh) {
             this.vertexCount = mesh.getInstancedVertexCount();
             ChaosGpuExecutor gpu = ChaosGpu.executor();
-            this.vertexBuffer = gpu.createBuffer("ChaosGpuShaderPackRenderer.transformedMesh",
-                    (long) this.vertexCount * ChaosGpuLayout.TRANSFORMED_VERTEX_STRIDE, ChaosGpuBufferUsage.DYNAMIC);
+            this.vertexBuffer = gpu.createBuffer("ChaosGpuShaderPackRenderer.transformedMesh", (long) this.vertexCount * ChaosGpuLayout.TRANSFORMED_VERTEX_STRIDE, ChaosGpuBufferUsage.DYNAMIC);
             ChaosGpuBuffer sourceBuffer = mesh.getVertexBufferId();
             this.vertexInput = gpu.createVertexInput(ChaosGpuVertexInputDescriptor.create(
                     "ChaosGpuShaderPackRenderer.transformedMesh")
@@ -182,8 +181,7 @@ final class ChaosGpuMeshTransformCache implements AutoCloseable {
             return this.vertexCount;
         }
 
-        boolean bind(ChaosGpuRenderPass pass, int packedOverlay, int renderedEntityId, int renderedBlockEntityId,
-                int renderedItemId) {
+        boolean bind(ChaosGpuRenderPass pass, int packedOverlay, int renderedEntityId, int renderedBlockEntityId, int renderedItemId) {
             pass.setVertexInput(this.vertexInput);
             pass.constantIntegerAttribute(3, packedOverlay & 0xFFFF, packedOverlay >>> 16 & 0xFFFF);
             pass.constantIntegerAttribute(11, renderedEntityId, renderedBlockEntityId, renderedItemId);

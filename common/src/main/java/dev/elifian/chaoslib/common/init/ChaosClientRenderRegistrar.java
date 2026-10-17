@@ -16,7 +16,6 @@ public final class ChaosClientRenderRegistrar {
         ChaosGpuWorldLightVolumeStorage.registerLightUpdateListener();
         ChaosEngine.register();
         ChaosGpuWorldRenderDispatcher.register();
-        Services.RENDER_EVENTS.registerWorldRenderStageListener(
-                ChaosRetainedBlockZoneDebugRenderer::onWorldRenderStage);
+        Services.RENDER_EVENTS.registerWorldRenderStageListener(ChaosRetainedBlockZoneDebugRenderer::onWorldRenderStage);
     }
 }

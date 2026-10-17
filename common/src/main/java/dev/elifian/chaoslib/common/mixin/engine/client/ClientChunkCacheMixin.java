@@ -19,8 +19,7 @@ import java.util.function.Consumer;
 @Mixin(ClientChunkCache.class)
 public abstract class ClientChunkCacheMixin {
     @Inject(method = "replaceWithPacketData", at = @At("RETURN"))
-    private void chaoslib$registerLoadedChunk(int chunkX, int chunkZ, FriendlyByteBuf buffer, CompoundTag tag,
-            Consumer<?> consumer, CallbackInfoReturnable<LevelChunk> info) {
+    private void chaoslib$registerLoadedChunk(int chunkX, int chunkZ, FriendlyByteBuf buffer, CompoundTag tag, Consumer<?> consumer, CallbackInfoReturnable<LevelChunk> info) {
         ClientChunkCacheHooks.registerLoadedChunk(chunkX, chunkZ, info.getReturnValue());
     }
 

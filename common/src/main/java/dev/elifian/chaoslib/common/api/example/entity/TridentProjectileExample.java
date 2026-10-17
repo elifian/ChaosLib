@@ -21,8 +21,7 @@ import org.joml.Quaternionf;
 
 /** Reference thrown-trident projectile with an oriented multipart hitbox, spawned by {@link TridentItemExample}. */
 public class TridentProjectileExample extends AbstractArrow implements GeoMultipartEntity, ChaosRetainedEntity {
-    private static final EntityDataAccessor<Boolean> PLANTED =
-            SynchedEntityData.defineId(TridentProjectileExample.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> PLANTED = SynchedEntityData.defineId(TridentProjectileExample.class, EntityDataSerializers.BOOLEAN);
     private static final String BONE_SHAFT = "trident_shaft";
     private static final float SHAFT_LENGTH = 31.0f / 16.0f;
     private static final float SHAFT_WIDTH = 8.0f / 16.0f;

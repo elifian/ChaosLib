@@ -50,8 +50,7 @@ public final class VideoSettingsScreenHooks {
     }
 
     public static void restoreScroll(ScrollbarWidget scrollbar) {
-        if (rememberedScroll != NOT_REMEMBERED
-                && ChaosCoreConfig.get().additional.rememberSodiumScrollPosition) {
+        if (rememberedScroll != NOT_REMEMBERED && ChaosCoreConfig.get().additional.rememberSodiumScrollPosition) {
             scrollbar.scrollTo(rememberedScroll);
         }
     }

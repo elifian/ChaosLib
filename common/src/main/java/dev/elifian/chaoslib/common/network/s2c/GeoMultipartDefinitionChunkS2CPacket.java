@@ -20,8 +20,7 @@ public record GeoMultipartDefinitionChunkS2CPacket(
         byte[] data
 //#if MC >= 1.21.1
 ) implements CustomPacketPayload {
-    public static final Type<GeoMultipartDefinitionChunkS2CPacket> TYPE =
-            new Type<>(ChaosLib.id("multipart_definition_chunk"));
+    public static final Type<GeoMultipartDefinitionChunkS2CPacket> TYPE = new Type<>(ChaosLib.id("multipart_definition_chunk"));
     public static final StreamCodec<FriendlyByteBuf, GeoMultipartDefinitionChunkS2CPacket> STREAM_CODEC =
             CustomPacketPayload.codec(GeoMultipartDefinitionChunkS2CPacket::encode,
                     GeoMultipartDefinitionChunkS2CPacket::decode);

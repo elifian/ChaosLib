@@ -45,8 +45,7 @@ public final class ChaosGpuPoseDataCache {
 
         float[] cachedCopy = createIdentityBonePoseData(mesh.getIndexedBones().size());
         writeBonePoseData(model, mesh, cachedCopy);
-        POSE_CACHE.computeIfAbsent(model, ignored -> newPoseCache(MAX_POSE_CACHE_ENTRIES_PER_MODEL))
-                .put(animatableCacheKey, cachedCopy);
+        POSE_CACHE.computeIfAbsent(model, ignored -> newPoseCache(MAX_POSE_CACHE_ENTRIES_PER_MODEL)).put(animatableCacheKey, cachedCopy);
         trimCachesIfNeeded();
         lastPoseModel = model;
         lastPoseKey = animatableCacheKey;
@@ -100,8 +99,7 @@ public final class ChaosGpuPoseDataCache {
         }
 
         float[] cachedCopy = Arrays.copyOf(maskData, boneCount);
-        EMISSIVE_MASK_CACHE.computeIfAbsent(mesh, ignored -> newPoseCache(MAX_EMISSIVE_MASK_ENTRIES_PER_MESH))
-                .put(emissiveBones, cachedCopy);
+        EMISSIVE_MASK_CACHE.computeIfAbsent(mesh, ignored -> newPoseCache(MAX_EMISSIVE_MASK_ENTRIES_PER_MESH)).put(emissiveBones, cachedCopy);
         trimCachesIfNeeded();
         lastEmissiveMesh = mesh;
         lastEmissiveKey = emissiveBones;

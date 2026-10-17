@@ -12,10 +12,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
  */
 @ChaosApi.Since("2.2.0")
 public final class ChaosResourcePaths {
-    private static final List<Folder> MODEL_FOLDERS = new CopyOnWriteArrayList<>(List.of(new Folder("geo",
-            ".geo.json")));
-    private static final List<Folder> ANIMATION_FOLDERS =
-            new CopyOnWriteArrayList<>(List.of(new Folder("animations", ".animation.json")));
+    private static final List<Folder> MODEL_FOLDERS = new CopyOnWriteArrayList<>(List.of(new Folder("geo", ".geo.json")));
+    private static final List<Folder> ANIMATION_FOLDERS = new CopyOnWriteArrayList<>(List.of(new Folder("animations", ".animation.json")));
 
     private ChaosResourcePaths() {
     }

@@ -69,8 +69,7 @@ public final class NeoForgeNetworkHelper implements NetworkHelper {
         double range = entity.getType().clientTrackingRange() * 16.0d;
         double rangeSquared = range * range;
         for (ServerPlayer player : level.players()) {
-            if ((player == entity || player.distanceToSqr(entity) <= rangeSquared)
-                    && NetworkRegistry.hasChannel(player.connection, payload.type().id())) {
+            if ((player == entity || player.distanceToSqr(entity) <= rangeSquared) && NetworkRegistry.hasChannel(player.connection, payload.type().id())) {
                 PacketDistributor.sendToPlayer(player, payload);
             }
         }

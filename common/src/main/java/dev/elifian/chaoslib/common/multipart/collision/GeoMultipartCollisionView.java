@@ -43,7 +43,7 @@ public final class GeoMultipartCollisionView {
 
         ClientStateCache cache = CLIENT_STATES.computeIfAbsent(entity, ignored -> new ClientStateCache());
         Object token = snapshot.cacheToken();
-        if (cache.token == token && cache.age == entity.tickCount) {
+        if (cache.token == token && cache.age == snapshot.age() && cache.serverTick == snapshot.serverTick()) {
             return cache.states;
         }
 
@@ -75,7 +75,8 @@ public final class GeoMultipartCollisionView {
             cache.states.subList(stateIndex, cache.states.size()).clear();
         }
         cache.token = token;
-        cache.age = entity.tickCount;
+        cache.age = snapshot.age();
+        cache.serverTick = snapshot.serverTick();
         return cache.states;
     }
 
@@ -122,5 +123,6 @@ public final class GeoMultipartCollisionView {
         private final ArrayList<ClientPartState> states = new ArrayList<>();
         private Object token;
         private int age = Integer.MIN_VALUE;
+        private long serverTick = Long.MIN_VALUE;
     }
 }

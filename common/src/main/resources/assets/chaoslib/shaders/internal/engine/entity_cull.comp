@@ -22,6 +22,7 @@ uniform int SlotCount;
 uniform ivec3 CameraBlock;
 uniform vec3 CameraFrac;
 uniform float MaxDistance;
+uniform float LodRange;
 uniform vec3 LodDistances;
 uniform vec4 FrustumPlanes[6];
 
@@ -34,7 +35,8 @@ uint chaosEngineLod(float distance, uint slot) {
     uint entry = uint(SlotCount) * 160u + slot * 3u;
     float first = uintBitsToFloat(commands[entry]);
     if (first >= 0.0 && !isinf(thresholds.x)) {
-        thresholds = vec3(first, uintBitsToFloat(commands[entry + 1u]), uintBitsToFloat(commands[entry + 2u])) * MaxDistance;
+        thresholds = vec3(first, uintBitsToFloat(commands[entry + 1u]), uintBitsToFloat(commands[entry + 2u]))
+                * LodRange;
     }
     return distance >= thresholds.z ? 3u : distance >= thresholds.y ? 2u : distance >= thresholds.x ? 1u : 0u;
 }

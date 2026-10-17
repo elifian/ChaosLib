@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -42,7 +41,7 @@ final class GeoAnimationPoseReuseTest {
         GeoAnimationData data = new GeoAnimationData(Map.of("clip", new GeoAnimationData.AnimationClip(true, 1.0f, Map.of("root", boneAnimation))));
         GeoBone bone = new GeoBone(null, "root", 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
 
-        return GeoAnimationRuntime.evaluateBonePoses(data, List.of(controller), state.getAnimationTick(), state, name -> Optional.of(bone))
+        return GeoAnimationRuntime.evaluateBonePoses(data, List.of(controller), state.getAnimationTick(), state, name -> bone)
                 .get("root").rotationZ();
     }
 

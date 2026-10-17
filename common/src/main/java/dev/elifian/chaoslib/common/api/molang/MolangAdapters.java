@@ -49,8 +49,7 @@ final class MolangAdapters {
             }
 
             @Override
-            public MolangRuntime.MolangValue resolveCall(String normalizedName, List<MolangRuntime.MolangValue> args,
-                    MolangRuntime.Context context) {
+            public MolangRuntime.MolangValue resolveCall(String normalizedName, List<MolangRuntime.MolangValue> args, MolangRuntime.Context context) {
                 List<MolangValue> wrappedArgs = new ArrayList<>(args.size());
                 for (MolangRuntime.MolangValue arg : args) {
                     wrappedArgs.add(wrap(arg));

@@ -62,8 +62,7 @@ public abstract class IrisRenderingPipelineAccessor implements IrisRenderingPipe
         });
 
         if (this.chaoslib$defaultFramebuffer == null) {
-            this.chaoslib$defaultFramebuffer =
-                    this.chaoslib$getRenderTargets().createFramebufferWritingToMain(new int[]{0});
+            this.chaoslib$defaultFramebuffer = this.chaoslib$getRenderTargets().createFramebufferWritingToMain(new int[]{0});
         }
 
         this.chaoslib$defaultFramebuffer.bind();

@@ -34,7 +34,6 @@ abstract class LevelBlockDataMixin {
     )
     private void chaoslib$onBlockChanged(BlockPos pos, BlockState state, int flags, int recursionLeft,
             CallbackInfoReturnable<Boolean> info) {
-        LevelBlockDataHooks.onBlockChanged((Level) (Object) this, chaoslib$retainedOldBlocks, pos, state,
-                info.getReturnValue());
+        LevelBlockDataHooks.onBlockChanged((Level) (Object) this, chaoslib$retainedOldBlocks, pos, state, info.getReturnValue());
     }
 }

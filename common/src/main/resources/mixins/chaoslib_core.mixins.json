@@ -4,8 +4,12 @@
   "compatibilityLevel": "JAVA_17",
   "minVersion": "0.8",
   "client": [
+    "ClientLevelTickSpreadMixin",
     "EffectInstanceProgramAccessor",
+    "EntityTickPhaseMixin",
+    "GameRendererTickSpreadMixin",
     "GlStateManagerProgramMixin",
+    "LevelRendererTickSpreadMixin",
     "MinecraftTickMixin",
     "RenderSystemFrameMixin",
     "ShaderInstanceProgramAccessor"

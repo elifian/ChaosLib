@@ -16,8 +16,7 @@ abstract class TerrainParticleProviderMixin {
     private void chaosCreateCustomBlockParticle(BlockParticleOption options, ClientLevel level,
             double x, double y, double z, double xSpeed, double ySpeed, double zSpeed,
             CallbackInfoReturnable<Particle> info) {
-        Particle particle = TerrainParticleProviderHooks.createParticle(options, level, x, y, z, xSpeed, ySpeed,
-                zSpeed);
+        Particle particle = TerrainParticleProviderHooks.createParticle(options, level, x, y, z, xSpeed, ySpeed, zSpeed);
         if (particle != null) {
             info.setReturnValue(particle);
         }

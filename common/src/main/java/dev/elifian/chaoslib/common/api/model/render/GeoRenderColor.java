@@ -32,8 +32,7 @@ public final class GeoRenderColor {
         }
 
         int alpha = (argb >>> 24) & 0xFF;
-        int scaledAlpha = Math.max(0, Math.min(255, Math.round(alpha * Math.max(0.0f, Math.min(1.0f,
-                alphaMultiplier)))));
+        int scaledAlpha = Math.max(0, Math.min(255, Math.round(alpha * Math.max(0.0f, Math.min(1.0f, alphaMultiplier)))));
         return (argb & 0x00FFFFFF) | (scaledAlpha << 24);
     }
 }

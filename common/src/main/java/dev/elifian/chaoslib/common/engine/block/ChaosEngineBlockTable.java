@@ -101,8 +101,7 @@ public final class ChaosEngineBlockTable extends ChaosEngineSlotTable {
 
         int base = recordOffset(slot);
         int flags = this.mirror.getInt(base + 56);
-        if ((flags & ChaosGpuLayout.BLOCK_FLAG_ACTIVE) == 0
-                || (flags & ChaosGpuLayout.BLOCK_FLAG_ANIM_TRIGGERED) == 0) {
+        if ((flags & ChaosGpuLayout.BLOCK_FLAG_ACTIVE) == 0 || (flags & ChaosGpuLayout.BLOCK_FLAG_ANIM_TRIGGERED) == 0) {
             return;
         }
 
@@ -110,8 +109,7 @@ public final class ChaosEngineBlockTable extends ChaosEngineSlotTable {
         float speed = this.mirror.getFloat(base + 60);
         float startCycle = this.mirror.getFloat(base + 72);
         float previousTarget = unpackTarget(flags);
-        float currentCycle = interpolateTriggeredCycle(
-                startCycle, previousTarget, triggerTime, nowSeconds, speed);
+        float currentCycle = interpolateTriggeredCycle(startCycle, previousTarget, triggerTime, nowSeconds, speed);
 
         flags = (flags & ~TARGET_MASK) | packTarget(targetCycle);
         this.mirror.putFloat(base + 44, nowSeconds);

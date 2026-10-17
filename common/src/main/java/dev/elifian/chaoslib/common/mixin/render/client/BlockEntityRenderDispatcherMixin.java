@@ -26,8 +26,7 @@ abstract class BlockEntityRenderDispatcherMixin {
             MultiBufferSource vertexConsumers,
             CallbackInfo info
     ) {
-        if (BlockEntityRenderDispatcherHooks.render((BlockEntityRenderDispatcher) (Object) this, blockEntity, tickDelta,
-                matrices, vertexConsumers)) {
+        if (BlockEntityRenderDispatcherHooks.render((BlockEntityRenderDispatcher) (Object) this, blockEntity, tickDelta, matrices, vertexConsumers)) {
             info.cancel();
         }
     }
@@ -46,8 +45,7 @@ abstract class BlockEntityRenderDispatcherMixin {
             int overlay,
             CallbackInfoReturnable<Boolean> info
     ) {
-        if (BlockEntityRenderDispatcherHooks.renderItem((BlockEntityRenderDispatcher) (Object) this, blockEntity,
-                matrices, vertexConsumers, light, overlay)) {
+        if (BlockEntityRenderDispatcherHooks.renderItem((BlockEntityRenderDispatcher) (Object) this, blockEntity, matrices, vertexConsumers, light, overlay)) {
             info.setReturnValue(false);
         }
     }

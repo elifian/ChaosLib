@@ -26,8 +26,7 @@ public record GeoMultipartPoseSnapshotS2CPacket(
         List<Entry> entries
 //#if MC >= 1.21.1
 ) implements CustomPacketPayload {
-    public static final Type<GeoMultipartPoseSnapshotS2CPacket> TYPE =
-            new Type<>(ChaosLib.id("multipart_pose_snapshot"));
+    public static final Type<GeoMultipartPoseSnapshotS2CPacket> TYPE = new Type<>(ChaosLib.id("multipart_pose_snapshot"));
     public static final StreamCodec<FriendlyByteBuf, GeoMultipartPoseSnapshotS2CPacket> STREAM_CODEC =
             CustomPacketPayload.codec(GeoMultipartPoseSnapshotS2CPacket::encode,
                     GeoMultipartPoseSnapshotS2CPacket::decode);

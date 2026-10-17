@@ -20,14 +20,12 @@ public record ChaosRetainedCollisionSettings(
         double contactSkin,
         double depenetrationRate,
         double maxDepenetrationStep) {
-    public static final ChaosRetainedCollisionSettings DEFAULT =
-            new ChaosRetainedCollisionSettings(0.05d, 0.05d, 2.0E-3d, 0.2d, 0.05d);
+    public static final ChaosRetainedCollisionSettings DEFAULT = new ChaosRetainedCollisionSettings(0.05d, 0.05d, 2.0E-3d, 0.2d, 0.05d);
 
     private static volatile ChaosRetainedCollisionSettings current = DEFAULT;
 
     public ChaosRetainedCollisionSettings {
-        if (seamMargin < 0.0d || supportTolerance < 0.0d || contactSkin < 0.0d
-                || depenetrationRate < 0.0d || depenetrationRate > 1.0d || maxDepenetrationStep < 0.0d) {
+        if (seamMargin < 0.0d || supportTolerance < 0.0d || contactSkin < 0.0d || depenetrationRate < 0.0d || depenetrationRate > 1.0d || maxDepenetrationStep < 0.0d) {
             throw new IllegalArgumentException("Invalid retained collision settings");
         }
     }

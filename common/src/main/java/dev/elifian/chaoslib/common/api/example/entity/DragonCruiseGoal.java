@@ -123,8 +123,7 @@ public class DragonCruiseGoal extends Goal {
         double z = position.z + Math.cos(this.heading) * LEG_LENGTH;
         double ground = this.groundHeight(x, z);
         double wanted = ground + (this.landing ? LANDING_ALTITUDE : this.cruiseAltitude);
-        double reachable = Mth.clamp(wanted, position.y - MAX_APPROACH_SLOPE * LEG_LENGTH,
-                position.y + MAX_APPROACH_SLOPE * LEG_LENGTH);
+        double reachable = Mth.clamp(wanted, position.y - MAX_APPROACH_SLOPE * LEG_LENGTH, position.y + MAX_APPROACH_SLOPE * LEG_LENGTH);
         return new Vec3(x, reachable, z);
     }
 

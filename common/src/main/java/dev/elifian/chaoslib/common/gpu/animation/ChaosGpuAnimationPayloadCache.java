@@ -11,8 +11,7 @@ import java.util.WeakHashMap;
 
 @ClientOnly
 public final class ChaosGpuAnimationPayloadCache {
-    private static final Map<ChaosGpuGeoMesh, Map<GeoAnimationData, ChaosGpuAnimationPayload>> CACHE =
-            new WeakHashMap<>();
+    private static final Map<ChaosGpuGeoMesh, Map<GeoAnimationData, ChaosGpuAnimationPayload>> CACHE = new WeakHashMap<>();
 
     private ChaosGpuAnimationPayloadCache() {
     }

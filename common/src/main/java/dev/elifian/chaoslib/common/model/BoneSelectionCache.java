@@ -78,8 +78,7 @@ public final class BoneSelectionCache {
         for (int index = 0; index < this.totalStates; index++) {
             LinkedHashSet<String> bones = new LinkedHashSet<>();
             for (int groupIndex = 0; groupIndex < this.groups.length; groupIndex++) {
-                addBonesFromMask(bones, this.groups[groupIndex],
-                        (index >> this.shifts[groupIndex]) & ((1 << this.groups[groupIndex].length) - 1));
+                addBonesFromMask(bones, this.groups[groupIndex], (index >> this.shifts[groupIndex]) & ((1 << this.groups[groupIndex].length) - 1));
             }
             this.selections[index] = AnimatedBoneSelection.of(bones);
             this.boneSets[index] = bones.isEmpty() ? Set.of() : Set.copyOf(bones);

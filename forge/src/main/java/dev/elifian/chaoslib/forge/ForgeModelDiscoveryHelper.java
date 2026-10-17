@@ -16,8 +16,7 @@ public final class ForgeModelDiscoveryHelper implements ModelDiscoveryHelper {
         Set<String> classNames = new TreeSet<>();
         for (ModFileScanData scanData : ModList.get().getAllScanData()) {
             for (ModFileScanData.ClassData classData : scanData.getClasses()) {
-                if (classData.parent() != null
-                        && GeoModel.class.getName().equals(classData.parent().getClassName())) {
+                if (classData.parent() != null && GeoModel.class.getName().equals(classData.parent().getClassName())) {
                     classNames.add(classData.clazz().getClassName());
                 }
             }

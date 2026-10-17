@@ -18,8 +18,7 @@ public record ChaosMultipartLimits(int maxDefinitionBytes, int maxParts, int max
     private static volatile ChaosMultipartLimits current = DEFAULT;
 
     public ChaosMultipartLimits {
-        if (maxDefinitionBytes <= 0 || maxParts <= 0 || maxParts > 0xFFFF
-                || maxBoxesPerPart <= 0 || maxBoxesPerPart > 0xFF || maxTotalBoxes <= 0) {
+        if (maxDefinitionBytes <= 0 || maxParts <= 0 || maxParts > 0xFFFF || maxBoxesPerPart <= 0 || maxBoxesPerPart > 0xFF || maxTotalBoxes <= 0) {
             throw new IllegalArgumentException("Invalid multipart limits");
         }
     }

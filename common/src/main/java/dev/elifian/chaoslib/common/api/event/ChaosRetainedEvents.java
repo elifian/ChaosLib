@@ -30,8 +30,7 @@ public final class ChaosRetainedEvents {
     @FunctionalInterface
     public interface PartUse {
         /** Returns {@link InteractionResult#PASS} to let other listeners and the block handle the use. */
-        InteractionResult onPartUse(Level level, BlockPos pos, BlockState state, Player player, String part,
-                BlockHitResult hit);
+        InteractionResult onPartUse(Level level, BlockPos pos, BlockState state, Player player, String part, BlockHitResult hit);
     }
 
     /** A triggered retained-block animation reached its target cycle. Client side only. */
@@ -64,8 +63,7 @@ public final class ChaosRetainedEvents {
     }
 
     /** Fires {@link PartUse}; returns the first non-PASS result or PASS. */
-    public static InteractionResult firePartUse(
-            Level level, BlockPos pos, BlockState state, Player player, String part, BlockHitResult hit) {
+    public static InteractionResult firePartUse(Level level, BlockPos pos, BlockState state, Player player, String part, BlockHitResult hit) {
         for (PartUse listener : PART_USE) {
             InteractionResult result = listener.onPartUse(level, pos, state, player, part, hit);
             if (result != InteractionResult.PASS) {

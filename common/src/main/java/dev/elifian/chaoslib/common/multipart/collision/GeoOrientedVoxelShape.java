@@ -69,8 +69,7 @@ public final class GeoOrientedVoxelShape extends ArrayVoxelShape {
             }
         }
 
-        double contactTime = Math.max(0.0d, hit.get().time() - CONTACT_BACKOFF / Math.max(Math.abs(desiredOffset),
-                1.0E-9d));
+        double contactTime = Math.max(0.0d, hit.get().time() - CONTACT_BACKOFF / Math.max(Math.abs(desiredOffset), 1.0E-9d));
         return desiredOffset * contactTime;
     }
 

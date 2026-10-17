@@ -13,8 +13,7 @@ public final class GeoTransientSyncState {
     }
 
     public boolean shouldFlush(long gameTime, long minIntervalTicks) {
-        return this.pending
-                && (this.lastSyncTick == Long.MIN_VALUE || gameTime - this.lastSyncTick >= minIntervalTicks);
+        return this.pending && (this.lastSyncTick == Long.MIN_VALUE || gameTime - this.lastSyncTick >= minIntervalTicks);
     }
 
     public void markFlushed(long gameTime) {

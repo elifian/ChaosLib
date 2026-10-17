@@ -10,8 +10,7 @@ public final class AnimatedEntityModelExample implements ChaosRetainedModel {
     public static final AnimatedEntityModelExample INSTANCE = new AnimatedEntityModelExample();
     public static final ResourceLocation MODEL = ChaosLib.id("geo/example_animated_entity.geo.json");
     public static final ResourceLocation TEXTURE = ChaosLib.id("textures/entity/example_animated_entity.png");
-    public static final ResourceLocation ANIMATION =
-            ChaosLib.id("animations/example_animated_entity.animation.json");
+    public static final ResourceLocation ANIMATION = ChaosLib.id("animations/example_animated_entity.animation.json");
 
     private AnimatedEntityModelExample() {
     }

@@ -16,8 +16,7 @@ public final class ChaosRetainedBlockEntityRenderers {
     private ChaosRetainedBlockEntityRenderers() {
     }
 
-    public static <B extends BlockEntity, S> void register(
-            BlockEntityType<B> type, ChaosRetainedRenderer<B, S> renderer) {
+    public static <B extends BlockEntity, S> void register(BlockEntityType<B> type, ChaosRetainedRenderer<B, S> renderer) {
         Objects.requireNonNull(renderer, "renderer").definition();
         if (RENDERERS.putIfAbsent(Objects.requireNonNull(type, "type"), renderer) != null) {
             throw new IllegalStateException("Population renderer already registered for " + type);

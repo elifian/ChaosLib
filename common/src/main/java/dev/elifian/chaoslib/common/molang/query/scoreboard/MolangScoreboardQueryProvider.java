@@ -36,15 +36,13 @@ public final class MolangScoreboardQueryProvider implements MolangQueryProvider 
 //#if MC >= 1.21.1
                 if (objective == null || scoreHolder.isEmpty()) {
 //#else
-                //$$ if (objective == null || scoreHolder.isEmpty()
-                        //$$ || !scoreboard.hasPlayerScore(scoreHolder, objective)) {
+                //$$ if (objective == null || scoreHolder.isEmpty() || !scoreboard.hasPlayerScore(scoreHolder, objective)) {
 //#endif
                     return null;
                 }
 
 //#if MC >= 1.21.1
-                ReadOnlyScoreInfo score = scoreboard.getPlayerScoreInfo(
-                        ScoreHolder.forNameOnly(scoreHolder), objective);
+                ReadOnlyScoreInfo score = scoreboard.getPlayerScoreInfo(ScoreHolder.forNameOnly(scoreHolder), objective);
                 return score == null ? null : score.value();
 //#else
                 //$$ Score score = scoreboard.getOrCreatePlayerScore(scoreHolder, objective);

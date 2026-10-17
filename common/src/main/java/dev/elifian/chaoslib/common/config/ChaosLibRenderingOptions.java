@@ -27,6 +27,10 @@ public final class ChaosLibRenderingOptions {
     public int lightVolumeUpdateBudgetMicros = 2000;
     @ChaosConfigComment("Time per frame for colored light updates in microseconds, 250..20000.")
     public int coloredLightBudgetMicros = 1500;
+    @ChaosConfigComment("Bend the legs of foot planting entities onto uneven ground.")
+    public boolean footPlanting = true;
+    @ChaosConfigComment("Distance in blocks within which legs are planted on the ground, 8..128.")
+    public int footPlantingDistance = 48;
 
     public ChaosLibRenderingOptions copy() {
         ChaosLibRenderingOptions copy = new ChaosLibRenderingOptions();
@@ -37,6 +41,8 @@ public final class ChaosLibRenderingOptions {
         copy.lightVolumeRadiusSections = this.lightVolumeRadiusSections;
         copy.lightVolumeUpdateBudgetMicros = this.lightVolumeUpdateBudgetMicros;
         copy.coloredLightBudgetMicros = this.coloredLightBudgetMicros;
+        copy.footPlanting = this.footPlanting;
+        copy.footPlantingDistance = this.footPlantingDistance;
         return copy;
     }
 }

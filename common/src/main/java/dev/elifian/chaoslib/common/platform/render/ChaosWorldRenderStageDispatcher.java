@@ -35,8 +35,7 @@ public final class ChaosWorldRenderStageDispatcher {
             return;
         }
 
-        ChaosWorldRenderContext context = new ChaosWorldRenderContext(
-                stage, projectionMatrix, viewMatrix, poseStack, camera, frustum, partialTick);
+        ChaosWorldRenderContext context = new ChaosWorldRenderContext(stage, projectionMatrix, viewMatrix, poseStack, camera, frustum, partialTick);
         for (ChaosWorldRenderStageListener listener : LISTENERS) {
             listener.onWorldRenderStage(context);
         }

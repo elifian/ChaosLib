@@ -48,8 +48,7 @@ public final class GeoMultipartUseDispatcher {
         }
     }
 
-    public static <T extends Entity & GeoMultipartEntity> Optional<InteractionResult> dispatch(T owner, Player player,
-            InteractionHand hand) {
+    public static <T extends Entity & GeoMultipartEntity> Optional<InteractionResult> dispatch(T owner, Player player, InteractionHand hand) {
         if (isReentrant()) {
             return Optional.empty();
         }

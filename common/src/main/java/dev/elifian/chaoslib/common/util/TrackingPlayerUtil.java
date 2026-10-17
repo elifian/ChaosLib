@@ -29,8 +29,7 @@ public final class TrackingPlayerUtil {
         return getChunkTrackingPlayers(entity.chunkPosition(), serverWorld);
     }
 
-    public static void forEachPlayerInRange(BlockEntity blockEntity, ServerLevel serverWorld, double radiusSquared,
-            Consumer<ServerPlayer> consumer) {
+    public static void forEachPlayerInRange(BlockEntity blockEntity, ServerLevel serverWorld, double radiusSquared, Consumer<ServerPlayer> consumer) {
         BlockPos pos = blockEntity.getBlockPos();
         double x = pos.getX() + 0.5d;
         double y = pos.getY() + 0.5d;

@@ -22,10 +22,8 @@ public record GeoAnimationTriggerS2CPacket(
         AnimationPlaybackController.BlendMode blendMode
 //#if MC >= 1.21.1
 ) implements CustomPacketPayload {
-    public static final Type<GeoAnimationTriggerS2CPacket> TYPE =
-            new Type<>(ChaosLib.id("animation_trigger"));
-    public static final StreamCodec<FriendlyByteBuf, GeoAnimationTriggerS2CPacket> STREAM_CODEC =
-            CustomPacketPayload.codec(GeoAnimationTriggerS2CPacket::encode, GeoAnimationTriggerS2CPacket::decode);
+    public static final Type<GeoAnimationTriggerS2CPacket> TYPE = new Type<>(ChaosLib.id("animation_trigger"));
+    public static final StreamCodec<FriendlyByteBuf, GeoAnimationTriggerS2CPacket> STREAM_CODEC = CustomPacketPayload.codec(GeoAnimationTriggerS2CPacket::encode, GeoAnimationTriggerS2CPacket::decode);
 //#else
 //$$ ) implements ChaosPacket {
     //$$ public static final ResourceLocation ID = ChaosLib.id("animation_trigger");

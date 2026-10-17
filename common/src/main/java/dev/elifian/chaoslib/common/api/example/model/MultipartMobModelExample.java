@@ -10,8 +10,7 @@ public final class MultipartMobModelExample implements ChaosRetainedModel {
     public static final MultipartMobModelExample INSTANCE = new MultipartMobModelExample();
     public static final ResourceLocation MODEL = ChaosLib.id("geo/example_multipart_entity.geo.json");
     public static final ResourceLocation TEXTURE = ChaosLib.id("textures/entity/example_multipart_entity.png");
-    public static final ResourceLocation ANIMATION =
-            ChaosLib.id("animations/example_multipart_entity.animation.json");
+    public static final ResourceLocation ANIMATION = ChaosLib.id("animations/example_multipart_entity.animation.json");
 
     private MultipartMobModelExample() {
     }

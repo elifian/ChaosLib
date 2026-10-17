@@ -10,8 +10,7 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 
 @ClientOnly
-public abstract class ChaosRetainedBlockEntityRenderer<B extends BlockEntity, S>
-        extends ChaosRetainedRenderer<B, S> implements BlockEntityRenderer<B> {
+public abstract class ChaosRetainedBlockEntityRenderer<B extends BlockEntity, S> extends ChaosRetainedRenderer<B, S> implements BlockEntityRenderer<B> {
     public boolean hasImmediateAdditions(B blockEntity) {
         return false;
     }
@@ -76,8 +75,7 @@ public abstract class ChaosRetainedBlockEntityRenderer<B extends BlockEntity, S>
     ) {
         if (hasImmediateAdditions(blockEntity)) {
             S state = definition().state().apply(blockEntity);
-            renderImmediateAdditions(
-                    poseStack, blockEntity, state, bufferSource, partialTick, packedLight, packedOverlay);
+            renderImmediateAdditions(poseStack, blockEntity, state, bufferSource, partialTick, packedLight, packedOverlay);
         }
     }
 }

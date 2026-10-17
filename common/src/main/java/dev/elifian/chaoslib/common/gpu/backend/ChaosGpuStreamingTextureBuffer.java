@@ -130,8 +130,7 @@ public final class ChaosGpuStreamingTextureBuffer implements AutoCloseable {
             if (this.buffers[lane] == null) {
                 this.buffers[lane] = gpu.createBuffer(this.label, bytes, ChaosGpuBufferUsage.STREAM);
                 this.textures[lane] = gpu.createTextureBuffer(this.label, this.buffers[lane], this.formats[lane]);
-            } else if (!gpu.resizeBuffer(this.buffers[lane], bytes,
-                    (long) FRAMES_IN_FLIGHT * this.regionUnits * this.unitBytes[lane])) {
+            } else if (!gpu.resizeBuffer(this.buffers[lane], bytes, (long) FRAMES_IN_FLIGHT * this.regionUnits * this.unitBytes[lane])) {
                 return false;
             }
         }

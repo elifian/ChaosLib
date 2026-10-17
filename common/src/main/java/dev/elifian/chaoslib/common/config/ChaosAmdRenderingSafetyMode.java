@@ -21,7 +21,6 @@ public enum ChaosAmdRenderingSafetyMode {
     }
 
     public Component displayText() {
-        return Component.translatable("chaoslib.config.option.amd_rendering_safety_mode.value."
-                + this.translationSuffix);
+        return Component.translatable("chaoslib.config.option.amd_rendering_safety_mode.value." + this.translationSuffix);
     }
 }

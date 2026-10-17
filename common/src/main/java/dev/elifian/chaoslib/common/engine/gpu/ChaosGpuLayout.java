@@ -270,8 +270,7 @@ public final class ChaosGpuLayout {
         Map<String, Integer> constants = new TreeMap<>();
         for (Field field : ChaosGpuLayout.class.getDeclaredFields()) {
             int modifiers = field.getModifiers();
-            if (field.getType() != int.class || !Modifier.isPublic(modifiers) || !Modifier.isStatic(modifiers)
-                    || !Modifier.isFinal(modifiers)) {
+            if (field.getType() != int.class || !Modifier.isPublic(modifiers) || !Modifier.isStatic(modifiers) || !Modifier.isFinal(modifiers)) {
                 continue;
             }
             try {

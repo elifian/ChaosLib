@@ -25,8 +25,7 @@ public final class MolangQueryProviders {
             }
 
             @Override
-            public @Nullable MolangRuntime.MolangValue callQuery(String normalizedName,
-                    List<MolangRuntime.MolangValue> args) {
+            public @Nullable MolangRuntime.MolangValue callQuery(String normalizedName, List<MolangRuntime.MolangValue> args) {
                 for (MolangQueryProvider provider : providers) {
                     if (provider == null) {
                         continue;

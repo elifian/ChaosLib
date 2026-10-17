@@ -64,8 +64,7 @@ final class ChaosGlProgramCache {
 
     void prepareLink(int program) {
         if (this.isAvailable) {
-            ARBGetProgramBinary.glProgramParameteri(program, ARBGetProgramBinary.GL_PROGRAM_BINARY_RETRIEVABLE_HINT,
-                    GL11.GL_TRUE);
+            ARBGetProgramBinary.glProgramParameteri(program, ARBGetProgramBinary.GL_PROGRAM_BINARY_RETRIEVABLE_HINT, GL11.GL_TRUE);
         }
     }
 
@@ -103,8 +102,7 @@ final class ChaosGlProgramCache {
         if (!this.isInitialized) {
             this.isInitialized = true;
             GLCapabilities caps = GL.getCapabilities();
-            this.isAvailable = (caps.OpenGL41 || caps.GL_ARB_get_program_binary)
-                    && GL11.glGetInteger(ARBGetProgramBinary.GL_NUM_PROGRAM_BINARY_FORMATS) > 0;
+            this.isAvailable = (caps.OpenGL41 || caps.GL_ARB_get_program_binary) && GL11.glGetInteger(ARBGetProgramBinary.GL_NUM_PROGRAM_BINARY_FORMATS) > 0;
         }
         return this.isAvailable;
     }

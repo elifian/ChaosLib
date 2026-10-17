@@ -28,8 +28,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 
 /** Multipart mob: /summon chaoslib:example_multipart_entity. */
-public class MultipartMobExample extends PathfinderMob
-        implements GeoLivingEntity, GeoMultipartEntity, ChaosPosedRetainedEntity {
+public class MultipartMobExample extends PathfinderMob implements GeoLivingEntity, GeoMultipartEntity, ChaosPosedRetainedEntity {
     public static final String BONE_SHELL_BOTTOM = "shell_bottom";
     public static final String BONE_SHELL_MID = "shell_mid";
     public static final String BONE_SHELL_TOP = "shell_top";
@@ -59,8 +58,7 @@ public class MultipartMobExample extends PathfinderMob
     private static final double SLOPE_SLIDE_ACCELERATION = 0.08d;
     private static final double MAX_SLOPE_SLIDE_SPEED = 0.35d;
 
-    private static final EntityDataAccessor<Integer> ATTACK_TICKS =
-            SynchedEntityData.defineId(MultipartMobExample.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> ATTACK_TICKS = SynchedEntityData.defineId(MultipartMobExample.class, EntityDataSerializers.INT);
 
     public MultipartMobExample(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);

@@ -23,8 +23,7 @@ abstract class SodiumWorldRendererMixin {
             Long2ObjectMap<SortedSet<BlockDestructionProgress>> blockBreakingProgressions, float tickDelta,
             MultiBufferSource.BufferSource immediate, double cameraX, double cameraY, double cameraZ,
             BlockEntityRenderDispatcher dispatcher, BlockEntity blockEntity, CallbackInfo ci) {
-        if (SodiumWorldRendererHooks.renderBlockEntity(matrices, blockBreakingProgressions, tickDelta, immediate,
-                cameraX, cameraY, cameraZ, dispatcher, blockEntity)) {
+        if (SodiumWorldRendererHooks.renderBlockEntity(matrices, blockBreakingProgressions, tickDelta, immediate, cameraX, cameraY, cameraZ, dispatcher, blockEntity)) {
             ci.cancel();
         }
     }

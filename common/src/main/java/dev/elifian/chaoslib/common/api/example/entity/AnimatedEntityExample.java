@@ -21,8 +21,7 @@ import net.minecraft.world.level.Level;
 
 /** Entity animated from an animation file: /summon chaoslib:example_animated_entity. */
 public class AnimatedEntityExample extends PathfinderMob implements ChaosRetainedEntity {
-    private static final EntityDataAccessor<Boolean> ACTIVE = SynchedEntityData.defineId(AnimatedEntityExample.class,
-            EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> ACTIVE = SynchedEntityData.defineId(AnimatedEntityExample.class, EntityDataSerializers.BOOLEAN);
 
     public AnimatedEntityExample(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);

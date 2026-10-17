@@ -29,8 +29,7 @@ public final class NeoForgeClientLifecycleHelper implements ClientLifecycleHelpe
         modEventBus.addListener(RegisterShadersEvent.class, event -> {
             ChaosShaderRegistry registry = (id, vertexFormat, onLoaded) -> {
                 try {
-                    event.registerShader(new ShaderInstance(event.getResourceProvider(), id, vertexFormat),
-                            onLoaded::accept);
+                    event.registerShader(new ShaderInstance(event.getResourceProvider(), id, vertexFormat), onLoaded::accept);
                 } catch (IOException exception) {
                     throw new IllegalStateException("Failed to register ChaosLib shader " + id, exception);
                 }

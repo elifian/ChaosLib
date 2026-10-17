@@ -38,8 +38,7 @@ public final class ChaosGpuDebugExecutor implements InvocationHandler {
 
     public static ChaosGpuExecutor wrap(ChaosGpuExecutor executor) {
         ChaosGpuDebugExecutor handler = new ChaosGpuDebugExecutor(executor);
-        return (ChaosGpuExecutor) Proxy.newProxyInstance(ChaosGpuExecutor.class.getClassLoader(),
-                new Class<?>[]{ChaosGpuExecutor.class}, handler);
+        return (ChaosGpuExecutor) Proxy.newProxyInstance(ChaosGpuExecutor.class.getClassLoader(), new Class<?>[]{ChaosGpuExecutor.class}, handler);
     }
 
     @Override
@@ -92,8 +91,7 @@ public final class ChaosGpuDebugExecutor implements InvocationHandler {
             return;
         }
         StringBuilder report = new StringBuilder();
-        this.calls.forEach((name, count) -> report.append(' ').append(name).append('=')
-                .append(count / REPORT_INTERVAL_FRAMES));
+        this.calls.forEach((name, count) -> report.append(' ').append(name).append('=').append(count / REPORT_INTERVAL_FRAMES));
         LOGGER.info("[ChaosLib GPU] calls/frame over {} frames:{}", REPORT_INTERVAL_FRAMES, report);
         this.calls.clear();
     }

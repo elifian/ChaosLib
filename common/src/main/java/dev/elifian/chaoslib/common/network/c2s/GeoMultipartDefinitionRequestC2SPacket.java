@@ -15,8 +15,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 public record GeoMultipartDefinitionRequestC2SPacket(ResourceLocation definitionId, byte[] hash)
 //#if MC >= 1.21.1
         implements CustomPacketPayload {
-    public static final Type<GeoMultipartDefinitionRequestC2SPacket> TYPE =
-            new Type<>(ChaosLib.id("multipart_definition_request"));
+    public static final Type<GeoMultipartDefinitionRequestC2SPacket> TYPE = new Type<>(ChaosLib.id("multipart_definition_request"));
     public static final StreamCodec<FriendlyByteBuf, GeoMultipartDefinitionRequestC2SPacket> STREAM_CODEC =
             CustomPacketPayload.codec(GeoMultipartDefinitionRequestC2SPacket::encode,
                     GeoMultipartDefinitionRequestC2SPacket::decode);

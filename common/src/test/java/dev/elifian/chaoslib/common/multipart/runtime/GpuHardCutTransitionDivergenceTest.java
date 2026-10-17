@@ -13,7 +13,6 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -46,12 +45,12 @@ final class GpuHardCutTransitionDivergenceTest {
             state = new AnimationState<>(animatable, tick);
             controller.process(state);
         }
-        return GeoAnimationRuntime.evaluateBonePoses(DATA, List.of(controller), lastTick, state, name -> Optional.of(BONE))
+        return GeoAnimationRuntime.evaluateBonePoses(DATA, List.of(controller), lastTick, state, name -> BONE)
                 .get("root").rotationZ();
     }
 
     private static float clipRotationZ(String clipName) {
-        return GeoAnimationRuntime.evaluateClipPose(DATA, clipName, 0.25f, name -> Optional.of(BONE)).get("root").rotationZ();
+        return GeoAnimationRuntime.evaluateClipPose(DATA, clipName, 0.25f, name -> BONE).get("root").rotationZ();
     }
 
     private static GeoAnimationData.AnimationClip clip(String rotationZDegrees) {

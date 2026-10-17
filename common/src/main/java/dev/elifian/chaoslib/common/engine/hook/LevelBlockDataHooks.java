@@ -21,8 +21,7 @@ public final class LevelBlockDataHooks {
         retainedOldBlocks.push(level.getBlockState(pos).getBlock());
     }
 
-    public static void onBlockChanged(Level level, Deque<Block> retainedOldBlocks, BlockPos pos,
-            BlockState state, @Nullable Boolean changed) {
+    public static void onBlockChanged(Level level, Deque<Block> retainedOldBlocks, BlockPos pos, BlockState state, @Nullable Boolean changed) {
         Block oldBlock = retainedOldBlocks.pop();
         if (!Boolean.TRUE.equals(changed) || !(level instanceof ServerLevel serverLevel)) {
             return;

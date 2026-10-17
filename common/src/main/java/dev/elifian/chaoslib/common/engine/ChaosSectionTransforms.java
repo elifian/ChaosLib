@@ -84,8 +84,7 @@ public final class ChaosSectionTransforms implements ChaosRenderSpaceProvider {
         this.pendingBuffer = null;
         ShaderInstance shader = RenderSystem.getShader();
         ChaosShaderPackRenderer renderer = ChaosShaderPackRendering.activeRenderer();
-        if (shader == null || shader.MODEL_VIEW_MATRIX == null || shader.CHUNK_OFFSET == null
-                || renderer != null && renderer.isRenderingShadow()) {
+        if (shader == null || shader.MODEL_VIEW_MATRIX == null || shader.CHUNK_OFFSET == null || renderer != null && renderer.isRenderingShadow()) {
             return;
         }
         this.drawModelView.set(shader.MODEL_VIEW_MATRIX.getFloatBuffer());

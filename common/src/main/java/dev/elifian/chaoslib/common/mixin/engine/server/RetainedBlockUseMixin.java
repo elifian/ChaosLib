@@ -21,12 +21,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 abstract class RetainedBlockUseMixin {
     //#if MC >= 1.21.1
     @Inject(method = "useWithoutItem", at = @At("HEAD"), cancellable = true)
-    private void chaoslib$firePartUse(Level level, Player player, BlockHitResult hit,
-            CallbackInfoReturnable<InteractionResult> result) {
+    private void chaoslib$firePartUse(Level level, Player player, BlockHitResult hit, CallbackInfoReturnable<InteractionResult> result) {
     //#else
     //$$ @Inject(method = "use", at = @At("HEAD"), cancellable = true)
-    //$$ private void chaoslib$firePartUse(Level level, Player player, InteractionHand hand, BlockHitResult hit,
-            //$$ CallbackInfoReturnable<InteractionResult> result) {
+    //$$ private void chaoslib$firePartUse(Level level, Player player, InteractionHand hand, BlockHitResult hit, CallbackInfoReturnable<InteractionResult> result) {
     //#endif
         BlockState state = (BlockState) (Object) this;
         if (!ChaosRetainedEvents.hasPartUseListeners() || !(state.getBlock() instanceof ChaosRetainedBlock block)) {

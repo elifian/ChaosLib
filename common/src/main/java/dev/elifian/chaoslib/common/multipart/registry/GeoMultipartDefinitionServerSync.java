@@ -30,8 +30,7 @@ public final class GeoMultipartDefinitionServerSync {
     }
 
     public static void handleRequest(GeoMultipartDefinitionRequestC2SPacket request, ServerPlayer player) {
-        GeoMultipartDefinitionRegistry.Entry entry = GeoMultipartDefinitionRegistry
-                .getServer(request.definitionId(), request.hash()).orElse(null);
+        GeoMultipartDefinitionRegistry.Entry entry = GeoMultipartDefinitionRegistry.getServer(request.definitionId(), request.hash()).orElse(null);
         if (entry == null || !allowRequest(player, entry)) {
             return;
         }
@@ -56,8 +55,7 @@ public final class GeoMultipartDefinitionServerSync {
     private static boolean allowRequest(ServerPlayer player, GeoMultipartDefinitionRegistry.Entry entry) {
         long gameTick = ChaosTicks.server();
         pruneStaleWindows(gameTick);
-        RequestWindow window = REQUEST_WINDOWS.computeIfAbsent(player.getUUID(),
-                ignored -> new RequestWindow(gameTick));
+        RequestWindow window = REQUEST_WINDOWS.computeIfAbsent(player.getUUID(), ignored -> new RequestWindow(gameTick));
         synchronized (window) {
             if (gameTick - window.startedTick >= WINDOW_TICKS || gameTick < window.startedTick) {
                 window.startedTick = gameTick;

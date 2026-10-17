@@ -7,8 +7,7 @@ import dev.elifian.chaoslib.common.engine.render.ChaosRenderPose;
 import dev.elifian.chaoslib.common.engine.render.ChaosStatefulRetainedEntityRenderer;
 import dev.elifian.chaoslib.common.engine.render.SimpleChaosRenderPose;
 
-public final class TridentProjectileRetainedRenderer
-        extends ChaosStatefulRetainedEntityRenderer<TridentProjectileExample, Boolean> {
+public final class TridentProjectileRetainedRenderer extends ChaosStatefulRetainedEntityRenderer<TridentProjectileExample, Boolean> {
     private static final ChaosRenderPose FIXED = new SimpleChaosRenderPose(null, null);
 
     @Override

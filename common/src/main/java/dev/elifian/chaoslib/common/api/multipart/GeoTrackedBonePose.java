@@ -19,8 +19,7 @@ public record GeoTrackedBonePose(double x, double y, double z, float qx, float q
     public static GeoTrackedBonePose fromMatrix(Matrix4f matrix, float pivotX, float pivotY, float pivotZ) {
         Vector3f position = matrix.transformPosition(pivotX / 16.0f, pivotY / 16.0f, pivotZ / 16.0f, new Vector3f());
         Quaternionf rotation = matrix.getNormalizedRotation(new Quaternionf()).normalize();
-        return new GeoTrackedBonePose(position.x, position.y, position.z, rotation.x, rotation.y, rotation.z,
-                rotation.w);
+        return new GeoTrackedBonePose(position.x, position.y, position.z, rotation.x, rotation.y, rotation.z, rotation.w);
     }
 
     public static GeoTrackedBonePose atPosition(Vec3 position) {

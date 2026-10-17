@@ -143,8 +143,7 @@ public final class ChaosGpuAnimationPayloadBuilder {
             return channelIndex + 1;
         }
 
-        ConstantVector constantVector = channel.isConstant() ? constantVector(channel.constantValue())
-                : ConstantVector.ZERO;
+        ConstantVector constantVector = channel.isConstant() ? constantVector(channel.constantValue()) : ConstantVector.ZERO;
         int keyframeStart = keyframeData.size() / ChaosGpuLayout.ANIMATION_KEYFRAME_FLOATS;
         int keyframeCount = 0;
         if (!channel.isConstant()) {

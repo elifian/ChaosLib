@@ -23,8 +23,7 @@ abstract class ChaosRetainedItemRendererMixin {
             int packedOverlay,
             CallbackInfo ci
     ) {
-        if (ChaosRetainedItemRendererHooks.renderRetainedBlockItem(stack, poseStack, bufferSource, packedLight,
-                packedOverlay)) {
+        if (ChaosRetainedItemRendererHooks.renderRetainedBlockItem(stack, poseStack, bufferSource, packedLight, packedOverlay)) {
             ci.cancel();
         }
     }

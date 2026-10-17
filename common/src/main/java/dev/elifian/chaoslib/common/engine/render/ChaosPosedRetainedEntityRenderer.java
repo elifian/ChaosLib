@@ -6,8 +6,7 @@ import dev.elifian.chaoslib.common.platform.ClientOnly;
 import net.minecraft.world.entity.Entity;
 
 @ClientOnly
-public abstract class ChaosPosedRetainedEntityRenderer<E extends Entity & ChaosPosedRetainedEntity>
-        extends ChaosStatefulRetainedEntityRenderer<E, ChaosRetainedEntityPose> {
+public abstract class ChaosPosedRetainedEntityRenderer<E extends Entity & ChaosPosedRetainedEntity> extends ChaosStatefulRetainedEntityRenderer<E, ChaosRetainedEntityPose> {
     @Override
     protected final ChaosRetainedEntityPose state(E entity) {
         return entity.currentPose();

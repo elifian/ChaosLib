@@ -30,10 +30,6 @@ final class ChaosGlComputePass extends ChaosGlPass implements ChaosGpuComputePas
         GL15.glBindBuffer(GL43.GL_DISPATCH_INDIRECT_BUFFER, 0);
     }
 
-    @Override
-    public void async() {
-    }
-
     private void countDispatch() {
         ChaosGpuCommandCounter counter = this.executor.commandCounter;
         if (counter != null) {

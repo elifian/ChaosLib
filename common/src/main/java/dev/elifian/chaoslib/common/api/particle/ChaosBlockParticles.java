@@ -84,8 +84,7 @@ public final class ChaosBlockParticles {
     }
 
     /** Break burst spread over the block shape like vanilla. */
-    public static void spawnDestroyEffects(ClientLevel level, BlockPos pos, BlockState state,
-            ResourceLocation texture) {
+    public static void spawnDestroyEffects(ClientLevel level, BlockPos pos, BlockState state, ResourceLocation texture) {
         ChaosBreakParticles.spawnDestroyEffects(level, pos, state, texture);
     }
 }

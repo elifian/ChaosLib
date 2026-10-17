@@ -68,8 +68,7 @@ public interface GeoBlockEntity extends GeoAnimatable {
     }
 
     /** Runs the callback for each tracking player inside the radius. */
-    default void forEachTransientSyncPlayer(
-            ServerLevel serverWorld, double radiusSquared, Consumer<ServerPlayer> consumer) {
+    default void forEachTransientSyncPlayer(ServerLevel serverWorld, double radiusSquared, Consumer<ServerPlayer> consumer) {
         if (!(this instanceof BlockEntity blockEntity)) {
             return;
         }

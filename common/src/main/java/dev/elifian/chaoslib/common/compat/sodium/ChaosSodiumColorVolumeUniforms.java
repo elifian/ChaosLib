@@ -22,8 +22,7 @@ public final class ChaosSodiumColorVolumeUniforms {
     }
 
     public void setup() {
-        if (this.cameraWorldPos == null || this.colorVolumeOrigin == null
-                || this.colorVolumeSize == null || this.colorVolumeSampler == null) {
+        if (this.cameraWorldPos == null || this.colorVolumeOrigin == null || this.colorVolumeSize == null || this.colorVolumeSampler == null) {
             return;
         }
 

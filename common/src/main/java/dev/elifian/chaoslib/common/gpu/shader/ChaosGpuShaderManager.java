@@ -46,8 +46,7 @@ public final class ChaosGpuShaderManager {
         invalidateRuntimeCaches();
 
         registry.register(ChaosLib.id("geo_dynamic"), DefaultVertexFormat.NEW_ENTITY, shader -> geoShader = shader);
-        registry.register(ChaosLib.id("geo_dynamic_instanced"), DefaultVertexFormat.NEW_ENTITY,
-                shader -> geoInstancedShader = shader);
+        registry.register(ChaosLib.id("geo_dynamic_instanced"), DefaultVertexFormat.NEW_ENTITY, shader -> geoInstancedShader = shader);
     }
 
     public static ShaderInstance getGeoShader() {

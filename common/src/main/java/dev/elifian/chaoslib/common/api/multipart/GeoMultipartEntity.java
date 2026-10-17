@@ -163,8 +163,7 @@ public interface GeoMultipartEntity extends GeoBoneTrackingAnimatable {
     }
 
     /** Use interaction on a part, forwarded to the owner. */
-    default InteractionResult interactMultipartPart(GeoEntityPart<?> part, Player player, InteractionHand hand,
-            Vec3 hitPos) {
+    default InteractionResult interactMultipartPart(GeoEntityPart<?> part, Player player, InteractionHand hand, Vec3 hitPos) {
         if ((Object) this instanceof Entity entity) {
             return entity.interactAt(player, hitPos, hand);
         }

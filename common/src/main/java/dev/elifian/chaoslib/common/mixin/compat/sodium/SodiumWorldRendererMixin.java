@@ -27,8 +27,7 @@ abstract class SodiumWorldRendererMixin {
             MultiBufferSource.BufferSource immediate, double cameraX, double cameraY, double cameraZ,
             BlockEntityRenderDispatcher dispatcher, BlockEntity blockEntity, LocalPlayer player,
             LocalBooleanRef isGlowing, CallbackInfo ci) {
-        if (SodiumWorldRendererHooks.renderBlockEntity(matrices, blockBreakingProgressions, tickDelta, immediate,
-                cameraX, cameraY, cameraZ, dispatcher, blockEntity)) {
+        if (SodiumWorldRendererHooks.renderBlockEntity(matrices, blockBreakingProgressions, tickDelta, immediate, cameraX, cameraY, cameraZ, dispatcher, blockEntity)) {
             ci.cancel();
         }
     }

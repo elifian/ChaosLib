@@ -59,8 +59,7 @@ public final class GeoMultipartDefinitionRegistry {
     }
 
     public static Optional<Entry> getServer(ResourceLocation id, byte[] hash) {
-        return getServer(id, GeoMultipartDefinitionCodec.compactHash(hash))
-                .filter(entry -> entry.hashMatches(hash));
+        return getServer(id, GeoMultipartDefinitionCodec.compactHash(hash)).filter(entry -> entry.hashMatches(hash));
     }
 
     public static Optional<Entry> getServer(ResourceLocation id, long compactHash) {

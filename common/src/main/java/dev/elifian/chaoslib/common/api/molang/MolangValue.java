@@ -53,8 +53,7 @@ public final class MolangValue {
     public static MolangValue object(Map<String, MolangValue> values) {
         LinkedHashMap<String, MolangRuntime.MolangValue> map = new LinkedHashMap<>();
         for (Map.Entry<String, MolangValue> entry : values.entrySet()) {
-            map.put(entry.getKey(), entry.getValue() == null ? MolangRuntime.MolangValue.NULL : entry.getValue()
-                    .delegate());
+            map.put(entry.getKey(), entry.getValue() == null ? MolangRuntime.MolangValue.NULL : entry.getValue().delegate());
         }
         return new MolangValue(MolangRuntime.MolangValue.object(map));
     }

@@ -7,8 +7,7 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 public final class AnimatableInstanceCacheStore {
-    private static final Map<GeoAnimatable, AnimatableInstanceCache> CACHES =
-            Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<GeoAnimatable, AnimatableInstanceCache> CACHES = Collections.synchronizedMap(new WeakHashMap<>());
     private static final ThreadLocal<CacheAccess> LAST_ACCESS = ThreadLocal.withInitial(CacheAccess::new);
 
     private AnimatableInstanceCacheStore() {

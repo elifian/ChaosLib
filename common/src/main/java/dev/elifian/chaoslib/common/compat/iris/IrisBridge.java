@@ -31,8 +31,7 @@ import java.util.function.Supplier;
 //#if MC >= 1.21.1
 @Deprecated
 final class IrisBridge {
-    private static final Map<ChaosShaderRenderPhase, Map<RenderType, RenderType>> PHASED_RENDER_LAYER_CACHE =
-            new EnumMap<>(ChaosShaderRenderPhase.class);
+    private static final Map<ChaosShaderRenderPhase, Map<RenderType, RenderType>> PHASED_RENDER_LAYER_CACHE = new EnumMap<>(ChaosShaderRenderPhase.class);
 //#else
 //$$ /** Entry point into the active shader pack's rendering state. */
 //$$ public final class IrisBridge {

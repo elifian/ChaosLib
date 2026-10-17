@@ -74,8 +74,7 @@ public final class ChaosSodiumBlockEntityOptionRegistry {
         }
 
         Type[] typeArguments = parameterizedType.getActualTypeArguments();
-        if (typeArguments.length != 1 || !(typeArguments[0] instanceof Class<?> typeClass)
-                || !BlockEntity.class.isAssignableFrom(typeClass)) {
+        if (typeArguments.length != 1 || !(typeArguments[0] instanceof Class<?> typeClass) || !BlockEntity.class.isAssignableFrom(typeClass)) {
             return null;
         }
         return (Class<? extends BlockEntity>) typeClass;

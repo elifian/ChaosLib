@@ -21,8 +21,7 @@ public final class ChaosRetainedEntityAppearanceRegistry {
     }
 
     public static List<ChaosRetainedEntityAppearance> resolveAll(Entity entity) {
-        ChaosRetainedRenderer<Entity, Object> renderer =
-                ChaosRetainedEntityRenderers.resolve(entity.getType());
+        ChaosRetainedRenderer<Entity, Object> renderer = ChaosRetainedEntityRenderers.resolve(entity.getType());
         if (renderer == null) {
             return List.of();
         }

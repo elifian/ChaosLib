@@ -159,8 +159,7 @@ public interface ChaosRetainedBlock {
     }
 
     /** Client-side two-state cycle such as open and idle, switched whenever isActive changes; polled each tick. */
-    default void predictAnimationWhile(Level level, BlockPos pos, float activeCycle, float idleCycle,
-            BooleanSupplier isActive) {
+    default void predictAnimationWhile(Level level, BlockPos pos, float activeCycle, float idleCycle, BooleanSupplier isActive) {
         if (level.isClientSide()) {
             ChaosEngine.predictAnimation(pos.getX(), pos.getY(), pos.getZ(), activeCycle, idleCycle, isActive);
         }

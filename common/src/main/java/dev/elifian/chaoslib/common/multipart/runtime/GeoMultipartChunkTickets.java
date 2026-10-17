@@ -24,16 +24,14 @@ public final class GeoMultipartChunkTickets {
     private static final double MAX_LOOKAHEAD_BLOCKS = 20.0d;
     private static final double MARGIN_BLOCKS = 1.0d;
     private static final int MAX_CHUNK_SPAN = 4;
-    private static final TicketType<UUID> TICKET =
-            TicketType.create("chaoslib_multipart", UUID::compareTo, LIFESPAN_TICKS);
+    private static final TicketType<UUID> TICKET = TicketType.create("chaoslib_multipart", UUID::compareTo, LIFESPAN_TICKS);
     private static final Map<Entity, State> STATES = new WeakHashMap<>();
 
     private GeoMultipartChunkTickets() {
     }
 
     public static void tick(Entity entity, GeoMultipartEntity multipart) {
-        if (!(entity.level() instanceof ServerLevel level) || entity.isRemoved()
-                || !multipart.keepsMultipartChunksLoaded()) {
+        if (!(entity.level() instanceof ServerLevel level) || entity.isRemoved() || !multipart.keepsMultipartChunksLoaded()) {
             STATES.remove(entity);
             return;
         }

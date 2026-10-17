@@ -24,8 +24,7 @@ public final class GeoAnimationSync {
                 ? AnimationPlaybackController.BlendMode.ADDITIVE
                 : blendMode;
         if (animatable instanceof Entity entity && !entity.level().isClientSide()) {
-            animatable.getAnimatableInstanceCache().getManager(AnimationRuntimeSide.SERVER_AUTHORITATIVE)
-                    .triggerAnimation(animation, resolvedBlendMode);
+            animatable.getAnimatableInstanceCache().getManager(AnimationRuntimeSide.SERVER_AUTHORITATIVE).triggerAnimation(animation, resolvedBlendMode);
             Services.NETWORK.sendToTracking(
                     entity,
                     new GeoAnimationTriggerS2CPacket(entity.getId(), animation, resolvedBlendMode)

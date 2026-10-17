@@ -10,8 +10,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(LevelRenderer.class)
 abstract class LevelRendererSectionMixin {
     @Inject(method = "setSectionDirty(IIIZ)V", at = @At("HEAD"))
-    private void chaoslib$markEngineSectionDirty(int sectionX, int sectionY, int sectionZ,
-            boolean reRenderOnMainThread, CallbackInfo info) {
+    private void chaoslib$markEngineSectionDirty(int sectionX, int sectionY, int sectionZ, boolean reRenderOnMainThread, CallbackInfo info) {
         LevelRendererHooks.markEngineSectionDirty(sectionX, sectionY, sectionZ);
     }
 

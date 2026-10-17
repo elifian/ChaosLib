@@ -59,8 +59,7 @@ abstract class ModelBlockRendererMixin {
 //#if MC >= 1.21.1
         putBulkData.call(consumer, pose, quad, brightness, red, green, blue, alpha, lightmap, overlay, readExistingColor);
 //#else
-        //$$ putBulkData.call(consumer, pose, quad, brightness, red, green, blue, lightmap, overlay,
-                //$$ readExistingColor);
+        //$$ putBulkData.call(consumer, pose, quad, brightness, red, green, blue, lightmap, overlay, readExistingColor);
 //#endif
     }
 }

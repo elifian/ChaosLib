@@ -16,8 +16,7 @@ public record ChaosTickSyncS2CPacket(long serverTick)
 //#if MC >= 1.21.1
         implements CustomPacketPayload {
     public static final Type<ChaosTickSyncS2CPacket> TYPE = new Type<>(ChaosLib.id("tick_sync"));
-    public static final StreamCodec<FriendlyByteBuf, ChaosTickSyncS2CPacket> STREAM_CODEC =
-            CustomPacketPayload.codec(ChaosTickSyncS2CPacket::encode, ChaosTickSyncS2CPacket::decode);
+    public static final StreamCodec<FriendlyByteBuf, ChaosTickSyncS2CPacket> STREAM_CODEC = CustomPacketPayload.codec(ChaosTickSyncS2CPacket::encode, ChaosTickSyncS2CPacket::decode);
 //#else
         //$$ implements ChaosPacket {
     //$$ public static final ResourceLocation ID = ChaosLib.id("tick_sync");

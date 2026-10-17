@@ -83,8 +83,7 @@ public final class ChaosGpuRuntimePolicy {
     }
 
     public static boolean isInstancingSupported() {
-        return ChaosGpu.executor().supports(ChaosGpuFeature.INSTANCED_DRAW)
-                && ChaosGpu.executor().supports(ChaosGpuFeature.INSTANCED_ARRAYS);
+        return ChaosGpu.executor().supports(ChaosGpuFeature.INSTANCED_DRAW) && ChaosGpu.executor().supports(ChaosGpuFeature.INSTANCED_ARRAYS);
     }
 
     public static boolean isCoreGpuShaderSupported() {

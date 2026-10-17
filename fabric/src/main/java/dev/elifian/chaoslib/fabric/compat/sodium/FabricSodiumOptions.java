@@ -32,8 +32,7 @@
 //$$
     //$$ public static List<OptionPage> createPages() {
         //$$ List<OptionPage> pages = new ArrayList<>();
-        //$$ pages.add(new OptionPage(Component.translatable("chaoslib.sodium.page.block_entity_rendering"),
-                //$$ ImmutableList.of(globalGroup())));
+        //$$ pages.add(new OptionPage(Component.translatable("chaoslib.sodium.page.block_entity_rendering"), ImmutableList.of(globalGroup())));
         //$$ List<OptionGroup> individual = individualGroups();
         //$$ if (!individual.isEmpty()) {
             //$$ pages.add(new OptionPage(Component.translatable(
@@ -139,8 +138,7 @@
     //$$ }
 //$$
 //$$
-    //$$ private static ChaosLibObjectOverride object(ChaosLibClientOptions options,
-            //$$ ChaosSodiumBlockEntityOptionRegistry.Entry entry) {
+    //$$ private static ChaosLibObjectOverride object(ChaosLibClientOptions options, ChaosSodiumBlockEntityOptionRegistry.Entry entry) {
         //$$ return options.sodium.getOrCreateObjectOverride(entry.key());
     //$$ }
 //$$

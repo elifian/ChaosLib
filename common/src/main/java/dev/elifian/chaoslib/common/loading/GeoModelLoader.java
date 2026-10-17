@@ -28,15 +28,13 @@ public final class GeoModelLoader {
     public static BakedGeoModel load(ResourceLocation id, ResourceManager resourceManager) {
         try {
             Model model = FileLoader.loadModelFile(id, resourceManager);
-            if (model.formatVersion() != FormatVersion.V_1_12_0
-                && model.formatVersion() != FormatVersion.V_1_21_0) {
+            if (model.formatVersion() != FormatVersion.V_1_12_0 && model.formatVersion() != FormatVersion.V_1_21_0) {
                 throw new IllegalArgumentException(
                     "Unsupported Chaos geo model version. Supported versions: 1.12.0 and 1.21.x"
                 );
             }
 
-            return BakedModelFactory.getForNamespace(id.getNamespace())
-                    .constructGeoModel(GeometryTree.fromModel(model));
+            return BakedModelFactory.getForNamespace(id.getNamespace()).constructGeoModel(GeometryTree.fromModel(model));
         } catch (Exception exception) {
             throw new IllegalStateException("Failed to load Chaos geo model " + id, exception);
         }

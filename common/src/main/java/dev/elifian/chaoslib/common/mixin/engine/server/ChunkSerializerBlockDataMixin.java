@@ -20,8 +20,7 @@ import net.minecraft.world.level.chunk.storage.RegionStorageInfo;
 @Mixin(ChunkSerializer.class)
 abstract class ChunkSerializerBlockDataMixin {
     @Inject(method = "write", at = @At("RETURN"))
-    private static void chaoslib$writeBlockData(ServerLevel level, ChunkAccess chunk,
-            CallbackInfoReturnable<CompoundTag> info) {
+    private static void chaoslib$writeBlockData(ServerLevel level, ChunkAccess chunk, CallbackInfoReturnable<CompoundTag> info) {
         ChunkBlockDataHooks.write(chunk, info.getReturnValue());
     }
 
@@ -31,8 +30,7 @@ abstract class ChunkSerializerBlockDataMixin {
             RegionStorageInfo regionStorageInfo, ChunkPos pos, CompoundTag tag,
             CallbackInfoReturnable<ProtoChunk> info) {
     //#else
-    //$$ private static void chaoslib$readBlockData(ServerLevel level, PoiManager poiManager, ChunkPos pos,
-            //$$ CompoundTag tag, CallbackInfoReturnable<ProtoChunk> info) {
+    //$$ private static void chaoslib$readBlockData(ServerLevel level, PoiManager poiManager, ChunkPos pos, CompoundTag tag, CallbackInfoReturnable<ProtoChunk> info) {
     //#endif
         ChunkBlockDataHooks.read(info.getReturnValue(), tag);
     }

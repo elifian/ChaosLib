@@ -25,10 +25,8 @@ public final class MolangAnimationQueryProvider implements MolangQueryProvider {
             case MolangQueryNames.KEY_FRAME_LERP_TIME ->
                     MolangRuntime.MolangValue.number(this.source.keyFrameLerpTime());
             case MolangQueryNames.FRAME_ALPHA -> MolangRuntime.MolangValue.number(this.source.frameAlpha());
-            case MolangQueryNames.ALL_ANIMATIONS_FINISHED -> this.source.allAnimationsFinished()
-                    ? MolangRuntime.MolangValue.TRUE : MolangRuntime.MolangValue.FALSE;
-            case MolangQueryNames.ANY_ANIMATION_FINISHED -> this.source.anyAnimationFinished()
-                    ? MolangRuntime.MolangValue.TRUE : MolangRuntime.MolangValue.FALSE;
+            case MolangQueryNames.ALL_ANIMATIONS_FINISHED -> this.source.allAnimationsFinished() ? MolangRuntime.MolangValue.TRUE : MolangRuntime.MolangValue.FALSE;
+            case MolangQueryNames.ANY_ANIMATION_FINISHED -> this.source.anyAnimationFinished() ? MolangRuntime.MolangValue.TRUE : MolangRuntime.MolangValue.FALSE;
             case MolangQueryNames.STATE_TIME -> MolangRuntime.MolangValue.number(this.source.stateTimeSeconds());
             default -> null;
         };

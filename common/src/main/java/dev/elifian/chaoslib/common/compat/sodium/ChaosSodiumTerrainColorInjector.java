@@ -51,8 +51,7 @@ public final class ChaosSodiumTerrainColorInjector {
 
     private static void warnSkipped(String stage) {
         if (WARNED.add(stage)) {
-            LOGGER.warn("Sodium terrain {} shader layout not recognised; coloured light is disabled for terrain",
-                    stage);
+            LOGGER.warn("Sodium terrain {} shader layout not recognised; coloured light is disabled for terrain", stage);
         }
     }
 }

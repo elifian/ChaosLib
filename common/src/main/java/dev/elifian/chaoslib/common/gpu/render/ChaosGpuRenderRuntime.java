@@ -35,8 +35,7 @@ public final class ChaosGpuRenderRuntime {
     }
 
     public static boolean isShaderPackPipelineActive() {
-        return IrisCompatInternal.isIrisShaderPackActive()
-                && ChaosGpuRuntimePolicy.isShaderPackTransformFeedbackSupported();
+        return IrisCompatInternal.isIrisShaderPackActive() && ChaosGpuRuntimePolicy.isShaderPackTransformFeedbackSupported();
     }
 
     public static boolean shouldFlushWorldStage(ChaosWorldRenderStage stage) {

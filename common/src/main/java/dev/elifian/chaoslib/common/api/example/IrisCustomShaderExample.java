@@ -39,8 +39,7 @@ public final class IrisCustomShaderExample {
     //$$ private static final RenderStateShard.ShaderStateShard SHADER_STATE =
     //$$ new RenderStateShard.ShaderStateShard(() -> shader);
 //#endif
-    private static final Function<ResourceLocation, RenderType> EFFECT_LAYERS =
-            Util.memoize(IrisCustomShaderExample::createEffectLayer);
+    private static final Function<ResourceLocation, RenderType> EFFECT_LAYERS = Util.memoize(IrisCustomShaderExample::createEffectLayer);
 
     private IrisCustomShaderExample() {
     }

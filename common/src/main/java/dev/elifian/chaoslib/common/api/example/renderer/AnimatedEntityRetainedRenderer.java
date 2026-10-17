@@ -16,8 +16,7 @@ import org.jetbrains.annotations.Nullable;
  * Declarative retained renderer; entity logic supplies only its active flag. The spinning orb on top
  * glows through {@link ChaosShaderEffects#glowMask glow mask}, also under a shader pack.
  */
-public final class AnimatedEntityRetainedRenderer
-        extends ChaosStatefulRetainedEntityRenderer<AnimatedEntityExample, Boolean> {
+public final class AnimatedEntityRetainedRenderer extends ChaosStatefulRetainedEntityRenderer<AnimatedEntityExample, Boolean> {
     private static final ChaosRenderPose ACTIVE = pose("animation.example_animated_entity.active");
     private static final ChaosRenderPose IDLE = pose("animation.example_animated_entity.idle");
     private static final ChaosShaderEffect.Applied ORB_GLOW = ChaosShaderEffects.glowMask(

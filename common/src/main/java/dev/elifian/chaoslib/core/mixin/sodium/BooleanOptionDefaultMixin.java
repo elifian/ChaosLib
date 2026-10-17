@@ -14,8 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 abstract class BooleanOptionDefaultMixin {
     @Inject(method = "getTooltip", at = @At("RETURN"), cancellable = true, remap = false)
     private void chaosLib$addDefaultLine(CallbackInfoReturnable<Component> cir) {
-        if ((Object) this instanceof BooleanOption option
-                && ChaosSodiumDefaults.defaultValueOf(option) instanceof Boolean defaultValue) {
+        if ((Object) this instanceof BooleanOption option && ChaosSodiumDefaults.defaultValueOf(option) instanceof Boolean defaultValue) {
             cir.setReturnValue(ChaosSodiumDefaults.withDefaultLine(cir.getReturnValue(), defaultValue));
         }
     }

@@ -89,8 +89,7 @@ public final class GeoMultipartServerPoseSync {
             int forcedIntervalTicks
     ) {
         boolean full = state.lastFullTick == Long.MIN_VALUE || gameTime - state.lastFullTick >= forcedIntervalTicks;
-        if (!full && intervalTicks > 0 && gameTime - state.lastSentTick < intervalTicks
-                && gameTime >= state.lastSentTick) {
+        if (!full && intervalTicks > 0 && gameTime - state.lastSentTick < intervalTicks && gameTime >= state.lastSentTick) {
             return;
         }
 
