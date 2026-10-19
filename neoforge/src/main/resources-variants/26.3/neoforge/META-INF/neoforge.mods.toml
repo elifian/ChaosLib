@@ -1,0 +1,49 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+#issueTrackerURL = ""
+license = "CC BY-NC-SA 4.0"
+
+
+[[mods]]
+modId = "chaoslib"
+version = "${version}"
+displayName = "ChaosLib"
+authors = "Elifian"
+contact.email = "main@elifian.ru"
+contact.homepage = "https://elifian.ru"
+description = "ChaosLib is a library focused on GPU-oriented computation and optimization, with the highest priority placed on minimizing server-side logic work. That performance model is the core goal and primary task of this library."
+bannerFile = "assets/chaoslib/icon/128.png"
+iconFile = "assets/chaoslib/icon/128.png"
+displayTest = "IGNORE_ALL_VERSION"
+
+[[mixins]]
+config = "mixins/chaoslib.mixins.json"
+
+[[mixins]]
+config = "mixins/chaoslib_core.mixins.json"
+
+[[mixins]]
+config = "mixins/chaoslib_core.sodium.mixins.json"
+
+# Mixins that target NeoForge's own patches to vanilla classes (ModelData, PartEntity).
+[[mixins]]
+config = "mixins/chaoslib.neoforge.mixins.json"
+
+# The Sodium compat config is gated by ChaosLibCompatMixinPlugin: its mixins only apply when
+# sodium is present.
+[[mixins]]
+config = "mixins/chaoslib.sodium.mixins.json"
+
+[[dependencies.chaoslib]]
+modId = "neoforge"
+type = "required"
+versionRange = "[26.3.0,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.chaoslib]]
+modId = "minecraft"
+type = "required"
+versionRange = "[26.3,26.4)"
+ordering = "NONE"
+side = "BOTH"

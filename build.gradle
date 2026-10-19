@@ -12,7 +12,7 @@ chaosPreprocess.api {
     baseline = 'api-baseline/chaoslib-{loader}-{minecraft}-2.2.0.jar'
 }
 
-// ChaosLib Core is the GPU executor, the tick clock and the Sodium and Embeddium settings as a
+// ChaosLib Core is the GPU executor, GUI pass splitting, the tick clock and the Sodium and Embeddium settings as a
 // small mod of its own. Avel and other mods nest it, so they run without the rest of ChaosLib; the shipped
 // ChaosLib jar nests it too instead of carrying those packages.
 chaosPreprocess.companion {
@@ -23,10 +23,11 @@ chaosPreprocess.companion {
     destination = 'build/libs/{loader}'
     packages 'dev.elifian.chaoslib.common.engine.gpu.**',
             'dev.elifian.chaoslib.common.gpu.debug',
+            'dev.elifian.chaoslib.common.api.gui',
             'dev.elifian.chaoslib.common.api.tick',
             'dev.elifian.chaoslib.common.tick',
             'dev.elifian.chaoslib.core.**'
-    files 'assets/chaoslib/icon/38.png', 'assets/chaoslib_core/**'
+    files 'assets/chaoslib/icon/38.png', 'assets/chaoslib_core/**', 'assets/chaoslib/shaders/internal/hiz/**'
     mixins 'mixins/chaoslib_core.mixins.json', 'mixins/chaoslib_core.sodium.mixins.json'
     entrypoint 'sodium:config_api_user', 'dev.elifian.chaoslib.core.sodium.ChaosCoreConfigEntryPoint'
 }
@@ -78,8 +79,8 @@ configure(chaosPreprocess.nodes) {
 
     tasks.withType(JavaCompile).configureEach {
         options.release = project.java_version as int
-        options.compilerArgs += ['-parameters']
         options.encoding = 'UTF-8'
+        options.compilerArgs += ['-parameters']
     }
 
     tasks.withType(Javadoc).configureEach {
@@ -115,13 +116,13 @@ configure(chaosPreprocess.nodes) {
         from gpuLayoutResources
     }
 
-    // Sodium's CurseForge jar nests the Mojang-mapped mod jar the common code compiles against.
-    if (project.hasProperty('sodium_file')) {
+    // Sodium's NeoForge jar nests the Mojang-mapped mod jar the common code compiles against.
+    if (project.hasProperty('sodium_neoforge')) {
         def sodiumArchive = configurations.create('sodiumArchive') {
             canBeConsumed = false
             transitive = false
         }
-        dependencies.add(sodiumArchive.name, "curse.maven:sodium-394468:${project.sodium_file}")
+        dependencies.add(sodiumArchive.name, project.sodium_neoforge)
         def extractSodiumMod = tasks.register('extractSodiumMod', Sync) {
             from({ zipTree(sodiumArchive.singleFile) }) {
                 include 'META-INF/jarjar/net.caffeinemc.sodium-*-mod.jar'

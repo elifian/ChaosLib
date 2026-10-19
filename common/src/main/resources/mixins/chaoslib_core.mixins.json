@@ -9,6 +9,7 @@
     "EntityTickPhaseMixin",
     "GameRendererTickSpreadMixin",
     "GlStateManagerProgramMixin",
+    "GlStateManagerRenderStateMixin",
     "LevelRendererTickSpreadMixin",
     "MinecraftTickMixin",
     "RenderSystemFrameMixin",

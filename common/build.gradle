@@ -15,9 +15,11 @@ if (legacy) {
     neoForge {
         neoFormVersion = project.neoform_version
 
-        parchment {
-            minecraftVersion = project.parchment_minecraft_version
-            mappingsVersion = project.parchment_mappings_version
+        if (project.hasProperty('parchment_mappings_version')) {
+            parchment {
+                minecraftVersion = project.parchment_minecraft_version
+                mappingsVersion = project.parchment_mappings_version
+            }
         }
 
         addModdingDependenciesTo sourceSets.test
@@ -38,9 +40,15 @@ dependencies {
         compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:0.3.6"))
     } else {
         compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:0.4.1"))
-        compileOnly sodiumModJar
-        compileOnly "maven.modrinth:iris:${project.iris_version}"
-        compileOnly "curse.maven:chloride-931925:${project.chloride_file}"
+        if (project.hasProperty('sodium_neoforge')) {
+            compileOnly sodiumModJar
+        }
+        if (project.hasProperty('iris_version')) {
+            compileOnly "maven.modrinth:iris:${project.iris_version}"
+        }
+        if (project.hasProperty('chloride_file')) {
+            compileOnly "curse.maven:chloride-931925:${project.chloride_file}"
+        }
     }
 
     compileOnly "org.spongepowered:mixin:0.8.5"

@@ -7,9 +7,6 @@ loom {
     if (legacy) {
         accessWidenerPath = project.rootProject.file('common/src/main/resources/chaoslib.accesswidener')
     }
-    mixin {
-        useLegacyMixinAp = false
-    }
     runs {
         client {
             client()
