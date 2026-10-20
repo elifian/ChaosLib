@@ -4,6 +4,7 @@ layout(local_size_x = 8, local_size_y = 8) in;
 
 uniform sampler2D DepthSampler;
 uniform int FromDepth;
+uniform int ReversedDepth;
 uniform ivec2 SourceSize;
 
 layout(r32f, binding = CHAOS_IMAGE_HIZ_SOURCE) readonly uniform image2D Source;
@@ -11,7 +12,11 @@ layout(r32f, binding = CHAOS_IMAGE_HIZ_TARGET) writeonly uniform image2D Target;
 
 float chaosHiZSource(ivec2 coord) {
     coord = min(coord, SourceSize - 1);
-    return FromDepth != 0 ? texelFetch(DepthSampler, coord, 0).r : imageLoad(Source, coord).r;
+    if (FromDepth == 0) {
+        return imageLoad(Source, coord).r;
+    }
+    float depth = texelFetch(DepthSampler, coord, 0).r;
+    return ReversedDepth != 0 ? 1.0 - depth : depth;
 }
 
 void main() {
