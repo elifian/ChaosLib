@@ -7,7 +7,7 @@ import dev.elifian.chaoslib.common.platform.services.PlatformHelper;
 import dev.elifian.chaoslib.common.platform.services.RegistrationHelper;
 import dev.elifian.chaoslib.common.platform.services.RenderEventHelper;
 //#if MC < 1.21.1
-//$$ import dev.elifian.chaoslib.common.platform.services.ShaderPackCompatHelper;
+import dev.elifian.chaoslib.common.platform.services.ShaderPackCompatHelper;
 //#endif
 
 import java.util.ServiceLoader;
@@ -20,16 +20,13 @@ public final class Services {
     public static final RegistrationHelper REGISTRATION = load(RegistrationHelper.class);
     public static final ClientLifecycleHelper CLIENT_LIFECYCLE = load(ClientLifecycleHelper.class);
 //#if MC < 1.21.1
-    //$$ public static final ShaderPackCompatHelper SHADER_PACK_COMPAT = load(ShaderPackCompatHelper.class);
+    public static final ShaderPackCompatHelper SHADER_PACK_COMPAT = load(ShaderPackCompatHelper.class);
 //#endif
 
     private Services() {
     }
 
     public static <T> T load(Class<T> serviceClass) {
-        return ServiceLoader.load(serviceClass)
-                .findFirst()
-                .orElseThrow(() -> new IllegalStateException(
-                        "No ChaosLib platform implementation found for " + serviceClass.getName()));
+        return ServiceLoader.load(serviceClass).findFirst().orElseThrow(() -> new IllegalStateException("No ChaosLib platform implementation found for " + serviceClass.getName()));
     }
 }

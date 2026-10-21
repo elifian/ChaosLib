@@ -21,22 +21,16 @@ public final class ChaosGpuPoseSlotStore {
     }
 
     public static boolean isSupported() {
-        return ChaosGpuPoseArena.isSupported()
-                && ChaosGpuRuntimePolicy.getAnimationBackendMode()
-                        == ChaosGpuRuntimePolicy.AnimationBackendMode.COMPUTE;
+        return ChaosGpuPoseArena.isSupported() && ChaosGpuRuntimePolicy.getAnimationBackendMode() == ChaosGpuRuntimePolicy.AnimationBackendMode.COMPUTE;
     }
 
     public static void beginFrame() {
         frameId++;
-        if (frameId == 0) {
-            frameId = 1;
-        }
+        if (frameId == 0) frameId = 1;
 
         for (Iterator<Map.Entry<SlotKey, Slot>> iterator = SLOTS.entrySet().iterator(); iterator.hasNext(); ) {
             Slot slot = iterator.next().getValue();
-            if (frameId - slot.lastUsedFrame < SLOT_RETENTION_FRAMES) {
-                continue;
-            }
+            if (frameId - slot.lastUsedFrame < SLOT_RETENTION_FRAMES) continue;
 
             iterator.remove();
             ChaosGpuPoseArena.free(slot.poseBase, slot.boneCount);
@@ -57,9 +51,7 @@ public final class ChaosGpuPoseSlotStore {
         }
 
         int poseBase = ChaosGpuPoseArena.allocate(boneCount);
-        if (poseBase < 0) {
-            return null;
-        }
+        if (poseBase < 0) return null;
 
         Slot created = new Slot(poseBase, boneCount, frameId);
         SLOTS.put(slotKey, created);

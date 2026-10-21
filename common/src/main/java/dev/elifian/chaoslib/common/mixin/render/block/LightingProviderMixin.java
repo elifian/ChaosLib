@@ -1,4 +1,4 @@
-package dev.elifian.chaoslib.common.mixin.render.client;
+package dev.elifian.chaoslib.common.mixin.render.block;
 
 import dev.elifian.chaoslib.common.renderer.hook.LightingProviderHooks;
 import net.minecraft.core.BlockPos;

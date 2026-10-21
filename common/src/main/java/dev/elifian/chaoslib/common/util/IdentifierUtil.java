@@ -9,30 +9,26 @@ public final class IdentifierUtil {
 
     public static ResourceLocation id(String namespace, String path) {
 //#if MC >= 1.21.1
-        return ResourceLocation.fromNamespaceAndPath(namespace, path);
+        //$$ return ResourceLocation.fromNamespaceAndPath(namespace, path);
 //#else
-        //$$ return new ResourceLocation(namespace, path);
+        return new ResourceLocation(namespace, path);
 //#endif
     }
 
     public static ResourceLocation parse(String raw) {
 //#if MC >= 1.21.1
-        return ResourceLocation.parse(raw);
+        //$$ return ResourceLocation.parse(raw);
 //#else
-        //$$ return new ResourceLocation(raw);
+        return new ResourceLocation(raw);
 //#endif
     }
 
     public static @Nullable ResourceLocation deriveEmissiveTexture(@Nullable ResourceLocation baseTextureId) {
-        if (baseTextureId == null) {
-            return null;
-        }
+        if (baseTextureId == null) return null;
 
         String path = baseTextureId.getPath();
         int extensionIndex = path.lastIndexOf('.');
-        String emissivePath = extensionIndex >= 0
-                ? path.substring(0, extensionIndex) + "_e" + path.substring(extensionIndex)
-                : path + "_e";
+        String emissivePath = extensionIndex >= 0 ? path.substring(0, extensionIndex) + "_e" + path.substring(extensionIndex) : path + "_e";
         return id(baseTextureId.getNamespace(), emissivePath);
     }
 }

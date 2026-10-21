@@ -1,8 +1,13 @@
 package dev.elifian.chaoslib.common.client.particle;
 
 import dev.elifian.chaoslib.common.platform.ClientOnly;
+//#if MC >= 26.3
+//$$ import net.minecraft.client.Minecraft;
+//#endif
 import net.minecraft.client.multiplayer.ClientLevel;
+//#if MC < 26.3
 import net.minecraft.client.particle.ParticleRenderType;
+//#endif
 import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
@@ -14,10 +19,13 @@ public class ChaosBreakParticle extends SingleQuadParticle {
     private final float uo;
     private final float vo;
 
-    public ChaosBreakParticle(ClientLevel level, double x, double y, double z,
-                              double xSpeed, double ySpeed, double zSpeed,
-                              BlockState state, BlockPos pos, ResourceLocation texture) {
+    public ChaosBreakParticle(ClientLevel level, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed, BlockState state, BlockPos pos, ResourceLocation texture) {
+//#if MC >= 26.3
+        //$$ super(level, x, y, z, xSpeed, ySpeed, zSpeed,
+                //$$ Minecraft.getInstance().getModelManager().getBlockStateModelSet().getParticleMaterial(state).sprite());
+//#else
         super(level, x, y, z, xSpeed, ySpeed, zSpeed);
+//#endif
         this.texture = texture;
         this.gravity = 1.0f;
         this.rCol = 0.6f;
@@ -29,8 +37,13 @@ public class ChaosBreakParticle extends SingleQuadParticle {
     }
 
     @Override
+//#if MC >= 26.3
+    //$$ protected SingleQuadParticle.Layer getLayer() {
+        //$$ return ChaosBreakParticles.layerFor(this.texture);
+//#else
     public ParticleRenderType getRenderType() {
         return ChaosBreakParticles.renderTypeFor(this.texture);
+//#endif
     }
 
     @Override

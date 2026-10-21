@@ -1,9 +1,9 @@
 package dev.elifian.chaoslib.common.util;
 
-import dev.elifian.chaoslib.common.cache.object.GeoBone;
-import dev.elifian.chaoslib.common.cache.object.GeoCube;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import dev.elifian.chaoslib.common.cache.object.GeoBone;
+import dev.elifian.chaoslib.common.cache.object.GeoCube;
 import net.minecraft.client.Minecraft;
 
 import dev.elifian.chaoslib.common.platform.ClientOnly;
@@ -19,15 +19,9 @@ public final class RenderUtils {
     }
 
     public static void rotateMatrixAroundBone(PoseStack poseStack, GeoBone bone) {
-        if (bone.getRotZ() != 0.0f) {
-            poseStack.mulPose(Axis.ZP.rotation(bone.getRotZ()));
-        }
-        if (bone.getRotY() != 0.0f) {
-            poseStack.mulPose(Axis.YP.rotation(bone.getRotY()));
-        }
-        if (bone.getRotX() != 0.0f) {
-            poseStack.mulPose(Axis.XP.rotation(bone.getRotX()));
-        }
+        if (bone.getRotZ() != 0.0f) rotate(poseStack, Axis.ZP, bone.getRotZ());
+        if (bone.getRotY() != 0.0f) rotate(poseStack, Axis.YP, bone.getRotY());
+        if (bone.getRotX() != 0.0f) rotate(poseStack, Axis.XP, bone.getRotX());
     }
 
     public static void rotateMatrixAroundCube(PoseStack poseStack, GeoCube cube) {
@@ -35,15 +29,17 @@ public final class RenderUtils {
         float rotY = (float) cube.rotation().y();
         float rotX = (float) cube.rotation().x();
 
-        if (rotZ != 0.0f) {
-            poseStack.mulPose(Axis.ZP.rotation(rotZ));
-        }
-        if (rotY != 0.0f) {
-            poseStack.mulPose(Axis.YP.rotation(rotY));
-        }
-        if (rotX != 0.0f) {
-            poseStack.mulPose(Axis.XP.rotation(rotX));
-        }
+        if (rotZ != 0.0f) rotate(poseStack, Axis.ZP, rotZ);
+        if (rotY != 0.0f) rotate(poseStack, Axis.YP, rotY);
+        if (rotX != 0.0f) rotate(poseStack, Axis.XP, rotX);
+    }
+
+    private static void rotate(PoseStack poseStack, Axis axis, float angle) {
+//#if MC >= 26.3
+        //$$ poseStack.rotate(axis, angle);
+//#else
+        poseStack.mulPose(axis.rotation(angle));
+//#endif
     }
 
     public static void scaleMatrixForBone(PoseStack poseStack, GeoBone bone) {
@@ -83,9 +79,9 @@ public final class RenderUtils {
 
     public static float partialTick(Minecraft client) {
 //#if MC >= 1.21.1
-        return client.getTimer().getGameTimeDeltaPartialTick(false);
+        //$$ return client.getTimer().getGameTimeDeltaPartialTick(false);
 //#else
-        //$$ return client.getFrameTime();
+        return client.getFrameTime();
 //#endif
     }
 }

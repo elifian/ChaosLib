@@ -34,22 +34,14 @@ public final class ChaosGpuWorldLightUpdateDispatcher {
     }
 
     public static void postSectionDirty(ClientLevel world, long sectionPos, int lightMask) {
-        if (world == null || lightMask == 0) {
-            return;
-        }
+        if (world == null || lightMask == 0) return;
 
-        for (SectionListener listener : SECTION_LISTENERS) {
-            listener.onSectionLightDirty(world, sectionPos, lightMask);
-        }
+        for (SectionListener listener : SECTION_LISTENERS) listener.onSectionLightDirty(world, sectionPos, lightMask);
     }
 
     public static void postColumnDirty(ClientLevel world, long chunkPos, int lightMask) {
-        if (world == null || lightMask == 0) {
-            return;
-        }
+        if (world == null || lightMask == 0) return;
 
-        for (ColumnListener listener : COLUMN_LISTENERS) {
-            listener.onColumnLightDirty(world, chunkPos, lightMask);
-        }
+        for (ColumnListener listener : COLUMN_LISTENERS) listener.onColumnLightDirty(world, chunkPos, lightMask);
     }
 }

@@ -1,22 +1,25 @@
 package dev.elifian.chaoslib.common.client.texture;
 
-import dev.elifian.chaoslib.common.api.tick.ChaosTicks;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.platform.NativeImage;
+import dev.elifian.chaoslib.common.api.tick.ChaosTicks;
+import dev.elifian.chaoslib.common.platform.ClientOnly;
 import dev.elifian.chaoslib.common.util.IdentifierUtil;
 import net.minecraft.client.Minecraft;
-import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.TextureManager;
-import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.resources.ResourceLocation;
-
-import dev.elifian.chaoslib.common.platform.ClientOnly;
+import net.minecraft.server.packs.resources.ResourceManager;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
+//#if MC >= 26.3
+//$$ import dev.elifian.chaoslib.common.engine.gpu.host.ChaosTextureMatrix;
+//#else
+import com.mojang.blaze3d.systems.RenderSystem;
+//#endif
 
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -33,39 +36,47 @@ public final class AnimatedTextureSupport {
     }
 
     public static ResourceLocation resolveRenderTexture(@Nullable ResourceLocation texture) {
-        if (texture == null) {
-            return null;
-        }
+        if (texture == null) return null;
 
         AnimationData data = resolveAnimationData(texture);
-        if (!data.animated()) {
-            return texture;
-        }
+        if (!data.animated()) return texture;
 
         ResourceLocation frameTexture = data.resolveFrameTexture(texture);
         return frameTexture != null ? frameTexture : texture;
     }
 
     public static Matrix4f pushTextureMatrix(@Nullable ResourceLocation texture) {
-        Matrix4f previous = new Matrix4f(RenderSystem.getTextureMatrix());
+        Matrix4f previous = currentTextureMatrix();
         Matrix4f animationMatrix = texture != null ? resolveTextureMatrix(texture) : null;
-        if (animationMatrix != null) {
-            RenderSystem.setTextureMatrix(animationMatrix);
-        }
+        if (animationMatrix != null) applyTextureMatrix(animationMatrix);
         return previous;
     }
 
     public static Matrix4f pushTextureMatrix(@Nullable ResourceLocation texture, @Nullable UvRegion uvRegion) {
-        Matrix4f previous = new Matrix4f(RenderSystem.getTextureMatrix());
+        Matrix4f previous = currentTextureMatrix();
         Matrix4f textureMatrix = resolveTextureMatrix(texture, uvRegion);
-        if (textureMatrix != null) {
-            RenderSystem.setTextureMatrix(textureMatrix);
-        }
+        if (textureMatrix != null) applyTextureMatrix(textureMatrix);
         return previous;
     }
 
     public static void popTextureMatrix(Matrix4f previous) {
-        RenderSystem.setTextureMatrix(previous);
+        applyTextureMatrix(previous);
+    }
+
+    private static Matrix4f currentTextureMatrix() {
+//#if MC >= 26.3
+        //$$ return new Matrix4f(ChaosTextureMatrix.get());
+//#else
+        return new Matrix4f(RenderSystem.getTextureMatrix());
+//#endif
+    }
+
+    private static void applyTextureMatrix(Matrix4f matrix) {
+//#if MC >= 26.3
+        //$$ ChaosTextureMatrix.set(matrix);
+//#else
+        RenderSystem.setTextureMatrix(matrix);
+//#endif
     }
 
     private static Matrix4f resolveTextureMatrix(ResourceLocation texture) {
@@ -77,12 +88,8 @@ public final class AnimatedTextureSupport {
     }
 
     public static boolean requiresUvNormalization(@Nullable ResourceLocation texture) {
-        if (texture == null) {
-            return false;
-        }
-        if (isGeneratedFrameTexture(texture)) {
-            return true;
-        }
+        if (texture == null) return false;
+        if (isGeneratedFrameTexture(texture)) return true;
         return resolveAnimationData(texture).animated();
     }
 
@@ -90,42 +97,31 @@ public final class AnimatedTextureSupport {
         return "chaoslib".equals(texture.getNamespace()) && texture.getPath().startsWith("generated/animated_frame/");
     }
 
-    private static @Nullable Matrix4f resolveTextureMatrix(@Nullable ResourceLocation texture,
-            @Nullable UvRegion uvRegion) {
+    private static @Nullable Matrix4f resolveTextureMatrix(@Nullable ResourceLocation texture, @Nullable UvRegion uvRegion) {
         if (texture == null) {
             return uvRegion == null || uvRegion.isFullCoverage() ? null : normalizationMatrix(uvRegion);
         }
 
         AnimationData data = resolveAnimationData(texture);
         Matrix4f normalization = uvRegion == null || uvRegion.isFullCoverage() ? null : normalizationMatrix(uvRegion);
-        if (!data.animated()) {
-            return normalization;
-        }
+        if (!data.animated()) return normalization;
 
         int frame = data.currentFrame();
         float frameScaleU = (float) data.frameWidth() / (float) data.imageWidth();
         float frameScaleV = (float) data.frameHeight() / (float) data.imageHeight();
         float frameOffsetU = (frame % data.columns()) * frameScaleU;
         float frameOffsetV = (frame / data.columns()) * frameScaleV;
-        Matrix4f animation = new Matrix4f()
-                .identity()
-                .translate(frameOffsetU, frameOffsetV, 0.0f)
-                .scale(frameScaleU, frameScaleV, 1.0f);
+        Matrix4f animation = new Matrix4f().identity().translate(frameOffsetU, frameOffsetV, 0.0f).scale(frameScaleU, frameScaleV, 1.0f);
         return normalization == null ? animation : animation.mul(normalization, new Matrix4f());
     }
 
     private static Matrix4f normalizationMatrix(UvRegion uvRegion) {
-        return new Matrix4f()
-                .identity()
-                .scale(1.0f / uvRegion.width(), 1.0f / uvRegion.height(), 1.0f)
-                .translate(-uvRegion.minU(), -uvRegion.minV(), 0.0f);
+        return new Matrix4f().identity().scale(1.0f / uvRegion.width(), 1.0f / uvRegion.height(), 1.0f).translate(-uvRegion.minU(), -uvRegion.minV(), 0.0f);
     }
 
     private static AnimationData resolveAnimationData(ResourceLocation texture) {
         Minecraft client = Minecraft.getInstance();
-        if (client == null) {
-            return AnimationData.NONE;
-        }
+        if (client == null) return AnimationData.NONE;
 
         ResourceManager resourceManager = client.getResourceManager();
         if (resourceManager != lastResourceManager) {
@@ -149,25 +145,17 @@ public final class AnimatedTextureSupport {
                 return null;
             }
         });
-        if (metadata.isEmpty()) {
-            return Optional.empty();
-        }
+        if (metadata.isEmpty()) return Optional.empty();
 
-        JsonObject animation = metadata.get().has("animation") && metadata.get().get("animation").isJsonObject()
-                ? metadata.get().getAsJsonObject("animation")
-                : null;
-        if (animation == null) {
-            return Optional.empty();
-        }
+        JsonObject animation = metadata.get().has("animation") && metadata.get().get("animation").isJsonObject() ? metadata.get().getAsJsonObject("animation") : null;
+        if (animation == null) return Optional.empty();
 
         NativeImage image;
         int width;
         int height;
         try (InputStream inputStream = resourceManager.getResource(textureId).orElseThrow().open()) {
             image = NativeImage.read(inputStream);
-            if (image == null) {
-                return Optional.empty();
-            }
+            if (image == null) return Optional.empty();
             width = image.getWidth();
             height = image.getHeight();
         } catch (Exception ignored) {
@@ -190,9 +178,7 @@ public final class AnimatedTextureSupport {
 
     private static void clearCache(@Nullable Minecraft client) {
         TextureManager textureManager = client != null ? client.getTextureManager() : null;
-        for (AnimationData data : CACHE.values()) {
-            data.close(textureManager);
-        }
+        for (AnimationData data : CACHE.values()) data.close(textureManager);
         CACHE.clear();
     }
 
@@ -217,9 +203,7 @@ public final class AnimatedTextureSupport {
     static ResourceLocation resolveTextureResourceId(ResourceLocation texture) {
         String path = texture.getPath();
         if (!path.endsWith(".png")) {
-            if (!path.startsWith("textures/")) {
-                path = "textures/" + path;
-            }
+            if (!path.startsWith("textures/")) path = "textures/" + path;
             path = path + ".png";
         }
         return IdentifierUtil.id(texture.getNamespace(), path);
@@ -233,9 +217,7 @@ public final class AnimatedTextureSupport {
     private static Frame[] parseFrames(JsonArray framesJson, int frameCount, int defaultFrameTime) {
         if (framesJson == null || framesJson.isEmpty()) {
             Frame[] frames = new Frame[frameCount];
-            for (int i = 0; i < frameCount; i++) {
-                frames[i] = new Frame(i, defaultFrameTime);
-            }
+            for (int i = 0; i < frameCount; i++) frames[i] = new Frame(i, defaultFrameTime);
             return frames;
         }
 
@@ -243,14 +225,10 @@ public final class AnimatedTextureSupport {
         int validCount = 0;
         for (JsonElement element : framesJson) {
             Frame frame = parseFrame(element, frameCount, defaultFrameTime);
-            if (frame != null) {
-                frames[validCount++] = frame;
-            }
+            if (frame != null) frames[validCount++] = frame;
         }
 
-        if (validCount == 0) {
-            return parseFrames(null, frameCount, defaultFrameTime);
-        }
+        if (validCount == 0) return parseFrames(null, frameCount, defaultFrameTime);
 
         Frame[] compact = new Frame[validCount];
         System.arraycopy(frames, 0, compact, 0, validCount);
@@ -258,28 +236,20 @@ public final class AnimatedTextureSupport {
     }
 
     private static Frame parseFrame(JsonElement element, int frameCount, int defaultFrameTime) {
-        if (element == null || element.isJsonNull()) {
-            return null;
-        }
+        if (element == null || element.isJsonNull()) return null;
 
         if (element.isJsonPrimitive() && element.getAsJsonPrimitive().isNumber()) {
             int index = element.getAsInt();
             return index >= 0 && index < frameCount ? new Frame(index, defaultFrameTime) : null;
         }
 
-        if (!element.isJsonObject()) {
-            return null;
-        }
+        if (!element.isJsonObject()) return null;
 
         JsonObject object = element.getAsJsonObject();
-        if (!object.has("index")) {
-            return null;
-        }
+        if (!object.has("index")) return null;
 
         int index = object.get("index").getAsInt();
-        if (index < 0 || index >= frameCount) {
-            return null;
-        }
+        if (index < 0 || index >= frameCount) return null;
 
         int time = object.has("time") ? Math.max(1, object.get("time").getAsInt()) : defaultFrameTime;
         return new Frame(index, time);
@@ -343,44 +313,30 @@ public final class AnimatedTextureSupport {
         }
 
         private int currentFrame() {
-            if (this.frames.length == 0) {
-                return 0;
-            }
+            if (this.frames.length == 0) return 0;
 
             long gameTicks = ChaosTicks.client();
             long totalDuration = 0L;
-            for (Frame frame : this.frames) {
-                totalDuration += frame.time();
-            }
-            if (totalDuration <= 0L) {
-                return this.frames[0].index();
-            }
+            for (Frame frame : this.frames) totalDuration += frame.time();
+            if (totalDuration <= 0L) return this.frames[0].index();
 
             long tickInCycle = gameTicks % totalDuration;
             long elapsed = 0L;
             for (Frame frame : this.frames) {
                 elapsed += frame.time();
-                if (tickInCycle < elapsed) {
-                    return frame.index();
-                }
+                if (tickInCycle < elapsed) return frame.index();
             }
             return this.frames[this.frames.length - 1].index();
         }
 
         private @Nullable ResourceLocation resolveFrameTexture(ResourceLocation sourceTexture) {
-            if (this.image == null || !this.animated()) {
-                return null;
-            }
+            if (this.image == null || !this.animated()) return null;
 
             Minecraft client = Minecraft.getInstance();
-            if (client == null) {
-                return null;
-            }
+            if (client == null) return null;
 
             ensureFrameTexture(client.getTextureManager(), sourceTexture);
-            if (this.frameTexture == null || this.frameTextureId == null) {
-                return null;
-            }
+            if (this.frameTexture == null || this.frameTextureId == null) return null;
 
             int frame = this.currentFrame();
             if (frame != this.uploadedFrame) {
@@ -392,24 +348,20 @@ public final class AnimatedTextureSupport {
         }
 
         private void ensureFrameTexture(TextureManager textureManager, ResourceLocation sourceTexture) {
-            if (this.frameTexture != null && this.frameTextureId != null) {
-                return;
-            }
+            if (this.frameTexture != null && this.frameTextureId != null) return;
 
             this.frameImage = new NativeImage(this.frameWidth, this.frameHeight, false);
+//#if MC >= 26.3
+            //$$ this.frameTexture = new DynamicTexture(() -> "chaoslib animated frame", this.frameImage);
+//#else
             this.frameTexture = new DynamicTexture(this.frameImage);
-            this.frameTextureId = IdentifierUtil.id(
-                    "chaoslib",
-                    "generated/animated_frame/" + sanitize(sourceTexture.getNamespace()) + "/"
-                            + sanitize(sourceTexture.getPath())
-            );
+//#endif
+            this.frameTextureId = IdentifierUtil.id("chaoslib", "generated/animated_frame/" + sanitize(sourceTexture.getNamespace()) + "/" + sanitize(sourceTexture.getPath()));
             textureManager.register(this.frameTextureId, this.frameTexture);
         }
 
         private void copyFrame(int frame) {
-            if (this.image == null || this.frameImage == null) {
-                return;
-            }
+            if (this.image == null || this.frameImage == null) return;
 
             int sourceX = (frame % this.columns) * this.frameWidth;
             int sourceY = (frame / this.columns) * this.frameHeight;
@@ -421,14 +373,9 @@ public final class AnimatedTextureSupport {
         }
 
         private void close(@Nullable TextureManager textureManager) {
-            if (textureManager != null && this.frameTextureId != null) {
-                textureManager.release(this.frameTextureId);
-            } else if (this.frameTexture != null) {
-                this.frameTexture.close();
-            }
-            if (this.image != null) {
-                this.image.close();
-            }
+            if (textureManager != null && this.frameTextureId != null) textureManager.release(this.frameTextureId);
+            else if (this.frameTexture != null) this.frameTexture.close();
+            if (this.image != null) this.image.close();
             this.frameTextureId = null;
             this.frameTexture = null;
             this.frameImage = null;
@@ -439,14 +386,7 @@ public final class AnimatedTextureSupport {
             StringBuilder builder = new StringBuilder(value.length());
             for (int i = 0; i < value.length(); i++) {
                 char c = value.charAt(i);
-                builder.append((c >= 'a' && c <= 'z')
-                        || (c >= '0' && c <= '9')
-                        || c == '/'
-                        || c == '_'
-                        || c == '-'
-                        || c == '.'
-                        ? c
-                        : '_');
+                builder.append((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '/' || c == '_' || c == '-' || c == '.' ? c : '_');
             }
             return builder.toString();
         }
@@ -454,10 +394,7 @@ public final class AnimatedTextureSupport {
 
     public record UvRegion(float minU, float minV, float width, float height) {
         public boolean isFullCoverage() {
-            return Math.abs(this.minU) <= 1.0e-6f
-                    && Math.abs(this.minV) <= 1.0e-6f
-                    && Math.abs(this.width - 1.0f) <= 1.0e-6f
-                    && Math.abs(this.height - 1.0f) <= 1.0e-6f;
+            return Math.abs(this.minU) <= 1.0e-6f && Math.abs(this.minV) <= 1.0e-6f && Math.abs(this.width - 1.0f) <= 1.0e-6f && Math.abs(this.height - 1.0f) <= 1.0e-6f;
         }
     }
 }

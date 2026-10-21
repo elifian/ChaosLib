@@ -51,9 +51,7 @@ public final class ChaosGpuLightDataStorage {
     }
 
     public static boolean bindBoneLights(ChaosGpuPass pass, int[] boneLightData, int textureUnit) {
-        if (!isSupported() || boneLightData == null) {
-            return false;
-        }
+        if (!isSupported() || boneLightData == null) return false;
 
         ensureInitialized();
         uploadBoneLightsIfNeeded(boneLightData);
@@ -74,25 +72,18 @@ public final class ChaosGpuLightDataStorage {
     }
 
     private static void apply(ChaosGpuPass pass, ChaosGpuBindings bindings) {
-        if (pass == null) {
-            ChaosGpu.executor().bindHost(bindings);
-        } else {
-            pass.bind(bindings);
-        }
+        if (pass == null) ChaosGpu.executor().bindHost(bindings);
+        else pass.bind(bindings);
     }
 
     private static void ensureInitialized() {
-        if (boneLightBuffer != null) {
-            return;
-        }
+        if (boneLightBuffer != null) return;
 
         boneLightBuffer = ChaosGpu.executor().createBuffer("ChaosGpuLightDataStorage.boneLight", 0L, ChaosGpuBufferUsage.DYNAMIC);
     }
 
     private static void uploadBoneLightsIfNeeded(int[] boneLightData) {
-        if (boneLightData == lastUploadedBoneLightData) {
-            return;
-        }
+        if (boneLightData == lastUploadedBoneLightData) return;
 
         ChaosGpuExecutor gpu = ChaosGpu.executor();
         IntBuffer buffer = BONE_LIGHT_UPLOAD_BUFFER.get().prepare(boneLightData);

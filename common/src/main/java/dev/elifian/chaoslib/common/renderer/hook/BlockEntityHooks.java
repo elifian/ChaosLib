@@ -12,9 +12,7 @@ public final class BlockEntityHooks {
     }
 
     public static void invalidateRenderCaches(BlockEntity blockEntity) {
-        if (!(blockEntity instanceof GeoBlockEntity)) {
-            return;
-        }
+        if (!(blockEntity instanceof GeoBlockEntity)) return;
         GeoRenderStateAccess renderState = (GeoRenderStateAccess) blockEntity;
         renderState.setGeoEnclosedCullPos(null);
         renderState.setGeoEnclosedCullState(null);
@@ -22,20 +20,16 @@ public final class BlockEntityHooks {
     }
 
     public static void registerRetainedBlockEntity(BlockEntity blockEntity, Level level) {
-        if (blockEntity instanceof ChaosRetainedBlockEntity && level.isClientSide) {
+        if (blockEntity instanceof ChaosRetainedBlockEntity && level.isClientSide()) {
             ChaosRetainedBlockEntityManager.markDirty(blockEntity);
         }
     }
 
     public static void updateRetainedBlockEntity(BlockEntity blockEntity) {
-        if (blockEntity instanceof ChaosRetainedBlockEntity) {
-            ChaosRetainedBlockEntityManager.markDirty(blockEntity);
-        }
+        if (blockEntity instanceof ChaosRetainedBlockEntity) ChaosRetainedBlockEntityManager.markDirty(blockEntity);
     }
 
     public static void removeRetainedBlockEntity(BlockEntity blockEntity) {
-        if (blockEntity instanceof ChaosRetainedBlockEntity) {
-            ChaosRetainedBlockEntityManager.remove(blockEntity);
-        }
+        if (blockEntity instanceof ChaosRetainedBlockEntity) ChaosRetainedBlockEntityManager.remove(blockEntity);
     }
 }

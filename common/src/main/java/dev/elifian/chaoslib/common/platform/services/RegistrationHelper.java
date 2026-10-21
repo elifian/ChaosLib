@@ -2,8 +2,14 @@ package dev.elifian.chaoslib.common.platform.services;
 
 import dev.elifian.chaoslib.common.platform.registry.ChaosBlockEntityFactory;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+//#if MC >= 26.3
+//$$ import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+//#endif
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
+//#if MC >= 26.3
+//$$ import net.minecraft.server.level.TicketType;
+//#endif
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -32,7 +38,15 @@ public interface RegistrationHelper {
 
     <T extends Entity> void registerEntityRenderer(Supplier<EntityType<T>> type, EntityRendererProvider<T> renderer);
 
+//#if MC >= 26.3
+    //$$ <T extends BlockEntity, S extends BlockEntityRenderState> void registerBlockEntityRenderer(Supplier<BlockEntityType<T>> type, BlockEntityRendererProvider<T, S> renderer);
+//#else
     <T extends BlockEntity> void registerBlockEntityRenderer(Supplier<BlockEntityType<T>> type, BlockEntityRendererProvider<T> renderer);
+//#endif
 
     void onRegisterRenderers(Runnable task);
+//#if MC >= 26.3
+//$$
+    //$$ Supplier<TicketType> registerTicketType(ResourceLocation id, TicketType type);
+//#endif
 }

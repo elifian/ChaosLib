@@ -1,16 +1,17 @@
 package dev.elifian.chaoslib.common.client.resource;
 
+import dev.elifian.chaoslib.common.api.block.ChaosRetainedBlockInteraction;
 import dev.elifian.chaoslib.common.api.model.GeoModel;
 import dev.elifian.chaoslib.common.api.renderer.item.ChaosRetainedItemRenderer;
-import dev.elifian.chaoslib.common.compat.iris.IrisCompatInternal;
-import dev.elifian.chaoslib.common.api.block.ChaosRetainedBlockInteraction;
 import dev.elifian.chaoslib.common.client.block.ChaosAnimatedBlockInteraction;
 import dev.elifian.chaoslib.common.engine.block.ChaosRetainedAppearanceRegistry;
 import dev.elifian.chaoslib.common.engine.block.ChaosRetainedBlockCollision;
 import dev.elifian.chaoslib.common.gpu.shader.ChaosGpuShaderManager;
-import net.minecraft.server.packs.resources.ResourceManager;
-
 import dev.elifian.chaoslib.common.platform.ClientOnly;
+import net.minecraft.server.packs.resources.ResourceManager;
+//#if MC < 26.3
+import dev.elifian.chaoslib.common.compat.iris.IrisCompatInternal;
+//#endif
 
 @ClientOnly
 public final class ChaosLibClientReloadManager {
@@ -29,7 +30,9 @@ public final class ChaosLibClientReloadManager {
         GeoModel.clearResourceCaches();
         ChaosRetainedItemRenderer.clearCaches();
         ChaosGpuShaderManager.invalidateRuntimeCaches();
+//#if MC < 26.3
         IrisCompatInternal.invalidateCaches();
+//#endif
         ChaosRetainedBlockInteraction.invalidateCaches();
         ChaosRetainedBlockCollision.invalidateCaches();
         ChaosAnimatedBlockInteraction.invalidateCaches();

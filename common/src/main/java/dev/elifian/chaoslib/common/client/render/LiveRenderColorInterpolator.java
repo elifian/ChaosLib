@@ -5,6 +5,7 @@ import dev.elifian.chaoslib.common.api.tick.ChaosTicks;
 import dev.elifian.chaoslib.common.client.color.ChaosColorUtils;
 
 import dev.elifian.chaoslib.common.platform.ClientOnly;
+import net.minecraft.util.Mth;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -18,9 +19,7 @@ public final class LiveRenderColorInterpolator {
     }
 
     public static int resolve(GeoAnimatable animatable, String channel, int targetColor, float partialTick, float transitionRate) {
-        if (!Float.isFinite(transitionRate) || transitionRate <= 0.0f) {
-            return targetColor;
-        }
+        if (!Float.isFinite(transitionRate) || transitionRate <= 0.0f) return targetColor;
 
         double currentTime = ChaosTicks.client(partialTick);
         Map<String, ColorState> channels = STATES.computeIfAbsent(animatable, ignored -> new HashMap<>());
@@ -30,26 +29,19 @@ public final class LiveRenderColorInterpolator {
             return targetColor;
         }
 
-        double deltaTicks = Math.max(0.0d, Math.min(20.0d, currentTime - state.lastSampleTime));
+        double deltaTicks = Mth.clamp(currentTime - state.lastSampleTime, 0.0d, 20.0d);
         state.lastSampleTime = currentTime;
-        if (state.currentColor == targetColor) {
-            return targetColor;
-        }
+        if (state.currentColor == targetColor) return targetColor;
 
-        double baseRate = Math.max(0.0d, Math.min(0.999f, transitionRate));
+        double baseRate = Mth.clamp(transitionRate, 0.0d, 0.999f);
         double blend = deltaTicks <= 0.0d ? baseRate : 1.0d - Math.pow(1.0d - baseRate, deltaTicks);
         state.currentColor = ChaosColorUtils.interpolateArgb(state.currentColor, targetColor, (float) blend);
-        if (isCloseEnough(state.currentColor, targetColor)) {
-            state.currentColor = targetColor;
-        }
+        if (isCloseEnough(state.currentColor, targetColor)) state.currentColor = targetColor;
         return state.currentColor;
     }
 
     private static boolean isCloseEnough(int current, int target) {
-        return Math.abs(((current >>> 24) & 0xFF) - ((target >>> 24) & 0xFF)) <= 1
-                && Math.abs(((current >>> 16) & 0xFF) - ((target >>> 16) & 0xFF)) <= 1
-                && Math.abs(((current >>> 8) & 0xFF) - ((target >>> 8) & 0xFF)) <= 1
-                && Math.abs((current & 0xFF) - (target & 0xFF)) <= 1;
+        return Math.abs(((current >>> 24) & 0xFF) - ((target >>> 24) & 0xFF)) <= 1 && Math.abs(((current >>> 16) & 0xFF) - ((target >>> 16) & 0xFF)) <= 1 && Math.abs(((current >>> 8) & 0xFF) - ((target >>> 8) & 0xFF)) <= 1 && Math.abs((current & 0xFF) - (target & 0xFF)) <= 1;
     }
 
     private static final class ColorState {

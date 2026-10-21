@@ -1,4 +1,5 @@
-package dev.elifian.chaoslib.common.mixin.render.client;
+//#file-if MC < 26.3
+package dev.elifian.chaoslib.common.mixin.render.block;
 
 import net.minecraft.client.renderer.block.model.BlockModel;
 import net.minecraft.resources.ResourceLocation;

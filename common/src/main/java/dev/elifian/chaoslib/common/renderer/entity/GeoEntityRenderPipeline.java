@@ -1,15 +1,15 @@
 package dev.elifian.chaoslib.common.renderer.entity;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import dev.elifian.chaoslib.common.api.animatable.GeoAnimatable;
 import dev.elifian.chaoslib.common.api.renderer.GeoEntityRenderer;
 import dev.elifian.chaoslib.common.cache.object.BakedGeoModel;
+import dev.elifian.chaoslib.common.model.AnimatedBoneSelection;
 import dev.elifian.chaoslib.common.model.GeoRenderPolicy;
 import dev.elifian.chaoslib.common.model.GeoResourceSet;
-import dev.elifian.chaoslib.common.model.AnimatedBoneSelection;
 import net.minecraft.client.renderer.MultiBufferSource;
-import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Entity;
 
 import java.util.Set;
 

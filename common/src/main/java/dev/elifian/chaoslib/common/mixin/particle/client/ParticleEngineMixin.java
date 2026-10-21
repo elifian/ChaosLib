@@ -1,3 +1,4 @@
+//#file-if MC < 26.3
 package dev.elifian.chaoslib.common.mixin.particle.client;
 
 import dev.elifian.chaoslib.common.particle.hook.ParticleEngineHooks;
@@ -20,8 +21,6 @@ abstract class ParticleEngineMixin {
 
     @Inject(method = "destroy", at = @At("HEAD"), cancellable = true)
     private void chaosSpawnCustomBreakParticles(BlockPos pos, BlockState state, CallbackInfo info) {
-        if (ParticleEngineHooks.destroy(this.level, pos, state)) {
-            info.cancel();
-        }
+        if (ParticleEngineHooks.destroy(this.level, pos, state)) info.cancel();
     }
 }

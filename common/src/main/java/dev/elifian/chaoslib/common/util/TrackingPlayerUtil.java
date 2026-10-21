@@ -1,13 +1,13 @@
 package dev.elifian.chaoslib.common.util;
 
 import dev.elifian.chaoslib.common.api.tick.ChaosTicks;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.entity.BlockEntity;
 
 import java.util.HashMap;
 import java.util.List;
@@ -22,7 +22,11 @@ public final class TrackingPlayerUtil {
     }
 
     public static List<ServerPlayer> getChunkTrackingPlayers(BlockEntity blockEntity, ServerLevel serverWorld) {
+//#if MC >= 26.3
+        //$$ return getChunkTrackingPlayers(ChunkPos.containing(blockEntity.getBlockPos()), serverWorld);
+//#else
         return getChunkTrackingPlayers(new ChunkPos(blockEntity.getBlockPos()), serverWorld);
+//#endif
     }
 
     public static List<ServerPlayer> getChunkTrackingPlayers(Entity entity, ServerLevel serverWorld) {
@@ -36,16 +40,12 @@ public final class TrackingPlayerUtil {
         double z = pos.getZ() + 0.5d;
 
         for (ServerPlayer player : getChunkTrackingPlayers(blockEntity, serverWorld)) {
-            if (player.distanceToSqr(x, y, z) <= radiusSquared) {
-                consumer.accept(player);
-            }
+            if (player.distanceToSqr(x, y, z) <= radiusSquared) consumer.accept(player);
         }
     }
 
     private static List<ServerPlayer> getChunkTrackingPlayers(ChunkPos chunkPos, ServerLevel serverWorld) {
-        return WATCHER_CACHE
-                .computeIfAbsent(serverWorld, ignored -> new ChunkWatcherSnapshot())
-                .getOrCreate(serverWorld, chunkPos);
+        return WATCHER_CACHE.computeIfAbsent(serverWorld, ignored -> new ChunkWatcherSnapshot()).getOrCreate(serverWorld, chunkPos);
     }
 
     private static long toChunkKey(int chunkX, int chunkZ) {
@@ -63,12 +63,12 @@ public final class TrackingPlayerUtil {
                 this.playersByChunk.clear();
             }
 
+//#if MC >= 26.3
+            //$$ long chunkKey = toChunkKey(chunkPos.x(), chunkPos.z());
+//#else
             long chunkKey = toChunkKey(chunkPos.x, chunkPos.z);
-            return this.playersByChunk.computeIfAbsent(chunkKey, ignored -> List.copyOf(
-                    ((ServerChunkCache) serverWorld.getChunkSource())
-                            .chunkMap
-                            .getPlayersCloseForSpawning(chunkPos)
-            ));
+//#endif
+            return this.playersByChunk.computeIfAbsent(chunkKey, ignored -> List.copyOf(((ServerChunkCache) serverWorld.getChunkSource()).chunkMap.getPlayersCloseForSpawning(chunkPos)));
         }
     }
 }

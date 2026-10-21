@@ -18,9 +18,7 @@ public final class ChaosGpuAnimationPayloadCache {
 
     public static ChaosGpuAnimationPayload getOrCreate(ChaosGpuGeoMesh mesh, GeoAnimationData animationData) {
         synchronized (CACHE) {
-            return CACHE.computeIfAbsent(mesh, ignored -> new IdentityHashMap<>())
-                    .computeIfAbsent(animationData, ignored -> ChaosGpuAnimationPayloadBuilder.build(mesh,
-                            animationData));
+            return CACHE.computeIfAbsent(mesh, ignored -> new IdentityHashMap<>()).computeIfAbsent(animationData, ignored -> ChaosGpuAnimationPayloadBuilder.build(mesh, animationData));
         }
     }
 

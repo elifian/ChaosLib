@@ -2,7 +2,7 @@ package dev.elifian.chaoslib.common.platform.services;
 
 import dev.elifian.chaoslib.common.platform.render.ChaosShaderRegistry;
 //#if MC >= 1.21.1
-import net.minecraft.client.DeltaTracker;
+//$$ import net.minecraft.client.DeltaTracker;
 //#endif
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -16,8 +16,8 @@ public interface ClientLifecycleHelper {
     void onClientResourceReload(Consumer<ResourceManager> callback);
 
 //#if MC >= 1.21.1
-    void registerDebugOverlay(BiConsumer<GuiGraphics, DeltaTracker> renderer);
+    //$$ void registerDebugOverlay(BiConsumer<GuiGraphics, DeltaTracker> renderer);
 //#else
-    //$$ void registerDebugOverlay(BiConsumer<GuiGraphics, Float> renderer);
+    void registerDebugOverlay(BiConsumer<GuiGraphics, Float> renderer);
 //#endif
 }

@@ -1,11 +1,9 @@
 package dev.elifian.chaoslib.common.client.block;
 
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.core.Direction;
-import dev.elifian.chaoslib.common.api.block.ChaosRetainedCollisionSettings;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.elifian.chaoslib.common.api.block.ChaosRetainedAppearance;
 import dev.elifian.chaoslib.common.api.block.ChaosRetainedBlock;
+import dev.elifian.chaoslib.common.api.block.ChaosRetainedCollisionSettings;
 import dev.elifian.chaoslib.common.api.multipart.GeoTrackedBonePose;
 import dev.elifian.chaoslib.common.api.render.ChaosRenderSpaces;
 import dev.elifian.chaoslib.common.cache.object.BakedGeoModel;
@@ -19,20 +17,22 @@ import dev.elifian.chaoslib.common.client.animation.GeoAnimationRuntime;
 import dev.elifian.chaoslib.common.engine.ChaosEngine;
 import dev.elifian.chaoslib.common.engine.block.ChaosAnimatedCollisionBlocks;
 import dev.elifian.chaoslib.common.engine.block.ChaosRetainedWorldIndex;
+import dev.elifian.chaoslib.common.loading.GeoModelLoader;
 import dev.elifian.chaoslib.common.multipart.collision.GeoMultipartCollisionSolver;
 import dev.elifian.chaoslib.common.multipart.interaction.GeoMultipartHitboxMath;
-import dev.elifian.chaoslib.common.loading.GeoModelLoader;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import dev.elifian.chaoslib.common.util.RenderUtils;
-import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4d;
 import org.joml.Matrix4f;
@@ -42,8 +42,8 @@ import org.joml.Vector3f;
 
 import java.util.HashMap;
 import java.util.LinkedHashMap;
-import java.util.Optional;
 import java.util.Map;
+import java.util.Optional;
 
 @ClientOnly
 public final class ChaosAnimatedBlockInteraction {
@@ -54,9 +54,7 @@ public final class ChaosAnimatedBlockInteraction {
 
     public static void carryLocalPlayer(Player player) {
         Level level = player.level();
-        if (!level.isClientSide()) {
-            return;
-        }
+        if (!level.isClientSide()) return;
         if (player != lastCarriedPlayer) {
             lastCarriedPlayer = player;
             lastSupportPos = null;
@@ -66,28 +64,17 @@ public final class ChaosAnimatedBlockInteraction {
 
         SupportedPart support = null;
         if (lastSupportPos != null) {
-            support = resolvePart(level, lastSupportPos, lastSupportPart)
-                    .filter(part -> GeoMultipartCollisionSolver.hasSupportFootprint(
-                            player.getBoundingBox(),
-                            part.pose().computeEnclosingBox(part.width(), part.height(), part.depth())))
-                    .map(part -> new SupportedPart(lastSupportPos, part.part(), part.pose().position()))
-                    .orElse(null);
+            support = resolvePart(level, lastSupportPos, lastSupportPart).filter(part -> GeoMultipartCollisionSolver.hasSupportFootprint(player.getBoundingBox(), part.pose().computeEnclosingBox(part.width(), part.height(), part.depth()))).map(part -> new SupportedPart(lastSupportPos, part.part(), part.pose().position())).orElse(null);
         }
-        if (support == null) {
-            support = findSupport(level, player.getBoundingBox());
-        }
-        if (support == null || player.isPassenger() || player.isSpectator()
-                || !(level.getBlockState(support.blockPos()).getBlock() instanceof ChaosRetainedBlock supportBlock)
-                || !supportBlock.carriesEntity(level.getBlockState(support.blockPos()), support.partName(), player)) {
+        if (support == null) support = findSupport(level, player.getBoundingBox());
+        if (support == null || player.isPassenger() || player.isSpectator() || !(level.getBlockState(support.blockPos()).getBlock() instanceof ChaosRetainedBlock supportBlock) || !supportBlock.carriesEntity(level.getBlockState(support.blockPos()), support.partName(), player)) {
             lastSupportPos = null;
             lastSupportPart = null;
             lastSupportPosition = null;
             return;
         }
 
-        if (lastSupportPos != null
-                && lastSupportPos.equals(support.blockPos())
-                && lastSupportPart.equals(support.partName())) {
+        if (lastSupportPos != null && lastSupportPos.equals(support.blockPos()) && lastSupportPart.equals(support.partName())) {
             Vec3 delta = support.position().subtract(lastSupportPosition);
             if (delta.lengthSqr() > 1.0E-9d) {
                 player.setPos(player.getX() + delta.x, player.getY() + delta.y, player.getZ() + delta.z);
@@ -115,9 +102,8 @@ public final class ChaosAnimatedBlockInteraction {
             for (AnimatedPart part : resolve(pos, state, block).values()) {
                 AABB box = part.pose().computeEnclosingBox(part.width(), part.height(), part.depth());
                 double gap = Math.abs(entityBox.minY - box.maxY);
-                if (!box.intersects(gapBox) || gap > tolerance || gap >= bestGap[0] || !GeoMultipartCollisionSolver.hasSupportFootprint(entityBox, box)) {
-                    continue;
-                }
+                boolean supports = box.intersects(gapBox) && gap <= tolerance && gap < bestGap[0] && GeoMultipartCollisionSolver.hasSupportFootprint(entityBox, box);
+                if (!supports) continue;
                 bestGap[0] = gap;
                 best[0] = new SupportedPart(pos, part.part(), part.pose().position());
             }
@@ -142,9 +128,7 @@ public final class ChaosAnimatedBlockInteraction {
 
     public static Map<String, AnimatedPart> resolve(BlockPos pos, BlockState state, ChaosRetainedBlock block) {
         ChaosRetainedAppearance appearance = block.getAppearance(state);
-        if (appearance == null) {
-            return Map.of();
-        }
+        if (appearance == null) return Map.of();
 
         ModelEntry entry;
         synchronized (MODELS) {
@@ -174,9 +158,7 @@ public final class ChaosAnimatedBlockInteraction {
         AnimatedHit nearest = null;
         for (AnimatedPart part : resolve(pos, state, block).values()) {
             Optional<Vec3> location = GeoMultipartHitboxMath.raycast(part.pose(), part.width(), part.height(), part.depth(), from, to);
-            if (location.isEmpty()) {
-                continue;
-            }
+            if (location.isEmpty()) continue;
             double distance = from.distanceToSqr(location.get());
             if (nearest == null || distance < nearest.distanceSquared()) {
                 nearest = new AnimatedHit(part.part(), part, location.get(), distance);
@@ -193,21 +175,11 @@ public final class ChaosAnimatedBlockInteraction {
     private static ModelEntry loadModel(ResourceLocation resource) {
         BakedGeoModel model = GeoModelLoader.load(resource);
         Map<String, LocalBounds> bounds = new HashMap<>();
-        for (GeoBone root : model.topLevelBones()) {
-            collectBounds(root, bounds);
-        }
+        for (GeoBone root : model.topLevelBones()) collectBounds(root, bounds);
         return new ModelEntry(model, Map.copyOf(bounds));
     }
 
-    private static void collect(
-            GeoBone bone,
-            PoseStack stack,
-            BlockPos pos,
-            BlockState state,
-            ChaosRetainedBlock block,
-            Map<String, LocalBounds> bounds,
-            Map<String, AnimatedPart> resolved
-    ) {
+    private static void collect(GeoBone bone, PoseStack stack, BlockPos pos, BlockState state, ChaosRetainedBlock block, Map<String, LocalBounds> bounds, Map<String, AnimatedPart> resolved) {
         stack.pushPose();
         RenderUtils.prepMatrixForBone(stack, bone);
         LocalBounds local = bounds.get(bone.getName());
@@ -221,23 +193,12 @@ public final class ChaosAnimatedBlockInteraction {
             float cos = (float) Math.cos(angle);
             double rotatedX = (cos * center.x + sin * center.z) * scale;
             double rotatedZ = (-sin * center.x + cos * center.z) * scale;
-            Vec3 worldCenter = new Vec3(
-                    pos.getX() + block.getOffsetX(Minecraft.getInstance().level, pos, state) + rotatedX,
-                    pos.getY() + block.getOffsetY(Minecraft.getInstance().level, pos, state) + center.y * scale,
-                    pos.getZ() + block.getOffsetZ(Minecraft.getInstance().level, pos, state) + rotatedZ);
-            Quaternionf rotation = new Quaternionf().rotationY(angle)
-                    .mul(matrix.getNormalizedRotation(new Quaternionf()))
-                    .normalize();
+            Vec3 worldCenter = new Vec3(pos.getX() + block.getOffsetX(Minecraft.getInstance().level, pos, state) + rotatedX, pos.getY() + block.getOffsetY(Minecraft.getInstance().level, pos, state) + center.y * scale, pos.getZ() + block.getOffsetZ(Minecraft.getInstance().level, pos, state) + rotatedZ);
+            Quaternionf rotation = new Quaternionf().rotationY(angle).mul(matrix.getNormalizedRotation(new Quaternionf())).normalize();
             GeoTrackedBonePose pose = new GeoTrackedBonePose(worldCenter, rotation);
-            resolved.put(bone.getName(), new AnimatedPart(
-                    bone.getName(), pose,
-                    local.width() * Math.abs(matrixScale.x) * scale,
-                    local.height() * Math.abs(matrixScale.y) * scale,
-                    local.depth() * Math.abs(matrixScale.z) * scale));
+            resolved.put(bone.getName(), new AnimatedPart(bone.getName(), pose, local.width() * Math.abs(matrixScale.x) * scale, local.height() * Math.abs(matrixScale.y) * scale, local.depth() * Math.abs(matrixScale.z) * scale));
         }
-        for (GeoBone child : bone.getChildBones()) {
-            collect(child, stack, pos, state, block, bounds, resolved);
-        }
+        for (GeoBone child : bone.getChildBones()) collect(child, stack, pos, state, block, bounds, resolved);
         stack.popPose();
     }
 
@@ -260,12 +221,8 @@ public final class ChaosAnimatedBlockInteraction {
                 }
             }
         }
-        if (minX <= maxX) {
-            bounds.put(bone.getName(), new LocalBounds(minX, minY, minZ, maxX, maxY, maxZ));
-        }
-        for (GeoBone child : bone.getChildBones()) {
-            collectBounds(child, bounds);
-        }
+        if (minX <= maxX) bounds.put(bone.getName(), new LocalBounds(minX, minY, minZ, maxX, maxY, maxZ));
+        for (GeoBone child : bone.getChildBones()) collectBounds(child, bounds);
     }
 
     public record AnimatedPart(String part, GeoTrackedBonePose pose, double width, double height, double depth) {
@@ -290,18 +247,11 @@ public final class ChaosAnimatedBlockInteraction {
 
     public static void pickAnimatedRetainedPart(Minecraft minecraft, float partialTicks) {
         Entity camera = minecraft.getCameraEntity();
-        if (minecraft.level == null || camera == null || minecraft.hitResult == null) {
-            return;
-        }
+        if (minecraft.level == null || camera == null || minecraft.hitResult == null) return;
         Vec3 from = camera.getEyePosition(partialTicks);
         Vec3 hitLocation = minecraft.hitResult.getLocation();
-        Matrix4d storageToWorld = minecraft.hitResult instanceof BlockHitResult blockHit
-                ? ChaosRenderSpaces.storageToWorld(minecraft.level, blockHit.getBlockPos().getX(),
-                        blockHit.getBlockPos().getY(), blockHit.getBlockPos().getZ(), partialTicks)
-                : null;
-        if (storageToWorld != null) {
-            hitLocation = transform(storageToWorld, hitLocation);
-        }
+        Matrix4d storageToWorld = minecraft.hitResult instanceof BlockHitResult blockHit ? ChaosRenderSpaces.storageToWorld(minecraft.level, blockHit.getBlockPos().getX(), blockHit.getBlockPos().getY(), blockHit.getBlockPos().getZ(), partialTicks) : null;
+        if (storageToWorld != null) hitLocation = transform(storageToWorld, hitLocation);
         double reach = Math.min(from.distanceTo(hitLocation), pickRange(minecraft));
         Vec3 to = from.add(camera.getViewVector(partialTicks).scale(reach));
         if (storageToWorld != null) {
@@ -326,12 +276,8 @@ public final class ChaosAnimatedBlockInteraction {
                 for (int y = minY; y <= maxY; y++) {
                     cursor.set(x, y, z);
                     BlockState state = chunk.getBlockState(cursor);
-                    if (!(state.getBlock() instanceof ChaosRetainedBlock block)) {
-                        continue;
-                    }
-                    ChaosAnimatedBlockInteraction.AnimatedHit hit = ChaosAnimatedBlockInteraction
-                            .raycast(cursor.immutable(), state, block, from, to)
-                            .orElse(null);
+                    if (!(state.getBlock() instanceof ChaosRetainedBlock block)) continue;
+                    ChaosAnimatedBlockInteraction.AnimatedHit hit = ChaosAnimatedBlockInteraction.raycast(cursor.immutable(), state, block, from, to).orElse(null);
                     if (hit != null && hit.distanceSquared() < nearestDistance) {
                         nearestDistance = hit.distanceSquared();
                         nearest = hit;
@@ -340,11 +286,13 @@ public final class ChaosAnimatedBlockInteraction {
                 }
             }
         }
-        if (nearest == null) {
-            return;
-        }
+        if (nearest == null) return;
         Vec3 direction = from.subtract(nearest.location());
+//#if MC >= 26.3
+        //$$ Direction face = Direction.getApproximateNearest((float) direction.x, (float) direction.y, (float) direction.z);
+//#else
         Direction face = Direction.getNearest((float) direction.x, (float) direction.y, (float) direction.z);
+//#endif
         minecraft.hitResult = new BlockHitResult(nearest.location(), face, nearestPos, false);
     }
 
@@ -355,9 +303,10 @@ public final class ChaosAnimatedBlockInteraction {
 
     private static double pickRange(Minecraft minecraft) {
 //#if MC >= 1.21.1
-        return minecraft.player == null ? 0.0 : Math.max(minecraft.player.blockInteractionRange(), minecraft.player.entityInteractionRange());
+        //$$ if (minecraft.player == null) return 0.0;
+        //$$ return Math.max(minecraft.player.blockInteractionRange(), minecraft.player.entityInteractionRange());
 //#else
-        //$$ return minecraft.gameMode == null ? 0.0 : minecraft.gameMode.getPickRange();
+        return minecraft.gameMode == null ? 0.0 : minecraft.gameMode.getPickRange();
 //#endif
     }
 }

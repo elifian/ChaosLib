@@ -30,9 +30,7 @@ final class ChaosGpuMeshTransformCache implements AutoCloseable {
 
     @Nullable TransformedMesh get(Key key, int frameId) {
         Entry entry = this.entries.get(key);
-        if (entry == null) {
-            return null;
-        }
+        if (entry == null) return null;
 
         entry.lastUsedFrame = frameId;
         this.order.remove(key);
@@ -41,9 +39,7 @@ final class ChaosGpuMeshTransformCache implements AutoCloseable {
     }
 
     TransformedMesh acquire(ChaosGpuGeoMesh mesh, Key key, int frameId) {
-        TransformedMesh reused = this.entries.size() < MAX_MESHES
-                ? null
-                : this.evictIdle(frameId);
+        TransformedMesh reused = this.entries.size() < MAX_MESHES ? null : this.evictIdle(frameId);
         TransformedMesh transformedMesh = reused != null ? reused : new TransformedMesh(mesh);
 
         this.entries.put(key, new Entry(transformedMesh, frameId));
@@ -67,9 +63,7 @@ final class ChaosGpuMeshTransformCache implements AutoCloseable {
                 iterator.remove();
                 continue;
             }
-            if (candidate.lastUsedFrame == frameId) {
-                continue;
-            }
+            if (candidate.lastUsedFrame == frameId) continue;
 
             iterator.remove();
             this.entries.remove(candidateKey);
@@ -81,9 +75,7 @@ final class ChaosGpuMeshTransformCache implements AutoCloseable {
 
     @Override
     public void close() {
-        for (Entry entry : this.entries.values()) {
-            entry.transformedMesh.close();
-        }
+        for (Entry entry : this.entries.values()) entry.transformedMesh.close();
         this.entries.clear();
         this.order.clear();
     }
@@ -112,31 +104,16 @@ final class ChaosGpuMeshTransformCache implements AutoCloseable {
             this.packedLight = packedLight;
             this.boneLightData = boneLightData == null ? null : boneLightData.clone();
             this.worldRelMatrix = worldRelMatrix.get(new float[16]);
-            this.hash = Objects.hash(
-                    this.poseValues != null ? Arrays.hashCode(this.poseValues)
-                            : System.identityHashCode(this.poseHandle),
-                    this.packedLight,
-                    Arrays.hashCode(this.boneLightData),
-                    Arrays.hashCode(this.worldRelMatrix)
-            );
+            this.hash = Objects.hash(this.poseValues != null ? Arrays.hashCode(this.poseValues) : System.identityHashCode(this.poseHandle), this.packedLight, Arrays.hashCode(this.boneLightData), Arrays.hashCode(this.worldRelMatrix));
         }
 
         @Override
         public boolean equals(Object other) {
-            if (this == other) {
-                return true;
-            }
-            if (!(other instanceof Key key) || this.hash != key.hash) {
-                return false;
-            }
+            if (this == other) return true;
+            if (!(other instanceof Key key) || this.hash != key.hash) return false;
 
-            boolean samePose = this.poseValues != null
-                    ? Arrays.equals(this.poseValues, key.poseValues)
-                    : this.poseHandle == key.poseHandle;
-            return samePose
-                    && this.packedLight == key.packedLight
-                    && Arrays.equals(this.boneLightData, key.boneLightData)
-                    && Arrays.equals(this.worldRelMatrix, key.worldRelMatrix);
+            boolean samePose = this.poseValues != null ? Arrays.equals(this.poseValues, key.poseValues) : this.poseHandle == key.poseHandle;
+            return samePose && this.packedLight == key.packedLight && Arrays.equals(this.boneLightData, key.boneLightData) && Arrays.equals(this.worldRelMatrix, key.worldRelMatrix);
         }
 
         @Override
@@ -155,22 +132,14 @@ final class ChaosGpuMeshTransformCache implements AutoCloseable {
             ChaosGpuExecutor gpu = ChaosGpu.executor();
             this.vertexBuffer = gpu.createBuffer("ChaosGpuShaderPackRenderer.transformedMesh", (long) this.vertexCount * ChaosGpuLayout.TRANSFORMED_VERTEX_STRIDE, ChaosGpuBufferUsage.DYNAMIC);
             ChaosGpuBuffer sourceBuffer = mesh.getVertexBufferId();
-            this.vertexInput = gpu.createVertexInput(ChaosGpuVertexInputDescriptor.create(
-                    "ChaosGpuShaderPackRenderer.transformedMesh")
-                    .floats(0, this.vertexBuffer, 3, ChaosGpuAttributeType.FLOAT,
-                            ChaosGpuLayout.TRANSFORMED_VERTEX_STRIDE, ChaosGpuLayout.TRANSFORMED_VERTEX_POSITION_OFFSET)
-                    .integers(4, this.vertexBuffer, 2, ChaosGpuAttributeType.SHORT,
-                            ChaosGpuLayout.TRANSFORMED_VERTEX_STRIDE, ChaosGpuLayout.TRANSFORMED_VERTEX_UV2_OFFSET)
-                    .normalized(5, this.vertexBuffer, 4, ChaosGpuAttributeType.BYTE,
-                            ChaosGpuLayout.TRANSFORMED_VERTEX_STRIDE, ChaosGpuLayout.TRANSFORMED_VERTEX_NORMAL_OFFSET)
-                    .normalized(13, this.vertexBuffer, 4, ChaosGpuAttributeType.BYTE,
-                            ChaosGpuLayout.TRANSFORMED_VERTEX_STRIDE, ChaosGpuLayout.TRANSFORMED_VERTEX_TANGENT_OFFSET)
-                    .normalized(1, sourceBuffer, 4, ChaosGpuAttributeType.UNSIGNED_BYTE,
-                            ChaosGpuLayout.MESH_VERTEX_STRIDE, ChaosGpuLayout.MESH_VERTEX_COLOR_OFFSET)
-                    .floats(2, sourceBuffer, 2, ChaosGpuAttributeType.FLOAT, ChaosGpuLayout.MESH_VERTEX_STRIDE,
-                            ChaosGpuLayout.MESH_VERTEX_UV0_OFFSET)
-                    .floats(12, sourceBuffer, 2, ChaosGpuAttributeType.FLOAT, ChaosGpuLayout.MESH_VERTEX_STRIDE,
-                            ChaosGpuLayout.MESH_VERTEX_MID_TEX_COORD_OFFSET));
+            this.vertexInput = gpu.createVertexInput(ChaosGpuVertexInputDescriptor.create("ChaosGpuShaderPackRenderer.transformedMesh")
+                    .floats(0, this.vertexBuffer, 3, ChaosGpuAttributeType.FLOAT, ChaosGpuLayout.TRANSFORMED_VERTEX_STRIDE, ChaosGpuLayout.TRANSFORMED_VERTEX_POSITION_OFFSET)
+                    .integers(4, this.vertexBuffer, 2, ChaosGpuAttributeType.SHORT, ChaosGpuLayout.TRANSFORMED_VERTEX_STRIDE, ChaosGpuLayout.TRANSFORMED_VERTEX_UV2_OFFSET)
+                    .normalized(5, this.vertexBuffer, 4, ChaosGpuAttributeType.BYTE, ChaosGpuLayout.TRANSFORMED_VERTEX_STRIDE, ChaosGpuLayout.TRANSFORMED_VERTEX_NORMAL_OFFSET)
+                    .normalized(13, this.vertexBuffer, 4, ChaosGpuAttributeType.BYTE, ChaosGpuLayout.TRANSFORMED_VERTEX_STRIDE, ChaosGpuLayout.TRANSFORMED_VERTEX_TANGENT_OFFSET)
+                    .normalized(1, sourceBuffer, 4, ChaosGpuAttributeType.UNSIGNED_BYTE, ChaosGpuLayout.MESH_VERTEX_STRIDE, ChaosGpuLayout.MESH_VERTEX_COLOR_OFFSET)
+                    .floats(2, sourceBuffer, 2, ChaosGpuAttributeType.FLOAT, ChaosGpuLayout.MESH_VERTEX_STRIDE, ChaosGpuLayout.MESH_VERTEX_UV0_OFFSET)
+                    .floats(12, sourceBuffer, 2, ChaosGpuAttributeType.FLOAT, ChaosGpuLayout.MESH_VERTEX_STRIDE, ChaosGpuLayout.MESH_VERTEX_MID_TEX_COORD_OFFSET));
         }
 
         ChaosGpuBuffer vertexBuffer() {

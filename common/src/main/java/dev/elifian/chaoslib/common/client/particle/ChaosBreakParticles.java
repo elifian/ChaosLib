@@ -1,16 +1,23 @@
 package dev.elifian.chaoslib.common.client.particle;
 
+//#if MC < 26.3
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
+//#endif
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+//#if MC >= 26.3
+//$$ import net.minecraft.client.particle.SingleQuadParticle;
+//$$ import net.minecraft.client.renderer.RenderPipelines;
+//#else
 import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.texture.TextureManager;
+//#endif
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
@@ -22,7 +29,11 @@ import java.util.concurrent.ConcurrentHashMap;
 
 @ClientOnly
 public final class ChaosBreakParticles {
+//#if MC >= 26.3
+    //$$ private static final Map<ResourceLocation, SingleQuadParticle.Layer> LAYERS = new ConcurrentHashMap<>();
+//#else
     private static final Map<ResourceLocation, ParticleRenderType> RENDER_TYPES = new ConcurrentHashMap<>();
+//#endif
 
     private ChaosBreakParticles() {
     }
@@ -46,31 +57,25 @@ public final class ChaosBreakParticles {
                         double localX = offsetX * sizeX + minX;
                         double localY = offsetY * sizeY + minY;
                         double localZ = offsetZ * sizeZ + minZ;
-                        Minecraft.getInstance().particleEngine.add(new ChaosBreakParticle(
-                                level,
-                                pos.getX() + localX,
-                                pos.getY() + localY,
-                                pos.getZ() + localZ,
-                                offsetX - 0.5d,
-                                offsetY - 0.5d,
-                                offsetZ - 0.5d,
-                                state,
-                                pos,
-                                texture
-                        ));
+                        Minecraft.getInstance().particleEngine.add(new ChaosBreakParticle(level, pos.getX() + localX, pos.getY() + localY, pos.getZ() + localZ, offsetX - 0.5d, offsetY - 0.5d, offsetZ - 0.5d, state, pos, texture));
                     }
                 }
             }
         });
     }
 
+//#if MC >= 26.3
+    //$$ static SingleQuadParticle.Layer layerFor(ResourceLocation texture) {
+        //$$ return LAYERS.computeIfAbsent(texture, id -> new SingleQuadParticle.Layer(true, id, RenderPipelines.TRANSLUCENT_PARTICLE, RenderPipelines.OIT_PARTICLE));
+    //$$ }
+//#else
     static ParticleRenderType renderTypeFor(ResourceLocation texture) {
         return RENDER_TYPES.computeIfAbsent(texture, id -> new ParticleRenderType() {
             @Override
 //#if MC >= 1.21.1
-            public BufferBuilder begin(Tesselator tesselator, TextureManager textureManager) {
+            //$$ public BufferBuilder begin(Tesselator tesselator, TextureManager textureManager) {
 //#else
-            //$$ public void begin(BufferBuilder builder, TextureManager textureManager) {
+            public void begin(BufferBuilder builder, TextureManager textureManager) {
 //#endif
                 RenderSystem.enableBlend();
                 RenderSystem.defaultBlendFunc();
@@ -78,14 +83,14 @@ public final class ChaosBreakParticles {
                 RenderSystem.setShader(GameRenderer::getParticleShader);
                 RenderSystem.setShaderTexture(0, id);
 //#if MC >= 1.21.1
-                return tesselator.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.PARTICLE);
+                //$$ return tesselator.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.PARTICLE);
 //#else
-                //$$ builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.PARTICLE);
-            //$$ }
-//$$
-            //$$ @Override
-            //$$ public void end(Tesselator tesselator) {
-                //$$ tesselator.end();
+                builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.PARTICLE);
+            }
+
+            @Override
+            public void end(Tesselator tesselator) {
+                tesselator.end();
 //#endif
             }
 
@@ -95,4 +100,5 @@ public final class ChaosBreakParticles {
             }
         });
     }
+//#endif
 }

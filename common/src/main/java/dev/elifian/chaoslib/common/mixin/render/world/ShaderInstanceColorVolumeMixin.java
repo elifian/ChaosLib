@@ -1,4 +1,5 @@
-package dev.elifian.chaoslib.common.mixin.render.client;
+//#file-if MC < 26.3
+package dev.elifian.chaoslib.common.mixin.render.world;
 
 import dev.elifian.chaoslib.common.gpu.backend.ChaosGpuWorldLightVolumeStorage;
 import net.minecraft.client.renderer.ShaderInstance;

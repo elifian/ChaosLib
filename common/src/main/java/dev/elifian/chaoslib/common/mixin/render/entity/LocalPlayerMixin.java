@@ -1,4 +1,4 @@
-package dev.elifian.chaoslib.common.mixin.render.client;
+package dev.elifian.chaoslib.common.mixin.render.entity;
 
 import dev.elifian.chaoslib.common.client.block.ChaosAnimatedBlockInteraction;
 import net.minecraft.client.player.LocalPlayer;

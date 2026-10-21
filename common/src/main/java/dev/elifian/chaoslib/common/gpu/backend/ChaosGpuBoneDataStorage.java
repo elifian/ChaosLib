@@ -10,7 +10,6 @@ import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuPass;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuTexture;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuTextureBufferFormat;
 import dev.elifian.chaoslib.common.gpu.mesh.ChaosGpuGeoMesh;
-
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import org.lwjgl.system.MemoryUtil;
 
@@ -69,13 +68,9 @@ public final class ChaosGpuBoneDataStorage {
     }
 
     public static boolean bindForStandardShaders(ChaosGpuGeoMesh mesh, Object localPoseData, float[] emissiveMaskData) {
-        if (!isSupported()) {
-            return false;
-        }
+        if (!isSupported()) return false;
 
-        if (!bindPoseForStandardShaders(mesh, localPoseData)) {
-            return false;
-        }
+        if (!bindPoseForStandardShaders(mesh, localPoseData)) return false;
 
         uploadEmissiveMaskDataIfNeeded(emissiveMaskData);
         bindTextureToUnit(ChaosGpuLayout.UNIT_EMISSIVE_MASK, emissiveTexture);
@@ -83,25 +78,18 @@ public final class ChaosGpuBoneDataStorage {
     }
 
     public static boolean bindPoseForStandardShaders(ChaosGpuGeoMesh mesh, Object localPoseData) {
-        if (!isSupported()) {
-            return false;
-        }
-
+        if (!isSupported()) return false;
 
         ensureInitialized();
         if (usesResolvedBoneBackend()) {
             ChaosGpuTexture resolvedTexture = ChaosGpuBoneResolveDispatcher.resolveAndBind(mesh, localPoseData);
-            if (resolvedTexture == null) {
-                return false;
-            }
+            if (resolvedTexture == null) return false;
         } else {
             ChaosGpuTexture poseTexture = ChaosGpuAnimationPoseStorage.textureIdFor(localPoseData);
             if (poseTexture != null) {
                 bindTextureToUnit(ChaosGpuLayout.UNIT_BONE_POSES, poseTexture);
             } else {
-                if (!(localPoseData instanceof float[] rawLocalPoseData)) {
-                    return false;
-                }
+                if (!(localPoseData instanceof float[] rawLocalPoseData)) return false;
                 uploadBonePoseDataIfNeeded(rawLocalPoseData);
                 bindTextureToUnit(ChaosGpuLayout.UNIT_BONE_POSES, boneTexture);
             }
@@ -114,9 +102,7 @@ public final class ChaosGpuBoneDataStorage {
     }
 
     public static boolean bindRawForInstancedShaders(float[] batchedLocalPoseData, int bonePoseLength, float[] batchedEmissiveMaskData, int emissiveMaskLength) {
-        if (!isSupported()) {
-            return false;
-        }
+        if (!isSupported()) return false;
 
         ensureInitialized();
         uploadBonePoseData(batchedLocalPoseData, bonePoseLength, false);
@@ -130,9 +116,7 @@ public final class ChaosGpuBoneDataStorage {
     }
 
     public static boolean bindPoseTextureForInstancedShaders(ChaosGpuTexture poseTexture, float[] batchedEmissiveMaskData, int emissiveMaskLength) {
-        if (!isSupported()) {
-            return false;
-        }
+        if (!isSupported()) return false;
 
         ensureInitialized();
         uploadEmissiveMaskData(batchedEmissiveMaskData, emissiveMaskLength, false);
@@ -160,26 +144,20 @@ public final class ChaosGpuBoneDataStorage {
             boneTexture = gpu.createTextureBuffer("ChaosGpuBoneDataStorage.bone", boneBuffer, ChaosGpuTextureBufferFormat.RGBA32F);
         }
 
-        if (emissiveBuffer != null) {
-            return;
-        }
+        if (emissiveBuffer != null) return;
 
         emissiveBuffer = gpu.createBuffer("ChaosGpuBoneDataStorage.emissive", 0L, ChaosGpuBufferUsage.DYNAMIC);
         emissiveTexture = gpu.createTextureBuffer("ChaosGpuBoneDataStorage.emissive", emissiveBuffer, ChaosGpuTextureBufferFormat.R32F);
     }
 
     private static void uploadBonePoseDataIfNeeded(float[] bonePoseData) {
-        if (bonePoseData == lastUploadedBonePoseData) {
-            return;
-        }
+        if (bonePoseData == lastUploadedBonePoseData) return;
         uploadBonePoseData(bonePoseData, bonePoseData.length, true);
         lastUploadedBonePoseData = bonePoseData;
     }
 
     private static void uploadEmissiveMaskDataIfNeeded(float[] emissiveMaskData) {
-        if (emissiveMaskData == lastUploadedEmissiveMaskData) {
-            return;
-        }
+        if (emissiveMaskData == lastUploadedEmissiveMaskData) return;
         uploadEmissiveMaskData(emissiveMaskData, emissiveMaskData.length, true);
         lastUploadedEmissiveMaskData = emissiveMaskData;
     }
@@ -196,9 +174,7 @@ public final class ChaosGpuBoneDataStorage {
         }
         gpu.writeBuffer(boneBuffer, 0L, buffer);
         ChaosGpu.executor().checkErrors("ChaosGpuBoneDataStorage.uploadBonePoseData.writeBuffer");
-        if (!cacheByReference) {
-            lastUploadedBonePoseData = null;
-        }
+        if (!cacheByReference) lastUploadedBonePoseData = null;
     }
 
     private static void uploadEmissiveMaskData(float[] emissiveMaskData, int length, boolean cacheByReference) {
@@ -213,9 +189,7 @@ public final class ChaosGpuBoneDataStorage {
         }
         gpu.writeBuffer(emissiveBuffer, 0L, buffer);
         ChaosGpu.executor().checkErrors("ChaosGpuBoneDataStorage.uploadEmissiveMaskData.writeBuffer");
-        if (!cacheByReference) {
-            lastUploadedEmissiveMaskData = null;
-        }
+        if (!cacheByReference) lastUploadedEmissiveMaskData = null;
     }
 
     private static void bindTextureToUnit(int textureUnit, ChaosGpuTexture texture) {
@@ -224,9 +198,7 @@ public final class ChaosGpuBoneDataStorage {
     }
 
     private static void bindPoseAndEmissive(ChaosGpuTexture poseTexture) {
-        ChaosGpu.executor().bindHost(BINDINGS.clear()
-                .textureBuffer(ChaosGpuLayout.UNIT_BONE_POSES, poseTexture)
-                .textureBuffer(ChaosGpuLayout.UNIT_EMISSIVE_MASK, emissiveTexture));
+        ChaosGpu.executor().bindHost(BINDINGS.clear().textureBuffer(ChaosGpuLayout.UNIT_BONE_POSES, poseTexture).textureBuffer(ChaosGpuLayout.UNIT_EMISSIVE_MASK, emissiveTexture));
         ChaosGpu.executor().checkErrors("ChaosGpuBoneDataStorage.bindPoseAndEmissive");
     }
 

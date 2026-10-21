@@ -1,4 +1,4 @@
-package dev.elifian.chaoslib.common.mixin.render.client;
+package dev.elifian.chaoslib.common.mixin.render.block;
 
 import dev.elifian.chaoslib.common.animatable.state.GeoRenderStateAccess;
 import dev.elifian.chaoslib.common.renderer.hook.BlockEntityHooks;

@@ -20,15 +20,11 @@ public final class ChaosBlockEntityRenderDispatch {
     }
 
     public static void record(BlockEntity blockEntity, ChaosBlockEntityRenderBackend backend, String reasonKey) {
-        if (!diagnosticsEnabled) {
-            return;
-        }
+        if (!diagnosticsEnabled) return;
 
         Class<?> blockEntityClass = blockEntity.getClass();
         Snapshot previous = SNAPSHOTS.get(blockEntityClass);
-        if (previous != null && previous.backend() == backend && previous.reasonKey().equals(reasonKey)) {
-            return;
-        }
+        if (previous != null && previous.backend() == backend && previous.reasonKey().equals(reasonKey)) return;
 
         SNAPSHOTS.put(blockEntityClass, new Snapshot(backend, reasonKey));
     }

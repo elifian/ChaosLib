@@ -11,14 +11,10 @@ public final class GpuProceduralPoseLayer {
     private float weight = 1.0f;
 
     public boolean isEmpty() {
-        if (this.weight <= 1.0e-6f) {
-            return true;
-        }
+        if (this.weight <= 1.0e-6f) return true;
 
         for (BonePose pose : this.bones.values()) {
-            if (pose.hasPosition || pose.hasRotation || pose.hasScale) {
-                return false;
-            }
+            if (pose.hasPosition || pose.hasRotation || pose.hasScale) return false;
         }
         return true;
     }
@@ -48,9 +44,7 @@ public final class GpuProceduralPoseLayer {
     }
 
     public void reset() {
-        for (BonePose pose : this.bones.values()) {
-            pose.reset();
-        }
+        for (BonePose pose : this.bones.values()) pose.reset();
         this.blendMode = AnimationPlaybackController.BlendMode.ADDITIVE;
         this.weight = 1.0f;
     }

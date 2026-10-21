@@ -14,14 +14,10 @@ public final class ChaosBreakTextureFactory {
 
     public static @Nullable NativeImage generate(NativeImage source) {
         int[] bounds = opaqueBounds(source);
-        if (bounds == null) {
-            return null;
-        }
+        if (bounds == null) return null;
 
         int[] pixels = collectOpaquePixels(source, bounds);
-        if (pixels.length == 0) {
-            return null;
-        }
+        if (pixels.length == 0) return null;
 
         float aspect = (float) (bounds[2] - bounds[0] + 1) / (bounds[3] - bounds[1] + 1);
         NativeImage packed = pack(pixels, aspect);
@@ -39,9 +35,7 @@ public final class ChaosBreakTextureFactory {
         int maxY = Integer.MIN_VALUE;
         for (int y = 0; y < source.getHeight(); y++) {
             for (int x = 0; x < source.getWidth(); x++) {
-                if (alphaOf(source, x, y) == 0) {
-                    continue;
-                }
+                if (alphaOf(source, x, y) == 0) continue;
                 minX = Math.min(minX, x);
                 minY = Math.min(minY, y);
                 maxX = Math.max(maxX, x);
@@ -56,9 +50,7 @@ public final class ChaosBreakTextureFactory {
         int count = 0;
         for (int y = bounds[1]; y <= bounds[3]; y++) {
             for (int x = bounds[0]; x <= bounds[2]; x++) {
-                if (alphaOf(source, x, y) != 0) {
-                    pixels[count++] = source.getPixelRGBA(x, y);
-                }
+                if (alphaOf(source, x, y) != 0) pixels[count++] = source.getPixelRGBA(x, y);
             }
         }
         int[] trimmed = new int[count];

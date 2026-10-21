@@ -1,3 +1,4 @@
+//#file-if MC < 26.3
 package dev.elifian.chaoslib.common.renderer.hook;
 
 import dev.elifian.chaoslib.common.api.example.item.TridentItemExample;

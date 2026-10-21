@@ -55,36 +55,26 @@ public final class ChaosGpuStreamingTextureBuffer implements AutoCloseable {
             this.head = 0;
         }
         long requiredUnits = (long) this.head + units;
-        if (units < 0 || requiredUnits > Integer.MAX_VALUE / FRAMES_IN_FLIGHT) {
-            return -1;
-        }
-        if ((this.buffers[0] == null || requiredUnits > this.regionUnits) && !grow((int) requiredUnits)) {
-            return -1;
-        }
+        if (units < 0 || requiredUnits > Integer.MAX_VALUE / FRAMES_IN_FLIGHT) return -1;
+        if ((this.buffers[0] == null || requiredUnits > this.regionUnits) && !grow((int) requiredUnits)) return -1;
         int offset = this.region * this.regionUnits + this.head;
         this.head += units;
         return offset;
     }
 
     public boolean write(int lane, int unitOffset, int[] data, int length, int addend) {
-        if (length == 0) {
-            return true;
-        }
+        if (length == 0) return true;
         IntBuffer buffer = this.staging(length * Integer.BYTES).asIntBuffer();
         if (addend == 0) {
             buffer.put(data, 0, length);
         } else {
-            for (int i = 0; i < length; i++) {
-                buffer.put(i, data[i] + addend);
-            }
+            for (int i = 0; i < length; i++) buffer.put(i, data[i] + addend);
         }
         return upload(lane, unitOffset);
     }
 
     public boolean write(int lane, int unitOffset, float[] data, int length) {
-        if (length == 0) {
-            return true;
-        }
+        if (length == 0) return true;
         FloatBuffer buffer = this.staging(length * Float.BYTES).asFloatBuffer();
         buffer.put(data, 0, length);
         return upload(lane, unitOffset);
@@ -121,9 +111,7 @@ public final class ChaosGpuStreamingTextureBuffer implements AutoCloseable {
 
     private boolean grow(int requiredUnits) {
         int units = Math.max(this.regionUnits, MIN_REGION_UNITS);
-        while (units < requiredUnits) {
-            units = (int) Math.min((long) units * 2, Integer.MAX_VALUE / FRAMES_IN_FLIGHT);
-        }
+        while (units < requiredUnits) units = (int) Math.min((long) units * 2, Integer.MAX_VALUE / FRAMES_IN_FLIGHT);
         ChaosGpuExecutor gpu = ChaosGpu.executor();
         for (int lane = 0; lane < this.buffers.length; lane++) {
             long bytes = (long) FRAMES_IN_FLIGHT * units * this.unitBytes[lane];
@@ -134,9 +122,7 @@ public final class ChaosGpuStreamingTextureBuffer implements AutoCloseable {
                 return false;
             }
         }
-        if (gpu.failIfErrored("ChaosGpuStreamingTextureBuffer.grow." + this.label)) {
-            return false;
-        }
+        if (gpu.failIfErrored("ChaosGpuStreamingTextureBuffer.grow." + this.label)) return false;
         this.regionUnits = units;
         return true;
     }

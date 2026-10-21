@@ -2,13 +2,13 @@ package dev.elifian.chaoslib.common.gpu.backend;
 
 import dev.elifian.chaoslib.common.cache.object.GeoLocator;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpu;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuBarrier;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuBindings;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuBuffer;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuBufferUsage;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuComputePass;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuExecutor;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuFeature;
-import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuBarrier;
-import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuBufferUsage;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuHostState;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuLayout;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuPipeline;
@@ -17,7 +17,6 @@ import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuShaderSource;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuTexture;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuTextureBufferFormat;
 import dev.elifian.chaoslib.common.gpu.mesh.ChaosGpuGeoMesh;
-
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import org.lwjgl.system.MemoryUtil;
 
@@ -48,16 +47,12 @@ public final class ChaosGpuLocatorDataStorage {
     }
 
     public static void prewarm() {
-        if (isSupported()) {
-            ensureProgram();
-        }
+        if (isSupported()) ensureProgram();
     }
 
     public static void invalidateAll() {
         synchronized (CACHE) {
-            for (MeshState state : CACHE.values()) {
-                state.close();
-            }
+            for (MeshState state : CACHE.values()) state.close();
             CACHE.clear();
         }
         if (pipeline != null) {
@@ -79,14 +74,13 @@ public final class ChaosGpuLocatorDataStorage {
         try (ChaosGpuComputePass pass = gpu.beginComputePass("ChaosGpuLocatorDataStorage.dispatchResolve")) {
             pass.setPipeline(pipeline);
             try {
-                pass.bind(BINDINGS.clear()
-                        .textureBuffer(ChaosGpuLayout.UNIT_BONE_POSES, resolvedBoneTexture)
-                        .textureBuffer(ChaosGpuLayout.UNIT_LOCATOR_DEFINITIONS, state.definitionTexture));
+                pass.bind(BINDINGS.clear().textureBuffer(ChaosGpuLayout.UNIT_BONE_POSES, resolvedBoneTexture).textureBuffer(ChaosGpuLayout.UNIT_LOCATOR_DEFINITIONS, state.definitionTexture));
                 pass.uniformInt(resolvedBoneSamplerLocation, ChaosGpuLayout.UNIT_BONE_POSES);
                 pass.uniformInt(locatorDefinitionSamplerLocation, ChaosGpuLayout.UNIT_LOCATOR_DEFINITIONS);
                 pass.uniformInt(locatorCountLocation, state.locatorCount);
                 pass.bind(BINDINGS.clear().storage(0, output.buffer()));
-                pass.dispatch(Math.max(1, (state.locatorCount + ChaosGpuLayout.WORKGROUP_LOCATOR_RESOLVE - 1) / ChaosGpuLayout.WORKGROUP_LOCATOR_RESOLVE), 1, 1);
+                int workgroups = (state.locatorCount + ChaosGpuLayout.WORKGROUP_LOCATOR_RESOLVE - 1) / ChaosGpuLayout.WORKGROUP_LOCATOR_RESOLVE;
+                pass.dispatch(Math.max(1, workgroups), 1, 1);
                 pass.barrier(ChaosGpuBarrier.SHADER_STORAGE | ChaosGpuBarrier.TEXTURE_FETCH);
             } finally {
                 pass.bind(BINDINGS.clear()
@@ -123,9 +117,7 @@ public final class ChaosGpuLocatorDataStorage {
     }
 
     private static void ensureProgram() {
-        if (pipeline != null) {
-            return;
-        }
+        if (pipeline != null) return;
 
         pipeline = ChaosGpu.executor().createPipeline(ChaosGpuPipelineDescriptor.compute("ChaosGpuLocatorDataStorage.locatorResolve", ChaosGpuShaderSource.resource(COMPUTE_SHADER)));
         resolvedBoneSamplerLocation = pipeline.uniform("ResolvedBoneSampler");
@@ -148,19 +140,14 @@ public final class ChaosGpuLocatorDataStorage {
 
         private CachedLocatorPose acquirePose(Object poseDataRef) {
             CachedLocatorPose cached = this.cacheByPoseRef.get(poseDataRef);
-            if (cached != null) {
-                return cached;
-            }
+            if (cached != null) return cached;
 
             CachedLocatorPose pose;
             if (this.cacheOrder.size() >= MAX_CACHED_LOCATOR_POSES_PER_MESH) {
                 Object oldestRef = this.cacheOrder.removeFirst();
                 CachedLocatorPose oldest = this.cacheByPoseRef.remove(oldestRef);
-                if (oldest != null) {
-                    pose = oldest;
-                } else {
-                    pose = this.createPose();
-                }
+                if (oldest != null) pose = oldest;
+                else pose = this.createPose();
             } else {
                 pose = this.createPose();
             }
@@ -181,9 +168,7 @@ public final class ChaosGpuLocatorDataStorage {
         public void close() {
             this.definitionBuffer.close();
             this.definitionTexture.close();
-            for (CachedLocatorPose pose : this.cacheByPoseRef.values()) {
-                pose.close();
-            }
+            for (CachedLocatorPose pose : this.cacheByPoseRef.values()) pose.close();
             this.cacheByPoseRef.clear();
             this.cacheOrder.clear();
         }

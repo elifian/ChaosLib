@@ -1,7 +1,7 @@
 package dev.elifian.chaoslib.common.platform.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import dev.elifian.chaoslib.common.mixin.render.client.WorldRendererAccessor;
+import dev.elifian.chaoslib.common.mixin.render.world.WorldRendererAccessor;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -23,37 +23,26 @@ public final class ChaosWorldRenderStageDispatcher {
         LISTENERS.add(listener);
     }
 
-    public static void dispatch(
-            ChaosWorldRenderStage stage,
-            Matrix4f projectionMatrix,
-            Matrix4f viewMatrix,
-            @Nullable PoseStack poseStack,
-            @Nullable Camera camera,
-            @Nullable Frustum frustum,
-            float partialTick) {
-        if (LISTENERS.isEmpty()) {
-            return;
-        }
+    public static void dispatch(ChaosWorldRenderStage stage, Matrix4f projectionMatrix, Matrix4f viewMatrix, @Nullable PoseStack poseStack, @Nullable Camera camera, @Nullable Frustum frustum, float partialTick) {
+        if (LISTENERS.isEmpty()) return;
 
         ChaosWorldRenderContext context = new ChaosWorldRenderContext(stage, projectionMatrix, viewMatrix, poseStack, camera, frustum, partialTick);
-        for (ChaosWorldRenderStageListener listener : LISTENERS) {
-            listener.onWorldRenderStage(context);
-        }
+        for (ChaosWorldRenderStageListener listener : LISTENERS) listener.onWorldRenderStage(context);
     }
 
-    public static void dispatch(
-            ChaosWorldRenderStage stage,
-            Matrix4f projectionMatrix,
-            Matrix4f viewMatrix,
-            @Nullable PoseStack poseStack,
-            @Nullable Camera camera,
-            float partialTick) {
+    public static void dispatch(ChaosWorldRenderStage stage, Matrix4f projectionMatrix, Matrix4f viewMatrix, @Nullable PoseStack poseStack, @Nullable Camera camera, float partialTick) {
         dispatch(stage, projectionMatrix, viewMatrix, poseStack, camera, currentFrustum(), partialTick);
     }
 
     @Nullable
     private static Frustum currentFrustum() {
         Minecraft client = Minecraft.getInstance();
+//#if MC >= 26.3
+        //$$ if (client.levelRenderer == null) return null;
+        //$$ WorldRendererAccessor accessor = (WorldRendererAccessor) client.levelRenderer;
+        //$$ return accessor.getLevelRenderState().cameraRenderState.cullFrustum;
+//#else
         return client.levelRenderer == null ? null : ((WorldRendererAccessor) client.levelRenderer).getFrustum();
+//#endif
     }
 }

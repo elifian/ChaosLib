@@ -17,17 +17,13 @@ public final class ChaosGpuDriverInfo {
 
     public static boolean isAmdAtiRadeon() {
         Boolean cached = amdAtiRadeon;
-        if (cached != null) {
-            return cached;
-        }
+        if (cached != null) return cached;
 
         ChaosGpuExecutor gpu = ChaosGpu.executor();
         String vendor = gpu.vendor();
         String renderer = gpu.renderer();
         String version = gpu.version();
-        boolean detected = containsAnyWord(vendor, "amd", "ati")
-                || containsAnyWord(renderer, "amd", "ati", "radeon")
-                || containsAnyWord(version, "amd", "ati");
+        boolean detected = containsAnyWord(vendor, "amd", "ati") || containsAnyWord(renderer, "amd", "ati", "radeon") || containsAnyWord(version, "amd", "ati");
         amdAtiRadeon = detected;
         return detected;
     }

@@ -1,15 +1,14 @@
 package dev.elifian.chaoslib.common.gpu.backend;
 
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpu;
-import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuFeature;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuBarrier;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuBuffer;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuExecutor;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuFeature;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuLayout;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuTexture;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuTextureBufferFormat;
 import dev.elifian.chaoslib.common.gpu.mesh.ChaosGpuGeoMesh;
-
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 
 import java.util.Arrays;
@@ -39,16 +38,12 @@ public final class ChaosGpuInstancedPoseBatchStorage {
     }
 
     public static boolean buildLocalPoseBatch(ChaosGpuGeoMesh mesh, Object[] poseData, int count, int[] poseBaseOutput) {
-        if (!isSupported()) {
-            return false;
-        }
+        if (!isSupported()) return false;
 
         int floatsPerPose = mesh.getIndexedBones().size() * ChaosGpuLayout.MAT4_FLOATS;
         int texelsPerPose = mesh.getIndexedBones().size() * ChaosGpuLayout.MAT4_TEXELS;
         int uniqueCount = collectUniquePoses(poseData, count, floatsPerPose, poseBaseOutput);
-        if (uniqueCount < 0) {
-            return false;
-        }
+        if (uniqueCount < 0) return false;
 
         if (poses == null) {
             poses = new ChaosGpuStreamingTextureBuffer("ChaosGpuInstancedPoseBatchStorage.poses", ChaosGpuTextureBufferFormat.RGBA32F, 1);
@@ -67,23 +62,16 @@ public final class ChaosGpuInstancedPoseBatchStorage {
                 int texel = texelBase + slot * texelsPerPose;
                 ChaosGpuBuffer sourceBuffer = ChaosGpuAnimationPoseStorage.bufferIdFor(pose);
                 if (sourceBuffer != null) {
-                    long sourceByteOffset = (long) ChaosGpuAnimationPoseStorage.poseBaseFor(pose)
-                            * ChaosGpuLayout.VEC4_BYTES;
+                    long sourceByteOffset = (long) ChaosGpuAnimationPoseStorage.poseBaseFor(pose) * ChaosGpuLayout.VEC4_BYTES;
                     gpu.copyBuffer(sourceBuffer, poses.buffer(0), sourceByteOffset, (long) texel * ChaosGpuLayout.VEC4_BYTES, bytesPerPose);
                     copiedAnyGpuPose = true;
                 } else if (!poses.write(0, texel, (float[]) pose, floatsPerPose)) {
                     return false;
                 }
             }
-            if (copiedAnyGpuPose) {
-                ensureWritesVisible();
-            }
-            if (gpu.failIfErrored("ChaosGpuInstancedPoseBatchStorage.buildLocalPoseBatch")) {
-                return false;
-            }
-            for (int i = 0; i < count; i++) {
-                poseBaseOutput[i] = texelBase + poseBaseOutput[i] * texelsPerPose;
-            }
+            if (copiedAnyGpuPose) ensureWritesVisible();
+            if (gpu.failIfErrored("ChaosGpuInstancedPoseBatchStorage.buildLocalPoseBatch")) return false;
+            for (int i = 0; i < count; i++) poseBaseOutput[i] = texelBase + poseBaseOutput[i] * texelsPerPose;
             return true;
         } finally {
             Arrays.fill(uniquePoses, 0, uniqueCount, null);
@@ -145,9 +133,7 @@ public final class ChaosGpuInstancedPoseBatchStorage {
     }
 
     private static void addUniquePose(int slot, Object pose) {
-        if (slot == uniquePoses.length) {
-            uniquePoses = Arrays.copyOf(uniquePoses, slot << 1);
-        }
+        if (slot == uniquePoses.length) uniquePoses = Arrays.copyOf(uniquePoses, slot << 1);
         uniquePoses[slot] = pose;
     }
 

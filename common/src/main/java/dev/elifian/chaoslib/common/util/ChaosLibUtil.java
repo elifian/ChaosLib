@@ -1,7 +1,7 @@
 package dev.elifian.chaoslib.common.util;
 
-import dev.elifian.chaoslib.common.api.animatable.GeoAnimatable;
 import dev.elifian.chaoslib.common.animatable.cache.AnimatableInstanceCache;
+import dev.elifian.chaoslib.common.api.animatable.GeoAnimatable;
 
 public final class ChaosLibUtil {
     private ChaosLibUtil() {

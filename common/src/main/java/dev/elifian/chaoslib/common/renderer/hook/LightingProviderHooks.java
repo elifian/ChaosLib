@@ -19,9 +19,7 @@ public final class LightingProviderHooks {
 
     public static void onCheckBlock(BlockPos pos) {
         ClientLevel world = Minecraft.getInstance().level;
-        if (world == null) {
-            return;
-        }
+        if (world == null) return;
 
         int sectionX = SectionPos.blockToSectionCoord(pos.getX());
         int sectionY = SectionPos.blockToSectionCoord(pos.getY());
@@ -29,11 +27,7 @@ public final class LightingProviderHooks {
         for (int deltaY = -1; deltaY <= 1; deltaY++) {
             for (int deltaZ = -1; deltaZ <= 1; deltaZ++) {
                 for (int deltaX = -1; deltaX <= 1; deltaX++) {
-                    ChaosGpuWorldLightUpdateDispatcher.postSectionDirty(
-                            world,
-                            SectionPos.of(sectionX + deltaX, sectionY + deltaY, sectionZ + deltaZ).asLong(),
-                            LIGHT_MASK_BLOCK | LIGHT_MASK_SKY
-                    );
+                    ChaosGpuWorldLightUpdateDispatcher.postSectionDirty(world, SectionPos.of(sectionX + deltaX, sectionY + deltaY, sectionZ + deltaZ).asLong(), LIGHT_MASK_BLOCK | LIGHT_MASK_SKY);
                 }
             }
         }
@@ -41,18 +35,14 @@ public final class LightingProviderHooks {
 
     public static void onSetSectionStatus(SectionPos sectionPos) {
         ClientLevel world = Minecraft.getInstance().level;
-        if (world == null) {
-            return;
-        }
+        if (world == null) return;
 
         ChaosGpuWorldLightUpdateDispatcher.postSectionDirty(world, sectionPos.asLong(), LIGHT_MASK_BLOCK | LIGHT_MASK_SKY);
     }
 
     public static void onEnqueueSectionData(LightLayer lightType, SectionPos sectionPos) {
         ClientLevel world = Minecraft.getInstance().level;
-        if (world == null) {
-            return;
-        }
+        if (world == null) return;
 
         int lightMask = lightType == LightLayer.BLOCK ? LIGHT_MASK_BLOCK : LIGHT_MASK_SKY;
         ChaosGpuWorldLightUpdateDispatcher.postSectionDirty(world, sectionPos.asLong(), lightMask);
@@ -60,10 +50,12 @@ public final class LightingProviderHooks {
 
     public static void markColumnDirty(ChunkPos pos) {
         ClientLevel world = Minecraft.getInstance().level;
-        if (world == null) {
-            return;
-        }
+        if (world == null) return;
 
+//#if MC >= 26.3
+        //$$ ChaosGpuWorldLightUpdateDispatcher.postColumnDirty(world, pos.pack(), LIGHT_MASK_BLOCK | LIGHT_MASK_SKY);
+//#else
         ChaosGpuWorldLightUpdateDispatcher.postColumnDirty(world, pos.toLong(), LIGHT_MASK_BLOCK | LIGHT_MASK_SKY);
+//#endif
     }
 }

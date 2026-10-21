@@ -63,16 +63,10 @@ public final class ChaosGpuPoseDataCache {
     public static float[] prepareEmissiveMaskData(ChaosGpuGeoMesh mesh, Set<String> emissiveBones) {
         int boneCount = mesh.getIndexedBones().size();
         if (emissiveBones == null) {
-            return EMISSIVE_MASK_CACHE.computeIfAbsent(mesh,
-                    ignored -> newPoseCache(MAX_EMISSIVE_MASK_ENTRIES_PER_MESH))
-                    .computeIfAbsent(FullEmissiveMaskKey.INSTANCE, ignored -> createFilledEmissiveMask(boneCount,
-                            1.0f));
+            return EMISSIVE_MASK_CACHE.computeIfAbsent(mesh, ignored -> newPoseCache(MAX_EMISSIVE_MASK_ENTRIES_PER_MESH)).computeIfAbsent(FullEmissiveMaskKey.INSTANCE, ignored -> createFilledEmissiveMask(boneCount, 1.0f));
         }
         if (emissiveBones.isEmpty()) {
-            return EMISSIVE_MASK_CACHE.computeIfAbsent(mesh,
-                    ignored -> newPoseCache(MAX_EMISSIVE_MASK_ENTRIES_PER_MESH))
-                    .computeIfAbsent(EmptyEmissiveMaskKey.INSTANCE, ignored -> createFilledEmissiveMask(boneCount,
-                            0.0f));
+            return EMISSIVE_MASK_CACHE.computeIfAbsent(mesh, ignored -> newPoseCache(MAX_EMISSIVE_MASK_ENTRIES_PER_MESH)).computeIfAbsent(EmptyEmissiveMaskKey.INSTANCE, ignored -> createFilledEmissiveMask(boneCount, 0.0f));
         }
 
         if (mesh == lastEmissiveMesh && emissiveBones == lastEmissiveKey && lastEmissiveData != null) {
@@ -93,9 +87,7 @@ public final class ChaosGpuPoseDataCache {
         float[] maskData = getEmissiveMaskBuffer(boneCount);
         Arrays.fill(maskData, 0, boneCount, 0.0f);
         for (int boneIndex = 0; boneIndex < boneCount; boneIndex++) {
-            if (emissiveBones.contains(mesh.getIndexedBones().get(boneIndex).getName())) {
-                maskData[boneIndex] = 1.0f;
-            }
+            if (emissiveBones.contains(mesh.getIndexedBones().get(boneIndex).getName())) maskData[boneIndex] = 1.0f;
         }
 
         float[] cachedCopy = Arrays.copyOf(maskData, boneCount);
@@ -120,12 +112,8 @@ public final class ChaosGpuPoseDataCache {
 
     public static int totalEntries() {
         int total = 0;
-        for (Map<Object, float[]> cache : POSE_CACHE.values()) {
-            total += cache.size();
-        }
-        for (Map<Object, float[]> cache : EMISSIVE_MASK_CACHE.values()) {
-            total += cache.size();
-        }
+        for (Map<Object, float[]> cache : POSE_CACHE.values()) total += cache.size();
+        for (Map<Object, float[]> cache : EMISSIVE_MASK_CACHE.values()) total += cache.size();
         return total;
     }
 
@@ -206,25 +194,19 @@ public final class ChaosGpuPoseDataCache {
 
     private static void trimOuterCache(Map<?, Map<Object, float[]>> outerCache, int maxEntries) {
         while (countEntries(outerCache) > maxEntries) {
-            if (!dropOneLeastRecentEntry(outerCache)) {
-                break;
-            }
+            if (!dropOneLeastRecentEntry(outerCache)) break;
         }
     }
 
     private static int countEntries(Map<?, Map<Object, float[]>> outerCache) {
         int total = 0;
-        for (Map<Object, float[]> cache : outerCache.values()) {
-            total += cache.size();
-        }
+        for (Map<Object, float[]> cache : outerCache.values()) total += cache.size();
         return total;
     }
 
     private static boolean dropOneLeastRecentEntry(Map<?, Map<Object, float[]>> outerCache) {
         for (Map<Object, float[]> cache : outerCache.values()) {
-            if (cache.isEmpty()) {
-                continue;
-            }
+            if (cache.isEmpty()) continue;
 
             Object eldestKey = cache.keySet().iterator().next();
             cache.remove(eldestKey);

@@ -2,7 +2,6 @@ package dev.elifian.chaoslib.common.gpu.backend;
 
 import dev.elifian.chaoslib.common.gpu.animation.ChaosGpuAnimationPayload;
 import dev.elifian.chaoslib.common.gpu.mesh.ChaosGpuGeoMesh;
-
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 
 import java.util.ArrayList;
@@ -19,11 +18,7 @@ public final class ChaosGpuAnimationBatchScheduler {
     private ChaosGpuAnimationBatchScheduler() {
     }
 
-    public static void submit(
-            ChaosGpuGeoMesh mesh,
-            ChaosGpuAnimationPayload payload,
-            int poseBase,
-            Object activeStateCollection) {
+    public static void submit(ChaosGpuGeoMesh mesh, ChaosGpuAnimationPayload payload, int poseBase, Object activeStateCollection) {
         PENDING.computeIfAbsent(new GroupKey(mesh, payload), ignored -> new ArrayList<>()).add(new PendingRequest(poseBase, activeStateCollection));
     }
 
@@ -32,17 +27,13 @@ public final class ChaosGpuAnimationBatchScheduler {
     }
 
     public static void flush(GroupDispatcher dispatcher) {
-        if (PENDING.isEmpty() || flushing) {
-            return;
-        }
+        if (PENDING.isEmpty() || flushing) return;
 
         flushing = true;
         try {
             for (Map.Entry<GroupKey, List<PendingRequest>> group : PENDING.entrySet()) {
                 List<PendingRequest> requests = group.getValue();
-                if (!requests.isEmpty()) {
-                    dispatcher.dispatch(group.getKey().mesh(), group.getKey().payload(), requests);
-                }
+                if (!requests.isEmpty()) dispatcher.dispatch(group.getKey().mesh(), group.getKey().payload(), requests);
             }
         } finally {
             PENDING.clear();

@@ -12,14 +12,10 @@ public final class ParticleEngineHooks {
     }
 
     public static boolean destroy(@Nullable ClientLevel level, BlockPos pos, BlockState state) {
-        if (level == null) {
-            return false;
-        }
+        if (level == null) return false;
 
         ResourceLocation texture = ChaosBlockParticles.textureFor(state, level, pos);
-        if (texture == null) {
-            return false;
-        }
+        if (texture == null) return false;
 
         ChaosBlockParticles.spawnDestroyEffects(level, pos, state, texture);
         return true;

@@ -8,11 +8,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Set;
 
 @ClientOnly
-public record ChaosGpuRenderCapture(
-        @Nullable ChaosGpuGeoMesh mesh,
-        @Nullable Object bonePoseData,
-        @Nullable Set<String> includedBones
-) {
+public record ChaosGpuRenderCapture(@Nullable ChaosGpuGeoMesh mesh, @Nullable Object bonePoseData, @Nullable Set<String> includedBones) {
     public ChaosGpuRenderCapture {
         includedBones = includedBones == null ? null : Set.copyOf(includedBones);
     }
@@ -22,8 +18,6 @@ public record ChaosGpuRenderCapture(
     }
 
     public boolean canResolve(Set<String> boneNames) {
-        return this.mesh != null
-                && this.bonePoseData != null
-                && (this.includedBones == null || this.includedBones.containsAll(boneNames));
+        return this.mesh != null && this.bonePoseData != null && (this.includedBones == null || this.includedBones.containsAll(boneNames));
     }
 }

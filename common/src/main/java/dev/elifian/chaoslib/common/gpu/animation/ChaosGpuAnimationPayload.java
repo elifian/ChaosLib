@@ -9,38 +9,14 @@ import java.util.List;
 import java.util.Map;
 
 @ClientOnly
-public record ChaosGpuAnimationPayload(
-        int boneCount,
-        int clipCount,
-        int channelCount,
-        int keyframeCount,
-        boolean requiresCpuPoseSampling,
-        Map<String, Integer> clipIndices,
-        List<ClipRuntime> runtimeClips,
-        float[] clipData,
-        float[] channelData,
-        float[] keyframeData
-) {
+public record ChaosGpuAnimationPayload(int boneCount, int clipCount, int channelCount, int keyframeCount, boolean requiresCpuPoseSampling, Map<String, Integer> clipIndices, List<ClipRuntime> runtimeClips, float[] clipData, float[] channelData, float[] keyframeData) {
     private static final Map<Integer, ChaosGpuAnimationPayload> EMPTY_CACHE = new HashMap<>();
 
     public static ChaosGpuAnimationPayload empty(int boneCount) {
         ChaosGpuAnimationPayload cached = EMPTY_CACHE.get(boneCount);
-        if (cached != null) {
-            return cached;
-        }
+        if (cached != null) return cached;
 
-        ChaosGpuAnimationPayload payload = new ChaosGpuAnimationPayload(
-                boneCount,
-                0,
-                0,
-                0,
-                false,
-                Map.of(),
-                List.of(),
-                new float[0],
-                new float[0],
-                new float[0]
-        );
+        ChaosGpuAnimationPayload payload = new ChaosGpuAnimationPayload(boneCount, 0, 0, 0, false, Map.of(), List.of(), new float[0], new float[0], new float[0]);
         EMPTY_CACHE.put(boneCount, payload);
         return payload;
     }
@@ -58,9 +34,7 @@ public record ChaosGpuAnimationPayload(
     }
 
     public ClipRuntime runtimeClip(int clipIndex) {
-        return clipIndex < 0 || clipIndex >= this.runtimeClips.size()
-                ? ClipRuntime.EMPTY
-                : this.runtimeClips.get(clipIndex);
+        return clipIndex < 0 || clipIndex >= this.runtimeClips.size() ? ClipRuntime.EMPTY : this.runtimeClips.get(clipIndex);
     }
 
     public record ClipRuntime(String clipName, List<DynamicChannel> dynamicChannels) {

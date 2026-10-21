@@ -49,9 +49,7 @@ public final class ChaosGlDebug {
     }
 
     public static void check(String stage) {
-        if (CHECKS_ERRORS) {
-            drainErrors(stage);
-        }
+        if (CHECKS_ERRORS) drainErrors(stage);
     }
 
     public static void drain(String stage) {
@@ -96,14 +94,7 @@ public final class ChaosGlDebug {
             int currentProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
             String key = stage + "-" + error + "-" + currentProgram;
             if (LOGGED_ERRORS.add(key)) {
-                LOGGER.warn(
-                        "Chaos GL error after {}: {} ({}) currentProgram={}{}",
-                        stage,
-                        errorName(error),
-                        String.format("0x%04X", error),
-                        currentProgram,
-                        callbackDetail()
-                );
+                LOGGER.warn("Chaos GL error after {}: {} ({}) currentProgram={}{}", stage, errorName(error), String.format("0x%04X", error), currentProgram, callbackDetail());
             }
             error = GL11.glGetError();
         }
@@ -113,9 +104,7 @@ public final class ChaosGlDebug {
     private static boolean useVanillaDebugCallback() {
         try {
             resolveGlDebugReflection();
-            if (glDebugEnabledField != null) {
-                return glDebugEnabledField.getBoolean(null);
-            }
+            if (glDebugEnabledField != null) return glDebugEnabledField.getBoolean(null);
 
             Method method = glDebugIsEnabledMethod;
             return method != null && Boolean.TRUE.equals(method.invoke(null));
@@ -125,26 +114,17 @@ public final class ChaosGlDebug {
     }
 
     private static String callbackDetail() {
-        if (!useVanillaDebugCallback()) {
-            return "";
-        }
+        if (!useVanillaDebugCallback()) return "";
 
         CallbackDebugMessage message = latestCallbackMessage();
-        if (message == null || !message.isError()) {
-            return "";
-        }
+        if (message == null || !message.isError()) return "";
 
         boolean isNewMessage = !message.fingerprint().equals(lastCallbackFingerprint) || message.count() != lastCallbackCount;
         lastCallbackFingerprint = message.fingerprint();
         lastCallbackCount = message.count();
-        if (!isNewMessage) {
-            return "";
-        }
+        if (!isNewMessage) return "";
 
-        return " (latest debug callback: id=" + message.id()
-                + ", source=" + message.source()
-                + ", severity=" + message.severity()
-                + ", message='" + message.message() + "')";
+        return " (latest debug callback: id=" + message.id() + ", source=" + message.source() + ", severity=" + message.severity() + ", message='" + message.message() + "')";
     }
 
     private static CallbackDebugMessage latestCallbackMessage() {
@@ -152,49 +132,25 @@ public final class ChaosGlDebug {
             resolveGlDebugReflection();
 
             Object lastMessage = null;
-            if (glDebugLastEntryField != null) {
-                lastMessage = glDebugLastEntryField.get(null);
-            }
+            if (glDebugLastEntryField != null) lastMessage = glDebugLastEntryField.get(null);
 
             if (lastMessage == null) {
                 Method method = glDebugGetMessagesMethod;
-                if (method == null) {
-                    return null;
-                }
+                if (method == null) return null;
                 Object value = method.invoke(null);
-                if (!(value instanceof List<?> listValue) || listValue.isEmpty()) {
-                    return null;
-                }
+                if (!(value instanceof List<?> listValue) || listValue.isEmpty()) return null;
                 lastMessage = listValue.get(listValue.size() - 1);
             }
 
-            if (lastMessage == null) {
-                return null;
-            }
+            if (lastMessage == null) return null;
             if (lastMessage instanceof String rawMessage) {
-                return new CallbackDebugMessage(
-                        "?",
-                        "?",
-                        rawMessage.contains("type=ERROR") ? "ERROR" : "?",
-                        "?",
-                        rawMessage,
-                        rawMessage,
-                        1
-                );
+                return new CallbackDebugMessage("?", "?", rawMessage.contains("type=ERROR") ? "ERROR" : "?", "?", rawMessage, rawMessage, 1);
             }
 
             resolveCallbackEntryFields(lastMessage.getClass());
             if (callbackMessageField == null) {
                 String fallback = String.valueOf(lastMessage);
-                return new CallbackDebugMessage(
-                        "?",
-                        "?",
-                        fallback.contains("ERROR") ? "ERROR" : "?",
-                        "?",
-                        fallback,
-                        fallback,
-                        1
-                );
+                return new CallbackDebugMessage("?", "?", fallback.contains("ERROR") ? "ERROR" : "?", "?", fallback, fallback, 1);
             }
 
             int id = callbackIdField != null ? callbackIdField.getInt(lastMessage) : -1;
@@ -207,15 +163,7 @@ public final class ChaosGlDebug {
             String typeName = type >= 0 ? invokeDebugStringMethod(glDebugTypeToStringMethod(), type) : "?";
             String severityName = severity >= 0 ? invokeDebugStringMethod(glDebugSeverityToStringMethod(), severity) : "?";
             String fingerprint = id + "|" + source + "|" + type + "|" + severity + "|" + text;
-            return new CallbackDebugMessage(
-                    id >= 0 ? Integer.toString(id) : "?",
-                    sourceName,
-                    typeName,
-                    severityName,
-                    text,
-                    fingerprint,
-                    Math.max(count, 1)
-            );
+            return new CallbackDebugMessage(id >= 0 ? Integer.toString(id) : "?", sourceName, typeName, severityName, text, fingerprint, Math.max(count, 1));
         } catch (Throwable ignored) {
             return null;
         }
@@ -247,14 +195,10 @@ public final class ChaosGlDebug {
     }
 
     private static synchronized void resolveGlDebugReflection() {
-        if (glDebugReflectionResolved) {
-            return;
-        }
+        if (glDebugReflectionResolved) return;
         glDebugReflectionResolved = true;
         glDebugClass = loadGlDebugClass();
-        if (glDebugClass == null) {
-            return;
-        }
+        if (glDebugClass == null) return;
 
         glDebugEnabledField = findStaticField(glDebugClass, boolean.class, "debugEnabled", "g");
         glDebugLastEntryField = findLastEntryField(glDebugClass);
@@ -279,9 +223,7 @@ public final class ChaosGlDebug {
         for (String candidate : candidates) {
             try {
                 Method method = owner.getDeclaredMethod(candidate, parameterTypes);
-                if (method.getReturnType() != returnType) {
-                    continue;
-                }
+                if (method.getReturnType() != returnType) continue;
                 method.setAccessible(true);
                 return method;
             } catch (ReflectiveOperationException ignored) {
@@ -289,15 +231,9 @@ public final class ChaosGlDebug {
         }
 
         for (Method method : owner.getDeclaredMethods()) {
-            if (method.getReturnType() != returnType) {
-                continue;
-            }
-            if (!Modifier.isStatic(method.getModifiers())) {
-                continue;
-            }
-            if (!Arrays.equals(method.getParameterTypes(), parameterTypes)) {
-                continue;
-            }
+            if (method.getReturnType() != returnType) continue;
+            if (!Modifier.isStatic(method.getModifiers())) continue;
+            if (!Arrays.equals(method.getParameterTypes(), parameterTypes)) continue;
             method.setAccessible(true);
             return method;
         }
@@ -309,9 +245,7 @@ public final class ChaosGlDebug {
         for (String candidate : candidates) {
             try {
                 Field field = owner.getDeclaredField(candidate);
-                if (field.getType() != type || !Modifier.isStatic(field.getModifiers())) {
-                    continue;
-                }
+                if (field.getType() != type || !Modifier.isStatic(field.getModifiers())) continue;
                 field.setAccessible(true);
                 return field;
             } catch (ReflectiveOperationException ignored) {
@@ -319,9 +253,7 @@ public final class ChaosGlDebug {
         }
 
         for (Field field : owner.getDeclaredFields()) {
-            if (field.getType() != type || !Modifier.isStatic(field.getModifiers())) {
-                continue;
-            }
+            if (field.getType() != type || !Modifier.isStatic(field.getModifiers())) continue;
             field.setAccessible(true);
             return field;
         }
@@ -333,9 +265,7 @@ public final class ChaosGlDebug {
         for (String candidate : new String[]{"lastEntry", "d"}) {
             try {
                 Field field = owner.getDeclaredField(candidate);
-                if (!Modifier.isStatic(field.getModifiers())) {
-                    continue;
-                }
+                if (!Modifier.isStatic(field.getModifiers())) continue;
                 field.setAccessible(true);
                 return field;
             } catch (ReflectiveOperationException ignored) {
@@ -343,12 +273,8 @@ public final class ChaosGlDebug {
         }
 
         for (Field field : owner.getDeclaredFields()) {
-            if (!Modifier.isStatic(field.getModifiers())) {
-                continue;
-            }
-            if (!field.getType().getSimpleName().contains("LogEntry")) {
-                continue;
-            }
+            if (!Modifier.isStatic(field.getModifiers())) continue;
+            if (!field.getType().getSimpleName().contains("LogEntry")) continue;
             field.setAccessible(true);
             return field;
         }
@@ -357,9 +283,7 @@ public final class ChaosGlDebug {
     }
 
     private static String invokeDebugStringMethod(Method method, int value) {
-        if (method == null) {
-            return "?";
-        }
+        if (method == null) return "?";
         try {
             Object result = method.invoke(null, value);
             return result instanceof String string ? string : "?";
@@ -369,9 +293,7 @@ public final class ChaosGlDebug {
     }
 
     private static synchronized void resolveCallbackEntryFields(Class<?> entryClass) {
-        if (callbackEntryFieldsResolved) {
-            return;
-        }
+        if (callbackEntryFieldsResolved) return;
         callbackEntryFieldsResolved = true;
         callbackIdField = findIntField(entryClass, "id");
         callbackSourceField = findIntField(entryClass, "source");
@@ -383,9 +305,7 @@ public final class ChaosGlDebug {
         if (callbackIdField == null || callbackSourceField == null || callbackTypeField == null || callbackSeverityField == null || callbackMessageField == null || callbackCountField == null) {
             List<Field> instanceFields = new ArrayList<>();
             for (Field field : entryClass.getDeclaredFields()) {
-                if (!Modifier.isStatic(field.getModifiers())) {
-                    instanceFields.add(field);
-                }
+                if (!Modifier.isStatic(field.getModifiers())) instanceFields.add(field);
             }
             if (callbackIdField == null && instanceFields.size() > 0 && instanceFields.get(0).getType() == int.class) {
                 callbackIdField = makeAccessible(instanceFields.get(0));
@@ -415,9 +335,7 @@ public final class ChaosGlDebug {
     private static Field findField(Class<?> owner, String name, Class<?> type) {
         try {
             Field field = owner.getDeclaredField(name);
-            if (field.getType() != type) {
-                return null;
-            }
+            if (field.getType() != type) return null;
             return makeAccessible(field);
         } catch (ReflectiveOperationException ignored) {
             return null;
@@ -447,14 +365,7 @@ public final class ChaosGlDebug {
         };
     }
 
-    private record CallbackDebugMessage(
-            String id,
-            String source,
-            String type,
-            String severity,
-            String message,
-            String fingerprint,
-            int count) {
+    private record CallbackDebugMessage(String id, String source, String type, String severity, String message, String fingerprint, int count) {
         private boolean isError() {
             return "ERROR".equalsIgnoreCase(this.type);
         }

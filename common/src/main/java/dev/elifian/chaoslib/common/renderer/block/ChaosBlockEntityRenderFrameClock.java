@@ -15,9 +15,7 @@ public final class ChaosBlockEntityRenderFrameClock {
 
     public static void beginFrame() {
         frameId++;
-        if (frameId == 0) {
-            frameId = 1;
-        }
+        if (frameId == 0) frameId = 1;
         GeoModel.clearProceduralFramePoseDedup();
         ChaosGpuPoseSlotStore.beginFrame();
         ChaosGpuAnimationPoseStorage.beginFrame();

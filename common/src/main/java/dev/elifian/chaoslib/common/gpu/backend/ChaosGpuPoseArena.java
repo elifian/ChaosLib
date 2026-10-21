@@ -45,18 +45,12 @@ public final class ChaosGpuPoseArena {
 
     public static int allocate(int boneCount) {
         int texels = boneCount * ChaosGpuLayout.MAT4_TEXELS;
-        if (texels <= 0) {
-            return -1;
-        }
+        if (texels <= 0) return -1;
 
         ArrayDeque<Integer> freeSlots = FREE_SLOTS.get(texels);
-        if (freeSlots != null && !freeSlots.isEmpty()) {
-            return freeSlots.pollFirst();
-        }
+        if (freeSlots != null && !freeSlots.isEmpty()) return freeSlots.pollFirst();
 
-        if (!ensureCapacity(usedTexels + texels)) {
-            return -1;
-        }
+        if (!ensureCapacity(usedTexels + texels)) return -1;
 
         int poseBase = usedTexels;
         usedTexels += texels;
@@ -65,9 +59,7 @@ public final class ChaosGpuPoseArena {
 
     public static void free(int poseBase, int boneCount) {
         int texels = boneCount * ChaosGpuLayout.MAT4_TEXELS;
-        if (poseBase < 0 || texels <= 0) {
-            return;
-        }
+        if (poseBase < 0 || texels <= 0) return;
 
         FREE_SLOTS.computeIfAbsent(texels, ignored -> new ArrayDeque<>()).addLast(poseBase);
     }
@@ -89,18 +81,12 @@ public final class ChaosGpuPoseArena {
 
     private static boolean ensureCapacity(int requiredTexels) {
         ensureInitialized();
-        if (buffer == null) {
-            return false;
-        }
-        if (texelCapacity >= requiredTexels) {
-            return true;
-        }
+        if (buffer == null) return false;
+        if (texelCapacity >= requiredTexels) return true;
 
         int grownCapacity = Math.max(requiredTexels, Math.max(INITIAL_TEXEL_CAPACITY, texelCapacity * 2));
         ChaosGpuExecutor gpu = ChaosGpu.executor();
-        if (usedTexels > 0) {
-            gpu.barrier(ChaosGpuBarrier.SHADER_STORAGE | ChaosGpuBarrier.BUFFER_UPDATE);
-        }
+        if (usedTexels > 0) gpu.barrier(ChaosGpuBarrier.SHADER_STORAGE | ChaosGpuBarrier.BUFFER_UPDATE);
         gpu.resizeBuffer(buffer, (long) grownCapacity * 4 * Float.BYTES, (long) usedTexels * 4 * Float.BYTES);
         gpu.retargetTextureBuffer(texture, buffer, ChaosGpuTextureBufferFormat.RGBA32F);
         gpu.checkErrors("ChaosGpuPoseArena.ensureCapacity.retargetTextureBuffer");
@@ -110,9 +96,7 @@ public final class ChaosGpuPoseArena {
     }
 
     private static void ensureInitialized() {
-        if (buffer != null || !isSupported()) {
-            return;
-        }
+        if (buffer != null || !isSupported()) return;
 
         ChaosGpuExecutor gpu = ChaosGpu.executor();
         buffer = gpu.createBuffer("ChaosGpuPoseArena", (long) INITIAL_TEXEL_CAPACITY * 4 * Float.BYTES, ChaosGpuBufferUsage.DYNAMIC);

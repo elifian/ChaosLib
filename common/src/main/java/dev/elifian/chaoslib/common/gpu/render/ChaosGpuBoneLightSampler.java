@@ -28,9 +28,7 @@ public final class ChaosGpuBoneLightSampler {
     }
 
     public static int[] fullBright(int boneCount) {
-        if (boneCount <= 0) {
-            return EMPTY_LIGHTS;
-        }
+        if (boneCount <= 0) return EMPTY_LIGHTS;
 
         return FULL_BRIGHT_CACHE.computeIfAbsent(boneCount, ignored -> {
             int[] fullBright = new int[boneCount];
@@ -39,23 +37,12 @@ public final class ChaosGpuBoneLightSampler {
         });
     }
 
-    public static int[] sampleBlockEntityBoneLights(
-            ChaosGpuGeoMesh mesh,
-            Object bonePoseData,
-            Matrix4f rootTransform,
-            Vec3 worldOffset,
-            int minimumPackedLight,
-            PackedLightResolver resolver
-    ) {
+    public static int[] sampleBlockEntityBoneLights(ChaosGpuGeoMesh mesh, Object bonePoseData, Matrix4f rootTransform, Vec3 worldOffset, int minimumPackedLight, PackedLightResolver resolver) {
         float[] resolvedMatrices = resolveBoneMatrices(mesh, bonePoseData);
-        if (resolvedMatrices == null) {
-            return null;
-        }
+        if (resolvedMatrices == null) return null;
 
         int boneCount = mesh.getIndexedBones().size();
-        if (boneCount <= 0) {
-            return EMPTY_LIGHTS;
-        }
+        if (boneCount <= 0) return EMPTY_LIGHTS;
 
         int[] packedLights = new int[boneCount];
         Matrix4f resolvedMatrix = new Matrix4f();
@@ -65,9 +52,7 @@ public final class ChaosGpuBoneLightSampler {
             int base = boneIndex * 16;
             GeoBone bone = mesh.getIndexedBones().get(boneIndex);
             resolvedMatrix.set(resolvedMatrices, base);
-            worldMatrix.set(rootTransform)
-                    .mul(resolvedMatrix)
-                    .translate((float) worldOffset.x, (float) worldOffset.y, (float) worldOffset.z);
+            worldMatrix.set(rootTransform).mul(resolvedMatrix).translate((float) worldOffset.x, (float) worldOffset.y, (float) worldOffset.z);
             worldMatrix.transformPosition(bone.getPivotX() / 16.0f, bone.getPivotY() / 16.0f, bone.getPivotZ() / 16.0f, position);
             packedLights[boneIndex] = maxPackedLight(minimumPackedLight, resolver.resolve(position.x, position.y, position.z));
         }
@@ -75,26 +60,12 @@ public final class ChaosGpuBoneLightSampler {
         return packedLights;
     }
 
-    public static int[] sampleEntityBoneLights(
-            ChaosGpuGeoMesh mesh,
-            Object bonePoseData,
-            Matrix4f rootTransform,
-            Matrix4f entityRenderTranslations,
-            double entityX,
-            double entityY,
-            double entityZ,
-            int minimumPackedLight,
-            PackedLightResolver resolver
-    ) {
+    public static int[] sampleEntityBoneLights(ChaosGpuGeoMesh mesh, Object bonePoseData, Matrix4f rootTransform, Matrix4f entityRenderTranslations, double entityX, double entityY, double entityZ, int minimumPackedLight, PackedLightResolver resolver) {
         float[] resolvedMatrices = resolveBoneMatrices(mesh, bonePoseData);
-        if (resolvedMatrices == null) {
-            return null;
-        }
+        if (resolvedMatrices == null) return null;
 
         int boneCount = mesh.getIndexedBones().size();
-        if (boneCount <= 0) {
-            return EMPTY_LIGHTS;
-        }
+        if (boneCount <= 0) return EMPTY_LIGHTS;
 
         int[] packedLights = new int[boneCount];
         Matrix4f entityInverse = new Matrix4f(entityRenderTranslations).invert();
@@ -119,22 +90,16 @@ public final class ChaosGpuBoneLightSampler {
     }
 
     private static float[] resolveBoneMatrices(ChaosGpuGeoMesh mesh, Object bonePoseData) {
-        if (bonePoseData == null) {
-            return null;
-        }
+        if (bonePoseData == null) return null;
 
-        if (bonePoseData instanceof float[] localPoseData) {
-            return resolveLocalPoseData(mesh, localPoseData);
-        }
+        if (bonePoseData instanceof float[] localPoseData) return resolveLocalPoseData(mesh, localPoseData);
 
         return ChaosGpuBoneResolveDispatcher.resolveAndRead(mesh, bonePoseData);
     }
 
     private static float[] resolveLocalPoseData(ChaosGpuGeoMesh mesh, float[] localPoseData) {
         int boneCount = mesh.getIndexedBones().size();
-        if (boneCount <= 0 || localPoseData.length < boneCount * 16) {
-            return null;
-        }
+        if (boneCount <= 0 || localPoseData.length < boneCount * 16) return null;
 
         float[] resolvedMatrices = new float[boneCount * 16];
         Matrix4f localMatrix = new Matrix4f();

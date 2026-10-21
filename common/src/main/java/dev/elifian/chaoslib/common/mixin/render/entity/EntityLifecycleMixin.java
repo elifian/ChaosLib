@@ -1,4 +1,4 @@
-package dev.elifian.chaoslib.common.mixin.render.client;
+package dev.elifian.chaoslib.common.mixin.render.entity;
 
 import dev.elifian.chaoslib.common.renderer.hook.EntityLifecycleHooks;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -10,10 +10,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ClientLevel.class)
 public abstract class EntityLifecycleMixin {
-    @Inject(
-            method = "tickNonPassenger",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;tick()V", shift = At.Shift.AFTER)
-    )
+    @Inject(method = "tickNonPassenger", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;tick()V", shift = At.Shift.AFTER))
     private void chaoslib$tickRetainedEntity(Entity entity, CallbackInfo info) {
         EntityLifecycleHooks.tickRetainedEntity(entity);
     }

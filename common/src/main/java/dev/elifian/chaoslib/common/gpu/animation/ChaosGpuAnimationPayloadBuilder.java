@@ -4,18 +4,16 @@ import dev.elifian.chaoslib.common.client.animation.GeoAnimationData;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuLayout;
 import dev.elifian.chaoslib.common.gpu.mesh.ChaosGpuGeoMesh;
 import dev.elifian.chaoslib.common.molang.MolangRuntime;
-
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Locale;
+import java.util.Map;
 
 @ClientOnly
 public final class ChaosGpuAnimationPayloadBuilder {
-
     private ChaosGpuAnimationPayloadBuilder() {
     }
 
@@ -34,57 +32,14 @@ public final class ChaosGpuAnimationPayloadBuilder {
             int clipChannelStart = channelIndex;
             clipIndices.put(clipName, clipIndex);
             ArrayList<ChaosGpuAnimationPayload.DynamicChannel> dynamicChannels = new ArrayList<>();
-            int dynamicSlot = 0;
 
             for (Map.Entry<String, GeoAnimationData.BoneAnimation> boneEntry : clip.bones().entrySet()) {
                 String boneName = boneEntry.getKey();
                 GeoAnimationData.BoneAnimation boneAnimation = boneEntry.getValue();
                 int boneIndex = indexOfBone(mesh, boneName);
-                if (boneIndex < 0) {
-                    continue;
-                }
+                if (boneIndex < 0) continue;
 
-                channelIndex = appendChannel(
-                        channelData,
-                        keyframeData,
-                        channelIndex,
-                        boneIndex,
-                        0,
-                        boneAnimation.position(),
-                        boneAnimation.relativeTo().position(),
-                        boneName,
-                        dynamicChannels,
-                        dynamicSlot
-                );
-                dynamicSlot = dynamicChannels.size();
-
-                channelIndex = appendChannel(
-                        channelData,
-                        keyframeData,
-                        channelIndex,
-                        boneIndex,
-                        1,
-                        boneAnimation.rotation(),
-                        boneAnimation.relativeTo().rotation(),
-                        boneName,
-                        dynamicChannels,
-                        dynamicSlot
-                );
-                dynamicSlot = dynamicChannels.size();
-
-                channelIndex = appendChannel(
-                        channelData,
-                        keyframeData,
-                        channelIndex,
-                        boneIndex,
-                        2,
-                        boneAnimation.scale(),
-                        boneAnimation.relativeTo().scale(),
-                        boneName,
-                        dynamicChannels,
-                        dynamicSlot
-                );
-                dynamicSlot = dynamicChannels.size();
+                channelIndex = appendBoneChannels(channelData, keyframeData, channelIndex, boneIndex, boneName, boneAnimation, dynamicChannels);
             }
 
             clipData.add((float) clipChannelStart);
@@ -95,51 +50,21 @@ public final class ChaosGpuAnimationPayloadBuilder {
             clipIndex++;
         }
 
-        return new ChaosGpuAnimationPayload(
-                mesh.getIndexedBones().size(),
-                clipIndex,
-                channelIndex,
-                keyframeData.size() / ChaosGpuLayout.ANIMATION_KEYFRAME_FLOATS,
-                false,
-                Map.copyOf(clipIndices),
-                List.copyOf(runtimeClips),
-                toFloatArray(clipData),
-                toFloatArray(channelData),
-                toFloatArray(keyframeData)
-        );
+        return new ChaosGpuAnimationPayload(mesh.getIndexedBones().size(), clipIndex, channelIndex, keyframeData.size() / ChaosGpuLayout.ANIMATION_KEYFRAME_FLOATS, false, Map.copyOf(clipIndices), List.copyOf(runtimeClips), toFloatArray(clipData), toFloatArray(channelData), toFloatArray(keyframeData));
     }
 
-    private static int appendChannel(
-            List<Float> channelData,
-            List<Float> keyframeData,
-            int channelIndex,
-            int boneIndex,
-            int target,
-            GeoAnimationData.Channel channel,
-            GeoAnimationData.Space relativeToSpace,
-            String boneName,
-            List<ChaosGpuAnimationPayload.DynamicChannel> dynamicChannels,
-            int dynamicSlot
-    ) {
-        if (channel == null || channel.isEmpty()) {
-            return channelIndex;
-        }
+    private static int appendBoneChannels(List<Float> channelData, List<Float> keyframeData, int channelIndex, int boneIndex, String boneName, GeoAnimationData.BoneAnimation boneAnimation, List<ChaosGpuAnimationPayload.DynamicChannel> dynamicChannels) {
+        channelIndex = appendChannel(channelData, keyframeData, channelIndex, boneIndex, 0, boneAnimation.position(), boneAnimation.relativeTo().position(), boneName, dynamicChannels, dynamicChannels.size());
+        channelIndex = appendChannel(channelData, keyframeData, channelIndex, boneIndex, 1, boneAnimation.rotation(), boneAnimation.relativeTo().rotation(), boneName, dynamicChannels, dynamicChannels.size());
+        return appendChannel(channelData, keyframeData, channelIndex, boneIndex, 2, boneAnimation.scale(), boneAnimation.relativeTo().scale(), boneName, dynamicChannels, dynamicChannels.size());
+    }
+
+    private static int appendChannel(List<Float> channelData, List<Float> keyframeData, int channelIndex, int boneIndex, int target, GeoAnimationData.Channel channel, GeoAnimationData.Space relativeToSpace, String boneName, List<ChaosGpuAnimationPayload.DynamicChannel> dynamicChannels, int dynamicSlot) {
+        if (channel == null || channel.isEmpty()) return channelIndex;
 
         if (!isStaticChannel(channel)) {
             dynamicChannels.add(new ChaosGpuAnimationPayload.DynamicChannel(boneName, channel));
-            appendChannelRecord(
-                    channelData,
-                    boneIndex,
-                    target,
-                    0,
-                    0,
-                    0.0f,
-                    0.0f,
-                    0.0f,
-                    false,
-                    relativeToSpace,
-                    dynamicSlot
-            );
+            appendChannelRecord(channelData, boneIndex, target, 0, 0, 0.0f, 0.0f, 0.0f, false, relativeToSpace, dynamicSlot);
             return channelIndex + 1;
         }
 
@@ -147,41 +72,15 @@ public final class ChaosGpuAnimationPayloadBuilder {
         int keyframeStart = keyframeData.size() / ChaosGpuLayout.ANIMATION_KEYFRAME_FLOATS;
         int keyframeCount = 0;
         if (!channel.isConstant()) {
-            for (GeoAnimationData.Keyframe keyframe : channel.keyframes()) {
-                appendKeyframe(keyframeData, keyframe);
-            }
+            for (GeoAnimationData.Keyframe keyframe : channel.keyframes()) appendKeyframe(keyframeData, keyframe);
             keyframeCount = channel.keyframes().size();
         }
 
-        appendChannelRecord(
-                channelData,
-                boneIndex,
-                target,
-                keyframeStart,
-                keyframeCount,
-                constantVector.x(),
-                constantVector.y(),
-                constantVector.z(),
-                channel.isConstant(),
-                relativeToSpace,
-                -1
-        );
+        appendChannelRecord(channelData, boneIndex, target, keyframeStart, keyframeCount, constantVector.x(), constantVector.y(), constantVector.z(), channel.isConstant(), relativeToSpace, -1);
         return channelIndex + 1;
     }
 
-    private static void appendChannelRecord(
-            List<Float> channelData,
-            int boneIndex,
-            int target,
-            int keyframeStart,
-            int keyframeCount,
-            float constantX,
-            float constantY,
-            float constantZ,
-            boolean constant,
-            GeoAnimationData.Space relativeToSpace,
-            int dynamicSlot
-    ) {
+    private static void appendChannelRecord(List<Float> channelData, int boneIndex, int target, int keyframeStart, int keyframeCount, float constantX, float constantY, float constantZ, boolean constant, GeoAnimationData.Space relativeToSpace, int dynamicSlot) {
         channelData.add((float) boneIndex);
         channelData.add((float) target);
         channelData.add((float) keyframeStart);
@@ -219,37 +118,23 @@ public final class ChaosGpuAnimationPayloadBuilder {
     }
 
     private static boolean isStaticChannel(GeoAnimationData.Channel channel) {
-        if (channel == null || channel.isEmpty()) {
-            return true;
-        }
-        if (channel.isConstant()) {
-            return constantVector(channel.constantValue()) != null;
-        }
+        if (channel == null || channel.isEmpty()) return true;
+        if (channel.isConstant()) return constantVector(channel.constantValue()) != null;
 
         for (GeoAnimationData.Keyframe keyframe : channel.keyframes()) {
-            if (!isStaticKeyframe(keyframe)) {
-                return false;
-            }
+            if (!isStaticKeyframe(keyframe)) return false;
         }
         return true;
     }
 
     private static boolean isStaticKeyframe(GeoAnimationData.Keyframe keyframe) {
-        return constantVector(keyframe.pre()) != null
-                && constantVector(keyframe.post()) != null
-                && constantVector(keyframe.leftBezier()) != null
-                && constantVector(keyframe.rightBezier()) != null
-                && isStaticEasing(keyframe.easing());
+        return constantVector(keyframe.pre()) != null && constantVector(keyframe.post()) != null && constantVector(keyframe.leftBezier()) != null && constantVector(keyframe.rightBezier()) != null && isStaticEasing(keyframe.easing());
     }
 
     private static boolean isStaticEasing(GeoAnimationData.Easing easing) {
-        if (easing == null) {
-            return true;
-        }
+        if (easing == null) return true;
         for (MolangRuntime.MolangExpression arg : easing.args()) {
-            if (constantNumber(arg) == null) {
-                return false;
-            }
+            if (constantNumber(arg) == null) return false;
         }
         return true;
     }
@@ -294,9 +179,7 @@ public final class ChaosGpuAnimationPayloadBuilder {
     }
 
     private static float easingArg(GeoAnimationData.Easing easing) {
-        if (easing == null || easing.args().isEmpty()) {
-            return Float.NaN;
-        }
+        if (easing == null || easing.args().isEmpty()) return Float.NaN;
         Float value = constantNumber(easing.args().get(0));
         return value == null ? Float.NaN : value;
     }
@@ -316,14 +199,10 @@ public final class ChaosGpuAnimationPayloadBuilder {
     }
 
     private static Float constantNumber(MolangRuntime.MolangExpression expression) {
-        if (!MolangRuntime.isConstant(expression)) {
-            return null;
-        }
+        if (!MolangRuntime.isConstant(expression)) return null;
 
         MolangRuntime.MolangValue value = MolangRuntime.constantValue(expression);
-        if (value.type() != MolangRuntime.MolangValue.Type.NUMBER) {
-            return null;
-        }
+        if (value.type() != MolangRuntime.MolangValue.Type.NUMBER) return null;
         return (float) value.asNumber();
     }
 
@@ -333,18 +212,14 @@ public final class ChaosGpuAnimationPayloadBuilder {
 
     private static int indexOfBone(ChaosGpuGeoMesh mesh, String boneName) {
         for (int i = 0; i < mesh.getIndexedBones().size(); i++) {
-            if (mesh.getIndexedBones().get(i).getName().equals(boneName)) {
-                return i;
-            }
+            if (mesh.getIndexedBones().get(i).getName().equals(boneName)) return i;
         }
         return -1;
     }
 
     private static float[] toFloatArray(List<Float> values) {
         float[] array = new float[values.size()];
-        for (int i = 0; i < values.size(); i++) {
-            array[i] = values.get(i);
-        }
+        for (int i = 0; i < values.size(); i++) array[i] = values.get(i);
         return array;
     }
 

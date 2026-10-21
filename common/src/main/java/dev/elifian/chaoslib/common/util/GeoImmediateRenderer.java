@@ -14,14 +14,7 @@ public final class GeoImmediateRenderer {
     private GeoImmediateRenderer() {
     }
 
-    public static int renderModel(
-            BakedGeoModel model,
-            PoseStack poseStack,
-            VertexConsumer buffer,
-            int packedLight,
-            int packedOverlay,
-            int tint
-    ) {
+    public static int renderModel(BakedGeoModel model, PoseStack poseStack, VertexConsumer buffer, int packedLight, int packedOverlay, int tint) {
         float red = ((tint >>> 24) & 0xFF) / 255.0f;
         float green = ((tint >>> 16) & 0xFF) / 255.0f;
         float blue = ((tint >>> 8) & 0xFF) / 255.0f;
@@ -41,9 +34,7 @@ public final class GeoImmediateRenderer {
 
     public static void forEachBone(BakedGeoModel model, PoseStack poseStack, BoneVisitor visitor) {
         int[] counter = {0};
-        for (GeoBone bone : model.topLevelBones()) {
-            visitBone(poseStack, bone, visitor, counter);
-        }
+        for (GeoBone bone : model.topLevelBones()) visitBone(poseStack, bone, visitor, counter);
     }
 
     private static void visitBone(PoseStack poseStack, GeoBone bone, BoneVisitor visitor, int[] counter) {
@@ -59,9 +50,7 @@ public final class GeoImmediateRenderer {
             skipIndices(bone, counter);
         } else {
             visitor.visit(index, bone, poseStack);
-            for (GeoBone child : bone.getChildBones()) {
-                visitBone(poseStack, child, visitor, counter);
-            }
+            for (GeoBone child : bone.getChildBones()) visitBone(poseStack, child, visitor, counter);
         }
         poseStack.popPose();
     }
@@ -73,14 +62,7 @@ public final class GeoImmediateRenderer {
         }
     }
 
-    public static int renderCubes(
-            PoseStack poseStack,
-            GeoBone bone,
-            VertexConsumer buffer,
-            int packedLight,
-            int packedOverlay,
-            int tint
-    ) {
+    public static int renderCubes(PoseStack poseStack, GeoBone bone, VertexConsumer buffer, int packedLight, int packedOverlay, int tint) {
         float red = ((tint >>> 24) & 0xFF) / 255.0f;
         float green = ((tint >>> 16) & 0xFF) / 255.0f;
         float blue = ((tint >>> 8) & 0xFF) / 255.0f;
@@ -92,20 +74,8 @@ public final class GeoImmediateRenderer {
         return vertices;
     }
 
-    private static int renderBone(
-            PoseStack poseStack,
-            GeoBone bone,
-            VertexConsumer buffer,
-            int packedLight,
-            int packedOverlay,
-            float red,
-            float green,
-            float blue,
-            float alpha
-    ) {
-        if (bone.isHidden()) {
-            return 0;
-        }
+    private static int renderBone(PoseStack poseStack, GeoBone bone, VertexConsumer buffer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
+        if (bone.isHidden()) return 0;
 
         poseStack.pushPose();
         RenderUtils.prepMatrixForBone(poseStack, bone);
@@ -125,17 +95,7 @@ public final class GeoImmediateRenderer {
         return vertices;
     }
 
-    private static int renderCube(
-            PoseStack poseStack,
-            GeoCube cube,
-            VertexConsumer buffer,
-            int packedLight,
-            int packedOverlay,
-            float red,
-            float green,
-            float blue,
-            float alpha
-    ) {
+    private static int renderCube(PoseStack poseStack, GeoCube cube, VertexConsumer buffer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
         poseStack.pushPose();
         RenderUtils.translateToPivotPoint(poseStack, cube);
         RenderUtils.rotateMatrixAroundCube(poseStack, cube);
@@ -144,27 +104,25 @@ public final class GeoImmediateRenderer {
         PoseStack.Pose pose = poseStack.last();
         int vertices = 0;
         for (GeoQuad quad : cube.quads()) {
-            if (quad == null) {
-                continue;
-            }
+            if (quad == null) continue;
             vertices += quad.vertices().length;
 
             for (GeoVertex vertex : quad.vertices()) {
 //#if MC >= 1.21.1
-                buffer.addVertex(pose, vertex.x(), vertex.y(), vertex.z())
-                        .setColor(red, green, blue, alpha)
-                        .setUv(vertex.texU(), vertex.texV())
-                        .setOverlay(packedOverlay)
-                        .setLight(packedLight)
-                        .setNormal(pose, quad.normalX(), quad.normalY(), quad.normalZ());
+                //$$ buffer.addVertex(pose, vertex.x(), vertex.y(), vertex.z())
+                        //$$ .setColor(red, green, blue, alpha)
+                        //$$ .setUv(vertex.texU(), vertex.texV())
+                        //$$ .setOverlay(packedOverlay)
+                        //$$ .setLight(packedLight)
+                        //$$ .setNormal(pose, quad.normalX(), quad.normalY(), quad.normalZ());
 //#else
-                //$$ buffer.vertex(pose.pose(), vertex.x(), vertex.y(), vertex.z())
-                        //$$ .color(red, green, blue, alpha)
-                        //$$ .uv(vertex.texU(), vertex.texV())
-                        //$$ .overlayCoords(packedOverlay)
-                        //$$ .uv2(packedLight)
-                        //$$ .normal(pose.normal(), quad.normalX(), quad.normalY(), quad.normalZ())
-                        //$$ .endVertex();
+                buffer.vertex(pose.pose(), vertex.x(), vertex.y(), vertex.z())
+                        .color(red, green, blue, alpha)
+                        .uv(vertex.texU(), vertex.texV())
+                        .overlayCoords(packedOverlay)
+                        .uv2(packedLight)
+                        .normal(pose.normal(), quad.normalX(), quad.normalY(), quad.normalZ())
+                        .endVertex();
 //#endif
             }
         }

@@ -10,7 +10,7 @@ import org.slf4j.LoggerFactory;
 
 @ClientOnly
 public final class ChaosGpuRuntimePolicy {
-    private static final Logger LOGGER = LoggerFactory.getLogger(ChaosGpuRuntimePolicy.class);
+    private static final Logger LOGGER = LoggerFactory.getLogger("ChaosLib/GPU");
     public enum AnimationBackendMode {
         COMPUTE,
         TRANSFORM_FEEDBACK,
@@ -32,41 +32,31 @@ public final class ChaosGpuRuntimePolicy {
     }
 
     public static synchronized void initialize() {
-        if (initialized) {
-            return;
-        }
+        if (initialized) return;
 
         initialized = true;
         ChaosGpuExecutor gpu = ChaosGpu.executor();
+        if (!gpu.isAvailable()) {
+            LOGGER.warn("The {} graphics backend of ChaosLib has no device because Minecraft runs on another graphics API; " + "GPU features are disabled", gpu.name());
+            return;
+        }
         boolean textureBuffers = gpu.supports(ChaosGpuFeature.TEXTURE_BUFFER);
         computeCapable = textureBuffers && gpu.supports(ChaosGpuFeature.COMPUTE);
         animationTransformFeedbackCapable = textureBuffers && gpu.supports(ChaosGpuFeature.TRANSFORM_FEEDBACK);
         resolvedTransformFeedbackCapable = textureBuffers && gpu.supports(ChaosGpuFeature.GLSL_150);
 
-        LOGGER.info("[ChaosLib GPU] vendor='{}' renderer='{}' version='{}' amdAtiRadeon={} computeCapable={} -> " +
-                "animationBackend={} resolvedBackend={}",
-                gpu.vendor(),
-                gpu.renderer(),
-                gpu.version(),
-                ChaosGpuDriverInfo.isAmdAtiRadeon(),
-                computeCapable,
-                getAnimationBackendMode(),
-                getResolvedBackendMode());
+        LOGGER.info("vendor='{}' renderer='{}' version='{}' amdAtiRadeon={} computeCapable={} -> " + "animationBackend={} resolvedBackend={}", gpu.vendor(), gpu.renderer(), gpu.version(), ChaosGpuDriverInfo.isAmdAtiRadeon(), computeCapable, getAnimationBackendMode(), getResolvedBackendMode());
     }
 
     public static AnimationBackendMode getAnimationBackendMode() {
         initialize();
-        if (computeCapable && !shouldUseAmdSafeBackend()) {
-            return AnimationBackendMode.COMPUTE;
-        }
+        if (computeCapable && !shouldUseAmdSafeBackend()) return AnimationBackendMode.COMPUTE;
         return animationTransformFeedbackCapable ? AnimationBackendMode.TRANSFORM_FEEDBACK : AnimationBackendMode.NONE;
     }
 
     public static ResolvedBackendMode getResolvedBackendMode() {
         initialize();
-        if (computeCapable && !shouldUseAmdSafeBackend()) {
-            return ResolvedBackendMode.COMPUTE;
-        }
+        if (computeCapable && !shouldUseAmdSafeBackend()) return ResolvedBackendMode.COMPUTE;
         return resolvedTransformFeedbackCapable ? ResolvedBackendMode.TRANSFORM_FEEDBACK : ResolvedBackendMode.NONE;
     }
 

@@ -1,4 +1,5 @@
-package dev.elifian.chaoslib.common.mixin.render.client;
+//#file-if MC < 26.3
+package dev.elifian.chaoslib.common.mixin.render.item;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.elifian.chaoslib.common.renderer.hook.ChaosRetainedItemRendererHooks;
@@ -14,15 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(BlockEntityWithoutLevelRenderer.class)
 abstract class ChaosRetainedItemRendererMixin {
     @Inject(method = "renderByItem", at = @At("HEAD"), cancellable = true)
-    private void chaosRenderRetainedBlockItem(
-            ItemStack stack,
-            ItemDisplayContext displayContext,
-            PoseStack poseStack,
-            MultiBufferSource bufferSource,
-            int packedLight,
-            int packedOverlay,
-            CallbackInfo ci
-    ) {
+    private void chaosRenderRetainedBlockItem(ItemStack stack, ItemDisplayContext displayContext, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int packedOverlay, CallbackInfo ci) {
         if (ChaosRetainedItemRendererHooks.renderRetainedBlockItem(stack, poseStack, bufferSource, packedLight, packedOverlay)) {
             ci.cancel();
         }
