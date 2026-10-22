@@ -22,35 +22,25 @@ final class MolangStandardQueries {
     }
 
     private static MolangRuntime.MolangValue compareAll(List<MolangRuntime.MolangValue> args) {
-        if (args.isEmpty()) {
-            return MolangRuntime.MolangValue.FALSE;
-        }
+        if (args.isEmpty()) return MolangRuntime.MolangValue.FALSE;
         MolangRuntime.MolangValue first = args.get(0);
         for (int i = 1; i < args.size(); i++) {
-            if (!equalsValue(first, args.get(i))) {
-                return MolangRuntime.MolangValue.FALSE;
-            }
+            if (!equalsValue(first, args.get(i))) return MolangRuntime.MolangValue.FALSE;
         }
         return MolangRuntime.MolangValue.TRUE;
     }
 
     private static MolangRuntime.MolangValue compareAny(List<MolangRuntime.MolangValue> args) {
-        if (args.size() < 2) {
-            return MolangRuntime.MolangValue.FALSE;
-        }
+        if (args.size() < 2) return MolangRuntime.MolangValue.FALSE;
         MolangRuntime.MolangValue first = args.get(0);
         for (int i = 1; i < args.size(); i++) {
-            if (equalsValue(first, args.get(i))) {
-                return MolangRuntime.MolangValue.TRUE;
-            }
+            if (equalsValue(first, args.get(i))) return MolangRuntime.MolangValue.TRUE;
         }
         return MolangRuntime.MolangValue.FALSE;
     }
 
     private static MolangRuntime.MolangValue approxEq(List<MolangRuntime.MolangValue> args) {
-        if (args.size() < 2) {
-            return MolangRuntime.MolangValue.FALSE;
-        }
+        if (args.size() < 2) return MolangRuntime.MolangValue.FALSE;
         double min = args.get(0).asNumber();
         double max = min;
         for (int i = 1; i < args.size(); i++) {

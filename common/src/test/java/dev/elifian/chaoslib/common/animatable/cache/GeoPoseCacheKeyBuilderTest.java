@@ -10,8 +10,16 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 final class GeoPoseCacheKeyBuilderTest {
     @Test
     void sameValuesEqual() {
-        Object a = new GeoPoseCacheKeyBuilder().add(1.0f).add(2.0f).add(3.0f).build();
-        Object b = new GeoPoseCacheKeyBuilder().add(1.0f).add(2.0f).add(3.0f).build();
+        Object a = new GeoPoseCacheKeyBuilder()
+                .add(1.0f)
+                .add(2.0f)
+                .add(3.0f)
+                .build();
+        Object b = new GeoPoseCacheKeyBuilder()
+                .add(1.0f)
+                .add(2.0f)
+                .add(3.0f)
+                .build();
 
         assertEquals(a, b);
         assertEquals(a.hashCode(), b.hashCode());
@@ -19,8 +27,16 @@ final class GeoPoseCacheKeyBuilderTest {
 
     @Test
     void differentValuesDiffer() {
-        Object a = new GeoPoseCacheKeyBuilder().add(1.0f).add(2.0f).add(3.0f).build();
-        Object b = new GeoPoseCacheKeyBuilder().add(1.0f).add(2.0f).add(3.5f).build();
+        Object a = new GeoPoseCacheKeyBuilder()
+                .add(1.0f)
+                .add(2.0f)
+                .add(3.0f)
+                .build();
+        Object b = new GeoPoseCacheKeyBuilder()
+                .add(1.0f)
+                .add(2.0f)
+                .add(3.5f)
+                .build();
 
         assertNotEquals(a, b);
     }
@@ -28,7 +44,11 @@ final class GeoPoseCacheKeyBuilderTest {
     @Test
     void arrayMatchesSingleAdds() {
         Object array = new GeoPoseCacheKeyBuilder().add(new float[]{1.0f, 2.0f, 3.0f}).build();
-        Object singles = new GeoPoseCacheKeyBuilder().add(1.0f).add(2.0f).add(3.0f).build();
+        Object singles = new GeoPoseCacheKeyBuilder()
+                .add(1.0f)
+                .add(2.0f)
+                .add(3.0f)
+                .build();
 
         assertEquals(array, singles);
         assertEquals(array.hashCode(), singles.hashCode());
@@ -58,9 +78,7 @@ final class GeoPoseCacheKeyBuilderTest {
 
     private static Object key(int size, float last) {
         GeoPoseCacheKeyBuilder builder = new GeoPoseCacheKeyBuilder();
-        for (int i = 0; i < size - 1; i++) {
-            builder.add(i);
-        }
+        for (int i = 0; i < size - 1; i++) builder.add(i);
         return builder.add(last).build();
     }
 }

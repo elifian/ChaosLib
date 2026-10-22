@@ -85,9 +85,7 @@ public final class GeoBone implements GeoBoneHandle {
     @Override
     public Optional<GeoLocator> getLocator(String locatorName) {
         for (GeoLocator locator : this.locators) {
-            if (locator.getName().equals(locatorName)) {
-                return Optional.of(locator);
-            }
+            if (locator.getName().equals(locatorName)) return Optional.of(locator);
         }
         return Optional.empty();
     }
@@ -288,21 +286,15 @@ public final class GeoBone implements GeoBoneHandle {
         this.hidden = false;
         this.childrenHidden = false;
 
-        for (GeoBone child : this.children) {
-            child.resetPose();
-        }
+        for (GeoBone child : this.children) child.resetPose();
     }
 
     public Optional<GeoBone> findBone(String boneName) {
-        if (this.name.equals(boneName)) {
-            return Optional.of(this);
-        }
+        if (this.name.equals(boneName)) return Optional.of(this);
 
         for (GeoBone child : this.children) {
             Optional<GeoBone> found = child.findBone(boneName);
-            if (found.isPresent()) {
-                return found;
-            }
+            if (found.isPresent()) return found;
         }
 
         return Optional.empty();

@@ -15,9 +15,7 @@ public final class AnimatableInstanceCacheStore {
 
     public static AnimatableInstanceCache get(GeoAnimatable animatable) {
         CacheAccess lastAccess = LAST_ACCESS.get();
-        if (lastAccess.animatable == animatable && lastAccess.cache != null) {
-            return lastAccess.cache;
-        }
+        if (lastAccess.animatable == animatable && lastAccess.cache != null) return lastAccess.cache;
 
         AnimatableInstanceCache cache;
         synchronized (CACHES) {

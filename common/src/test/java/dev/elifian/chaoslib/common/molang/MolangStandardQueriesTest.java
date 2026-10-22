@@ -30,8 +30,7 @@ final class MolangStandardQueriesTest {
 
     @Test
     void countFlattensArrays() {
-        MolangRuntime.MolangValue array = MolangRuntime.MolangValue.array(List.of(
-                MolangRuntime.MolangValue.number(1), MolangRuntime.MolangValue.number(2), MolangRuntime.MolangValue.number(3)));
+        MolangRuntime.MolangValue array = MolangRuntime.MolangValue.array(List.of(MolangRuntime.MolangValue.number(1), MolangRuntime.MolangValue.number(2), MolangRuntime.MolangValue.number(3)));
 
         List<MolangRuntime.MolangValue> args = List.of(MolangRuntime.MolangValue.number(9), array);
 
@@ -56,9 +55,7 @@ final class MolangStandardQueriesTest {
 
     private static double call(String name, double... values) {
         List<MolangRuntime.MolangValue> args = new ArrayList<>(values.length);
-        for (double value : values) {
-            args.add(MolangRuntime.MolangValue.number(value));
-        }
+        for (double value : values) args.add(MolangRuntime.MolangValue.number(value));
         return MolangStandardQueries.resolveCall(name, args).asNumber();
     }
 }

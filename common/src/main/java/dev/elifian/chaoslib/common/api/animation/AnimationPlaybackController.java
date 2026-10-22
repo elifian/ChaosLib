@@ -49,31 +49,8 @@ public interface AnimationPlaybackController<T extends GeoAnimatable> {
 
     PlayState process(AnimationState<T> state);
 
-    record TransitionBonePose(
-            float posX,
-            float posY,
-            float posZ,
-            float rotX,
-            float rotY,
-            float rotZ,
-            float scaleX,
-            float scaleY,
-            float scaleZ,
-            boolean hasPosition,
-            boolean hasRotation,
-            boolean hasScale
-    ) {
-        public TransitionBonePose(
-                float posX,
-                float posY,
-                float posZ,
-                float rotX,
-                float rotY,
-                float rotZ,
-                float scaleX,
-                float scaleY,
-                float scaleZ
-        ) {
+    record TransitionBonePose(float posX, float posY, float posZ, float rotX, float rotY, float rotZ, float scaleX, float scaleY, float scaleZ, boolean hasPosition, boolean hasRotation, boolean hasScale) {
+        public TransitionBonePose(float posX, float posY, float posZ, float rotX, float rotY, float rotZ, float scaleX, float scaleY, float scaleZ) {
             this(posX, posY, posZ, rotX, rotY, rotZ, scaleX, scaleY, scaleZ, true, true, true);
         }
     }

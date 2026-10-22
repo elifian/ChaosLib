@@ -44,9 +44,7 @@ public final class MolangValue {
 
     public static MolangValue array(List<MolangValue> values) {
         List<MolangRuntime.MolangValue> delegates = new ArrayList<>(values.size());
-        for (MolangValue value : values) {
-            delegates.add(value.delegate());
-        }
+        for (MolangValue value : values) delegates.add(value.delegate());
         return new MolangValue(MolangRuntime.MolangValue.array(delegates));
     }
 
@@ -83,9 +81,7 @@ public final class MolangValue {
     public List<MolangValue> asArray() {
         List<MolangRuntime.MolangValue> delegates = this.delegate.asArray();
         List<MolangValue> values = new ArrayList<>(delegates.size());
-        for (MolangRuntime.MolangValue delegate : delegates) {
-            values.add(new MolangValue(delegate));
-        }
+        for (MolangRuntime.MolangValue delegate : delegates) values.add(new MolangValue(delegate));
         return List.copyOf(values);
     }
 

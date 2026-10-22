@@ -26,27 +26,21 @@ public final class RawAnimation {
     }
 
     public RawAnimation thenLoop(String animationName) {
-        if (this.stages.isEmpty()) {
-            return singleStage(animationName, PlaybackMode.LOOP);
-        }
+        if (this.stages.isEmpty()) return singleStage(animationName, PlaybackMode.LOOP);
         ArrayList<Stage> combinedStages = new ArrayList<>(this.stages);
         combinedStages.add(new Stage(animationName, PlaybackMode.LOOP));
         return new RawAnimation(combinedStages);
     }
 
     public RawAnimation thenPlay(String animationName) {
-        if (this.stages.isEmpty()) {
-            return singleStage(animationName, PlaybackMode.PLAY_ONCE);
-        }
+        if (this.stages.isEmpty()) return singleStage(animationName, PlaybackMode.PLAY_ONCE);
         ArrayList<Stage> combinedStages = new ArrayList<>(this.stages);
         combinedStages.add(new Stage(animationName, PlaybackMode.PLAY_ONCE));
         return new RawAnimation(combinedStages);
     }
 
     public RawAnimation thenPlayAndHold(String animationName) {
-        if (this.stages.isEmpty()) {
-            return singleStage(animationName, PlaybackMode.PLAY_AND_HOLD);
-        }
+        if (this.stages.isEmpty()) return singleStage(animationName, PlaybackMode.PLAY_AND_HOLD);
         ArrayList<Stage> combinedStages = new ArrayList<>(this.stages);
         combinedStages.add(new Stage(animationName, PlaybackMode.PLAY_AND_HOLD));
         return new RawAnimation(combinedStages);
@@ -62,15 +56,9 @@ public final class RawAnimation {
 
     @Override
     public boolean equals(Object other) {
-        if (this == other) {
-            return true;
-        }
-        if (!(other instanceof RawAnimation rawAnimation)) {
-            return false;
-        }
-        if (this.hashCode != rawAnimation.hashCode) {
-            return false;
-        }
+        if (this == other) return true;
+        if (!(other instanceof RawAnimation rawAnimation)) return false;
+        if (this.hashCode != rawAnimation.hashCode) return false;
         return this.stages.equals(rawAnimation.stages);
     }
 
@@ -91,34 +79,26 @@ public final class RawAnimation {
     private static RawAnimation singleStage(String animationName, PlaybackMode playbackMode) {
         Stage stage = new Stage(animationName, playbackMode);
         RawAnimation cached = SINGLE_STAGE_CACHE.get(stage);
-        return cached != null
-                ? cached
-                : SINGLE_STAGE_CACHE.computeIfAbsent(stage, key -> new RawAnimation(List.of(key)));
+        return cached != null ? cached : SINGLE_STAGE_CACHE.computeIfAbsent(stage, key -> new RawAnimation(List.of(key)));
     }
 
     public static final class Builder {
         private final List<Stage> stages = new ArrayList<>();
 
         public RawAnimation thenLoop(String animationName) {
-            if (this.stages.isEmpty()) {
-                return singleStage(animationName, PlaybackMode.LOOP);
-            }
+            if (this.stages.isEmpty()) return singleStage(animationName, PlaybackMode.LOOP);
             this.stages.add(new Stage(animationName, PlaybackMode.LOOP));
             return new RawAnimation(this.stages);
         }
 
         public RawAnimation thenPlay(String animationName) {
-            if (this.stages.isEmpty()) {
-                return singleStage(animationName, PlaybackMode.PLAY_ONCE);
-            }
+            if (this.stages.isEmpty()) return singleStage(animationName, PlaybackMode.PLAY_ONCE);
             this.stages.add(new Stage(animationName, PlaybackMode.PLAY_ONCE));
             return new RawAnimation(this.stages);
         }
 
         public RawAnimation thenPlayAndHold(String animationName) {
-            if (this.stages.isEmpty()) {
-                return singleStage(animationName, PlaybackMode.PLAY_AND_HOLD);
-            }
+            if (this.stages.isEmpty()) return singleStage(animationName, PlaybackMode.PLAY_AND_HOLD);
             this.stages.add(new Stage(animationName, PlaybackMode.PLAY_AND_HOLD));
             return new RawAnimation(this.stages);
         }

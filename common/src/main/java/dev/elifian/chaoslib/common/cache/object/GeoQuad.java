@@ -7,11 +7,15 @@ import dev.elifian.chaoslib.common.platform.ClientOnly;
 @ClientOnly
 public record GeoQuad(GeoVertex[] vertices, float normalX, float normalY, float normalZ, Direction direction) {
     public static GeoQuad build(GeoVertex[] vertices, double[] uvCoords, double[] uvSize, float texWidth, float texHeight, boolean mirror, Direction direction) {
-        return build(vertices, (float) uvCoords[0], (float) uvCoords[1], (float) uvSize[0], (float) uvSize[1], texWidth, texHeight, mirror, direction, 0);
+        return build(vertices, uvCoords, uvSize, texWidth, texHeight, mirror, direction, 0);
     }
 
     public static GeoQuad build(GeoVertex[] vertices, double[] uvCoords, double[] uvSize, float texWidth, float texHeight, boolean mirror, Direction direction, int uvRotationDegrees) {
-        return build(vertices, (float) uvCoords[0], (float) uvCoords[1], (float) uvSize[0], (float) uvSize[1], texWidth, texHeight, mirror, direction, uvRotationDegrees);
+        float u = (float) uvCoords[0];
+        float v = (float) uvCoords[1];
+        float uSize = (float) uvSize[0];
+        float vSize = (float) uvSize[1];
+        return build(vertices, u, v, uSize, vSize, texWidth, texHeight, mirror, direction, uvRotationDegrees);
     }
 
     public static GeoQuad build(GeoVertex[] vertices, float u, float v, float uSize, float vSize, float texWidth, float texHeight, boolean mirror, Direction direction) {
@@ -57,9 +61,7 @@ public record GeoQuad(GeoVertex[] vertices, float normalX, float normalY, float 
     private static int normalizeGeckoRotation(int uvRotationDegrees) {
         int normalized = uvRotationDegrees % 360;
 
-        if (normalized >= 0 && normalized % 90 == 0) {
-            return normalized;
-        }
+        if (normalized >= 0 && normalized % 90 == 0) return normalized;
 
         int snappedRotation = (int) Math.floor(Math.abs(uvRotationDegrees) / 90.0f) * 90;
 

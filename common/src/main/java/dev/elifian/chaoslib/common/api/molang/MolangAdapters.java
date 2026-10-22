@@ -22,26 +22,18 @@ final class MolangAdapters {
 
     static List<MolangRuntime.MolangValue> unwrapList(List<MolangValue> values) {
         List<MolangRuntime.MolangValue> unwrapped = new ArrayList<>(values.size());
-        for (MolangValue value : values) {
-            unwrapped.add(unwrap(value));
-        }
+        for (MolangValue value : values) unwrapped.add(unwrap(value));
         return List.copyOf(unwrapped);
     }
 
     static MolangRuntime.Context unwrap(MolangContext context) {
-        if (context instanceof MolangMutableContext mutableContext) {
-            return mutableContext.delegate();
-        }
-        if (context instanceof WrappedMolangContext wrapped) {
-            return wrapped.delegate();
-        }
+        if (context instanceof MolangMutableContext mutableContext) return mutableContext.delegate();
+        if (context instanceof WrappedMolangContext wrapped) return wrapped.delegate();
         throw new IllegalArgumentException("Unsupported MolangContext implementation: " + context.getClass().getName());
     }
 
     static MolangQueryResolver adapt(MolangApiQueryResolver resolver) {
-        if (resolver == null) {
-            return MolangQueryResolvers.empty();
-        }
+        if (resolver == null) return MolangQueryResolvers.empty();
         return new MolangQueryResolver() {
             @Override
             public MolangRuntime.MolangValue resolveValue(String normalizedPath, MolangRuntime.Context context) {
@@ -51,9 +43,7 @@ final class MolangAdapters {
             @Override
             public MolangRuntime.MolangValue resolveCall(String normalizedName, List<MolangRuntime.MolangValue> args, MolangRuntime.Context context) {
                 List<MolangValue> wrappedArgs = new ArrayList<>(args.size());
-                for (MolangRuntime.MolangValue arg : args) {
-                    wrappedArgs.add(wrap(arg));
-                }
+                for (MolangRuntime.MolangValue arg : args) wrappedArgs.add(wrap(arg));
                 return unwrap(resolver.resolveCall(normalizedName, wrappedArgs, new WrappedMolangContext(context)));
             }
         };

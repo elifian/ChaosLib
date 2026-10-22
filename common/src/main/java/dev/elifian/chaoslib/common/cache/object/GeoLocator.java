@@ -48,11 +48,7 @@ public final class GeoLocator implements GeoLocatorHandle {
 
     @Override
     public Vector3d getWorldPosition(GeoBoneHandle bone) {
-        return bone.transformModelPoint(
-                bone.getPivotX() + this.offsetX,
-                bone.getPivotY() + this.offsetY,
-                bone.getPivotZ() + this.offsetZ
-        );
+        return bone.transformModelPoint(bone.getPivotX() + this.offsetX, bone.getPivotY() + this.offsetY, bone.getPivotZ() + this.offsetZ);
     }
 
     @Override

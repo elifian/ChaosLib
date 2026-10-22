@@ -1,11 +1,11 @@
 package dev.elifian.chaoslib.common.animatable.sync;
 
-import dev.elifian.chaoslib.common.api.tick.ChaosTicks;
 import dev.elifian.chaoslib.common.animatable.state.GeoTransientSyncState;
+import dev.elifian.chaoslib.common.api.tick.ChaosTicks;
 import dev.elifian.chaoslib.common.util.TrackingPlayerUtil;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.entity.BlockEntity;
 
 import java.util.List;
 import java.util.function.Consumer;
@@ -15,9 +15,7 @@ public final class GeoBlockTransientSyncHelper {
     }
 
     public static void request(GeoTransientSyncState state) {
-        if (state != null) {
-            state.request();
-        }
+        if (state != null) state.request();
     }
 
     public static boolean flushIfNeeded(BlockEntity blockEntity, GeoTransientSyncState state, long intervalTicks, Runnable sender) {
@@ -26,9 +24,7 @@ public final class GeoBlockTransientSyncHelper {
         }
 
         long gameTime = ChaosTicks.server();
-        if (!state.shouldFlush(gameTime, intervalTicks)) {
-            return false;
-        }
+        if (!state.shouldFlush(gameTime, intervalTicks)) return false;
 
         sender.run();
         state.markFlushed(gameTime);

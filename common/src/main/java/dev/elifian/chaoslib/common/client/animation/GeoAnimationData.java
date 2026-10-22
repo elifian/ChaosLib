@@ -27,9 +27,7 @@ public record GeoAnimationData(Map<String, AnimationClip> animations, Format for
         }
 
         public boolean hasNonLocalRelativeTo() {
-            return this.relativeTo.position() != Space.LOCAL
-                    || this.relativeTo.rotation() != Space.LOCAL
-                    || this.relativeTo.scale() != Space.LOCAL;
+            return this.relativeTo.position() != Space.LOCAL || this.relativeTo.rotation() != Space.LOCAL || this.relativeTo.scale() != Space.LOCAL;
         }
     }
 
@@ -79,9 +77,7 @@ public record GeoAnimationData(Map<String, AnimationClip> animations, Format for
 
         @Override
         public boolean equals(Object other) {
-            return this == other || other instanceof Channel channel
-                    && Objects.equals(this.constantValue, channel.constantValue)
-                    && this.keyframes.equals(channel.keyframes);
+            return this == other || other instanceof Channel channel && Objects.equals(this.constantValue, channel.constantValue) && this.keyframes.equals(channel.keyframes);
         }
 
         @Override
@@ -90,15 +86,7 @@ public record GeoAnimationData(Map<String, AnimationClip> animations, Format for
         }
     }
 
-    public record Keyframe(
-            float timeSeconds,
-            VectorExpression pre,
-            VectorExpression post,
-            VectorExpression leftBezier,
-            VectorExpression rightBezier,
-            LerpMode lerpMode,
-            @Nullable Easing easing
-    ) {
+    public record Keyframe(float timeSeconds, VectorExpression pre, VectorExpression post, VectorExpression leftBezier, VectorExpression rightBezier, LerpMode lerpMode, @Nullable Easing easing) {
     }
 
     public record Easing(String type, List<MolangRuntime.MolangExpression> args) {
@@ -121,13 +109,7 @@ public record GeoAnimationData(Map<String, AnimationClip> animations, Format for
             this.x = x;
             this.y = y;
             this.z = z;
-            this.constantVector = MolangRuntime.isConstant(x) && MolangRuntime.isConstant(y)
-                    && MolangRuntime.isConstant(z)
-                    ? new GeoAnimationRuntime.Vector3(
-                            (float) MolangRuntime.constantValue(x).asNumber(),
-                            (float) MolangRuntime.constantValue(y).asNumber(),
-                            (float) MolangRuntime.constantValue(z).asNumber())
-                    : null;
+            this.constantVector = MolangRuntime.isConstant(x) && MolangRuntime.isConstant(y) && MolangRuntime.isConstant(z) ? new GeoAnimationRuntime.Vector3((float) MolangRuntime.constantValue(x).asNumber(), (float) MolangRuntime.constantValue(y).asNumber(), (float) MolangRuntime.constantValue(z).asNumber()) : null;
         }
 
         public static VectorExpression constant(double x, double y, double z) {

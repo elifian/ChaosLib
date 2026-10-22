@@ -3,6 +3,7 @@ package dev.elifian.chaoslib.common.api.model.render;
 
 import dev.elifian.chaoslib.common.api.ChaosApi;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
+import net.minecraft.util.Mth;
 
 @ClientOnly
 @ChaosApi.Since("2.2.0")
@@ -27,12 +28,10 @@ public final class GeoRenderColor {
     }
 
     public static int multiplyAlpha(int argb, float alphaMultiplier) {
-        if (!Float.isFinite(alphaMultiplier)) {
-            alphaMultiplier = 1.0f;
-        }
+        if (!Float.isFinite(alphaMultiplier)) alphaMultiplier = 1.0f;
 
         int alpha = (argb >>> 24) & 0xFF;
-        int scaledAlpha = Math.max(0, Math.min(255, Math.round(alpha * Math.max(0.0f, Math.min(1.0f, alphaMultiplier)))));
+        int scaledAlpha = Mth.clamp(Math.round(alpha * Mth.clamp(alphaMultiplier, 0.0f, 1.0f)), 0, 255);
         return (argb & 0x00FFFFFF) | (scaledAlpha << 24);
     }
 }

@@ -13,9 +13,6 @@ public record Model(FormatVersion formatVersion, MinecraftGeometry[] minecraftGe
             parsed[i] = MinecraftGeometry.fromJson(geometries.get(i).getAsJsonObject());
         }
 
-        return new Model(
-                FormatVersion.fromString(GsonHelper.getAsString(root, "format_version")),
-                parsed
-        );
+        return new Model(FormatVersion.fromString(GsonHelper.getAsString(root, "format_version")), parsed);
     }
 }

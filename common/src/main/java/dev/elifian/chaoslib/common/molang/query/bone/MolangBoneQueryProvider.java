@@ -27,9 +27,7 @@ public final class MolangBoneQueryProvider implements MolangQueryProvider {
 
     @Override
     public @Nullable MolangRuntime.MolangValue getQueryValue(String normalizedPath) {
-        if (this.currentBone == null) {
-            return null;
-        }
+        if (this.currentBone == null) return null;
 
         return switch (normalizedPath) {
             case MolangQueryNames.BONE_ORIGIN -> vec(this.currentBone.getPivotX(), this.currentBone.getPivotY(), this.currentBone.getPivotZ());
@@ -43,9 +41,7 @@ public final class MolangBoneQueryProvider implements MolangQueryProvider {
 
     @Override
     public @Nullable MolangRuntime.MolangValue callQuery(String normalizedName, List<MolangRuntime.MolangValue> args) {
-        if (this.currentBone == null) {
-            return null;
-        }
+        if (this.currentBone == null) return null;
 
         return switch (normalizedName) {
             case MolangQueryNames.GET_DEFAULT_BONE_PIVOT -> defaultBonePivot(args);
@@ -57,16 +53,12 @@ public final class MolangBoneQueryProvider implements MolangQueryProvider {
 
     private MolangRuntime.MolangValue defaultBonePivot(List<MolangRuntime.MolangValue> args) {
         GeoBone bone = resolveBoneArg(args);
-        if (bone == null) {
-            bone = this.currentBone;
-        }
+        if (bone == null) bone = this.currentBone;
         return vec(bone.getInitialPivotX(), bone.getInitialPivotY(), bone.getInitialPivotZ());
     }
 
     private MolangRuntime.MolangValue locatorOffset(List<MolangRuntime.MolangValue> args, boolean rootLocator) {
-        if (args.isEmpty()) {
-            return MolangRuntime.MolangValue.NULL;
-        }
+        if (args.isEmpty()) return MolangRuntime.MolangValue.NULL;
 
         String locatorName = args.get(0).asString();
         GeoBone targetBone = rootLocator ? rootBone(this.currentBone) : this.currentBone;
@@ -75,44 +67,27 @@ public final class MolangBoneQueryProvider implements MolangQueryProvider {
     }
 
     private @Nullable GeoBone resolveBoneArg(List<MolangRuntime.MolangValue> args) {
-        if (args.isEmpty()) {
-            return null;
-        }
+        if (args.isEmpty()) return null;
         return this.boneResolver.apply(args.get(0).asString());
     }
 
     private static GeoBone rootBone(GeoBone bone) {
         GeoBone current = bone;
-        while (current.getParent() != null) {
-            current = current.getParent();
-        }
+        while (current.getParent() != null) current = current.getParent();
         return current;
     }
 
     private static MolangRuntime.MolangValue boneAabb(GeoBone bone) {
         Bounds bounds = computeBoneBounds(bone);
-        if (!bounds.valid) {
-            return MolangRuntime.MolangValue.NULL;
-        }
+        if (!bounds.valid) return MolangRuntime.MolangValue.NULL;
 
-        return MolangRuntime.MolangValue.object(Map.of(
-                "min", vec(bounds.minX, bounds.minY, bounds.minZ),
-                "max", vec(bounds.maxX, bounds.maxY, bounds.maxZ),
-                "size", vec(bounds.maxX - bounds.minX, bounds.maxY - bounds.minY, bounds.maxZ - bounds.minZ),
-                "center", vec(
-                        (bounds.minX + bounds.maxX) * 0.5f,
-                        (bounds.minY + bounds.maxY) * 0.5f,
-                        (bounds.minZ + bounds.maxZ) * 0.5f
-                )
-        ));
+        return MolangRuntime.MolangValue.object(Map.of("min", vec(bounds.minX, bounds.minY, bounds.minZ), "max", vec(bounds.maxX, bounds.maxY, bounds.maxZ), "size", vec(bounds.maxX - bounds.minX, bounds.maxY - bounds.minY, bounds.maxZ - bounds.minZ), "center", vec((bounds.minX + bounds.maxX) * 0.5f, (bounds.minY + bounds.maxY) * 0.5f, (bounds.minZ + bounds.maxZ) * 0.5f)));
     }
 
     private static Bounds computeBoneBounds(GeoBone bone) {
         Bounds bounds = new Bounds();
         Matrix4f boneMatrix = effectiveModelMatrix(bone);
-        for (GeoCube cube : bone.getCubes()) {
-            includeCube(bounds, boneMatrix, cube);
-        }
+        for (GeoCube cube : bone.getCubes()) includeCube(bounds, boneMatrix, cube);
         return bounds;
     }
 
@@ -184,28 +159,15 @@ public final class MolangBoneQueryProvider implements MolangQueryProvider {
     }
 
     private static MolangRuntime.MolangValue trsValue(GeoBone bone) {
-        return MolangRuntime.MolangValue.object(Map.of(
-                "translation", vec(bone.getPosX(), bone.getPosY(), bone.getPosZ()),
-                "rotation", vec(bone.getRotX(), bone.getRotY(), bone.getRotZ()),
-                "scale", vec(bone.getScaleX(), bone.getScaleY(), bone.getScaleZ())
-        ));
+        return MolangRuntime.MolangValue.object(Map.of("translation", vec(bone.getPosX(), bone.getPosY(), bone.getPosZ()), "rotation", vec(bone.getRotX(), bone.getRotY(), bone.getRotZ()), "scale", vec(bone.getScaleX(), bone.getScaleY(), bone.getScaleZ())));
     }
 
     private static MolangRuntime.MolangValue vec(double x, double y, double z) {
-        return MolangRuntime.MolangValue.object(Map.of(
-                "x", number(x),
-                "y", number(y),
-                "z", number(z)
-        ));
+        return MolangRuntime.MolangValue.object(Map.of("x", number(x), "y", number(y), "z", number(z)));
     }
 
     private static MolangRuntime.MolangValue vec4(double x, double y, double z, double w) {
-        return MolangRuntime.MolangValue.object(Map.of(
-                "x", number(x),
-                "y", number(y),
-                "z", number(z),
-                "w", number(w)
-        ));
+        return MolangRuntime.MolangValue.object(Map.of("x", number(x), "y", number(y), "z", number(z), "w", number(w)));
     }
 
     private static MolangRuntime.MolangValue number(double value) {
@@ -214,9 +176,7 @@ public final class MolangBoneQueryProvider implements MolangQueryProvider {
 
     private static Matrix4f effectiveLocalMatrix(GeoBone bone) {
         Matrix4f local = bone.getLocalSpaceMatrix();
-        if (!isIdentity(local)) {
-            return new Matrix4f(local);
-        }
+        if (!isIdentity(local)) return new Matrix4f(local);
         return new Matrix4f()
                 .translate(-bone.getPosX() / 16.0f, bone.getPosY() / 16.0f, bone.getPosZ() / 16.0f)
                 .translate(bone.getPivotX() / 16.0f, bone.getPivotY() / 16.0f, bone.getPivotZ() / 16.0f)
@@ -229,9 +189,7 @@ public final class MolangBoneQueryProvider implements MolangQueryProvider {
 
     private static Matrix4f effectiveModelMatrix(GeoBone bone) {
         Matrix4f model = bone.getModelSpaceMatrix();
-        if (!isIdentity(model)) {
-            return new Matrix4f(model);
-        }
+        if (!isIdentity(model)) return new Matrix4f(model);
         return effectiveLocalMatrix(bone);
     }
 

@@ -4,13 +4,13 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.elifian.chaoslib.common.ChaosLib;
 import dev.elifian.chaoslib.common.loading.json.raw.Model;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraft.resources.ResourceLocation;
 
 import java.io.IOException;
-import java.io.InputStreamReader;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 
@@ -30,21 +30,15 @@ public final class FileLoader {
     public static InputStream openResource(ResourceLocation id, ResourceManager resourceManager) {
         try {
             Resource resource = resourceManager.getResource(id).orElse(null);
-            if (resource != null) {
-                return resource.open();
-            }
+            if (resource != null) return resource.open();
         } catch (IOException | RuntimeException exception) {
             ChaosLib.LOGGER.warn("Resource manager failed to open {}, falling back to the mod classpath", id, exception);
         }
         String path = "assets/" + id.getNamespace() + "/" + id.getPath();
         ClassLoader contextLoader = Thread.currentThread().getContextClassLoader();
         InputStream stream = contextLoader == null ? null : contextLoader.getResourceAsStream(path);
-        if (stream == null) {
-            stream = FileLoader.class.getClassLoader().getResourceAsStream(path);
-        }
-        if (stream == null) {
-            throw new IllegalStateException("Resource not found in manager or mod classpath: " + id);
-        }
+        if (stream == null) stream = FileLoader.class.getClassLoader().getResourceAsStream(path);
+        if (stream == null) throw new IllegalStateException("Resource not found in manager or mod classpath: " + id);
         return stream;
     }
 

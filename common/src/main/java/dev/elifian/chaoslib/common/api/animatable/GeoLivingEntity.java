@@ -8,9 +8,7 @@ import net.minecraft.world.entity.LivingEntity;
 public interface GeoLivingEntity extends GeoAnimatable {
     @Override
     default double getTick() {
-        if (this instanceof LivingEntity livingEntity) {
-            return livingEntity.tickCount;
-        }
+        if (this instanceof LivingEntity livingEntity) return livingEntity.tickCount;
 
         return 0.0d;
     }

@@ -17,9 +17,7 @@ public final class GeoPoseCacheService<V> {
     }
 
     public Map<Object, V> get(BakedGeoModel model) {
-        if (model == this.lastModel) {
-            return this.lastCache;
-        }
+        if (model == this.lastModel) return this.lastCache;
 
         Map<Object, V> cache = this.caches.get(model);
         this.lastModel = model;
@@ -29,9 +27,7 @@ public final class GeoPoseCacheService<V> {
 
     public Map<Object, V> getOrCreate(BakedGeoModel model) {
         Map<Object, V> cache = get(model);
-        if (cache != null) {
-            return cache;
-        }
+        if (cache != null) return cache;
 
         cache = new LinkedHashMap<>(64, 0.75f, true) {
             @Override
@@ -47,9 +43,7 @@ public final class GeoPoseCacheService<V> {
 
     public int totalEntries() {
         int total = 0;
-        for (Map<Object, V> cache : this.caches.values()) {
-            total += cache.size();
-        }
+        for (Map<Object, V> cache : this.caches.values()) total += cache.size();
         return total;
     }
 

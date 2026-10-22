@@ -3,15 +3,15 @@ package dev.elifian.chaoslib.common.molang.query.player;
 import dev.elifian.chaoslib.common.molang.MolangQueryNames;
 import dev.elifian.chaoslib.common.molang.MolangQueryProvider;
 import dev.elifian.chaoslib.common.molang.MolangRuntime;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.CameraType;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.player.Player;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.List;
 import java.util.ArrayList;
+import java.util.List;
 
 public final class MolangPlayerQueryProvider implements MolangQueryProvider {
     public interface Access {
@@ -59,10 +59,12 @@ public final class MolangPlayerQueryProvider implements MolangQueryProvider {
 
             @Override
             public boolean hasCape() {
-//#if MC >= 1.21.1
-                return player instanceof AbstractClientPlayer clientPlayer && clientPlayer.getSkin().capeTexture() != null;
+//#if MC >= 26.3
+                //$$ return player instanceof AbstractClientPlayer clientPlayer && clientPlayer.getSkin().cape() != null;
+//#elseif MC >= 1.21.1
+                //$$ return player instanceof AbstractClientPlayer clientPlayer && clientPlayer.getSkin().capeTexture() != null;
 //#else
-                //$$ return player instanceof AbstractClientPlayer clientPlayer && clientPlayer.getCloakTextureLocation() != null;
+                return player instanceof AbstractClientPlayer clientPlayer && clientPlayer.getCloakTextureLocation() != null;
 //#endif
             }
 
@@ -73,36 +75,40 @@ public final class MolangPlayerQueryProvider implements MolangQueryProvider {
 
             @Override
             public boolean isTouchOnlyAffectsHotbar() {
+//#if MC >= 26.3
+                //$$ return false;
+//#else
                 return Minecraft.getInstance().options.touchscreen().get();
+//#endif
             }
 
             @Override
             public @Nullable String getSkinId() {
-//#if MC >= 1.21.1
-                return player instanceof AbstractClientPlayer clientPlayer ? clientPlayer.getSkin().texture().toString() : null;
+//#if MC >= 26.3
+                //$$ return player instanceof AbstractClientPlayer clientPlayer ? clientPlayer.getSkin().body().texturePath().toString() : null;
+//#elseif MC >= 1.21.1
+                //$$ return player instanceof AbstractClientPlayer clientPlayer ? clientPlayer.getSkin().texture().toString() : null;
 //#else
-                //$$ return player instanceof AbstractClientPlayer clientPlayer ? clientPlayer.getSkinTextureLocation().toString() : null;
+                return player instanceof AbstractClientPlayer clientPlayer ? clientPlayer.getSkinTextureLocation().toString() : null;
 //#endif
             }
 
             @Override
             public String getLastInputMode() {
+//#if MC >= 26.3
+                //$$ return "keyboard_mouse";
+//#else
                 return Minecraft.getInstance().options.touchscreen().get() ? "touch" : "keyboard_mouse";
+//#endif
             }
 
             @Override
             public boolean isSelectedItem(List<String> itemIds) {
-                if (player.getMainHandItem().isEmpty()) {
-                    return false;
-                }
-                if (itemIds.isEmpty()) {
-                    return true;
-                }
+                if (player.getMainHandItem().isEmpty()) return false;
+                if (itemIds.isEmpty()) return true;
                 String actual = BuiltInRegistries.ITEM.getKey(player.getMainHandItem().getItem()).toString();
                 for (String itemId : itemIds) {
-                    if (actual.equalsIgnoreCase(itemId)) {
-                        return true;
-                    }
+                    if (actual.equalsIgnoreCase(itemId)) return true;
                 }
                 return false;
             }
@@ -116,9 +122,7 @@ public final class MolangPlayerQueryProvider implements MolangQueryProvider {
 
     @Override
     public @Nullable MolangRuntime.MolangValue getQueryValue(String normalizedPath) {
-        if (this.access == null) {
-            return null;
-        }
+        if (this.access == null) return null;
 
         return switch (normalizedPath) {
             case MolangQueryNames.IS_LOCAL_PLAYER -> bool(this.access.isLocalPlayer());
@@ -134,9 +138,7 @@ public final class MolangPlayerQueryProvider implements MolangQueryProvider {
 
     @Override
     public @Nullable MolangRuntime.MolangValue callQuery(String normalizedName, List<MolangRuntime.MolangValue> args) {
-        if (this.access == null) {
-            return null;
-        }
+        if (this.access == null) return null;
 
         return switch (normalizedName) {
             case MolangQueryNames.LAST_INPUT_MODE_IS_ANY -> lastInputModeIsAny(args);
@@ -153,26 +155,18 @@ public final class MolangPlayerQueryProvider implements MolangQueryProvider {
     }
 
     private MolangRuntime.MolangValue lastInputModeIsAny(List<MolangRuntime.MolangValue> args) {
-        if (this.access == null) {
-            return MolangRuntime.MolangValue.FALSE;
-        }
+        if (this.access == null) return MolangRuntime.MolangValue.FALSE;
         String current = this.access.getLastInputMode();
         for (MolangRuntime.MolangValue arg : args) {
-            if (current.equalsIgnoreCase(arg.asString())) {
-                return MolangRuntime.MolangValue.TRUE;
-            }
+            if (current.equalsIgnoreCase(arg.asString())) return MolangRuntime.MolangValue.TRUE;
         }
         return MolangRuntime.MolangValue.FALSE;
     }
 
     private MolangRuntime.MolangValue isSelectedItem(List<MolangRuntime.MolangValue> args) {
-        if (this.access == null) {
-            return MolangRuntime.MolangValue.FALSE;
-        }
+        if (this.access == null) return MolangRuntime.MolangValue.FALSE;
         List<String> ids = new ArrayList<>(args.size());
-        for (MolangRuntime.MolangValue arg : args) {
-            ids.add(arg.asString());
-        }
+        for (MolangRuntime.MolangValue arg : args) ids.add(arg.asString());
         return bool(this.access.isSelectedItem(ids));
     }
 

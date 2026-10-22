@@ -19,16 +19,12 @@ public record GeometryTree(Map<String, BoneStructure> topLevelBones, ModelProper
             BoneStructure structure = new BoneStructure(bone);
             lookup.put(bone.name(), structure);
 
-            if (bone.parent() == null) {
-                topLevelBones.put(bone.name(), structure);
-            }
+            if (bone.parent() == null) topLevelBones.put(bone.name(), structure);
         }
 
         for (Bone bone : bones) {
             String parentName = bone.parent();
-            if (parentName == null) {
-                continue;
-            }
+            if (parentName == null) continue;
 
             if (parentName.equals(bone.name())) {
                 throw new IllegalArgumentException("Invalid model definition. Bone has defined itself as its own " + "parent: " + bone.name());
@@ -36,17 +32,12 @@ public record GeometryTree(Map<String, BoneStructure> topLevelBones, ModelProper
 
             BoneStructure parentStructure = lookup.get(parentName);
             if (parentStructure == null) {
-                throw new IllegalArgumentException(
-                        "Invalid model definition. Found bone with undefined parent (child -> parent): " + bone.name()
-                        + " -> " + parentName);
+                throw new IllegalArgumentException("Invalid model definition. Found bone with undefined parent (child -> parent): " + bone.name() + " -> " + parentName);
             }
 
             parentStructure.children().put(bone.name(), lookup.get(bone.name()));
         }
 
-        return new GeometryTree(
-                topLevelBones,
-                geometry.modelProperties()
-        );
+        return new GeometryTree(topLevelBones, geometry.modelProperties());
     }
 }

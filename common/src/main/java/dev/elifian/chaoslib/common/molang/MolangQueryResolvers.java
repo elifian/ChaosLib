@@ -8,17 +8,13 @@ public final class MolangQueryResolvers {
     private static final MolangQueryResolver EMPTY = new MolangQueryResolver() {
         @Override
         public @Nullable MolangRuntime.MolangValue resolveValue(String normalizedPath, MolangRuntime.Context context) {
-            if (context instanceof MolangQueryProvider provider) {
-                return provider.getQueryValue(normalizedPath);
-            }
+            if (context instanceof MolangQueryProvider provider) return provider.getQueryValue(normalizedPath);
             return null;
         }
 
         @Override
         public @Nullable MolangRuntime.MolangValue resolveCall(String normalizedName, List<MolangRuntime.MolangValue> args, MolangRuntime.Context context) {
-            if (context instanceof MolangQueryProvider provider) {
-                return provider.callQuery(normalizedName, args);
-            }
+            if (context instanceof MolangQueryProvider provider) return provider.callQuery(normalizedName, args);
             return null;
         }
     };
@@ -32,9 +28,7 @@ public final class MolangQueryResolvers {
         @Override
         public @Nullable MolangRuntime.MolangValue resolveCall(String normalizedName, List<MolangRuntime.MolangValue> args, MolangRuntime.Context context) {
             MolangRuntime.MolangValue builtin = MolangStandardQueries.resolveCall(normalizedName, args);
-            if (builtin != null) {
-                return builtin;
-            }
+            if (builtin != null) return builtin;
             return EMPTY.resolveCall(normalizedName, args, context);
         }
     };

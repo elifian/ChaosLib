@@ -13,9 +13,7 @@ public final class GeoAnimationClientHandler {
 
     public static void handle(GeoAnimationTriggerS2CPacket packet) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.level == null) {
-            return;
-        }
+        if (minecraft.level == null) return;
         Entity entity = minecraft.level.getEntity(packet.entityId());
         if (entity instanceof GeoAnimatable animatable) {
             animatable.getAnimatableInstanceCache().getManager().triggerAnimation(packet.animation(), packet.blendMode());
@@ -23,5 +21,5 @@ public final class GeoAnimationClientHandler {
     }
 }
 //#if MC < 1.21.1
-//$$
+
 //#endif

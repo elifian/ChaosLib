@@ -27,11 +27,8 @@ final class AnimatableInstanceCacheSideTest {
     private static final class TestAnimatable implements GeoAnimatable {
         @Override
         public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-            controllers.add(new AnimationController<TestAnimatable>(
-                    this,
-                    0,
-                    state -> state.setAndContinue(RawAnimation.begin().thenLoop("test"))
-            ));
+            controllers.add(new AnimationController<TestAnimatable>(this, 0,
+                    state -> state.setAndContinue(RawAnimation.begin().thenLoop("test"))));
         }
     }
 }

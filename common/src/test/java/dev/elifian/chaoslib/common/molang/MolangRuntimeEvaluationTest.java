@@ -70,11 +70,7 @@ final class MolangRuntimeEvaluationTest {
             }
 
             @Override
-            public MolangRuntime.MolangValue resolveCall(
-                    String normalizedName,
-                    List<MolangRuntime.MolangValue> args,
-                    MolangRuntime.Context queryContext
-            ) {
+            public MolangRuntime.MolangValue resolveCall(String normalizedName, List<MolangRuntime.MolangValue> args, MolangRuntime.Context queryContext) {
                 return MolangRuntime.MolangValue.number(args.get(0).asNumber() * 2.0d);
             }
         });

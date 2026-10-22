@@ -39,16 +39,7 @@ public final class AnimationState<T extends GeoAnimatable> {
         this(animatable, limbSwing, limbSwingAmount, partialTick, moving, true, animatable.getTick() + partialTick, null);
     }
 
-    private AnimationState(
-            T animatable,
-            float limbSwing,
-            float limbSwingAmount,
-            float partialTick,
-            boolean moving,
-            boolean hasExplicitMovementState,
-            double animationTick,
-            @Nullable AnimationController<T> controller
-    ) {
+    private AnimationState(T animatable, float limbSwing, float limbSwingAmount, float partialTick, boolean moving, boolean hasExplicitMovementState, double animationTick, @Nullable AnimationController<T> controller) {
         this.animatable = animatable;
         this.limbSwing = limbSwing;
         this.limbSwingAmount = limbSwingAmount;
@@ -101,32 +92,23 @@ public final class AnimationState<T extends GeoAnimatable> {
     }
 
     public boolean isMoving() {
-        if (this.hasExplicitMovementState) {
-            return this.moving;
-        }
+        if (this.hasExplicitMovementState) return this.moving;
 
-        if (this.moving) {
-            return true;
-        }
+        if (this.moving) return true;
 
         if (this.animatable instanceof LivingEntity livingEntity) {
+//#if MC >= 26.3
+            //$$ return livingEntity.isSwinging() || livingEntity.walkAnimation.speed() > 1.0e-3f;
+//#else
             return livingEntity.swinging || livingEntity.walkAnimation.speed() > 1.0e-3f;
+//#endif
         }
 
         return Math.abs(this.limbSwingAmount) > 1.0e-3f;
     }
 
     public AnimationState<T> forController(AnimationController<T> controller) {
-        AnimationState<T> state = new AnimationState<>(
-                this.animatable,
-                this.limbSwing,
-                this.limbSwingAmount,
-                this.partialTick,
-                this.moving,
-                this.hasExplicitMovementState,
-                this.animationTick,
-                controller
-        );
+        AnimationState<T> state = new AnimationState<>(this.animatable, this.limbSwing, this.limbSwingAmount, this.partialTick, this.moving, this.hasExplicitMovementState, this.animationTick, controller);
         state.currentAnimation = controller.getCurrentAnimation();
         return state;
     }

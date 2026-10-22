@@ -1,5 +1,6 @@
 package dev.elifian.chaoslib.common.client.animation;
 
+import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Locale;
@@ -9,7 +10,7 @@ public final class GeoAnimationEasing {
     }
 
     public static float apply(String rawType, float alpha, @Nullable Double arg) {
-        double clamped = Math.max(0.0d, Math.min(1.0d, alpha));
+        double clamped = Mth.clamp(alpha, 0.0d, 1.0d);
         double value = switch (normalize(rawType)) {
             case "none", "linear" -> clamped;
             case "step" -> clamped <= 0.0d ? 0.0d : 1.0d;
@@ -46,7 +47,7 @@ public final class GeoAnimationEasing {
             case "easeinoutbounce" -> bounceInOut(clamped, arg);
             default -> clamped;
         };
-        return (float) Math.max(0.0d, Math.min(1.0d, value));
+        return (float) Mth.clamp(value, 0.0d, 1.0d);
     }
 
     private static String normalize(String rawType) {
@@ -58,9 +59,7 @@ public final class GeoAnimationEasing {
     }
 
     private static double easeInOut(DoubleUnary function, double time) {
-        if (time < 0.5d) {
-            return function.apply(time * 2.0d) / 2.0d;
-        }
+        if (time < 0.5d) return function.apply(time * 2.0d) / 2.0d;
         return 1.0d - function.apply((1.0d - time) * 2.0d) / 2.0d;
     }
 
@@ -109,16 +108,12 @@ public final class GeoAnimationEasing {
     }
 
     private static double bounceInOut(double time, @Nullable Double arg) {
-        if (time < 0.5d) {
-            return bounceIn(time * 2.0d, arg) / 2.0d;
-        }
+        if (time < 0.5d) return bounceIn(time * 2.0d, arg) / 2.0d;
         return 0.5d + bounceOut(time * 2.0d - 1.0d, arg) / 2.0d;
     }
 
     private static double catmullRom(double value) {
-        return 0.5d * (2.0d * (value + 1.0d) + ((value + 2.0d) - value)
-                + (2.0d * value - 5.0d * (value + 1.0d) + 4.0d * (value + 2.0d) - (value + 3.0d))
-                + (3.0d * (value + 1.0d) - value - 3.0d * (value + 2.0d) + (value + 3.0d)));
+        return 0.5d * (2.0d * (value + 1.0d) + ((value + 2.0d) - value) + (2.0d * value - 5.0d * (value + 1.0d) + 4.0d * (value + 2.0d) - (value + 3.0d)) + (3.0d * (value + 1.0d) - value - 3.0d * (value + 2.0d) + (value + 3.0d)));
     }
 
     @FunctionalInterface

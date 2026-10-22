@@ -13,7 +13,7 @@ import java.util.function.Consumer;
 
 /**
  * Animated block entity drawn by its live renderer. Stateless blocks placed in large numbers should implement
- * {@link dev.elifian.chaoslib.common.api.block.ChaosRetainedBlock} instead.
+ * ChaosRetainedBlock instead.
  */
 @ChaosApi.Since("2.2.0")
 public interface GeoBlockEntity extends GeoAnimatable {
@@ -47,31 +47,21 @@ public interface GeoBlockEntity extends GeoAnimatable {
 
     /** Sends pending visual state once the sync interval has passed. */
     default void flushTransientSyncIfNeeded() {
-        if (!(this instanceof BlockEntity blockEntity)) {
-            return;
-        }
-        GeoBlockTransientSyncHelper.flushIfNeeded(
-                blockEntity,
-                this.getTransientState(),
-                this.getTransientSyncIntervalTicks(),
-                () -> this.sendTransientSync((ServerLevel) blockEntity.getLevel()));
+        if (!(this instanceof BlockEntity blockEntity)) return;
+        GeoBlockTransientSyncHelper.flushIfNeeded(blockEntity, this.getTransientState(), this.getTransientSyncIntervalTicks(), () -> this.sendTransientSync((ServerLevel) blockEntity.getLevel()));
     }
 
     default void sendTransientSync(ServerLevel serverWorld) {
     }
 
     default List<ServerPlayer> getChunkTrackingPlayers(ServerLevel serverWorld) {
-        if (!(this instanceof BlockEntity blockEntity)) {
-            return List.of();
-        }
+        if (!(this instanceof BlockEntity blockEntity)) return List.of();
         return GeoBlockTransientSyncHelper.getChunkTrackingPlayers(blockEntity, serverWorld);
     }
 
     /** Runs the callback for each tracking player inside the radius. */
     default void forEachTransientSyncPlayer(ServerLevel serverWorld, double radiusSquared, Consumer<ServerPlayer> consumer) {
-        if (!(this instanceof BlockEntity blockEntity)) {
-            return;
-        }
+        if (!(this instanceof BlockEntity blockEntity)) return;
         GeoBlockTransientSyncHelper.forEachPlayerInRange(blockEntity, serverWorld, radiusSquared, consumer);
     }
 }

@@ -10,10 +10,6 @@ public record LocatorValue(String name, double[] offset, double[] rotation) {
         }
 
         JsonObject json = element.getAsJsonObject();
-        return new LocatorValue(
-                name,
-                JsonParsing.readVector(json, "offset", new double[]{0.0d, 0.0d, 0.0d}),
-                JsonParsing.readVector(json, "rotation", new double[]{0.0d, 0.0d, 0.0d})
-        );
+        return new LocatorValue(name, JsonParsing.readVector(json, "offset", new double[]{0.0d, 0.0d, 0.0d}), JsonParsing.readVector(json, "rotation", new double[]{0.0d, 0.0d, 0.0d}));
     }
 }

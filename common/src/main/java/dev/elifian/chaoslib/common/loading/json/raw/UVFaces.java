@@ -25,8 +25,6 @@ public record UVFaces(Map<Direction, FaceUV> faces) {
     }
 
     private static void addFace(Map<Direction, FaceUV> faces, JsonObject json, Direction direction, String key) {
-        if (json.has(key)) {
-            faces.put(direction, FaceUV.fromJson(json.getAsJsonObject(key)));
-        }
+        if (json.has(key)) faces.put(direction, FaceUV.fromJson(json.getAsJsonObject(key)));
     }
 }

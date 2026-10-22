@@ -39,9 +39,7 @@ public interface GeoBoneTrackingAnimatable {
 
     /** Positions and rotations. */
     default void receiveTrackedBonePoses(Map<String, GeoTrackedBonePose> poses) {
-        if (poses == null || poses.isEmpty()) {
-            return;
-        }
+        if (poses == null || poses.isEmpty()) return;
 
         LinkedHashMap<String, Vec3> positions = new LinkedHashMap<>();
         for (Map.Entry<String, GeoTrackedBonePose> entry : poses.entrySet()) {

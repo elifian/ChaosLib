@@ -15,9 +15,7 @@ final class GeoAnimationTransitionTest {
         TestAnimatable animatable = new TestAnimatable();
         AnimationController<TestAnimatable> controller = switchingController(animatable);
 
-        for (int tick = 0; tick <= 7; tick++) {
-            controller.process(new AnimationState<>(animatable, tick));
-        }
+        for (int tick = 0; tick <= 7; tick++) controller.process(new AnimationState<>(animatable, tick));
 
         assertEquals(1.0d, controller.getAnimationStartedTick(), 1.0e-9d);
     }
@@ -61,10 +59,8 @@ final class GeoAnimationTransitionTest {
     }
 
     private static AnimationController<TestAnimatable> switchingController(TestAnimatable animatable) {
-        return new AnimationController<>(
-                animatable, 5, state -> state.setAndContinue(
-                        RawAnimation.begin().thenLoop(state.getAnimationTick() < 1.0d ? "first" : "second"))
-        );
+        return new AnimationController<>(animatable, 5,
+                state -> state.setAndContinue(RawAnimation.begin().thenLoop(state.getAnimationTick() < 1.0d ? "first" : "second")));
     }
 
     private static final class TestAnimatable implements GeoAnimatable {

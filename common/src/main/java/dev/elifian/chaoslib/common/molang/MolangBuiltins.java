@@ -1,6 +1,7 @@
 package dev.elifian.chaoslib.common.molang;
 
 import java.util.List;
+import net.minecraft.util.Mth;
 
 final class MolangBuiltins {
     private MolangBuiltins() {
@@ -48,11 +49,7 @@ final class MolangBuiltins {
 
     static boolean supportsNumeric(String name) {
         return switch (name) {
-            case "math.abs", "math.acos", "math.asin", "math.atan", "math.atan2", "math.ceil",
-                    "math.clamp", "math.cos", "math.exp", "math.floor", "math.hermite_blend",
-                    "math.lerp", "math.lerprotate", "math.ln", "math.max", "math.min",
-                    "math.min_angle", "math.mod", "math.pow", "math.round", "math.sign", "math.sin",
-                    "math.sqrt", "math.tan", "math.to_deg", "math.to_rad", "math.trunc" -> true;
+            case "math.abs", "math.acos", "math.asin", "math.atan", "math.atan2", "math.ceil", "math.clamp", "math.cos", "math.exp", "math.floor", "math.hermite_blend", "math.lerp", "math.lerprotate", "math.ln", "math.max", "math.min", "math.min_angle", "math.mod", "math.pow", "math.round", "math.sign", "math.sin", "math.sqrt", "math.tan", "math.to_deg", "math.to_rad", "math.trunc" -> true;
             default -> false;
         };
     }
@@ -88,9 +85,7 @@ final class MolangBuiltins {
             case "math.tan" -> Math.tan(Math.toRadians(arg(args, size, 0)));
             case "math.to_deg" -> Math.toDegrees(arg(args, size, 0));
             case "math.to_rad" -> Math.toRadians(arg(args, size, 0));
-            case "math.trunc" -> arg(args, size, 0) < 0.0d
-                    ? Math.ceil(arg(args, size, 0))
-                    : Math.floor(arg(args, size, 0));
+            case "math.trunc" -> arg(args, size, 0) < 0.0d ? Math.ceil(arg(args, size, 0)) : Math.floor(arg(args, size, 0));
             default -> Double.NaN;
         };
     }
@@ -100,24 +95,16 @@ final class MolangBuiltins {
     }
 
     private static double min(double[] args, int size) {
-        if (size == 0) {
-            return 0.0d;
-        }
+        if (size == 0) return 0.0d;
         double value = args[0];
-        for (int index = 1; index < size; index++) {
-            value = Math.min(value, args[index]);
-        }
+        for (int index = 1; index < size; index++) value = Math.min(value, args[index]);
         return value;
     }
 
     private static double max(double[] args, int size) {
-        if (size == 0) {
-            return 0.0d;
-        }
+        if (size == 0) return 0.0d;
         double value = args[0];
-        for (int index = 1; index < size; index++) {
-            value = Math.max(value, args[index]);
-        }
+        for (int index = 1; index < size; index++) value = Math.max(value, args[index]);
         return value;
     }
 
@@ -126,31 +113,21 @@ final class MolangBuiltins {
     }
 
     private static double min(List<MolangRuntime.MolangValue> args) {
-        if (args.isEmpty()) {
-            return 0.0d;
-        }
+        if (args.isEmpty()) return 0.0d;
         double value = args.get(0).asNumber();
-        for (int i = 1; i < args.size(); i++) {
-            value = Math.min(value, args.get(i).asNumber());
-        }
+        for (int i = 1; i < args.size(); i++) value = Math.min(value, args.get(i).asNumber());
         return value;
     }
 
     private static double max(List<MolangRuntime.MolangValue> args) {
-        if (args.isEmpty()) {
-            return 0.0d;
-        }
+        if (args.isEmpty()) return 0.0d;
         double value = args.get(0).asNumber();
-        for (int i = 1; i < args.size(); i++) {
-            value = Math.max(value, args.get(i).asNumber());
-        }
+        for (int i = 1; i < args.size(); i++) value = Math.max(value, args.get(i).asNumber());
         return value;
     }
 
     private static double safeMod(double left, double right) {
-        if (right == 0.0d) {
-            return 0.0d;
-        }
+        if (right == 0.0d) return 0.0d;
         return left - right * Math.floor(left / right);
     }
 
@@ -172,7 +149,7 @@ final class MolangBuiltins {
     private static final int MAX_DIE_ROLLS = 10_000;
 
     private static double dieRoll(List<MolangRuntime.MolangValue> args, boolean integer) {
-        int rolls = (int) Math.min(MAX_DIE_ROLLS, Math.max(0.0d, arg(args, 0)));
+        int rolls = (int) Mth.clamp(arg(args, 0), 0.0d, MAX_DIE_ROLLS);
         double min = arg(args, 1);
         double max = arg(args, 2);
         double result = 0.0d;

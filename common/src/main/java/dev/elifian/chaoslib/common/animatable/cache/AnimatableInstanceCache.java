@@ -25,15 +25,10 @@ public final class AnimatableInstanceCache {
     @SuppressWarnings("unchecked")
     public <T extends GeoAnimatable> AnimatableManager<T> getManager(AnimationRuntimeSide side) {
         AnimatableManager<?> manager = this.managers.get(side);
-        if (manager != null) {
-            return (AnimatableManager<T>) manager;
-        }
+        if (manager != null) return (AnimatableManager<T>) manager;
 
         synchronized (this) {
-            return (AnimatableManager<T>) this.managers.computeIfAbsent(
-                    side,
-                    key -> AnimatableManager.create((T) this.animatable)
-            );
+            return (AnimatableManager<T>) this.managers.computeIfAbsent(side, key -> AnimatableManager.create((T) this.animatable));
         }
     }
 }

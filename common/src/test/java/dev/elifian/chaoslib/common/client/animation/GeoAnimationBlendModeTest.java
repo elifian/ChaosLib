@@ -40,9 +40,7 @@ final class GeoAnimationBlendModeTest {
     }
 
     private static GeoAnimationData.AnimationClip clip(double zDegrees) {
-        GeoAnimationData.Channel rotation = GeoAnimationData.Channel.constant(
-                GeoAnimationData.VectorExpression.constant(0.0d, 0.0d, zDegrees)
-        );
+        GeoAnimationData.Channel rotation = GeoAnimationData.Channel.constant(GeoAnimationData.VectorExpression.constant(0.0d, 0.0d, zDegrees));
         GeoAnimationData.BoneAnimation bone = new GeoAnimationData.BoneAnimation(null, rotation, null);
         return new GeoAnimationData.AnimationClip(true, 1.0f, Map.of("root", bone));
     }

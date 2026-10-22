@@ -12,14 +12,10 @@ public enum FormatVersion {
 
     public static FormatVersion fromString(String value) {
         for (FormatVersion version : values()) {
-            if (version.serializedName.equals(value)) {
-                return version;
-            }
+            if (version.serializedName.equals(value)) return version;
         }
 
-        if (value.startsWith("1.21.")) {
-            return V_1_21_0;
-        }
+        if (value.startsWith("1.21.")) return V_1_21_0;
 
         throw new IllegalArgumentException("Unsupported ChaosLib geo model format version: " + value);
     }

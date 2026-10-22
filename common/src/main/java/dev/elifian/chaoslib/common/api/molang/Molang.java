@@ -28,9 +28,7 @@ public final class Molang {
     }
 
     public static boolean isConstant(MolangExpression expression) {
-        if (expression instanceof WrappedMolangExpression wrapped) {
-            return MolangRuntime.isConstant(wrapped.delegate());
-        }
+        if (expression instanceof WrappedMolangExpression wrapped) return MolangRuntime.isConstant(wrapped.delegate());
         return false;
     }
 
@@ -72,13 +70,9 @@ public final class Molang {
             @Override
             public MolangValue getQueryValue(String normalizedPath) {
                 for (MolangApiQueryProvider provider : providers) {
-                    if (provider == null) {
-                        continue;
-                    }
+                    if (provider == null) continue;
                     MolangValue value = provider.getQueryValue(normalizedPath);
-                    if (value != null) {
-                        return value;
-                    }
+                    if (value != null) return value;
                 }
                 return null;
             }
@@ -86,13 +80,9 @@ public final class Molang {
             @Override
             public MolangValue callQuery(String normalizedName, List<MolangValue> args) {
                 for (MolangApiQueryProvider provider : providers) {
-                    if (provider == null) {
-                        continue;
-                    }
+                    if (provider == null) continue;
                     MolangValue value = provider.callQuery(normalizedName, args);
-                    if (value != null) {
-                        return value;
-                    }
+                    if (value != null) return value;
                 }
                 return null;
             }

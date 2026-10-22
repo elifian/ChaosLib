@@ -7,6 +7,9 @@ import dev.elifian.chaoslib.common.model.AnimatedBoneSelection;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.RenderType;
+//#if MC >= 26.3
+//$$ import net.minecraft.client.renderer.rendertype.RenderTypes;
+//#endif
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 
@@ -77,17 +80,13 @@ public final class GeoRenderPass<T extends GeoAnimatable> {
     public int getLiveColor(T animatable, float partialTick) {
         float opacity = (float) this.liveOpacityResolver.applyAsDouble(animatable);
         int color = GeoRenderColor.multiplyAlpha(this.liveColorResolver.applyAsInt(animatable), opacity);
-        if (this.liveColorTransitionRate <= 0.0f) {
-            return color;
-        }
+        if (this.liveColorTransitionRate <= 0.0f) return color;
 
         return LiveRenderColorInterpolator.resolve(animatable, this.name, color, partialTick, this.liveColorTransitionRate);
     }
 
     public @Nullable ResourceLocation getLiveEmissiveTexture(T animatable, ResourceLocation liveTexture) {
-        if (this.liveEmissiveUsesLiveTexture) {
-            return liveTexture;
-        }
+        if (this.liveEmissiveUsesLiveTexture) return liveTexture;
 
         return this.liveEmissiveTextureResolver.apply(animatable);
     }
@@ -118,7 +117,11 @@ public final class GeoRenderPass<T extends GeoAnimatable> {
         private Function<T, AnimatedBoneSelection> liveBoneSelectionResolver = animatable -> AnimatedBoneSelection.all();
         private LiveBoneScope liveBoneScope = LiveBoneScope.SELECTED_BONES;
         private Function<T, @Nullable ResourceLocation> liveTextureResolver = animatable -> null;
+//#if MC >= 26.3
+        //$$ private BiFunction<T, ResourceLocation, RenderType> liveRenderLayerResolver = (animatable, texture) -> RenderTypes.entityCutout(texture);
+//#else
         private BiFunction<T, ResourceLocation, RenderType> liveRenderLayerResolver = (animatable, texture) -> RenderType.entityCutoutNoCull(texture);
+//#endif
         private ToIntFunction<T> liveColorResolver = animatable -> 0xFFFFFFFF;
         private ToDoubleFunction<T> liveOpacityResolver = animatable -> 1.0d;
         private float liveColorTransitionRate;
@@ -197,7 +200,11 @@ public final class GeoRenderPass<T extends GeoAnimatable> {
         }
 
         public Builder<T> liveTranslucent() {
+//#if MC >= 26.3
+            //$$ this.liveRenderLayerResolver = (animatable, texture) -> RenderTypes.entityTranslucent(texture);
+//#else
             this.liveRenderLayerResolver = (animatable, texture) -> RenderType.entityTranslucent(texture);
+//#endif
             return this;
         }
 

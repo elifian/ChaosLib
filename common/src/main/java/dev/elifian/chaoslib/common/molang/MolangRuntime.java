@@ -1,5 +1,6 @@
 package dev.elifian.chaoslib.common.molang;
 
+import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
@@ -137,12 +138,7 @@ public final class MolangRuntime {
     }
 
     public static class MutableContext implements Context {
-        private static final Map<String, String> ALIASES = Map.of(
-                "q", "query",
-                "v", "variable",
-                "t", "temp",
-                "c", "context"
-        );
+        private static final Map<String, String> ALIASES = Map.of("q", "query", "v", "variable", "t", "temp", "c", "context");
         private static final MutableContext ROOT = createRootContext();
 
         private final Scope scope;
@@ -161,9 +157,7 @@ public final class MolangRuntime {
             this.scope = scope;
             this.parent = parent;
             this.queryResolver = parent == null ? MolangQueryResolvers.standard() : parent.queryResolver;
-            if (parent == null) {
-                seedConstants();
-            }
+            if (parent == null) seedConstants();
         }
 
         private static MutableContext createRootContext() {
@@ -239,34 +233,24 @@ public final class MolangRuntime {
 
         @Override
         public MolangValue getNormalized(String normalized) {
-            if ("this".equals(normalized)) {
-                return this.thisValue;
-            }
+            if ("this".equals(normalized)) return this.thisValue;
 
             MolangValue local = this.scope.get(normalized);
-            if (local != null) {
-                return local;
-            }
+            if (local != null) return local;
 
             if (normalized.startsWith("query.") && this.queryResolver != null) {
                 if (shouldCacheQueryValue(normalized)) {
                     MolangValue cached = this.queryValueCache.get(normalized);
-                    if (cached != null) {
-                        return cached;
-                    }
+                    if (cached != null) return cached;
                 }
                 MolangValue resolved = this.queryResolver.resolveValue(normalized, this);
                 if (resolved != null) {
-                    if (shouldCacheQueryValue(normalized)) {
-                        this.queryValueCache.put(normalized, resolved);
-                    }
+                    if (shouldCacheQueryValue(normalized)) this.queryValueCache.put(normalized, resolved);
                     return resolved;
                 }
             }
 
-            if (this.parent != null) {
-                return this.parent.getNormalized(normalized);
-            }
+            if (this.parent != null) return this.parent.getNormalized(normalized);
 
             return MolangValue.NULL;
         }
@@ -278,18 +262,14 @@ public final class MolangRuntime {
 
         @Override
         public void setNormalized(String normalized, MolangValue value) {
-            if (!isAssignable(normalized)) {
-                return;
-            }
+            if (!isAssignable(normalized)) return;
             this.scope.set(normalized, value == null ? MolangValue.NULL : value, false);
         }
 
         @Override
         public void setLazy(String path, Supplier<MolangValue> valueSupplier) {
             String normalized = normalizePath(path);
-            if (!isAssignable(normalized)) {
-                return;
-            }
+            if (!isAssignable(normalized)) return;
             this.scope.setLazy(normalized, valueSupplier, false);
         }
 
@@ -313,15 +293,11 @@ public final class MolangRuntime {
                 if (cacheable) {
                     this.lookupKey.reset(normalized, args);
                     MolangValue cached = this.queryCallCache.get(this.lookupKey);
-                    if (cached != null) {
-                        return cached;
-                    }
+                    if (cached != null) return cached;
                 }
                 MolangValue resolved = this.queryResolver.resolveCall(normalized, args, this);
                 if (resolved != null) {
-                    if (cacheable) {
-                        this.queryCallCache.put(this.lookupKey.detach(), resolved);
-                    }
+                    if (cacheable) this.queryCallCache.put(this.lookupKey.detach(), resolved);
                     return resolved;
                 }
             }
@@ -365,14 +341,10 @@ public final class MolangRuntime {
         }
 
         protected static String normalizePath(String path) {
-            if (path == null || path.isBlank()) {
-                return "";
-            }
+            if (path == null || path.isBlank()) return "";
             String lower = path.toLowerCase(Locale.ROOT);
             int dot = lower.indexOf('.');
-            if (dot < 0) {
-                return ALIASES.getOrDefault(lower, lower);
-            }
+            if (dot < 0) return ALIASES.getOrDefault(lower, lower);
             String head = lower.substring(0, dot);
             String alias = ALIASES.getOrDefault(head, head);
             return alias + lower.substring(dot);
@@ -433,16 +405,12 @@ public final class MolangRuntime {
 
             @Override
             public boolean equals(Object other) {
-                if (this == other) {
-                    return true;
-                }
+                if (this == other) return true;
                 if (!(other instanceof QueryCallKey key) || key.size != this.size || key.hash != this.hash || !key.normalizedName.equals(this.normalizedName)) {
                     return false;
                 }
                 for (int index = 0; index < this.size; index++) {
-                    if (key.types[index] != this.types[index]
-                            || Double.compare(key.numbers[index], this.numbers[index]) != 0
-                            || !Objects.equals(key.strings[index], this.strings[index])) {
+                    if (key.types[index] != this.types[index] || Double.compare(key.numbers[index], this.numbers[index]) != 0 || !Objects.equals(key.strings[index], this.strings[index])) {
                         return false;
                     }
                 }
@@ -473,12 +441,8 @@ public final class MolangRuntime {
         }
 
         public static MolangValue number(double value) {
-            if (value == 0.0d) {
-                return ZERO;
-            }
-            if (value == 1.0d) {
-                return ONE;
-            }
+            if (value == 0.0d) return ZERO;
+            if (value == 1.0d) return ONE;
             if (value >= INTEGER_CACHE_LOW && value <= INTEGER_CACHE_HIGH && value == Math.rint(value)) {
                 return INTEGER_CACHE[(int) value - INTEGER_CACHE_LOW];
             }
@@ -541,9 +505,7 @@ public final class MolangRuntime {
         }
 
         public MolangValue getMember(String member) {
-            if (this.type != Type.OBJECT) {
-                return NULL;
-            }
+            if (this.type != Type.OBJECT) return NULL;
             Map<String, MolangValue> members = asObjectMap();
             return members.getOrDefault(MutableContext.normalizePath(member), NULL);
         }
@@ -551,23 +513,17 @@ public final class MolangRuntime {
         public MolangValue index(MolangValue index) {
             if (this.type == Type.ARRAY) {
                 List<MolangValue> values = asArray();
-                if (values.isEmpty()) {
-                    return NULL;
-                }
+                if (values.isEmpty()) return NULL;
                 int i = clampIndex(index.asNumber(), values.size());
                 return values.get(i);
             }
             if (this.type == Type.STRING) {
                 String string = (String) this.value;
-                if (string.isEmpty()) {
-                    return NULL;
-                }
+                if (string.isEmpty()) return NULL;
                 int i = clampIndex(index.asNumber(), string.length());
                 return string(String.valueOf(string.charAt(i)));
             }
-            if (this.type == Type.OBJECT) {
-                return getMember(index.asString());
-            }
+            if (this.type == Type.OBJECT) return getMember(index.asString());
             return NULL;
         }
 
@@ -604,13 +560,9 @@ public final class MolangRuntime {
         }
 
         private static int clampIndex(double index, int size) {
-            if (size <= 0) {
-                return 0;
-            }
+            if (size <= 0) return 0;
             int converted = (int) index;
-            if (converted < 0) {
-                return 0;
-            }
+            if (converted < 0) return 0;
             return Math.min(size - 1, converted);
         }
 
@@ -641,31 +593,21 @@ public final class MolangRuntime {
                 return resolved == null ? MolangValue.NULL : resolved;
             }
             int dot = path.indexOf('.');
-            if (dot < 0) {
-                return this.values.get(path);
-            }
+            if (dot < 0) return this.values.get(path);
 
             MolangValue current = this.values.get(path.substring(0, dot));
-            if (current == null) {
-                return null;
-            }
+            if (current == null) return null;
 
             int partStart = dot + 1;
             while (partStart <= path.length()) {
-                if (current.type() != MolangValue.Type.OBJECT) {
-                    return null;
-                }
+                if (current.type() != MolangValue.Type.OBJECT) return null;
 
                 int nextDot = path.indexOf('.', partStart);
                 String part = nextDot < 0 ? path.substring(partStart) : path.substring(partStart, nextDot);
                 current = current.asObjectMap().get(part);
-                if (current == null || current.isNull()) {
-                    return null;
-                }
+                if (current == null || current.isNull()) return null;
 
-                if (nextDot < 0) {
-                    return current;
-                }
+                if (nextDot < 0) return current;
                 partStart = nextDot + 1;
             }
 
@@ -673,40 +615,28 @@ public final class MolangRuntime {
         }
 
         private void set(String path, MolangValue value, boolean readonly) {
-            if (this.readonly.contains(path)) {
-                return;
-            }
+            if (this.readonly.contains(path)) return;
             this.lazyValues.remove(path);
 
             String[] parts = path.split("\\.");
             if (parts.length == 1) {
                 this.values.put(parts[0], value);
-                if (readonly) {
-                    this.readonly.add(path);
-                }
+                if (readonly) this.readonly.add(path);
                 return;
             }
 
             MolangValue root = this.values.get(parts[0]);
-            LinkedHashMap<String, MolangValue> map = root != null && root.type() == MolangValue.Type.OBJECT
-                    ? new LinkedHashMap<>(root.asObjectMap())
-                    : new LinkedHashMap<>();
+            LinkedHashMap<String, MolangValue> map = root != null && root.type() == MolangValue.Type.OBJECT ? new LinkedHashMap<>(root.asObjectMap()) : new LinkedHashMap<>();
             putNested(map, parts, 1, value);
             this.values.put(parts[0], MolangValue.object(map));
-            if (readonly) {
-                this.readonly.add(path);
-            }
+            if (readonly) this.readonly.add(path);
         }
 
         private void setLazy(String path, Supplier<MolangValue> valueSupplier, boolean readonly) {
-            if (this.readonly.contains(path)) {
-                return;
-            }
+            if (this.readonly.contains(path)) return;
 
             this.lazyValues.put(path, valueSupplier == null ? () -> MolangValue.NULL : valueSupplier);
-            if (readonly) {
-                this.readonly.add(path);
-            }
+            if (readonly) this.readonly.add(path);
         }
 
         private static void putNested(Map<String, MolangValue> map, String[] parts, int index, MolangValue value) {
@@ -717,9 +647,7 @@ public final class MolangRuntime {
             }
 
             MolangValue nested = map.get(key);
-            LinkedHashMap<String, MolangValue> nestedMap = nested != null && nested.type() == MolangValue.Type.OBJECT
-                    ? new LinkedHashMap<>(nested.asObjectMap())
-                    : new LinkedHashMap<>();
+            LinkedHashMap<String, MolangValue> nestedMap = nested != null && nested.type() == MolangValue.Type.OBJECT ? new LinkedHashMap<>(nested.asObjectMap()) : new LinkedHashMap<>();
             putNested(nestedMap, parts, index + 1, value);
             map.put(key, MolangValue.object(nestedMap));
         }
@@ -739,9 +667,7 @@ public final class MolangRuntime {
 
         private boolean readsExternalState() {
             for (Token token : this.tokens) {
-                if (token.type == TokenType.IDENTIFIER || token.type == TokenType.ARROW) {
-                    return true;
-                }
+                if (token.type == TokenType.IDENTIFIER || token.type == TokenType.ARROW) return true;
             }
             return false;
         }
@@ -805,9 +731,7 @@ public final class MolangRuntime {
 
         private MolangExpression parseAssignment() {
             MolangExpression expression = parseBinaryConditional();
-            if (!match(TokenType.ASSIGN)) {
-                return expression;
-            }
+            if (!match(TokenType.ASSIGN)) return expression;
 
             if (!(expression instanceof AssignableExpression assignable)) {
                 throw error("assignment target must be assignable");
@@ -822,9 +746,7 @@ public final class MolangRuntime {
 
         private MolangExpression parseBinaryConditional() {
             MolangExpression condition = parseCoalesce();
-            if (!match(TokenType.QUESTION)) {
-                return condition;
-            }
+            if (!match(TokenType.QUESTION)) return condition;
             MolangExpression ifTrue = parseAssignment();
             if (match(TokenType.COLON)) {
                 MolangExpression ifFalse = parseAssignment();
@@ -961,9 +883,7 @@ public final class MolangRuntime {
                 MolangExpression expression = parseUnary();
                 return numeric(context -> -expression.evaluateNumber(context));
             }
-            if (match(TokenType.PLUS)) {
-                return parseUnary();
-            }
+            if (match(TokenType.PLUS)) return parseUnary();
             return parsePostfix(parsePrimary());
         }
 
@@ -988,18 +908,10 @@ public final class MolangRuntime {
         }
 
         private MolangExpression parseIdentifier(String name) {
-            if ("loop".equals(name) && check(TokenType.LEFT_PAREN)) {
-                return parseLoop();
-            }
-            if ("for_each".equals(name) && check(TokenType.LEFT_PAREN)) {
-                return parseForEach();
-            }
-            if ("return".equals(name)) {
-                return context -> MolangValue.NULL;
-            }
-            if (check(TokenType.LEFT_PAREN)) {
-                return parseCall(new VariableAccess(name));
-            }
+            if ("loop".equals(name) && check(TokenType.LEFT_PAREN)) return parseLoop();
+            if ("for_each".equals(name) && check(TokenType.LEFT_PAREN)) return parseForEach();
+            if ("return".equals(name)) return context -> MolangValue.NULL;
+            if (check(TokenType.LEFT_PAREN)) return parseCall(new VariableAccess(name));
             return new VariableAccess(name);
         }
 
@@ -1010,7 +922,7 @@ public final class MolangRuntime {
             MolangExpression body = parseBlock();
             expect(TokenType.RIGHT_PAREN);
             return context -> {
-                int count = Math.min(MAX_LOOP_ITERATIONS, Math.max(0, (int) countExpression.evaluate(context).asNumber()));
+                int count = Mth.clamp((int) countExpression.evaluate(context).asNumber(), 0, MAX_LOOP_ITERATIONS);
                 MolangValue last = MolangValue.NULL;
                 for (int i = 0; i < count; i++) {
                     try {
@@ -1086,9 +998,7 @@ public final class MolangRuntime {
             }
             expect(TokenType.RIGHT_PAREN);
 
-            if (!(callee instanceof VariableAccess variableAccess)) {
-                return context -> MolangValue.NULL;
-            }
+            if (!(callee instanceof VariableAccess variableAccess)) return context -> MolangValue.NULL;
 
             if (MolangBuiltins.supportsNumeric(variableAccess.path)) {
                 return new NumericCallExpression(variableAccess.path, arguments);
@@ -1096,9 +1006,7 @@ public final class MolangRuntime {
 
             return context -> {
                 ArrayList<MolangValue> values = new ArrayList<>(arguments.size());
-                for (MolangExpression argument : arguments) {
-                    values.add(argument.evaluate(context));
-                }
+                for (MolangExpression argument : arguments) values.add(argument.evaluate(context));
                 return context.callNormalized(variableAccess.path, values);
             };
         }
@@ -1107,17 +1015,13 @@ public final class MolangRuntime {
             MolangExpression right = parsePostfix(parsePrimary());
             return context -> {
                 MolangValue target = left.evaluate(context);
-                if (target.isNull()) {
-                    return MolangValue.NULL;
-                }
+                if (target.isNull()) return MolangValue.NULL;
                 return right.evaluate(new ArrowContext(context, target));
             };
         }
 
         private boolean match(TokenType type) {
-            if (!check(type)) {
-                return false;
-            }
+            if (!check(type)) return false;
             this.index++;
             return true;
         }
@@ -1127,9 +1031,7 @@ public final class MolangRuntime {
         }
 
         private Token expect(TokenType type) {
-            if (!check(type)) {
-                throw error("expected " + type + " but found '" + peek().lexeme + "'");
-            }
+            if (!check(type)) throw error("expected " + type + " but found '" + peek().lexeme + "'");
             return advance();
         }
 
@@ -1162,14 +1064,10 @@ public final class MolangRuntime {
         private static MolangValue executeStatements(List<Executable> statements, Context context, boolean isolatedBlock) {
             MolangValue value = MolangValue.NULL;
             try {
-                for (Executable statement : statements) {
-                    value = statement.execute(context);
-                }
+                for (Executable statement : statements) value = statement.execute(context);
                 return value;
             } catch (ReturnSignal signal) {
-                if (isolatedBlock) {
-                    throw signal;
-                }
+                if (isolatedBlock) throw signal;
                 return signal.value;
             }
         }
@@ -1217,9 +1115,7 @@ public final class MolangRuntime {
 
         @Override
         public MolangValue getNormalized(String normalized) {
-            if ("this".equals(normalized)) {
-                return this.target;
-            }
+            if ("this".equals(normalized)) return this.target;
             MolangValue candidate = resolveInTarget(normalized);
             return candidate.isNull() ? this.parent.getNormalized(normalized) : candidate;
         }
@@ -1259,9 +1155,7 @@ public final class MolangRuntime {
             MolangValue current = this.target;
             for (String part : parts) {
                 current = current.getMember(part);
-                if (current.isNull()) {
-                    return MolangValue.NULL;
-                }
+                if (current.isNull()) return MolangValue.NULL;
             }
             return current;
         }
@@ -1294,7 +1188,7 @@ public final class MolangRuntime {
                     continue;
                 }
                 if (Character.isLetter(current) || current == '_') {
-                    tokens.add(readIdentifier());
+                    tokens.add(readResourceLocation());
                     continue;
                 }
 
@@ -1327,9 +1221,7 @@ public final class MolangRuntime {
                     case ';' -> tokens.add(single(TokenType.SEMICOLON));
                     case ':' -> tokens.add(single(TokenType.COLON));
                     case '?' -> tokens.add(match('?') ? token(TokenType.COALESCE, "??") : single(TokenType.QUESTION));
-                    default ->
-                            throw new IllegalArgumentException("Invalid Molang expression: unexpected character '"
-                                    + current + "'");
+                    default -> throw new IllegalArgumentException("Invalid Molang expression: unexpected character '" + current + "'");
                 }
                 this.index++;
             }
@@ -1341,9 +1233,7 @@ public final class MolangRuntime {
             int start = this.index++;
             while (this.index < this.length) {
                 char next = this.source.charAt(this.index);
-                if (!Character.isDigit(next) && next != '.') {
-                    break;
-                }
+                if (!Character.isDigit(next) && next != '.') break;
                 this.index++;
             }
             return token(TokenType.NUMBER, this.source.substring(start, this.index));
@@ -1374,13 +1264,11 @@ public final class MolangRuntime {
             throw new IllegalArgumentException("Invalid Molang expression: unterminated string");
         }
 
-        private Token readIdentifier() {
+        private Token readResourceLocation() {
             int start = this.index++;
             while (this.index < this.length) {
                 char next = this.source.charAt(this.index);
-                if (!Character.isLetterOrDigit(next) && next != '_' && next != '.') {
-                    break;
-                }
+                if (!Character.isLetterOrDigit(next) && next != '_' && next != '.') break;
                 this.index++;
             }
             String lexeme = this.source.substring(start, this.index).toLowerCase(Locale.ROOT);

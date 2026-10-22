@@ -31,9 +31,13 @@ import dev.elifian.chaoslib.common.renderer.block.ChaosBlockEntityRenderFrameClo
 import dev.elifian.chaoslib.common.util.IdentifierUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderType;
+//#if MC >= 26.3
+//$$ import net.minecraft.client.renderer.rendertype.RenderTypes;
+//#endif
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
@@ -82,32 +86,24 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     public abstract @Nullable ResourceLocation getAnimationResource(T animatable);
 
     public GeoResourceSet<T> getResourceSet() {
-        if (this.resourceSet == null) {
-            this.resourceSet = this.createResourceSet();
-        }
+        if (this.resourceSet == null) this.resourceSet = this.createResourceSet();
         return this.resourceSet;
     }
 
     public GeoTrackingPolicy<T> getTrackingPolicy() {
-        if (this.trackingPolicy == null) {
-            this.trackingPolicy = this.createTrackingPolicy();
-        }
+        if (this.trackingPolicy == null) this.trackingPolicy = this.createTrackingPolicy();
         return this.trackingPolicy;
     }
 
     public GeoRenderPolicy<T> getRenderPolicy() {
-        if (this.renderPolicy == null) {
-            this.renderPolicy = this.createRenderPolicy();
-        }
+        if (this.renderPolicy == null) this.renderPolicy = this.createRenderPolicy();
         return this.renderPolicy;
     }
 
     public final List<GeoRenderPass<T>> getRenderPasses() {
         if (this.renderPasses == null) {
             List<GeoRenderPass<T>> explicitPasses = this.createRenderPasses();
-            this.renderPasses = explicitPasses.isEmpty()
-                    ? List.copyOf(this.createBoneMaterialRenderPasses())
-                    : List.copyOf(explicitPasses);
+            this.renderPasses = explicitPasses.isEmpty() ? List.copyOf(this.createBoneMaterialRenderPasses()) : List.copyOf(explicitPasses);
         }
         return this.renderPasses;
     }
@@ -138,24 +134,24 @@ public abstract class GeoModel<T extends GeoAnimatable> {
 
     private List<GeoRenderPass<T>> createBoneMaterialRenderPasses() {
         List<GeoBoneMaterialLayer> layers = this.createBoneMaterialLayers();
-        if (layers.isEmpty()) {
-            return List.of();
-        }
+        if (layers.isEmpty()) return List.of();
 
         ArrayList<GeoRenderPass<T>> passes = new ArrayList<>(layers.size());
         for (GeoBoneMaterialLayer layer : layers) {
             passes.add(GeoRenderPass.<T>builder(layer.getName())
                     .liveBones(layer.getLiveBones())
-                    .liveTexture(animatable -> {
-                        ResourceLocation texture = layer.getLiveTexture();
-                        return texture != null ? texture : this.getTextureResource(animatable);
-                    })
+                    .liveTexture(animatable -> this.layerTexture(layer, animatable))
                     .liveRenderLayer((animatable, texture) -> layer.getLiveRenderLayer(texture))
                     .liveColor(layer::getLiveColor)
                     .liveColorTransition(layer.getLiveColorTransitionRate())
                     .build());
         }
         return List.copyOf(passes);
+    }
+
+    private ResourceLocation layerTexture(GeoBoneMaterialLayer layer, T animatable) {
+        ResourceLocation texture = layer.getLiveTexture();
+        return texture != null ? texture : this.getTextureResource(animatable);
     }
 
     public Matrix4f getBlockEntityRootTransform(T animatable) {
@@ -178,14 +174,26 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     public RenderType getRenderType(T animatable, ResourceLocation texture) {
         TextureTransparencyProfile transparency = TextureTransparencyProfile.get(texture);
         if (transparency.isFullyOpaque()) {
+//#if MC >= 26.3
+            //$$ return RenderTypes.entitySolid(texture);
+//#else
             return RenderType.entitySolid(texture);
+//#endif
         }
 
         if (transparency.hasTranslucency()) {
+//#if MC >= 26.3
+            //$$ return RenderTypes.entityTranslucent(texture);
+//#else
             return RenderType.entityTranslucent(texture);
+//#endif
         }
 
+//#if MC >= 26.3
+        //$$ return RenderTypes.entityCutout(texture);
+//#else
         return RenderType.entityCutoutNoCull(texture);
+//#endif
     }
 
     /** Disables back-face culling of the main pass when a subclass replaces {@link #getRenderType}. */
@@ -215,29 +223,20 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     }
 
     /** Emissive bones limited to the bones drawn this frame. */
-    public Set<String> getResolvedEmissiveBones(T animatable, BakedGeoModel model,
-            @Nullable Set<String> dynamicRenderBones) {
+    public Set<String> getResolvedEmissiveBones(T animatable, BakedGeoModel model, @Nullable Set<String> dynamicRenderBones) {
         AnimatedBoneSelection selection = this.getEmissiveBoneSelection(animatable);
-        if (selection.isNone()) {
-            return Set.of();
-        }
+        if (selection.isNone()) return Set.of();
 
         if (selection.isAuto()) {
             return dynamicRenderBones == null || dynamicRenderBones.isEmpty() ? Set.of() : dynamicRenderBones;
         }
 
-        if (selection.isAll()) {
-            return dynamicRenderBones == null ? model.boneNames() : dynamicRenderBones;
-        }
+        if (selection.isAll()) return dynamicRenderBones == null ? model.boneNames() : dynamicRenderBones;
 
         Set<String> resolved = selection.resolve(model);
-        if (resolved == null || resolved.isEmpty()) {
-            return Set.of();
-        }
+        if (resolved == null || resolved.isEmpty()) return Set.of();
 
-        if (dynamicRenderBones == null) {
-            return resolved;
-        }
+        if (dynamicRenderBones == null) return resolved;
 
         HashSet<String> filtered = new HashSet<>(resolved);
         filtered.retainAll(dynamicRenderBones);
@@ -282,7 +281,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     private void applyLinearProgressBones(String[] bones, IntToDoubleFunction progressGetter, float direction, float retractedOffset, BonePositionSetter positionSetter) {
         for (int i = 0; i < bones.length; i++) {
             float progress = (float) progressGetter.applyAsDouble(i);
-            float clamped = Math.max(0.0f, Math.min(1.0f, progress));
+            float clamped = Mth.clamp(progress, 0.0f, 1.0f);
             float retraction = retractedOffset * (1.0f - clamped);
             this.getBone(bones[i]).ifPresent(bone -> {
                 bone.setTrackingMatrices(true);
@@ -311,9 +310,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     }
 
     public Optional<GeoBone> getBone(String name) {
-        if (this.currentModel == null) {
-            return Optional.empty();
-        }
+        if (this.currentModel == null) return Optional.empty();
 
         return this.currentModel.getBone(name);
     }
@@ -328,9 +325,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
 
     public Optional<? extends GeoBoneHandle> getBoneHandle(String name) {
         GpuProceduralCaptureContext captureContext = this.activeProceduralContext;
-        if (captureContext != null) {
-            return captureContext.getBoneHandle(name);
-        }
+        if (captureContext != null) return captureContext.getBoneHandle(name);
         return this.getBone(name);
     }
 
@@ -338,8 +333,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         return this.getLocator(boneName, locatorName);
     }
 
-    public Set<String> resolveLiveRenderPassBones(GeoRenderPass<T> pass, BakedGeoModel model, T animatable,
-            @Nullable Set<String> dynamicRenderBones) {
+    public Set<String> resolveLiveRenderPassBones(GeoRenderPass<T> pass, BakedGeoModel model, T animatable, @Nullable Set<String> dynamicRenderBones) {
         AnimatedBoneSelection selection = pass.getLiveBoneSelection(animatable);
         return switch (pass.getLiveBoneScope()) {
             case SELECTED_BONES -> resolveSelectedPassBones(selection, model);
@@ -349,9 +343,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
 
     public void handleAnimations(T animatable, long instanceId, AnimationState<T> animationState) {
         BakedGeoModel model = this.currentModel;
-        if (model == null) {
-            model = getBakedModel(getModelResource(animatable));
-        }
+        if (model == null) model = getBakedModel(getModelResource(animatable));
 
         if (!this.usePoseCache(animatable)) {
             applyControllerAnimations(animatable, animationState, false);
@@ -363,9 +355,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
 
         applyControllerAnimations(animatable, animationState, true);
         Object animationKey = createAnimationCacheKey(animatable, animationState);
-        Object cacheKey = this.sharePoseCacheAcrossInstances(animatable)
-                ? animationKey
-                : new PoseCacheKey(instanceId, animationKey);
+        Object cacheKey = this.sharePoseCacheAcrossInstances(animatable) ? animationKey : new PoseCacheKey(instanceId, animationKey);
 
         Map<Object, PoseCacheEntry> modelPoseCache = getPoseCache(model);
         if (modelPoseCache != null) {
@@ -397,9 +387,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     public boolean hasCapturedTransitionPose(T animatable) {
         List<AnimationPlaybackController<T>> playbackControllers = getAnimatableManager(animatable).getPlaybackControllers();
         for (AnimationPlaybackController<T> controller : playbackControllers) {
-            if (!controller.getTransitionBonePoses().isEmpty()) {
-                return true;
-            }
+            if (!controller.getTransitionBonePoses().isEmpty()) return true;
         }
         return false;
     }
@@ -421,62 +409,41 @@ public abstract class GeoModel<T extends GeoAnimatable> {
             if (poseKey != null) {
                 dedupKey = new ProceduralFramePoseDedupKey(this, mesh, poseKey);
                 Object shared = PROCEDURAL_FRAME_POSE_DEDUP.get(dedupKey);
-                if (shared != null) {
-                    return shared;
-                }
+                if (shared != null) return shared;
             }
         }
 
         Object result = computeGpuBonePoseData(animatable, mesh, animationState, animationData);
-        if (dedupKey != null && result != null) {
-            PROCEDURAL_FRAME_POSE_DEDUP.put(dedupKey, result);
-        }
+        if (dedupKey != null && result != null) PROCEDURAL_FRAME_POSE_DEDUP.put(dedupKey, result);
         return result;
     }
 
     private Object computeGpuBonePoseData(T animatable, ChaosGpuGeoMesh mesh, AnimationState<T> animationState, GeoAnimationData animationData) {
         GpuProceduralPoseLayer proceduralLayer = createGpuProceduralPoseLayer(animatable, animationState);
-        if (animationData == null && proceduralLayer == null) {
-            Object restPose = ChaosGpuAnimationPoseStorage.prepareRestPoseToken(mesh);
-            if (restPose != null) {
-                return restPose;
-            }
-            return ChaosGpuPoseDataCache.prepareBonePoseData(REST_POSE_CPU_CACHE_KEY, this.currentModel, mesh);
-        }
-        if (canUseCustomPoseOnGpu()) {
-            List<AnimationPlaybackController<T>> playbackControllers = getAnimatableManager(animatable).getPlaybackControllers();
-            ChaosGpuAnimationPayload payload = animationData != null
-                    ? ChaosGpuAnimationPayloadCache.getOrCreate(mesh, animationData)
-                    : ChaosGpuAnimationPayload.empty(mesh.getIndexedBones().size());
-            if (animationData != null && payload.requiresCpuPoseSampling()) {
-                logGpuFallbackWarning(animatable, "animation requires CPU pose sampling and cannot run on GPU");
-                Object animatedPoseCacheKey = createAnimationCacheKey(animatable, animationState);
-                float[] poseData = ChaosGpuPoseDataCache.prepareBonePoseData(animatedPoseCacheKey, this.currentModel, mesh);
-                Object uploadedPose = ChaosGpuAnimationPoseStorage.prepareUploadedPoseToken(mesh, poseData, animatedPoseCacheKey, animatable);
-                return uploadedPose != null ? uploadedPose : poseData;
-            }
-            ChaosGpuAnimationPoseStorage.LocalPoseHandle token = ChaosGpuAnimationPoseStorage.preparePoseToken(
-                    mesh,
-                    animationData,
-                    payload,
-                    playbackControllers,
-                    animationState.getAnimationTick(),
-                    animationState,
-                    this::findBone,
-                    proceduralLayer,
-                    proceduralLayer == null
-                            ? createAnimationCacheKey(animatable, animationState)
-                            : resolveProceduralPoseCacheKey(animatable)
-            );
-            if (token != null) {
-                return token;
-            }
-        } else {
-            logGpuFallbackWarning(animatable,
-                    "model overrides applyCpuPose(...) without applyGpuPose(...) and cannot use GPU live animation " +
-                    "sampling");
+        if (animationData == null && proceduralLayer == null) return prepareRestPoseData(mesh);
+        if (!canUseCustomPoseOnGpu()) {
+            logGpuFallbackWarning(animatable, "model overrides applyCpuPose(...) without applyGpuPose(...) and cannot use GPU live animation " + "sampling");
+            return prepareCpuSampledPoseData(animatable, mesh, animationState);
         }
 
+        List<AnimationPlaybackController<T>> playbackControllers = getAnimatableManager(animatable).getPlaybackControllers();
+        ChaosGpuAnimationPayload payload = animationData != null ? ChaosGpuAnimationPayloadCache.getOrCreate(mesh, animationData) : ChaosGpuAnimationPayload.empty(mesh.getIndexedBones().size());
+        if (animationData != null && payload.requiresCpuPoseSampling()) {
+            logGpuFallbackWarning(animatable, "animation requires CPU pose sampling and cannot run on GPU");
+            return prepareCpuSampledPoseData(animatable, mesh, animationState);
+        }
+        ChaosGpuAnimationPoseStorage.LocalPoseHandle token = ChaosGpuAnimationPoseStorage.preparePoseToken(mesh, animationData, payload, playbackControllers, animationState.getAnimationTick(), animationState, this::findBone, proceduralLayer, proceduralLayer == null ? createAnimationCacheKey(animatable, animationState) : resolveProceduralPoseCacheKey(animatable));
+        if (token != null) return token;
+        return prepareCpuSampledPoseData(animatable, mesh, animationState);
+    }
+
+    private Object prepareRestPoseData(ChaosGpuGeoMesh mesh) {
+        Object restPose = ChaosGpuAnimationPoseStorage.prepareRestPoseToken(mesh);
+        if (restPose != null) return restPose;
+        return ChaosGpuPoseDataCache.prepareBonePoseData(REST_POSE_CPU_CACHE_KEY, this.currentModel, mesh);
+    }
+
+    private Object prepareCpuSampledPoseData(T animatable, ChaosGpuGeoMesh mesh, AnimationState<T> animationState) {
         Object animatedPoseCacheKey = createAnimationCacheKey(animatable, animationState);
         float[] poseData = ChaosGpuPoseDataCache.prepareBonePoseData(animatedPoseCacheKey, this.currentModel, mesh);
         Object uploadedPose = ChaosGpuAnimationPoseStorage.prepareUploadedPoseToken(mesh, poseData, animatedPoseCacheKey, animatable);
@@ -486,17 +453,13 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     public void prepareLiveRenderAnimations(T animatable, long instanceId, AnimationState<T> animationState) {
         if (requiresCpuCustomPoseFallback()) {
             if (getAnimationData(animatable) != null) {
-                logGpuFallbackWarning(animatable,
-                        "model overrides applyCpuPose(...) without applyGpuPose(...) and cannot use GPU live " +
-                        "animation sampling");
+                logGpuFallbackWarning(animatable, "model overrides applyCpuPose(...) without applyGpuPose(...) and cannot use GPU live " + "animation sampling");
             }
             handleAnimations(animatable, instanceId, animationState);
             return;
         }
 
-        if (this.currentModel == null) {
-            this.currentModel = getBakedModel(getModelResource(animatable));
-        }
+        if (this.currentModel == null) this.currentModel = getBakedModel(getModelResource(animatable));
 
         GeoAnimationData animationData = getAnimationData(animatable);
         if (animationData != null) {
@@ -513,9 +476,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
             Object poseKey = animatable.getPoseKey();
             int frameId = ChaosBlockEntityRenderFrameClock.frameId();
             boolean hit = poseKey != null && frameId == this.liveCpuPoseFrameId && poseKey.equals(this.liveCpuPoseKey);
-            if (hit) {
-                return;
-            }
+            if (hit) return;
             handleAnimations(animatable, instanceId, animationState);
             this.liveCpuPoseFrameId = frameId;
             this.liveCpuPoseKey = poseKey;
@@ -526,16 +487,11 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     }
 
     private boolean canDedupLiveCpuPose(T animatable, @Nullable GeoAnimationData animationData) {
-        return animationData == null
-                && overridesGpuPose()
-                && !requiresCpuCustomPoseFallback()
-                && getAnimatableManager(animatable).getPlaybackControllers().isEmpty();
+        return animationData == null && overridesGpuPose() && !requiresCpuCustomPoseFallback() && getAnimatableManager(animatable).getPlaybackControllers().isEmpty();
     }
 
     public void prepareCpuRenderAnimations(T animatable, long instanceId, AnimationState<T> animationState) {
-        if (this.currentModel == null) {
-            this.currentModel = getBakedModel(getModelResource(animatable));
-        }
+        if (this.currentModel == null) this.currentModel = getBakedModel(getModelResource(animatable));
 
         handleAnimations(animatable, instanceId, animationState);
     }
@@ -546,26 +502,18 @@ public abstract class GeoModel<T extends GeoAnimatable> {
 
     public GpuLiveRenderAnimationSupport getGpuLiveRenderAnimationSupport(T animatable, ChaosGpuGeoMesh mesh) {
         GeoAnimationData animationData = getAnimationData(animatable);
-        if (requiresCpuCustomPoseFallback()) {
-            return GpuLiveRenderAnimationSupport.CUSTOM_CPU_POSE;
-        }
+        if (requiresCpuCustomPoseFallback()) return GpuLiveRenderAnimationSupport.CUSTOM_CPU_POSE;
 
         if (animationData == null) {
-            return overridesGpuPose()
-                    ? GpuLiveRenderAnimationSupport.GPU_PROCEDURAL_ONLY
-                    : GpuLiveRenderAnimationSupport.NO_ANIMATION_DATA_AND_NO_GPU_PROCEDURAL;
+            return overridesGpuPose() ? GpuLiveRenderAnimationSupport.GPU_PROCEDURAL_ONLY : GpuLiveRenderAnimationSupport.NO_ANIMATION_DATA_AND_NO_GPU_PROCEDURAL;
         }
 
-        return ChaosGpuAnimationPayloadCache.getOrCreate(mesh, animationData).requiresCpuPoseSampling()
-                ? GpuLiveRenderAnimationSupport.ANIMATION_RESOURCE_REQUIRES_CPU
-                : GpuLiveRenderAnimationSupport.GPU_LIVE_SAFE;
+        return ChaosGpuAnimationPayloadCache.getOrCreate(mesh, animationData).requiresCpuPoseSampling() ? GpuLiveRenderAnimationSupport.ANIMATION_RESOURCE_REQUIRES_CPU : GpuLiveRenderAnimationSupport.GPU_LIVE_SAFE;
     }
 
     public boolean requiresCpuPoseSampling(T animatable, ChaosGpuGeoMesh mesh) {
         GeoAnimationData animationData = getAnimationData(animatable);
-        if (animationData == null) {
-            return requiresCpuCustomPoseFallback();
-        }
+        if (animationData == null) return requiresCpuCustomPoseFallback();
 
         return requiresCpuCustomPoseFallback() || ChaosGpuAnimationPayloadCache.getOrCreate(mesh, animationData).requiresCpuPoseSampling();
     }
@@ -613,9 +561,8 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         GeoAnimationLoader.preloadUsed(resourceManager);
 
         for (ChaosResourcePaths.Folder folder : ChaosResourcePaths.modelFolders()) {
-            for (ResourceLocation id : resourceManager.listResources(folder.path(), path -> path.getPath().endsWith(folder.suffix())).keySet()) {
-                CACHE_REGISTRY.modelCache().get(id, resourceManager);
-            }
+            Map<ResourceLocation, Resource> resources = resourceManager.listResources(folder.path(), path -> path.getPath().endsWith(folder.suffix()));
+            for (ResourceLocation id : resources.keySet()) CACHE_REGISTRY.modelCache().get(id, resourceManager);
         }
     }
 
@@ -624,26 +571,19 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     }
 
     private Set<String> resolveSelectedPassBones(AnimatedBoneSelection selection, BakedGeoModel model) {
-        if (selection.isNone()) {
-            return Set.of();
-        }
+        if (selection.isNone()) return Set.of();
 
         return selection.isAll() || selection.isAuto() ? null : selection.resolve(model);
     }
 
-    private Set<String> resolveDynamicPassBones(AnimatedBoneSelection selection, BakedGeoModel model,
-            @Nullable Set<String> dynamicRenderBones) {
-        if (selection.isNone()) {
-            return Set.of();
-        }
+    private Set<String> resolveDynamicPassBones(AnimatedBoneSelection selection, BakedGeoModel model, @Nullable Set<String> dynamicRenderBones) {
+        if (selection.isNone()) return Set.of();
 
         if (dynamicRenderBones == null) {
             return selection.isAll() || selection.isAuto() ? null : selection.resolve(model);
         }
 
-        if (selection.isAll() || selection.isAuto()) {
-            return dynamicRenderBones;
-        }
+        if (selection.isAll() || selection.isAuto()) return dynamicRenderBones;
 
         LinkedHashSet<String> filtered = new LinkedHashSet<>(selection.resolve(model));
         filtered.retainAll(dynamicRenderBones);
@@ -653,19 +593,13 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     private void applyControllerAnimations(T animatable, AnimationState<T> animationState, boolean processOnly) {
         AnimatableManager<T> manager = getAnimatableManager(animatable);
         LastAnimatedPose rememberedPose = this.lastAnimatedPoses.get(animatable);
-        PoseSnapshot preProcessPose = rememberedPose != null && rememberedPose.model == this.currentModel
-                ? rememberedPose.pose
-                : null;
+        PoseSnapshot preProcessPose = rememberedPose != null && rememberedPose.model == this.currentModel ? rememberedPose.pose : null;
         manager.process(animationState);
         captureTransitionBonePoses(animatable, manager, preProcessPose);
-        if (processOnly) {
-            return;
-        }
+        if (processOnly) return;
 
         GeoAnimationData animationData = getAnimationData(animatable);
-        if (animationData == null) {
-            return;
-        }
+        if (animationData == null) return;
 
         this.currentModel.resetPose();
         GeoAnimationRuntime.applyAnimations(animationData, manager.getPlaybackControllers(), animationState, this::findBone);
@@ -675,21 +609,13 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         this.lastAnimatedPoses.put(animatable, new LastAnimatedPose(model, PoseSnapshot.capture(model)));
     }
 
-    private void captureTransitionBonePoses(T animatable, AnimatableManager<T> manager,
-            @Nullable PoseSnapshot preProcessPose) {
+    private void captureTransitionBonePoses(T animatable, AnimatableManager<T> manager, @Nullable PoseSnapshot preProcessPose) {
         GeoAnimationData animationData = getAnimationData(animatable);
-        if (animationData == null) {
-            return;
-        }
+        if (animationData == null) return;
 
         for (AnimationPlaybackController<T> controller : manager.getPlaybackControllers()) {
-            if (!controller.didStartTransitionThisTick() || controller.getTransitionLengthTicks() <= 0) {
-                continue;
-            }
-            Map<String, AnimationPlaybackController.TransitionBonePose> transitionBonePoses =
-                    preProcessPose != null && this.currentModel != null
-                            ? preProcessPose.toTransitionBonePoseMap(this.currentModel)
-                            : GeoAnimationRuntime.createTransitionBonePoses(animationData, controller);
+            if (!controller.didStartTransitionThisTick() || controller.getTransitionLengthTicks() <= 0) continue;
+            Map<String, AnimationPlaybackController.TransitionBonePose> transitionBonePoses = preProcessPose != null && this.currentModel != null ? preProcessPose.toTransitionBonePoseMap(this.currentModel) : GeoAnimationRuntime.createTransitionBonePoses(animationData, controller);
             if (controller instanceof AnimationController<T> animationController) {
                 animationController.captureTransitionBonePoses(transitionBonePoses);
             }
@@ -698,13 +624,9 @@ public abstract class GeoModel<T extends GeoAnimatable> {
 
     private void applyTrackedBoneFlags(T animatable) {
         Set<String> trackedBones = this.getTrackedBones(animatable);
-        if (trackedBones.isEmpty()) {
-            return;
-        }
+        if (trackedBones.isEmpty()) return;
 
-        for (String boneName : trackedBones) {
-            this.getBone(boneName).ifPresent(bone -> bone.setTrackingMatrices(true));
-        }
+        for (String boneName : trackedBones) this.getBone(boneName).ifPresent(bone -> bone.setTrackingMatrices(true));
     }
 
     private AnimatableManager<T> getAnimatableManager(T animatable) {
@@ -733,9 +655,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     }
 
     private @Nullable GpuProceduralPoseLayer createGpuProceduralPoseLayer(T animatable, AnimationState<T> animationState) {
-        if (!overridesGpuPose()) {
-            return null;
-        }
+        if (!overridesGpuPose()) return null;
 
         GpuProceduralCaptureContext captureContext = this.reusableGpuProceduralContext.get();
         captureContext.resetForReuse();
@@ -760,35 +680,24 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     }
 
     private Object createAnimationCacheKey(Object boneMatrixCacheKey, List<? extends AnimationPlaybackController<T>> playbackControllers, AnimationState<T> animationState) {
-        return new AnimationCacheKey(
-                boneMatrixCacheKey,
-                GeoAnimationRuntime.createAnimationStateKey(playbackControllers, animationState.getAnimationTick())
-        );
+        return new AnimationCacheKey(boneMatrixCacheKey, GeoAnimationRuntime.createAnimationStateKey(playbackControllers, animationState.getAnimationTick()));
     }
 
     private void logGpuFallbackWarning(T animatable, String reason) {
         String modelName = this.getClass().getName();
         String animatableName = animatable.getClass().getName();
         String key = modelName + "|" + animatableName + "|" + reason;
-        if (!LOGGED_GPU_FALLBACKS.add(key)) {
-            return;
-        }
+        if (!LOGGED_GPU_FALLBACKS.add(key)) return;
 
         ResourceLocation modelResource = this.getModelResource(animatable);
         ResourceLocation animationResource = this.getAnimationResource(animatable);
-        ChaosLib.LOGGER.warn(
-                "Chaos GPU fallback: model={} animatable={} modelResource={} animationResource={} reason={}",
-                modelName,
-                animatableName,
-                modelResource,
-                animationResource,
-                reason
-        );
+        ChaosLib.LOGGER.warn("Chaos GPU fallback: model={} animatable={} modelResource={} animationResource={} reason={}", modelName, animatableName, modelResource, animationResource, reason);
     }
 
     private static boolean hasCpuPoseOverride(Class<?> modelClass) {
         try {
-            return modelClass.getMethod("applyCpuPose", GeoAnimatable.class, long.class, AnimationState.class).getDeclaringClass() != GeoModel.class;
+            Class<?> declaringClass = modelClass.getMethod("applyCpuPose", GeoAnimatable.class, long.class, AnimationState.class).getDeclaringClass();
+            return declaringClass != GeoModel.class;
         } catch (NoSuchMethodException exception) {
             return false;
         }
@@ -808,14 +717,10 @@ public abstract class GeoModel<T extends GeoAnimatable> {
 
         private Optional<? extends GeoBoneHandle> getBoneHandle(String name) {
             GeoBoneHandle cached = this.handles.get(name);
-            if (cached != null) {
-                return Optional.of(cached);
-            }
+            if (cached != null) return Optional.of(cached);
 
             Optional<GeoBone> backingBone = GeoModel.this.getBone(name);
-            if (backingBone.isEmpty()) {
-                return Optional.empty();
-            }
+            if (backingBone.isEmpty()) return Optional.empty();
 
             GpuProceduralBoneHandle handle = new GpuProceduralBoneHandle(backingBone.get(), this.layer.bone(name));
             this.handles.put(name, handle);
@@ -850,12 +755,8 @@ public abstract class GeoModel<T extends GeoAnimatable> {
 
         @Override
         public boolean equals(Object other) {
-            if (this == other) {
-                return true;
-            }
-            if (!(other instanceof AnimationCacheKey key)) {
-                return false;
-            }
+            if (this == other) return true;
+            if (!(other instanceof AnimationCacheKey key)) return false;
             return this.boneMatrixCacheKey.equals(key.boneMatrixCacheKey) && this.animationStateKey.equals(key.animationStateKey);
         }
 
@@ -1173,8 +1074,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         }
 
         @Override
-        public Set<String> getResolvedEmissiveBones(T animatable, BakedGeoModel model,
-                @Nullable Set<String> dynamicRenderBones) {
+        public Set<String> getResolvedEmissiveBones(T animatable, BakedGeoModel model, @Nullable Set<String> dynamicRenderBones) {
             return this.model.getResolvedEmissiveBones(animatable, model, dynamicRenderBones);
         }
 
@@ -1223,9 +1123,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
 
         @Override
         public boolean equals(Object other) {
-            if (this == other) {
-                return true;
-            }
+            if (this == other) return true;
             if (!(other instanceof PoseCacheKey poseCacheKey) || this.instanceId != poseCacheKey.instanceId) {
                 return false;
             }
@@ -1239,9 +1137,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     }
 
     private static Map<Object, PoseCacheEntry> getPoseCache(BakedGeoModel model) {
-        if (model == lastPoseCacheModel) {
-            return lastPoseCache;
-        }
+        if (model == lastPoseCacheModel) return lastPoseCache;
 
         Map<Object, PoseCacheEntry> cache = CACHE_REGISTRY.poseCache().get(model);
         lastPoseCacheModel = model;
@@ -1251,9 +1147,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
 
     private static Map<Object, PoseCacheEntry> getOrCreatePoseCache(BakedGeoModel model) {
         Map<Object, PoseCacheEntry> cache = getPoseCache(model);
-        if (cache != null) {
-            return cache;
-        }
+        if (cache != null) return cache;
 
         cache = CACHE_REGISTRY.poseCache().getOrCreate(model);
         lastPoseCacheModel = model;
@@ -1354,17 +1248,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
 
             for (int i = 0; i < bones.size(); i++) {
                 GeoBone bone = bones.get(i);
-                poses.put(bone.getName(), new AnimationPlaybackController.TransitionBonePose(
-                        this.positionX[i],
-                        this.positionY[i],
-                        this.positionZ[i],
-                        this.rotX[i],
-                        this.rotY[i],
-                        this.rotZ[i],
-                        this.scaleX[i],
-                        this.scaleY[i],
-                        this.scaleZ[i]
-                ));
+                poses.put(bone.getName(), new AnimationPlaybackController.TransitionBonePose(this.positionX[i], this.positionY[i], this.positionZ[i], this.rotX[i], this.rotY[i], this.rotZ[i], this.scaleX[i], this.scaleY[i], this.scaleZ[i]));
             }
 
             return Map.copyOf(poses);
@@ -1414,9 +1298,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         }
 
         private QuadTransparency classify(GeoQuad quad) {
-            if (this.alpha.length == 0) {
-                return QuadTransparency.CUTOUT;
-            }
+            if (this.alpha.length == 0) return QuadTransparency.CUTOUT;
 
             float minU = Float.POSITIVE_INFINITY;
             float minV = Float.POSITIVE_INFINITY;
@@ -1429,21 +1311,17 @@ public abstract class GeoModel<T extends GeoAnimatable> {
                 maxV = Math.max(maxV, vertex.texV());
             }
 
-            int minX = clamp(Math.round(minU * (this.width - 1)), 0, this.width - 1);
-            int minY = clamp(Math.round(minV * (this.height - 1)), 0, this.height - 1);
-            int maxX = clamp(Math.round(maxU * (this.width - 1)), 0, this.width - 1);
-            int maxY = clamp(Math.round(maxV * (this.height - 1)), 0, this.height - 1);
+            int minX = Mth.clamp(Math.round(minU * (this.width - 1)), 0, this.width - 1);
+            int minY = Mth.clamp(Math.round(minV * (this.height - 1)), 0, this.height - 1);
+            int maxX = Mth.clamp(Math.round(maxU * (this.width - 1)), 0, this.width - 1);
+            int maxY = Mth.clamp(Math.round(maxV * (this.height - 1)), 0, this.height - 1);
 
             boolean sawCutout = false;
             for (int y = minY; y <= maxY; y++) {
                 for (int x = minX; x <= maxX; x++) {
                     int alphaValue = this.alpha[y * this.width + x] & 0xFF;
-                    if (alphaValue == 255) {
-                        continue;
-                    }
-                    if (alphaValue > 0) {
-                        return QuadTransparency.TRANSLUCENT;
-                    }
+                    if (alphaValue == 255) continue;
+                    if (alphaValue > 0) return QuadTransparency.TRANSLUCENT;
                     sawCutout = true;
                 }
             }
@@ -1454,9 +1332,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         private static TextureTransparencyProfile load(ResourceLocation textureId) {
             try {
                 Optional<Resource> resource = Minecraft.getInstance().getResourceManager().getResource(textureId);
-                if (resource.isEmpty()) {
-                    return EMPTY;
-                }
+                if (resource.isEmpty()) return EMPTY;
 
                 try (InputStream stream = resource.get().open()) {
                     return from(NativeImage.read(stream));
@@ -1477,21 +1353,13 @@ public abstract class GeoModel<T extends GeoAnimatable> {
                 for (int x = 0; x < width; x++) {
                     int alphaValue = (image.getPixelRGBA(x, y) >>> 24) & 0xFF;
                     alpha[y * width + x] = (byte) alphaValue;
-                    if (alphaValue != 255) {
-                        fullyOpaque = false;
-                    }
-                    if (alphaValue > 0 && alphaValue < 255) {
-                        hasTranslucency = true;
-                    }
+                    if (alphaValue != 255) fullyOpaque = false;
+                    if (alphaValue > 0 && alphaValue < 255) hasTranslucency = true;
                 }
             }
 
             image.close();
             return new TextureTransparencyProfile(width, height, alpha, fullyOpaque, hasTranslucency);
-        }
-
-        private static int clamp(int value, int min, int max) {
-            return Math.max(min, Math.min(max, value));
         }
 
         private enum QuadTransparency {

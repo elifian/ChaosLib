@@ -13,13 +13,9 @@ public final class MolangQueryProviders {
             @Override
             public @Nullable MolangRuntime.MolangValue getQueryValue(String normalizedPath) {
                 for (MolangQueryProvider provider : providers) {
-                    if (provider == null) {
-                        continue;
-                    }
+                    if (provider == null) continue;
                     MolangRuntime.MolangValue value = provider.getQueryValue(normalizedPath);
-                    if (value != null) {
-                        return value;
-                    }
+                    if (value != null) return value;
                 }
                 return null;
             }
@@ -27,13 +23,9 @@ public final class MolangQueryProviders {
             @Override
             public @Nullable MolangRuntime.MolangValue callQuery(String normalizedName, List<MolangRuntime.MolangValue> args) {
                 for (MolangQueryProvider provider : providers) {
-                    if (provider == null) {
-                        continue;
-                    }
+                    if (provider == null) continue;
                     MolangRuntime.MolangValue value = provider.callQuery(normalizedName, args);
-                    if (value != null) {
-                        return value;
-                    }
+                    if (value != null) return value;
                 }
                 return null;
             }

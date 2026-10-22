@@ -24,11 +24,7 @@ public final class GeoAnimationTimings {
     }
 
     public static float clipLengthSeconds(ResourceLocation animationResource, String clipName) {
-        return requireClipLength(
-                CACHE.computeIfAbsent(animationResource, GeoAnimationTimings::loadClipLengths),
-                clipName,
-                animationResource
-        );
+        return requireClipLength(CACHE.computeIfAbsent(animationResource, GeoAnimationTimings::loadClipLengths), clipName, animationResource);
     }
 
     static float clipLengthSeconds(Map<String, Float> clipLengths, String clipName) {
@@ -43,22 +39,17 @@ public final class GeoAnimationTimings {
         return Math.max(1, Math.round(clipLengthSeconds(clipLengths, clipName) * 20.0f));
     }
 
-    public static float rawAnimationLengthSeconds(ResourceLocation animationResource,
-            @Nullable RawAnimation animation) {
+    public static float rawAnimationLengthSeconds(ResourceLocation animationResource, @Nullable RawAnimation animation) {
         return rawAnimationLengthSeconds(CACHE.computeIfAbsent(animationResource, GeoAnimationTimings::loadClipLengths), animation);
     }
 
     static float rawAnimationLengthSeconds(Map<String, Float> clipLengths, @Nullable RawAnimation animation) {
-        if (animation == null || animation.isEmpty()) {
-            return 0.0f;
-        }
+        if (animation == null || animation.isEmpty()) return 0.0f;
 
         float total = 0.0f;
         for (RawAnimation.Stage stage : animation.getStages()) {
             float length = clipLengthSeconds(clipLengths, stage.animationName());
-            if (stage.playbackMode() == RawAnimation.PlaybackMode.LOOP) {
-                return Float.POSITIVE_INFINITY;
-            }
+            if (stage.playbackMode() == RawAnimation.PlaybackMode.LOOP) return Float.POSITIVE_INFINITY;
             total += length;
         }
         return total;
@@ -70,9 +61,7 @@ public final class GeoAnimationTimings {
 
     static int rawAnimationLengthTicks(Map<String, Float> clipLengths, @Nullable RawAnimation animation) {
         float lengthSeconds = rawAnimationLengthSeconds(clipLengths, animation);
-        if (!Float.isFinite(lengthSeconds)) {
-            return Integer.MAX_VALUE;
-        }
+        if (!Float.isFinite(lengthSeconds)) return Integer.MAX_VALUE;
         return Math.max(1, Math.round(lengthSeconds * 20.0f));
     }
 
@@ -85,9 +74,7 @@ public final class GeoAnimationTimings {
         LinkedHashMap<String, Float> lengths = new LinkedHashMap<>();
         for (Map.Entry<String, JsonElement> entry : animationsObject.entrySet()) {
             JsonObject animationObject = entry.getValue().getAsJsonObject();
-            float explicitLength = animationObject.has("animation_length")
-                    ? GsonHelper.getAsFloat(animationObject, "animation_length")
-                    : -1.0f;
+            float explicitLength = animationObject.has("animation_length") ? GsonHelper.getAsFloat(animationObject, "animation_length") : -1.0f;
             float inferredLength = inferAnimationLength(animationObject);
             lengths.put(entry.getKey(), explicitLength >= 0.0f ? explicitLength : inferredLength);
         }
@@ -107,33 +94,24 @@ public final class GeoAnimationTimings {
         String resourcePath = "assets/" + animationResource.getNamespace() + "/" + animationResource.getPath();
         ClassLoader contextClassLoader = Thread.currentThread().getContextClassLoader();
         InputStream stream = contextClassLoader == null ? null : contextClassLoader.getResourceAsStream(resourcePath);
-        if (stream == null) {
-            stream = GeoAnimationTimings.class.getClassLoader().getResourceAsStream(resourcePath);
-        }
-        if (stream == null) {
-            throw new IllegalStateException("Resource not found on classpath: " + resourcePath);
-        }
+        if (stream == null) stream = GeoAnimationTimings.class.getClassLoader().getResourceAsStream(resourcePath);
+        if (stream == null) throw new IllegalStateException("Resource not found on classpath: " + resourcePath);
         return stream;
     }
 
-    private static float requireClipLength(Map<String, Float> clipLengths, String clipName,
-            @Nullable ResourceLocation animationResource) {
+    private static float requireClipLength(Map<String, Float> clipLengths, String clipName, @Nullable ResourceLocation animationResource) {
         Float length = clipLengths.get(clipName);
         if (length == null) {
             if (animationResource == null) {
                 throw new IllegalArgumentException("Animation clip not found: clip=" + clipName);
             }
-            throw new IllegalArgumentException(
-                    "Animation clip not found: resource=" + animationResource + ", clip=" + clipName
-            );
+            throw new IllegalArgumentException("Animation clip not found: resource=" + animationResource + ", clip=" + clipName);
         }
         return length;
     }
 
     private static float inferAnimationLength(JsonObject animationObject) {
-        if (!animationObject.has("bones")) {
-            return 0.0f;
-        }
+        if (!animationObject.has("bones")) return 0.0f;
 
         float maxTimestamp = 0.0f;
         JsonObject bones = GsonHelper.getAsJsonObject(animationObject, "bones");
@@ -147,9 +125,7 @@ public final class GeoAnimationTimings {
     }
 
     private static float maxTimestamp(@Nullable JsonElement channelElement) {
-        if (channelElement == null || !channelElement.isJsonObject()) {
-            return 0.0f;
-        }
+        if (channelElement == null || !channelElement.isJsonObject()) return 0.0f;
 
         float max = 0.0f;
         JsonObject object = channelElement.getAsJsonObject();

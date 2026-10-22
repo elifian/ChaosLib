@@ -18,9 +18,7 @@ public final class AnimatableManager<T extends GeoAnimatable> {
     private boolean triggeredControllerActive;
 
     private AnimatableManager(T animatable, List<AnimationController<T>> controllers) {
-        this.triggeredController = new AnimationController<T>(animatable, 0, state -> PlayState.CONTINUE)
-                .priority(Integer.MAX_VALUE)
-                .blendMode(AnimationPlaybackController.BlendMode.ADDITIVE);
+        this.triggeredController = new AnimationController<T>(animatable, 0, state -> PlayState.CONTINUE).priority(Integer.MAX_VALUE).blendMode(AnimationPlaybackController.BlendMode.ADDITIVE);
         this.controllers = new ArrayList<>(controllers);
         ArrayList<AnimationPlaybackController<T>> playbackControllers = new ArrayList<>(this.controllers.size() + 1);
         playbackControllers.addAll(this.controllers);
@@ -44,9 +42,7 @@ public final class AnimatableManager<T extends GeoAnimatable> {
     }
 
     public void process(AnimationState<T> state) {
-        for (AnimationController<T> controller : this.controllers) {
-            controller.process(state);
-        }
+        for (AnimationController<T> controller : this.controllers) controller.process(state);
     }
 
     public void triggerAnimation(RawAnimation animation) {

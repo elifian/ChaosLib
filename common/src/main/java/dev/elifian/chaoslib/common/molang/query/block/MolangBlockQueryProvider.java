@@ -3,14 +3,14 @@ package dev.elifian.chaoslib.common.molang.query.block;
 import dev.elifian.chaoslib.common.molang.MolangQueryNames;
 import dev.elifian.chaoslib.common.molang.MolangQueryProvider;
 import dev.elifian.chaoslib.common.molang.MolangRuntime;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.tags.TagKey;
-import net.minecraft.world.level.block.state.properties.Property;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.core.Direction;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.levelgen.Heightmap;
 import org.jetbrains.annotations.Nullable;
 
@@ -47,17 +47,13 @@ public final class MolangBlockQueryProvider implements MolangQueryProvider {
             @Override
             public @Nullable MolangRuntime.MolangValue getBlockStateValue(String name) {
                 Property<?> property = findProperty(blockEntity.getBlockState(), normalizePropertyName(name));
-                if (property == null) {
-                    return null;
-                }
+                if (property == null) return null;
                 return propertyToValueUnchecked(blockEntity.getBlockState(), property);
             }
 
             @Override
             public boolean hasBlockTag(int relativeX, int relativeY, int relativeZ, String tagName) {
-                if (blockEntity.getLevel() == null) {
-                    return false;
-                }
+                if (blockEntity.getLevel() == null) return false;
                 BlockState state = blockEntity.getLevel().getBlockState(blockEntity.getBlockPos().offset(relativeX, relativeY, relativeZ));
                 return MolangBlockQueryProvider.hasBlockTag(state, tagName);
             }
@@ -69,17 +65,13 @@ public final class MolangBlockQueryProvider implements MolangQueryProvider {
 
             @Override
             public int getHeightmap(int x, int z) {
-                if (blockEntity.getLevel() == null) {
-                    return 0;
-                }
+                if (blockEntity.getLevel() == null) return 0;
                 return blockEntity.getLevel().getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
             }
 
             @Override
             public int getAboveTopSolid(int x, int z) {
-                if (blockEntity.getLevel() == null) {
-                    return 0;
-                }
+                if (blockEntity.getLevel() == null) return 0;
                 return blockEntity.getLevel().getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) + 1;
             }
         };
@@ -93,9 +85,7 @@ public final class MolangBlockQueryProvider implements MolangQueryProvider {
 
     @Override
     public @Nullable MolangRuntime.MolangValue getQueryValue(String normalizedPath) {
-        if (this.access == null) {
-            return null;
-        }
+        if (this.access == null) return null;
 
         return switch (normalizedPath) {
             case MolangQueryNames.BLOCK_FACE -> MolangRuntime.MolangValue.number(this.access.getBlockFace());
@@ -105,9 +95,7 @@ public final class MolangBlockQueryProvider implements MolangQueryProvider {
 
     @Override
     public @Nullable MolangRuntime.MolangValue callQuery(String normalizedName, List<MolangRuntime.MolangValue> args) {
-        if (this.access == null) {
-            return null;
-        }
+        if (this.access == null) return null;
 
         return switch (normalizedName) {
             case MolangQueryNames.BLOCK_STATE -> blockStateValue(firstArg(args));
@@ -128,24 +116,18 @@ public final class MolangBlockQueryProvider implements MolangQueryProvider {
     }
 
     private @Nullable MolangRuntime.MolangValue propertyValue(@Nullable String name) {
-        if (name == null || this.propertyAccess == null) {
-            return null;
-        }
+        if (name == null || this.propertyAccess == null) return null;
         return this.propertyAccess.getMolangProperty(name);
     }
 
     private @Nullable MolangRuntime.MolangValue blockStateValue(@Nullable String name) {
-        if (name == null) {
-            return null;
-        }
+        if (name == null) return null;
         return this.access == null ? null : this.access.getBlockStateValue(name);
     }
 
     private static @Nullable Property<?> findProperty(BlockState state, String name) {
         for (Property<?> property : state.getProperties()) {
-            if (property.getName().equals(name)) {
-                return property;
-            }
+            if (property.getName().equals(name)) return property;
         }
         return null;
     }
@@ -159,28 +141,18 @@ public final class MolangBlockQueryProvider implements MolangQueryProvider {
     private static MolangRuntime.MolangValue propertyToValueUnchecked(BlockState state, Property<?> property) {
         Property rawProperty = property;
         Comparable value = state.getValue(rawProperty);
-        if (value instanceof Boolean boolValue) {
-            return bool(boolValue);
-        }
-        if (value instanceof Number number) {
-            return MolangRuntime.MolangValue.number(number.doubleValue());
-        }
-        if (value instanceof Enum<?> enumValue) {
-            return MolangRuntime.MolangValue.string(enumValue.name().toLowerCase());
-        }
+        if (value instanceof Boolean boolValue) return bool(boolValue);
+        if (value instanceof Number number) return MolangRuntime.MolangValue.number(number.doubleValue());
+        if (value instanceof Enum<?> enumValue) return MolangRuntime.MolangValue.string(enumValue.name().toLowerCase());
         return MolangRuntime.MolangValue.string(rawProperty.getName(value));
     }
 
     private static int resolveBlockFace(BlockState state) {
         Property<?> facing = findProperty(state, "facing");
-        if (facing == null) {
-            return 6;
-        }
+        if (facing == null) return 6;
 
         Comparable<?> value = state.getValue(facing);
-        if (!(value instanceof Direction direction)) {
-            return 6;
-        }
+        if (!(value instanceof Direction direction)) return 6;
 
         return switch (direction) {
             case DOWN -> 0;
@@ -197,14 +169,10 @@ public final class MolangBlockQueryProvider implements MolangQueryProvider {
     }
 
     private boolean hasBiomeTag(@Nullable String tagName) {
-        if (tagName == null || this.blockEntity.getLevel() == null) {
-            return false;
-        }
+        if (tagName == null || this.blockEntity.getLevel() == null) return false;
         try {
             int separator = tagName.indexOf(':');
-            ResourceLocation id = separator >= 0
-                    ? ResourceLocation.tryBuild(tagName.substring(0, separator), tagName.substring(separator + 1))
-                    : ResourceLocation.tryBuild("minecraft", tagName);
+            ResourceLocation id = separator >= 0 ? ResourceLocation.tryBuild(tagName.substring(0, separator), tagName.substring(separator + 1)) : ResourceLocation.tryBuild("minecraft", tagName);
             return this.blockEntity.getLevel().getBiome(this.blockEntity.getBlockPos()).is(TagKey.create(Registries.BIOME, id));
         } catch (RuntimeException ignored) {
             return false;
@@ -212,9 +180,7 @@ public final class MolangBlockQueryProvider implements MolangQueryProvider {
     }
 
     private MolangRuntime.MolangValue heightmap(List<MolangRuntime.MolangValue> args) {
-        if (this.access == null) {
-            return MolangRuntime.MolangValue.ZERO;
-        }
+        if (this.access == null) return MolangRuntime.MolangValue.ZERO;
         int x = args.isEmpty() ? 0 : (int) args.get(0).asNumber();
         int z = args.size() < 2 ? 0 : (int) args.get(1).asNumber();
         int y = this.access.getHeightmap(x, z);
@@ -222,34 +188,30 @@ public final class MolangBlockQueryProvider implements MolangQueryProvider {
     }
 
     private MolangRuntime.MolangValue aboveTopSolid(List<MolangRuntime.MolangValue> args) {
-        if (this.access == null) {
-            return MolangRuntime.MolangValue.ZERO;
-        }
+        if (this.access == null) return MolangRuntime.MolangValue.ZERO;
         int x = args.isEmpty() ? 0 : (int) args.get(0).asNumber();
         int z = args.size() < 2 ? 0 : (int) args.get(1).asNumber();
         return MolangRuntime.MolangValue.number(this.access.getAboveTopSolid(x, z));
     }
 
     private boolean blockHasAllTags(List<MolangRuntime.MolangValue> args, int offsetStartIndex) {
-        if (this.access == null || args.size() <= offsetStartIndex) {
-            return false;
-        }
+        if (this.access == null || args.size() <= offsetStartIndex) return false;
+        int relativeX = relativeX(args, offsetStartIndex);
+        int relativeY = relativeY(args, offsetStartIndex);
+        int relativeZ = relativeZ(args, offsetStartIndex);
         for (int i = offsetStartIndex; i < args.size(); i++) {
-            if (!this.access.hasBlockTag(relativeX(args, offsetStartIndex), relativeY(args, offsetStartIndex), relativeZ(args, offsetStartIndex), args.get(i).asString())) {
-                return false;
-            }
+            if (!this.access.hasBlockTag(relativeX, relativeY, relativeZ, args.get(i).asString())) return false;
         }
         return true;
     }
 
     private boolean blockHasAnyTags(List<MolangRuntime.MolangValue> args, int offsetStartIndex) {
-        if (this.access == null || args.size() <= offsetStartIndex) {
-            return false;
-        }
+        if (this.access == null || args.size() <= offsetStartIndex) return false;
+        int relativeX = relativeX(args, offsetStartIndex);
+        int relativeY = relativeY(args, offsetStartIndex);
+        int relativeZ = relativeZ(args, offsetStartIndex);
         for (int i = offsetStartIndex; i < args.size(); i++) {
-            if (this.access.hasBlockTag(relativeX(args, offsetStartIndex), relativeY(args, offsetStartIndex), relativeZ(args, offsetStartIndex), args.get(i).asString())) {
-                return true;
-            }
+            if (this.access.hasBlockTag(relativeX, relativeY, relativeZ, args.get(i).asString())) return true;
         }
         return false;
     }
@@ -276,9 +238,7 @@ public final class MolangBlockQueryProvider implements MolangQueryProvider {
     private static boolean hasBlockTag(BlockState state, String tagName) {
         try {
             int separator = tagName.indexOf(':');
-            ResourceLocation id = separator >= 0
-                    ? ResourceLocation.tryBuild(tagName.substring(0, separator), tagName.substring(separator + 1))
-                    : ResourceLocation.tryBuild("minecraft", tagName);
+            ResourceLocation id = separator >= 0 ? ResourceLocation.tryBuild(tagName.substring(0, separator), tagName.substring(separator + 1)) : ResourceLocation.tryBuild("minecraft", tagName);
             return state.is(TagKey.create(Registries.BLOCK, id));
         } catch (RuntimeException ignored) {
             return false;

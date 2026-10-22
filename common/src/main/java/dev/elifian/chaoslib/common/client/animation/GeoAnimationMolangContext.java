@@ -1,8 +1,8 @@
 package dev.elifian.chaoslib.common.client.animation;
 
-import dev.elifian.chaoslib.common.api.render.ChaosRetainedRenderSettings;
 import dev.elifian.chaoslib.common.api.animation.AnimationState;
 import dev.elifian.chaoslib.common.api.animation.RawAnimation;
+import dev.elifian.chaoslib.common.api.render.ChaosRetainedRenderSettings;
 import dev.elifian.chaoslib.common.cache.object.GeoBone;
 import dev.elifian.chaoslib.common.molang.MolangQueryNames;
 import dev.elifian.chaoslib.common.molang.MolangQueryProvider;
@@ -24,23 +24,14 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.jetbrains.annotations.Nullable;
+
 import java.util.List;
 import java.util.function.Function;
 
 final class GeoAnimationMolangContext extends MolangRuntime.MutableContext implements MolangQueryProvider, MolangAnimationQuerySource {
     private static Function<Entity, MolangQueryProvider> renderQueryProviderFactory = ignored -> null;
-    private static final List<String> BONE_QUERY_VALUES = List.of(
-            MolangQueryNames.BONE_ORIGIN,
-            MolangQueryNames.BONE_ROTATION,
-            MolangQueryNames.BONE_ORIENTATION_MATRIX,
-            MolangQueryNames.BONE_ORIENTATION_TRS,
-            MolangQueryNames.BONE_AABB
-    );
-    private static final List<String> BONE_QUERY_CALLS = List.of(
-            MolangQueryNames.GET_DEFAULT_BONE_PIVOT,
-            MolangQueryNames.GET_LOCATOR_OFFSET,
-            MolangQueryNames.GET_ROOT_LOCATOR_OFFSET
-    );
+    private static final List<String> BONE_QUERY_VALUES = List.of(MolangQueryNames.BONE_ORIGIN, MolangQueryNames.BONE_ROTATION, MolangQueryNames.BONE_ORIENTATION_MATRIX, MolangQueryNames.BONE_ORIENTATION_TRS, MolangQueryNames.BONE_AABB);
+    private static final List<String> BONE_QUERY_CALLS = List.of(MolangQueryNames.GET_DEFAULT_BONE_PIVOT, MolangQueryNames.GET_LOCATOR_OFFSET, MolangQueryNames.GET_ROOT_LOCATOR_OFFSET);
     private MolangRuntime.MolangValue animTime = MolangRuntime.MolangValue.NULL;
     private MolangRuntime.MolangValue lifeTime = MolangRuntime.MolangValue.NULL;
     private @Nullable AnimationState<?> animationState;
@@ -54,9 +45,7 @@ final class GeoAnimationMolangContext extends MolangRuntime.MutableContext imple
         withQueryResolver(MolangQueryResolvers.standard());
     }
 
-    GeoAnimationMolangContext reset(float animTimeSeconds, double lifeTimeSeconds,
-            @Nullable AnimationState<?> animationState, @Nullable GeoAnimationData animationData,
-            Function<String, GeoBone> boneResolver) {
+    GeoAnimationMolangContext reset(float animTimeSeconds, double lifeTimeSeconds, @Nullable AnimationState<?> animationState, @Nullable GeoAnimationData animationData, Function<String, GeoBone> boneResolver) {
         clearLocalState();
         this.animTime = MolangRuntime.MolangValue.number(animTimeSeconds);
         this.lifeTime = MolangRuntime.MolangValue.number(lifeTimeSeconds);
@@ -64,16 +53,7 @@ final class GeoAnimationMolangContext extends MolangRuntime.MutableContext imple
         this.animationData = animationData;
         this.currentBone = null;
         this.boneResolver = boneResolver;
-        this.sharedQueryProvider = MolangQueryProviders.composite(
-                new MolangAnimationQueryProvider(this),
-                createEntityProvider(animationState),
-                createWorldProvider(animationState),
-                createPlayerProvider(animationState),
-                createItemProvider(animationState),
-                createRenderProvider(animationState),
-                createScoreboardProvider(animationState),
-                createBlockProvider(animationState)
-        );
+        this.sharedQueryProvider = MolangQueryProviders.composite(new MolangAnimationQueryProvider(this), createEntityProvider(animationState), createWorldProvider(animationState), createPlayerProvider(animationState), createItemProvider(animationState), createRenderProvider(animationState), createScoreboardProvider(animationState), createBlockProvider(animationState));
         this.boneQueryProvider = MolangQueryProviders.composite();
         seedScalarFrameQueries();
         return this;
@@ -134,9 +114,7 @@ final class GeoAnimationMolangContext extends MolangRuntime.MutableContext imple
 
     @Override
     public double stateTimeSeconds() {
-        if (this.animationState == null || this.animationState.getController() == null) {
-            return 0.0d;
-        }
+        if (this.animationState == null || this.animationState.getController() == null) return 0.0d;
         double elapsedTicks = this.animationState.getController().getAccumulatedAnimationTick() - this.animationState.getController().getAnimationStartedTick();
         return Math.max(0.0d, elapsedTicks / 20.0d);
     }
@@ -147,17 +125,13 @@ final class GeoAnimationMolangContext extends MolangRuntime.MutableContext imple
         }
 
         RawAnimation animation = this.animationState.getController().getCurrentAnimation();
-        if (animation == null || animation.isEmpty()) {
-            return CompletionState.NOT_FINISHED;
-        }
+        if (animation == null || animation.isEmpty()) return CompletionState.NOT_FINISHED;
 
         double remainingSeconds = stateTimeSeconds();
         boolean anyFinished = false;
         for (RawAnimation.Stage stage : animation.getStages()) {
             GeoAnimationData.AnimationClip clip = this.animationData.get(stage.animationName());
-            if (clip == null) {
-                continue;
-            }
+            if (clip == null) continue;
 
             double length = Math.max(clip.lengthSeconds(), 0.0f);
             if (stage.playbackMode() == RawAnimation.PlaybackMode.LOOP || clip.loop()) {
@@ -181,67 +155,47 @@ final class GeoAnimationMolangContext extends MolangRuntime.MutableContext imple
     }
 
     private static @Nullable MolangQueryProvider createEntityProvider(@Nullable AnimationState<?> animationState) {
-        if (animationState == null) {
-            return null;
-        }
+        if (animationState == null) return null;
         Object animatable = animationState.getAnimatable();
         return animatable instanceof Entity entity ? new MolangEntityQueryProvider<>(entity, animationState) : null;
     }
 
     private static @Nullable MolangQueryProvider createWorldProvider(@Nullable AnimationState<?> animationState) {
-        if (animationState == null) {
-            return null;
-        }
+        if (animationState == null) return null;
         Object animatable = animationState.getAnimatable();
-        if (animatable instanceof Entity entity) {
-            return new MolangWorldQueryProvider(entity.level());
-        }
-        if (animatable instanceof BlockEntity blockEntity) {
-            return new MolangWorldQueryProvider(blockEntity.getLevel());
-        }
+        if (animatable instanceof Entity entity) return new MolangWorldQueryProvider(entity.level());
+        if (animatable instanceof BlockEntity blockEntity) return new MolangWorldQueryProvider(blockEntity.getLevel());
         return null;
     }
 
     private static @Nullable MolangQueryProvider createPlayerProvider(@Nullable AnimationState<?> animationState) {
-        if (animationState == null) {
-            return null;
-        }
+        if (animationState == null) return null;
         Object animatable = animationState.getAnimatable();
         return animatable instanceof Player player ? new MolangPlayerQueryProvider(player) : null;
     }
 
     private static @Nullable MolangQueryProvider createItemProvider(@Nullable AnimationState<?> animationState) {
-        if (animationState == null) {
-            return null;
-        }
+        if (animationState == null) return null;
         Object animatable = animationState.getAnimatable();
         return animatable instanceof LivingEntity living ? new MolangItemQueryProvider(living) : null;
     }
 
     private static @Nullable MolangQueryProvider createRenderProvider(@Nullable AnimationState<?> animationState) {
-        if (animationState == null) {
-            return null;
-        }
+        if (animationState == null) return null;
         Object animatable = animationState.getAnimatable();
         return animatable instanceof Entity entity ? renderQueryProviderFactory.apply(entity) : null;
     }
 
     private static @Nullable MolangQueryProvider createScoreboardProvider(@Nullable AnimationState<?> animationState) {
-        if (animationState == null) {
-            return null;
-        }
+        if (animationState == null) return null;
         Object animatable = animationState.getAnimatable();
         return animatable instanceof Entity entity ? new MolangScoreboardQueryProvider(entity) : null;
     }
 
     private static @Nullable MolangQueryProvider createBlockProvider(@Nullable AnimationState<?> animationState) {
-        if (animationState == null) {
-            return null;
-        }
+        if (animationState == null) return null;
         Object animatable = animationState.getAnimatable();
-        if (!(animatable instanceof BlockEntity blockEntity)) {
-            return null;
-        }
+        if (!(animatable instanceof BlockEntity blockEntity)) return null;
         return new MolangBlockQueryProvider(blockEntity, animatable instanceof MolangPropertyAccess access ? access : null);
     }
 

@@ -4,17 +4,22 @@ import dev.elifian.chaoslib.common.molang.MolangQueryNames;
 import dev.elifian.chaoslib.common.molang.MolangQueryProvider;
 import dev.elifian.chaoslib.common.molang.MolangRuntime;
 import dev.elifian.chaoslib.common.util.IdentifierUtil;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.tags.TagKey;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
+//#if MC >= 26.3
+//$$ import net.minecraft.core.component.DataComponents;
+//$$ import net.minecraft.world.item.equipment.Equippable;
+//#else
+import net.minecraft.world.item.ArmorItem;
+//#endif
 
 import java.util.List;
 
@@ -101,8 +106,11 @@ public final class MolangItemQueryProvider implements MolangQueryProvider {
             @Override
             public boolean isCoolingDown(StackAccess stack) {
                 return living instanceof Player player && stack != null && !stack.isEmpty()
-                        && living.getMainHandItem() != null && player.getCooldowns()
-                        .isOnCooldown(living.getMainHandItem().getItem());
+//#if MC >= 26.3
+                        //$$ && living.getMainHandItem() != null && player.getCooldowns().isOnCooldown(living.getMainHandItem());
+//#else
+                        && living.getMainHandItem() != null && player.getCooldowns().isOnCooldown(living.getMainHandItem().getItem());
+//#endif
             }
         };
     }
@@ -114,9 +122,7 @@ public final class MolangItemQueryProvider implements MolangQueryProvider {
 
     @Override
     public @Nullable MolangRuntime.MolangValue getQueryValue(String normalizedPath) {
-        if (this.access == null) {
-            return null;
-        }
+        if (this.access == null) return null;
 
         return switch (normalizedPath) {
             case MolangQueryNames.ITEM_MAX_USE_DURATION -> number(maxUseDuration(this.access.getActiveItem()));
@@ -134,9 +140,7 @@ public final class MolangItemQueryProvider implements MolangQueryProvider {
 
     @Override
     public @Nullable MolangRuntime.MolangValue callQuery(String normalizedName, List<MolangRuntime.MolangValue> args) {
-        if (this.access == null) {
-            return null;
-        }
+        if (this.access == null) return null;
 
         return switch (normalizedName) {
             case MolangQueryNames.IS_ITEM_EQUIPPED -> bool(!resolveHand(args).isEmpty());
@@ -156,9 +160,7 @@ public final class MolangItemQueryProvider implements MolangQueryProvider {
     }
 
     private double itemUseDuration() {
-        if (this.access == null || !this.access.isUsingItem()) {
-            return 0.0d;
-        }
+        if (this.access == null || !this.access.isUsingItem()) return 0.0d;
         return (this.access.getActiveItem().getMaxUseTime() - this.access.getItemUseTimeLeft()) / 20.0d;
     }
 
@@ -174,12 +176,8 @@ public final class MolangItemQueryProvider implements MolangQueryProvider {
     }
 
     private StackAccess resolveHand(List<MolangRuntime.MolangValue> args) {
-        if (this.access == null) {
-            return emptyStack();
-        }
-        if (args.isEmpty()) {
-            return this.access.getMainHandStack();
-        }
+        if (this.access == null) return emptyStack();
+        if (args.isEmpty()) return this.access.getMainHandStack();
 
         MolangRuntime.MolangValue slot = args.get(0);
         if (slot.type() == MolangRuntime.MolangValue.Type.STRING) {
@@ -189,12 +187,8 @@ public final class MolangItemQueryProvider implements MolangQueryProvider {
     }
 
     private StackAccess resolveSlot(List<MolangRuntime.MolangValue> args) {
-        if (this.access == null) {
-            return emptyStack();
-        }
-        if (args.isEmpty()) {
-            return this.access.getMainHandStack();
-        }
+        if (this.access == null) return emptyStack();
+        if (args.isEmpty()) return this.access.getMainHandStack();
         String slot = args.get(0).asString();
         return switch (slot) {
             case "off_hand" -> this.access.getOffHandStack();
@@ -215,15 +209,13 @@ public final class MolangItemQueryProvider implements MolangQueryProvider {
     }
 
     private int equipmentCount() {
-        if (this.access == null) {
-            return 0;
-        }
+        if (this.access == null) return 0;
         int count = 0;
         for (EquipmentSlot slot : EquipmentSlot.values()) {
 //#if MC >= 1.21.1
-            if (slot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR && !this.access.getEquippedStack(slot).isEmpty()) {
+            //$$ if (slot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR && !this.access.getEquippedStack(slot).isEmpty()) {
 //#else
-            //$$ if (slot.getType() == EquipmentSlot.Type.ARMOR && !this.access.getEquippedStack(slot).isEmpty()) {
+            if (slot.getType() == EquipmentSlot.Type.ARMOR && !this.access.getEquippedStack(slot).isEmpty()) {
 //#endif
                 count++;
             }
@@ -232,41 +224,27 @@ public final class MolangItemQueryProvider implements MolangQueryProvider {
     }
 
     private static boolean itemNameMatchesAny(StackAccess stack, List<MolangRuntime.MolangValue> names) {
-        if (stack.isEmpty()) {
-            return false;
-        }
+        if (stack.isEmpty()) return false;
         String actual = stack.getItemId();
-        if (actual == null) {
-            return false;
-        }
+        if (actual == null) return false;
         for (MolangRuntime.MolangValue name : names) {
-            if (actual.equalsIgnoreCase(name.asString())) {
-                return true;
-            }
+            if (actual.equalsIgnoreCase(name.asString())) return true;
         }
         return false;
     }
 
     private boolean itemHasAllTags(StackAccess stack, List<MolangRuntime.MolangValue> tags) {
-        if (stack.isEmpty()) {
-            return false;
-        }
+        if (stack.isEmpty()) return false;
         for (MolangRuntime.MolangValue tag : tags) {
-            if (!stack.hasItemTag(tag.asString())) {
-                return false;
-            }
+            if (!stack.hasItemTag(tag.asString())) return false;
         }
         return true;
     }
 
     private boolean itemHasAnyTag(StackAccess stack, List<MolangRuntime.MolangValue> tags) {
-        if (stack.isEmpty()) {
-            return false;
-        }
+        if (stack.isEmpty()) return false;
         for (MolangRuntime.MolangValue tag : tags) {
-            if (stack.hasItemTag(tag.asString())) {
-                return true;
-            }
+            if (stack.hasItemTag(tag.asString())) return true;
         }
         return false;
     }
@@ -281,24 +259,18 @@ public final class MolangItemQueryProvider implements MolangQueryProvider {
 
     private MolangRuntime.MolangValue armorMaterial(List<MolangRuntime.MolangValue> args) {
         StackAccess stack = armorStack(args);
-        if (stack.getArmorMaterialName() != null) {
-            return MolangRuntime.MolangValue.string(stack.getArmorMaterialName());
-        }
+        if (stack.getArmorMaterialName() != null) return MolangRuntime.MolangValue.string(stack.getArmorMaterialName());
         return MolangRuntime.MolangValue.NULL;
     }
 
     private MolangRuntime.MolangValue armorTexture(List<MolangRuntime.MolangValue> args) {
         StackAccess stack = armorStack(args);
-        if (stack.getArmorMaterialName() != null) {
-            return MolangRuntime.MolangValue.string(stack.getArmorMaterialName());
-        }
+        if (stack.getArmorMaterialName() != null) return MolangRuntime.MolangValue.string(stack.getArmorMaterialName());
         return MolangRuntime.MolangValue.NULL;
     }
 
     private StackAccess armorStack(List<MolangRuntime.MolangValue> args) {
-        if (this.access == null) {
-            return emptyStack();
-        }
+        if (this.access == null) return emptyStack();
         int slotIndex = args.isEmpty() ? 0 : (int) args.get(0).asNumber();
         EquipmentSlot slot = switch (slotIndex) {
             case 1 -> EquipmentSlot.CHEST;
@@ -310,9 +282,7 @@ public final class MolangItemQueryProvider implements MolangQueryProvider {
     }
 
     private MolangRuntime.MolangValue itemSlotToBoneName(List<MolangRuntime.MolangValue> args) {
-        if (args.isEmpty()) {
-            return MolangRuntime.MolangValue.string("main_hand");
-        }
+        if (args.isEmpty()) return MolangRuntime.MolangValue.string("main_hand");
         if (args.get(0).type() == MolangRuntime.MolangValue.Type.STRING) {
             return MolangRuntime.MolangValue.string(args.get(0).asString().toLowerCase());
         }
@@ -329,9 +299,7 @@ public final class MolangItemQueryProvider implements MolangQueryProvider {
     }
 
     private MolangRuntime.MolangValue cooldownTime(StackAccess stack) {
-        if (this.access == null || stack.isEmpty()) {
-            return MolangRuntime.MolangValue.ZERO;
-        }
+        if (this.access == null || stack.isEmpty()) return MolangRuntime.MolangValue.ZERO;
         return bool(this.access.isCoolingDown(stack));
     }
 
@@ -345,9 +313,9 @@ public final class MolangItemQueryProvider implements MolangQueryProvider {
             @Override
             public int getMaxUseTime() {
 //#if MC >= 1.21.1
-                return living == null ? 0 : stack.getUseDuration(living);
+                //$$ return living == null ? 0 : stack.getUseDuration(living);
 //#else
-                //$$ return living == null ? 0 : stack.getUseDuration();
+                return living == null ? 0 : stack.getUseDuration();
 //#endif
             }
 
@@ -375,9 +343,7 @@ public final class MolangItemQueryProvider implements MolangQueryProvider {
             public boolean hasItemTag(String tagName) {
                 try {
                     int separator = tagName.indexOf(':');
-                    ResourceLocation id = separator >= 0
-                            ? IdentifierUtil.id(tagName.substring(0, separator), tagName.substring(separator + 1))
-                            : IdentifierUtil.id("minecraft", tagName);
+                    ResourceLocation id = separator >= 0 ? IdentifierUtil.id(tagName.substring(0, separator), tagName.substring(separator + 1)) : IdentifierUtil.id("minecraft", tagName);
                     return stack.is(TagKey.create(Registries.ITEM, id));
                 } catch (RuntimeException ignored) {
                     return false;
@@ -391,10 +357,13 @@ public final class MolangItemQueryProvider implements MolangQueryProvider {
 
             @Override
             public @Nullable String getArmorMaterialName() {
-//#if MC >= 1.21.1
-                return stack.getItem() instanceof ArmorItem armorItem ? armorItem.getMaterial().getRegisteredName() : null;
+//#if MC >= 26.3
+                //$$ Equippable equippable = stack.get(DataComponents.EQUIPPABLE);
+                //$$ return equippable == null ? null : equippable.assetId().map(asset -> asset.identifier().toString()).orElse(null);
+//#elseif MC >= 1.21.1
+                //$$ return stack.getItem() instanceof ArmorItem armorItem ? armorItem.getMaterial().getRegisteredName() : null;
 //#else
-                //$$ return stack.getItem() instanceof ArmorItem armorItem ? armorItem.getMaterial().getName() : null;
+                return stack.getItem() instanceof ArmorItem armorItem ? armorItem.getMaterial().getName() : null;
 //#endif
             }
         };

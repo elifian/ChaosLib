@@ -37,9 +37,7 @@ public class AnimationGraph<T extends GeoAnimatable, S extends AnimationGraphSta
 
     public int stateIndex(S state) {
         Integer index = this.stateIndices.get(state);
-        if (index == null) {
-            throw new IllegalArgumentException("Unknown animation graph state: " + state);
-        }
+        if (index == null) throw new IllegalArgumentException("Unknown animation graph state: " + state);
         return index;
     }
 
@@ -47,11 +45,7 @@ public class AnimationGraph<T extends GeoAnimatable, S extends AnimationGraphSta
         return this.transitions.getOrDefault(state, List.of());
     }
 
-    public record Transition<T extends GeoAnimatable, S extends AnimationGraphState<T>>(
-            S targetState,
-            AnimationCondition condition,
-            int transitionLengthTicks
-    ) {
+    public record Transition<T extends GeoAnimatable, S extends AnimationGraphState<T>>(S targetState, AnimationCondition condition, int transitionLengthTicks) {
     }
 
     public interface SpeedResolver<T extends GeoAnimatable, S extends AnimationGraphState<T>> {

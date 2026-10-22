@@ -2,6 +2,7 @@ package dev.elifian.chaoslib.common.api.animation;
 
 import dev.elifian.chaoslib.common.api.ChaosApi;
 import dev.elifian.chaoslib.common.api.animatable.GeoAnimatable;
+import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
@@ -59,11 +60,7 @@ public class AnimationController<T extends GeoAnimatable> implements AnimationPl
     }
 
     /** Graph-driven controller whose playback speed is resolved every evaluation. */
-    public <S extends AnimationGraphState<T>> AnimationController(
-            T animatable,
-            AnimationGraph<T, S> graph,
-            AnimationGraph.SpeedResolver<T, S> speedResolver
-    ) {
+    public <S extends AnimationGraphState<T>> AnimationController(T animatable, AnimationGraph<T, S> graph, AnimationGraph.SpeedResolver<T, S> speedResolver) {
         this.animatable = animatable;
         this.transitionLengthTicks = 0;
         this.predicate = null;
@@ -75,9 +72,7 @@ public class AnimationController<T extends GeoAnimatable> implements AnimationPl
     }
 
     public int getTransitionLengthTicks() {
-        if (this.graphMode != null) {
-            return currentGraphTransitionLength();
-        }
+        if (this.graphMode != null) return currentGraphTransitionLength();
         return this.transitionLengthTicks;
     }
 
@@ -109,17 +104,13 @@ public class AnimationController<T extends GeoAnimatable> implements AnimationPl
 
     public @Nullable RawAnimation getCurrentAnimation() {
         AnimationGraphState<T> currentState = currentGraphState();
-        if (currentState != null) {
-            return currentState.animation(this.animatable);
-        }
+        if (currentState != null) return currentState.animation(this.animatable);
         return this.currentAnimation;
     }
 
     public @Nullable RawAnimation getPreviousAnimation() {
         AnimationGraphState<T> previousState = previousGraphState();
-        if (previousState != null) {
-            return previousState.animation(this.animatable);
-        }
+        if (previousState != null) return previousState.animation(this.animatable);
         return this.previousAnimation;
     }
 
@@ -160,10 +151,8 @@ public class AnimationController<T extends GeoAnimatable> implements AnimationPl
     /** Blend progress, 0-1, from the previous animation to the current one. */
     public double getTransitionProgress(double currentTick) {
         int transitionLengthTicks = getTransitionLengthTicks();
-        if (getPreviousAnimation() == null || transitionLengthTicks <= 0) {
-            return 1.0d;
-        }
-        return Math.max(0.0d, Math.min(1.0d, transitionElapsed(currentTick) / transitionLengthTicks));
+        if (getPreviousAnimation() == null || transitionLengthTicks <= 0) return 1.0d;
+        return Mth.clamp(transitionElapsed(currentTick) / transitionLengthTicks, 0.0d, 1.0d);
     }
 
     public double getAnimationSpeed() {
@@ -198,9 +187,7 @@ public class AnimationController<T extends GeoAnimatable> implements AnimationPl
     }
 
     public PlayState process(AnimationState<T> state) {
-        if (this.graphMode != null) {
-            return processGraphState(state);
-        }
+        if (this.graphMode != null) return processGraphState(state);
 
         this.startedTransitionThisTick = false;
         AnimationState<T> controllerState = state.forController(this);
@@ -246,16 +233,12 @@ public class AnimationController<T extends GeoAnimatable> implements AnimationPl
     }
 
     public @Nullable AnimationGraphState<T> currentGraphState() {
-        if (this.graphMode == null || this.graphMode.currentStateIndex < 0) {
-            return null;
-        }
+        if (this.graphMode == null || this.graphMode.currentStateIndex < 0) return null;
         return currentGraphState(this.graphMode);
     }
 
     public @Nullable AnimationGraphState<T> previousGraphState() {
-        if (this.graphMode == null || this.graphMode.previousStateIndex < 0) {
-            return null;
-        }
+        if (this.graphMode == null || this.graphMode.previousStateIndex < 0) return null;
         return previousGraphState(this.graphMode);
     }
 
@@ -273,14 +256,10 @@ public class AnimationController<T extends GeoAnimatable> implements AnimationPl
         double scaledAnimationTick = advanceAnimationTick(animationTick);
 
         for (AnimationGraph.Transition<T, S> transition : graphMode.graph.transitions(currentState)) {
-            if (!transition.condition().test(state, this, animationTick)) {
-                continue;
-            }
+            if (!transition.condition().test(state, this, animationTick)) continue;
 
             int nextStateIndex = graphMode.graph.stateIndex(transition.targetState());
-            if (nextStateIndex == graphMode.currentStateIndex) {
-                break;
-            }
+            if (nextStateIndex == graphMode.currentStateIndex) break;
 
             graphMode.previousStateIndex = graphMode.currentStateIndex;
             this.previousAnimationStartedTick = this.animationStartedTick;
@@ -308,9 +287,7 @@ public class AnimationController<T extends GeoAnimatable> implements AnimationPl
             return this.scaledAnimationTick;
         }
 
-        if (animationTick <= this.lastAnimationTick) {
-            return this.scaledAnimationTick;
-        }
+        if (animationTick <= this.lastAnimationTick) return this.scaledAnimationTick;
 
         double delta = animationTick - this.lastAnimationTick;
         this.lastAnimationTick = animationTick;
@@ -323,9 +300,7 @@ public class AnimationController<T extends GeoAnimatable> implements AnimationPl
     }
 
     private double monotonicAnimationTick(double animationTick) {
-        return Double.isNaN(this.lastAnimationTick)
-                ? animationTick
-                : Math.max(animationTick, this.lastAnimationTick);
+        return Double.isNaN(this.lastAnimationTick) ? animationTick : Math.max(animationTick, this.lastAnimationTick);
     }
 
     void setCurrentAnimation(@Nullable RawAnimation currentAnimation) {
@@ -333,15 +308,11 @@ public class AnimationController<T extends GeoAnimatable> implements AnimationPl
     }
 
     private int currentGraphTransitionLength() {
-        if (this.graphMode == null) {
-            return this.transitionLengthTicks;
-        }
+        if (this.graphMode == null) return this.transitionLengthTicks;
 
         AnimationGraphState<T> previousState = previousGraphState();
         AnimationGraphState<T> currentState = currentGraphState();
-        if (previousState == null || currentState == null) {
-            return 0;
-        }
+        if (previousState == null || currentState == null) return 0;
 
         return currentGraphTransitionLength(this.graphMode, previousState, currentState);
     }
@@ -352,17 +323,13 @@ public class AnimationController<T extends GeoAnimatable> implements AnimationPl
         @SuppressWarnings("unchecked")
         S typedCurrentState = (S) currentState;
         for (AnimationGraph.Transition<T, S> transition : graphMode.graph.transitions(typedPreviousState)) {
-            if (transition.targetState().equals(typedCurrentState)) {
-                return transition.transitionLengthTicks();
-            }
+            if (transition.targetState().equals(typedCurrentState)) return transition.transitionLengthTicks();
         }
         return 0;
     }
 
     private <S extends AnimationGraphState<T>> void ensureGraphInitialized(double animationTick, GraphMode<T, S> graphMode) {
-        if (graphMode.currentStateIndex >= 0) {
-            return;
-        }
+        if (graphMode.currentStateIndex >= 0) return;
         graphMode.currentStateIndex = graphMode.graph.initialStateIndex();
         this.animationStartedTick = animationTick;
         this.scaledAnimationTick = animationTick;
@@ -397,8 +364,6 @@ public class AnimationController<T extends GeoAnimatable> implements AnimationPl
 
     private static <T extends GeoAnimatable> AnimationGraph<T, AnimationGraphState<T>> fixedAnimationGraph(RawAnimation animation) {
         AnimationGraphState<T> state = AnimationGraphState.of(animatable -> animation);
-        return AnimationGraph.<T, AnimationGraphState<T>>builder(state)
-                .state(state)
-                .build();
+        return AnimationGraph.<T, AnimationGraphState<T>>builder(state).state(state).build();
     }
 }

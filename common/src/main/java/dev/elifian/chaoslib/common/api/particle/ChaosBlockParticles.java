@@ -39,9 +39,7 @@ public final class ChaosBlockParticles {
      * gaps of a model UV sheet. Built once per source; null if the source is missing or fully transparent.
      */
     public static @Nullable ResourceLocation breakTexture(ResourceLocation source) {
-        if (BREAK_TEXTURES.containsKey(source)) {
-            return BREAK_TEXTURES.get(source);
-        }
+        if (BREAK_TEXTURES.containsKey(source)) return BREAK_TEXTURES.get(source);
         ResourceLocation generated = generateBreakTexture(source);
         BREAK_TEXTURES.put(source, generated);
         return generated;
@@ -50,9 +48,7 @@ public final class ChaosBlockParticles {
     private static @Nullable ResourceLocation generateBreakTexture(ResourceLocation source) {
         Minecraft minecraft = Minecraft.getInstance();
         Optional<Resource> resource = minecraft.getResourceManager().getResource(source);
-        if (resource.isEmpty()) {
-            return null;
-        }
+        if (resource.isEmpty()) return null;
         NativeImage generated;
         try (InputStream input = resource.get().open(); NativeImage image = NativeImage.read(input)) {
             generated = ChaosBreakTextureFactory.generate(image);
@@ -60,26 +56,24 @@ public final class ChaosBlockParticles {
             ChaosLib.LOGGER.warn("Failed to read break particle source texture {}", source, exception);
             return null;
         }
-        if (generated == null) {
-            return null;
-        }
+        if (generated == null) return null;
         ResourceLocation id = IdentifierUtil.id(source.getNamespace(), "break_particle/" + source.getPath());
+//#if MC >= 26.3
+        //$$ minecraft.getTextureManager().register(id, new DynamicTexture(id::toString, generated));
+//#else
         minecraft.getTextureManager().register(id, new DynamicTexture(generated));
+//#endif
         return id;
     }
 
     /** Particle texture of the block, null to keep vanilla particles. */
     public static @Nullable ResourceLocation textureFor(BlockState state, BlockGetter level, @Nullable BlockPos pos) {
-        if (pos == null || !(state.getBlock() instanceof ChaosBreakParticleProvider provider)) {
-            return null;
-        }
+        if (pos == null || !(state.getBlock() instanceof ChaosBreakParticleProvider provider)) return null;
         return provider.getBreakParticleTexture(state, level, pos);
     }
 
     /** Vanilla terrain particle drawn with the given texture. */
-    public static Particle create(ClientLevel level, double x, double y, double z,
-                                  double xSpeed, double ySpeed, double zSpeed,
-                                  BlockState state, BlockPos pos, ResourceLocation texture) {
+    public static Particle create(ClientLevel level, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed, BlockState state, BlockPos pos, ResourceLocation texture) {
         return new ChaosBreakParticle(level, x, y, z, xSpeed, ySpeed, zSpeed, state, pos, texture);
     }
 

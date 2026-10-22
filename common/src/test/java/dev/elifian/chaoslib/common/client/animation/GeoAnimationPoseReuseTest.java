@@ -30,19 +30,15 @@ final class GeoAnimationPoseReuseTest {
     private static float evaluateRotationZ(double zDegrees) {
         TestAnimatable animatable = new TestAnimatable();
         AnimationState<TestAnimatable> state = new AnimationState<>(animatable, 0.0f);
-        AnimationController<TestAnimatable> controller = new AnimationController<>(animatable, RawAnimation.begin().thenLoop("clip"))
-                .blendMode(AnimationPlaybackController.BlendMode.AVERAGE);
+        AnimationController<TestAnimatable> controller = new AnimationController<>(animatable, RawAnimation.begin().thenLoop("clip")).blendMode(AnimationPlaybackController.BlendMode.AVERAGE);
         controller.process(state);
 
-        GeoAnimationData.Channel rotation = GeoAnimationData.Channel.constant(
-                GeoAnimationData.VectorExpression.constant(0.0d, 0.0d, zDegrees)
-        );
+        GeoAnimationData.Channel rotation = GeoAnimationData.Channel.constant(GeoAnimationData.VectorExpression.constant(0.0d, 0.0d, zDegrees));
         GeoAnimationData.BoneAnimation boneAnimation = new GeoAnimationData.BoneAnimation(null, rotation, null);
         GeoAnimationData data = new GeoAnimationData(Map.of("clip", new GeoAnimationData.AnimationClip(true, 1.0f, Map.of("root", boneAnimation))));
         GeoBone bone = new GeoBone(null, "root", 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
 
-        return GeoAnimationRuntime.evaluateBonePoses(data, List.of(controller), state.getAnimationTick(), state, name -> bone)
-                .get("root").rotationZ();
+        return GeoAnimationRuntime.evaluateBonePoses(data, List.of(controller), state.getAnimationTick(), state, name -> bone).get("root").rotationZ();
     }
 
     private static final class TestAnimatable implements GeoAnimatable {

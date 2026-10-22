@@ -38,14 +38,10 @@ public final class AnimatedBoneSelection {
     }
 
     public static AnimatedBoneSelection of(String... bones) {
-        if (bones.length == 0) {
-            return NONE;
-        }
+        if (bones.length == 0) return NONE;
 
         LinkedHashSet<String> names = new LinkedHashSet<>(bones.length);
-        for (String bone : bones) {
-            names.add(bone);
-        }
+        for (String bone : bones) names.add(bone);
 
         return new AnimatedBoneSelection(Mode.ONLY, Set.copyOf(names));
     }
@@ -55,14 +51,10 @@ public final class AnimatedBoneSelection {
     }
 
     public static AnimatedBoneSelection excluding(String... bones) {
-        if (bones.length == 0) {
-            return ALL;
-        }
+        if (bones.length == 0) return ALL;
 
         LinkedHashSet<String> names = new LinkedHashSet<>(bones.length);
-        for (String bone : bones) {
-            names.add(bone);
-        }
+        for (String bone : bones) names.add(bone);
 
         return new AnimatedBoneSelection(Mode.EXCLUDING, Set.copyOf(names));
     }

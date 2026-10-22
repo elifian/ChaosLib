@@ -3,6 +3,7 @@ package dev.elifian.chaoslib.common.model;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.function.IntToDoubleFunction;
+import net.minecraft.util.Mth;
 
 public final class BoneSelectionCache {
     private final String[][] groups;
@@ -46,19 +47,15 @@ public final class BoneSelectionCache {
     public int activeMask(IntToDoubleFunction progressGetter, int boneCount, float epsilon) {
         int mask = 0;
         for (int i = 0; i < boneCount; i++) {
-            if (progressGetter.applyAsDouble(i) > epsilon) {
-                mask |= 1 << i;
-            }
+            if (progressGetter.applyAsDouble(i) > epsilon) mask |= 1 << i;
         }
         return mask;
     }
 
     public int sequentialMask(int activeCount, int boneCount) {
         int mask = 0;
-        int clamped = Math.max(0, Math.min(activeCount, boneCount));
-        for (int i = 0; i < clamped; i++) {
-            mask |= 1 << i;
-        }
+        int clamped = Mth.clamp(activeCount, 0, boneCount);
+        for (int i = 0; i < clamped; i++) mask |= 1 << i;
         return mask;
     }
 
@@ -68,9 +65,7 @@ public final class BoneSelectionCache {
         }
 
         int index = 0;
-        for (int i = 0; i < masks.length; i++) {
-            index |= masks[i] << this.shifts[i];
-        }
+        for (int i = 0; i < masks.length; i++) index |= masks[i] << this.shifts[i];
         return index;
     }
 
@@ -78,7 +73,9 @@ public final class BoneSelectionCache {
         for (int index = 0; index < this.totalStates; index++) {
             LinkedHashSet<String> bones = new LinkedHashSet<>();
             for (int groupIndex = 0; groupIndex < this.groups.length; groupIndex++) {
-                addBonesFromMask(bones, this.groups[groupIndex], (index >> this.shifts[groupIndex]) & ((1 << this.groups[groupIndex].length) - 1));
+                String[] groupBones = this.groups[groupIndex];
+                int groupMask = (index >> this.shifts[groupIndex]) & ((1 << groupBones.length) - 1);
+                addBonesFromMask(bones, groupBones, groupMask);
             }
             this.selections[index] = AnimatedBoneSelection.of(bones);
             this.boneSets[index] = bones.isEmpty() ? Set.of() : Set.copyOf(bones);
@@ -87,9 +84,7 @@ public final class BoneSelectionCache {
 
     private static void addBonesFromMask(Set<String> target, String[] bones, int mask) {
         for (int i = 0; i < bones.length; i++) {
-            if ((mask & (1 << i)) != 0) {
-                target.add(bones[i]);
-            }
+            if ((mask & (1 << i)) != 0) target.add(bones[i]);
         }
     }
 }

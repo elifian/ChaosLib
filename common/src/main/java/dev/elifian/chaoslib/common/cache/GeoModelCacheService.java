@@ -2,8 +2,8 @@ package dev.elifian.chaoslib.common.cache;
 
 import dev.elifian.chaoslib.common.cache.object.BakedGeoModel;
 import dev.elifian.chaoslib.common.loading.GeoModelLoader;
-import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.ResourceManager;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;

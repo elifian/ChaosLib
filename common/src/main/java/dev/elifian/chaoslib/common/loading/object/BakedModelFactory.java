@@ -54,22 +54,16 @@ public interface BakedModelFactory {
     private static void dropFlatBackFace(Cube cube, GeoQuad[] quads) {
         double[] size = cube.size();
         int front = size[0] == 0.0d ? 0 : size[1] == 0.0d ? 4 : size[2] == 0.0d ? 2 : -1;
-        if (front >= 0 && quads[front] != null) {
-            quads[front + 1] = null;
-        }
+        if (front >= 0 && quads[front] != null) quads[front + 1] = null;
     }
 
     static void dropCoplanarFaces(List<GeoCube> cubes) {
         for (int a = 0; a < cubes.size(); a++) {
             GeoCube cubeA = cubes.get(a);
-            if (cubeA.rotation().lengthSquared() != 0.0d) {
-                continue;
-            }
+            if (cubeA.rotation().lengthSquared() != 0.0d) continue;
             for (int b = a + 1; b < cubes.size(); b++) {
                 GeoCube cubeB = cubes.get(b);
-                if (cubeB.rotation().lengthSquared() != 0.0d) {
-                    continue;
-                }
+                if (cubeB.rotation().lengthSquared() != 0.0d) continue;
                 for (int i = 0; i < 6; i++) {
                     for (int j = 0; j < 6; j++) {
                         GeoQuad quadA = cubeA.quads()[i];
@@ -79,17 +73,13 @@ public interface BakedModelFactory {
                         }
                         float[] boundsA = faceBounds(quadA);
                         float[] boundsB = faceBounds(quadB);
-                        if (Math.abs(boundsA[0] - boundsB[0]) > PLANE_EPSILON) {
-                            continue;
-                        }
+                        if (Math.abs(boundsA[0] - boundsB[0]) > PLANE_EPSILON) continue;
                         boolean aInB = covers(boundsB, boundsA);
                         boolean bInA = covers(boundsA, boundsB);
                         boolean sameFacing = quadA.direction() == quadB.direction();
                         if (aInB && bInA) {
                             cubeB.quads()[j] = null;
-                            if (!sameFacing) {
-                                cubeA.quads()[i] = null;
-                            }
+                            if (!sameFacing) cubeA.quads()[i] = null;
                         } else if (aInB) {
                             cubeA.quads()[i] = null;
                         } else if (bInA) {
@@ -132,15 +122,9 @@ public interface BakedModelFactory {
         boolean flatY = size[1] == 0.0d;
         boolean flatZ = size[2] == 0.0d;
 
-        if (flatX) {
-            return direction == Direction.WEST || direction == Direction.EAST;
-        }
-        if (flatY) {
-            return direction == Direction.UP || direction == Direction.DOWN;
-        }
-        if (flatZ) {
-            return direction == Direction.NORTH || direction == Direction.SOUTH;
-        }
+        if (flatX) return direction == Direction.WEST || direction == Direction.EAST;
+        if (flatY) return direction == Direction.UP || direction == Direction.DOWN;
+        if (flatZ) return direction == Direction.NORTH || direction == Direction.SOUTH;
 
         return true;
     }
@@ -148,20 +132,9 @@ public interface BakedModelFactory {
     default GeoQuad buildQuad(VertexSet vertices, Cube cube, UVUnion uvUnion, float textureWidth, float textureHeight, boolean mirror, Direction direction) {
         if (!uvUnion.isBoxUV()) {
             FaceUV faceUV = uvUnion.faceUV() == null ? null : uvUnion.faceUV().fromDirection(direction);
-            if (faceUV == null) {
-                return null;
-            }
+            if (faceUV == null) return null;
 
-            return GeoQuad.build(
-                    vertices.verticesForQuad(direction, false, mirror),
-                    faceUV.uv(),
-                    faceUV.uvSize(),
-                    textureWidth,
-                    textureHeight,
-                    mirror,
-                    direction,
-                    faceUV.uvRotation()
-            );
+            return GeoQuad.build(vertices.verticesForQuad(direction, false, mirror), faceUV.uv(), faceUV.uvSize(), textureWidth, textureHeight, mirror, direction, faceUV.uvRotation());
         }
 
         double[] uv = uvUnion.boxUVCoords();
@@ -202,15 +175,7 @@ public interface BakedModelFactory {
             }
         }
 
-        return GeoQuad.build(
-                vertices.verticesForQuad(direction, true, mirror),
-                uvCoords,
-                uvSize,
-                textureWidth,
-                textureHeight,
-                mirror,
-                direction
-        );
+        return GeoQuad.build(vertices.verticesForQuad(direction, true, mirror), uvCoords, uvSize, textureWidth, textureHeight, mirror, direction);
     }
 
     final class Builtin implements BakedModelFactory {
@@ -225,37 +190,17 @@ public interface BakedModelFactory {
         }
 
         @Override
-        public GeoBone constructBone(BoneStructure boneStructure, ModelProperties properties,
-                @Nullable GeoBone parent) {
+        public GeoBone constructBone(BoneStructure boneStructure, ModelProperties properties, @Nullable GeoBone parent) {
             Bone bone = boneStructure.self();
             double[] rotation = bone.rotation();
             double[] pivot = bone.pivot();
-            GeoBone newBone = new GeoBone(
-                    parent,
-                    bone.name(),
-                    (float) -pivot[0],
-                    (float) pivot[1],
-                    (float) pivot[2],
-                    (float) Math.toRadians(-rotation[0]),
-                    (float) Math.toRadians(-rotation[1]),
-                    (float) Math.toRadians(rotation[2])
-            );
+            GeoBone newBone = new GeoBone(parent, bone.name(), (float) -pivot[0], (float) pivot[1], (float) pivot[2], (float) Math.toRadians(-rotation[0]), (float) Math.toRadians(-rotation[1]), (float) Math.toRadians(rotation[2]));
 
-            for (Cube cube : bone.cubes()) {
-                newBone.getCubes().add(constructCube(cube, properties, newBone));
-            }
+            for (Cube cube : bone.cubes()) newBone.getCubes().add(constructCube(cube, properties, newBone));
             BakedModelFactory.dropCoplanarFaces(newBone.getCubes());
 
             for (LocatorValue locator : bone.locators()) {
-                newBone.getLocators().add(new GeoLocator(
-                        locator.name(),
-                        (float) -locator.offset()[0],
-                        (float) locator.offset()[1],
-                        (float) locator.offset()[2],
-                        (float) Math.toRadians(-locator.rotation()[0]),
-                        (float) Math.toRadians(-locator.rotation()[1]),
-                        (float) Math.toRadians(locator.rotation()[2])
-                ));
+                newBone.getLocators().add(new GeoLocator(locator.name(), (float) -locator.offset()[0], (float) locator.offset()[1], (float) locator.offset()[2], (float) Math.toRadians(-locator.rotation()[0]), (float) Math.toRadians(-locator.rotation()[1]), (float) Math.toRadians(locator.rotation()[2])));
             }
 
             for (BoneStructure child : boneStructure.children().values()) {
@@ -270,42 +215,20 @@ public interface BakedModelFactory {
             boolean mirror = cube.mirror() == Boolean.TRUE;
             double inflate = cube.inflate() != null ? cube.inflate() / 16.0d : 0.0d;
             Vector3d size = fixZeroSizeCube(new Vector3d(cube.size()[0], cube.size()[1], cube.size()[2]));
-            Vector3d origin = new Vector3d(
-                    -(cube.origin()[0] + cube.size()[0]) / 16.0d,
-                    cube.origin()[1] / 16.0d,
-                    cube.origin()[2] / 16.0d
-            );
-            Vector3d rotation = new Vector3d(
-                    Math.toRadians(-cube.rotation()[0]),
-                    Math.toRadians(-cube.rotation()[1]),
-                    Math.toRadians(cube.rotation()[2])
-            );
+            Vector3d origin = new Vector3d(-(cube.origin()[0] + cube.size()[0]) / 16.0d, cube.origin()[1] / 16.0d, cube.origin()[2] / 16.0d);
+            Vector3d rotation = new Vector3d(Math.toRadians(-cube.rotation()[0]), Math.toRadians(-cube.rotation()[1]), Math.toRadians(cube.rotation()[2]));
             Vector3d pivot = new Vector3d(-cube.pivot()[0], cube.pivot()[1], cube.pivot()[2]);
             Vector3d vertexSize = fixZeroSizeCube(new Vector3d(cube.size()[0] / 16.0d, cube.size()[1] / 16.0d, cube.size()[2] / 16.0d));
-            GeoQuad[] quads = buildQuads(cube.uv(), new VertexSet(origin, vertexSize, inflate), cube, properties.textureWidth(), properties.textureHeight(), mirror);
+            VertexSet vertices = new VertexSet(origin, vertexSize, inflate);
+            GeoQuad[] quads = buildQuads(cube.uv(), vertices, cube, properties.textureWidth(), properties.textureHeight(), mirror);
 
             return new GeoCube(quads, pivot, rotation, size, inflate, mirror);
         }
     }
 
-    record VertexSet(GeoVertex bottomLeftBack, GeoVertex bottomRightBack, GeoVertex topLeftBack, GeoVertex topRightBack,
-                     GeoVertex topLeftFront, GeoVertex topRightFront, GeoVertex bottomLeftFront,
-                             GeoVertex bottomRightFront) {
+    record VertexSet(GeoVertex bottomLeftBack, GeoVertex bottomRightBack, GeoVertex topLeftBack, GeoVertex topRightBack, GeoVertex topLeftFront, GeoVertex topRightFront, GeoVertex bottomLeftFront, GeoVertex bottomRightFront) {
         public VertexSet(Vector3d origin, Vector3d vertexSize, double inflation) {
-            this(
-                    new GeoVertex(origin.x - inflation, origin.y - inflation, origin.z - inflation),
-                    new GeoVertex(origin.x - inflation, origin.y - inflation, origin.z + vertexSize.z + inflation),
-                    new GeoVertex(origin.x - inflation, origin.y + vertexSize.y + inflation, origin.z - inflation),
-                    new GeoVertex(origin.x - inflation, origin.y + vertexSize.y + inflation,
-                            origin.z + vertexSize.z + inflation),
-                    new GeoVertex(origin.x + vertexSize.x + inflation, origin.y + vertexSize.y + inflation,
-                            origin.z - inflation),
-                    new GeoVertex(origin.x + vertexSize.x + inflation, origin.y + vertexSize.y + inflation,
-                            origin.z + vertexSize.z + inflation),
-                    new GeoVertex(origin.x + vertexSize.x + inflation, origin.y - inflation, origin.z - inflation),
-                    new GeoVertex(origin.x + vertexSize.x + inflation, origin.y - inflation,
-                            origin.z + vertexSize.z + inflation)
-            );
+            this(new GeoVertex(origin.x - inflation, origin.y - inflation, origin.z - inflation), new GeoVertex(origin.x - inflation, origin.y - inflation, origin.z + vertexSize.z + inflation), new GeoVertex(origin.x - inflation, origin.y + vertexSize.y + inflation, origin.z - inflation), new GeoVertex(origin.x - inflation, origin.y + vertexSize.y + inflation, origin.z + vertexSize.z + inflation), new GeoVertex(origin.x + vertexSize.x + inflation, origin.y + vertexSize.y + inflation, origin.z - inflation), new GeoVertex(origin.x + vertexSize.x + inflation, origin.y + vertexSize.y + inflation, origin.z + vertexSize.z + inflation), new GeoVertex(origin.x + vertexSize.x + inflation, origin.y - inflation, origin.z - inflation), new GeoVertex(origin.x + vertexSize.x + inflation, origin.y - inflation, origin.z + vertexSize.z + inflation));
         }
 
         public GeoVertex[] quadWest() {
@@ -345,15 +268,9 @@ public interface BakedModelFactory {
     }
 
     private static Vector3d fixZeroSizeCube(Vector3d size) {
-        if (size.x == 0.0d) {
-            size = new Vector3d(0.001d, size.y, size.z);
-        }
-        if (size.y == 0.0d) {
-            size = new Vector3d(size.x, 0.001d, size.z);
-        }
-        if (size.z == 0.0d) {
-            size = new Vector3d(size.x, size.y, 0.001d);
-        }
+        if (size.x == 0.0d) size = new Vector3d(0.001d, size.y, size.z);
+        if (size.y == 0.0d) size = new Vector3d(size.x, 0.001d, size.z);
+        if (size.z == 0.0d) size = new Vector3d(size.x, size.y, 0.001d);
 
         return size;
     }

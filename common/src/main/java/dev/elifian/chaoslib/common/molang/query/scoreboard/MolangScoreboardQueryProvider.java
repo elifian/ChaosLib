@@ -4,13 +4,13 @@ import dev.elifian.chaoslib.common.molang.MolangQueryNames;
 import dev.elifian.chaoslib.common.molang.MolangQueryProvider;
 import dev.elifian.chaoslib.common.molang.MolangRuntime;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.scores.Scoreboard;
 import net.minecraft.world.scores.Objective;
+import net.minecraft.world.scores.Scoreboard;
 //#if MC >= 1.21.1
-import net.minecraft.world.scores.ScoreHolder;
-import net.minecraft.world.scores.ReadOnlyScoreInfo;
+//$$ import net.minecraft.world.scores.ReadOnlyScoreInfo;
+//$$ import net.minecraft.world.scores.ScoreHolder;
 //#else
-//$$ import net.minecraft.world.scores.Score;
+import net.minecraft.world.scores.Score;
 //#endif
 import org.jetbrains.annotations.Nullable;
 
@@ -34,19 +34,19 @@ public final class MolangScoreboardQueryProvider implements MolangQueryProvider 
                 Scoreboard scoreboard = entity.level().getScoreboard();
                 Objective objective = scoreboard.getObjective(objectiveName);
 //#if MC >= 1.21.1
-                if (objective == null || scoreHolder.isEmpty()) {
+                //$$ if (objective == null || scoreHolder.isEmpty()) {
 //#else
-                //$$ if (objective == null || scoreHolder.isEmpty() || !scoreboard.hasPlayerScore(scoreHolder, objective)) {
+                if (objective == null || scoreHolder.isEmpty() || !scoreboard.hasPlayerScore(scoreHolder, objective)) {
 //#endif
                     return null;
                 }
 
 //#if MC >= 1.21.1
-                ReadOnlyScoreInfo score = scoreboard.getPlayerScoreInfo(ScoreHolder.forNameOnly(scoreHolder), objective);
-                return score == null ? null : score.value();
+                //$$ ReadOnlyScoreInfo score = scoreboard.getPlayerScoreInfo(ScoreHolder.forNameOnly(scoreHolder), objective);
+                //$$ return score == null ? null : score.value();
 //#else
-                //$$ Score score = scoreboard.getOrCreatePlayerScore(scoreHolder, objective);
-                //$$ return score.getScore();
+                Score score = scoreboard.getOrCreatePlayerScore(scoreHolder, objective);
+                return score.getScore();
 //#endif
             }
 
@@ -64,19 +64,13 @@ public final class MolangScoreboardQueryProvider implements MolangQueryProvider 
 
     @Override
     public @Nullable MolangRuntime.MolangValue callQuery(String normalizedName, List<MolangRuntime.MolangValue> args) {
-        if (this.access == null || !MolangQueryNames.SCOREBOARD.equals(normalizedName) || args.isEmpty()) {
-            return null;
-        }
+        if (this.access == null || !MolangQueryNames.SCOREBOARD.equals(normalizedName) || args.isEmpty()) return null;
 
         String scoreHolder = args.size() >= 2 ? args.get(1).asString() : this.access.getCurrentScoreHolder();
-        if (scoreHolder.isEmpty()) {
-            return MolangRuntime.MolangValue.ZERO;
-        }
+        if (scoreHolder.isEmpty()) return MolangRuntime.MolangValue.ZERO;
 
         Integer score = this.access.getScore(args.get(0).asString(), scoreHolder);
-        if (score == null) {
-            return MolangRuntime.MolangValue.ZERO;
-        }
+        if (score == null) return MolangRuntime.MolangValue.ZERO;
         return MolangRuntime.MolangValue.number(score);
     }
 }
