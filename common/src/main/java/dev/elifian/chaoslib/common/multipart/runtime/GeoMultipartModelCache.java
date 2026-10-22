@@ -26,21 +26,15 @@ final class GeoMultipartModelCache {
     }
 
     Set<String> posedBones(ResourceLocation modelResource, BakedGeoModel model, Set<String> trackedBones) {
-        if (trackedBones.isEmpty()) {
-            return Set.of();
-        }
+        if (trackedBones.isEmpty()) return Set.of();
 
         Map<PosedBoneKey, Set<String>> cache = this.posedBoneCache;
         PosedBoneKey key = new PosedBoneKey(modelResource, Set.copyOf(trackedBones));
         Set<String> cached = cache.get(key);
-        if (cached != null) {
-            return cached;
-        }
+        if (cached != null) return cached;
 
         HashSet<String> posed = new HashSet<>();
-        for (GeoBone bone : model.topLevelBones()) {
-            collectPosedBones(bone, trackedBones, posed);
-        }
+        for (GeoBone bone : model.topLevelBones()) collectPosedBones(bone, trackedBones, posed);
         Set<String> resolved = Set.copyOf(posed);
         cache.put(key, resolved);
         return resolved;
@@ -48,12 +42,8 @@ final class GeoMultipartModelCache {
 
     private static boolean collectPosedBones(GeoBone bone, Set<String> trackedBones, Set<String> posed) {
         boolean posesTrackedBone = trackedBones.contains(bone.getName());
-        for (GeoBone child : bone.getChildBones()) {
-            posesTrackedBone |= collectPosedBones(child, trackedBones, posed);
-        }
-        if (posesTrackedBone) {
-            posed.add(bone.getName());
-        }
+        for (GeoBone child : bone.getChildBones()) posesTrackedBone |= collectPosedBones(child, trackedBones, posed);
+        if (posesTrackedBone) posed.add(bone.getName());
         return posesTrackedBone;
     }
 

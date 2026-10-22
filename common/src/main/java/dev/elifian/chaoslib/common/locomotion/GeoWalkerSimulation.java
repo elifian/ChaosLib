@@ -3,6 +3,7 @@ package dev.elifian.chaoslib.common.locomotion;
 import dev.elifian.chaoslib.common.api.locomotion.GeoGait;
 import dev.elifian.chaoslib.common.api.locomotion.GeoWalkerSteering;
 import dev.elifian.chaoslib.common.locomotion.GeoWalkerHost.Hit;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.AxisAngle4d;
@@ -64,9 +65,7 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
 
     void bind(Vector3dc[] restPositions, Vector3dc[] hips, double[] reach, double[] fold) {
         Leg[] bound = new Leg[restPositions.length];
-        for (int i = 0; i < bound.length; i++) {
-            bound[i] = new Leg(i, restPositions[i], hips[i], reach[i], fold[i]);
-        }
+        for (int i = 0; i < bound.length; i++) bound[i] = new Leg(i, restPositions[i], hips[i], reach[i], fold[i]);
         this.legs = bound;
         this.updateOrder = walkOrder(bound.length);
         this.placed = false;
@@ -103,9 +102,7 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
         this.velocity.zero();
         this.rotationalVelocity.zero();
         this.gait = this.host.gait();
-        for (Leg leg : this.legs) {
-            leg.place();
-        }
+        for (Leg leg : this.legs) leg.place();
         this.placed = true;
     }
 
@@ -118,9 +115,7 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
     }
 
     void tick() {
-        if (this.legs.length == 0 || !this.placed) {
-            return;
-        }
+        if (this.legs.length == 0 || !this.placed) return;
         this.gait = this.host.gait();
         this.walkVelocity = null;
         this.faceDirection = null;
@@ -164,9 +159,7 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
 
     private boolean anyGrounded() {
         for (Leg leg : this.legs) {
-            if (leg.isGrounded()) {
-                return true;
-            }
+            if (leg.isGrounded()) return true;
         }
         return false;
     }
@@ -196,9 +189,7 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
         Vector3d upAxis = UP.rotate(this.preferredOrientation, new Vector3d());
         int grounded = 0;
         for (Leg leg : this.legs) {
-            if (leg.isGrounded()) {
-                grounded++;
-            }
+            if (leg.isGrounded()) grounded++;
         }
         double groundedFraction = (double) grounded / this.legs.length;
         Vector3d acceleration = new Vector3d(0.0d, -this.gait.gravity(), 0.0d);
@@ -238,32 +229,24 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
             double heightError = new Vector3d(preferredPosition).sub(this.position).dot(normal);
             double heightRate = this.velocity.dot(normal);
             double springLimit = this.gait.bodyHeightCorrectionAcceleration() * groundedFraction;
-            double heightSpring = Math.max(-springLimit, Math.min(springLimit, heightError - heightRate));
+            double heightSpring = Mth.clamp(heightError - heightRate, -springLimit, springLimit);
 
             double support = Math.max(0.0d, -gravityIntoSurface * groundedFraction + heightSpring);
             double adhesionForce = (gravityIntoSurface < 0.0d ? 0.0d : Math.min(0.0d, heightSpring)) - Math.max(0.0d, gravityIntoSurface);
-            double adhesion = Math.max(-gripLimit, Math.min(0.0d, adhesionForce));
+            double adhesion = Mth.clamp(adhesionForce, -gripLimit, 0.0d);
 
             Vector3d traction = gravityTangent.negate();
-            if (traction.lengthSquared() > gripLimit * gripLimit) {
-                traction.normalize(gripLimit);
-            }
+            if (traction.lengthSquared() > gripLimit * gripLimit) traction.normalize(gripLimit);
             acceleration.fma(support + adhesion, normal).add(traction);
         }
 
         this.velocity.add(acceleration);
-        if (!this.walking) {
-            scaleTangential(this.velocity, upAxis, 1.0d - this.gait.groundDrag() * groundedFraction);
-        }
-        if (this.onGround) {
-            scaleTangential(this.velocity, upAxis, 0.5d);
-        }
+        if (!this.walking) scaleTangential(this.velocity, upAxis, 1.0d - this.gait.groundDrag() * groundedFraction);
+        if (this.onGround) scaleTangential(this.velocity, upAxis, 0.5d);
         this.velocity.mul(1.0d - this.gait.airDrag());
 
         this.rotationalVelocity.mul(1.0d - this.gait.rotationalDrag() * groundedFraction);
-        if (this.onGround) {
-            this.rotationalVelocity.mul(0.5d);
-        }
+        if (this.onGround) this.rotationalVelocity.mul(0.5d);
 
         this.tether();
         Vector3d previous = new Vector3d(this.position);
@@ -277,38 +260,26 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
             this.onGround = true;
             this.position.set(collision.position);
             double intoSurface = this.velocity.dot(collision.normal);
-            if (intoSurface < 0.0d) {
-                this.velocity.fma(-intoSurface * (1.0d + this.gait.bounce()), collision.normal);
-            }
+            if (intoSurface < 0.0d) this.velocity.fma(-intoSurface * (1.0d + this.gait.bounce()), collision.normal);
         } else {
             this.onGround = this.raycast(this.position, down, 0.001d) != null;
         }
 
-        for (int index : this.updateOrder) {
-            this.legs[index].updateMemo();
-        }
-        for (int index : this.updateOrder) {
-            this.legs[index].update();
-        }
+        for (int index : this.updateOrder) this.legs[index].updateMemo();
+        for (int index : this.updateOrder) this.legs[index].update();
         this.updatePreferredAngles();
     }
 
     private void blockMotion(Vector3d previous) {
         Vector3d motion = new Vector3d(this.position).sub(previous);
         double distance = motion.length();
-        if (distance < 1.0e-6d) {
-            return;
-        }
+        if (distance < 1.0e-6d) return;
         motion.div(distance);
         Hit hit = this.raycast(previous, motion, distance + BODY_RADIUS);
-        if (hit == null || hit.inside()) {
-            return;
-        }
+        if (hit == null || hit.inside()) return;
         this.position.set(hit.position()).fma(-BODY_RADIUS, motion);
         double into = this.velocity.dot(hit.normal());
-        if (into < 0.0d) {
-            this.velocity.fma(-into, hit.normal());
-        }
+        if (into < 0.0d) this.velocity.fma(-into, hit.normal());
     }
 
     private void keepClearance(Vector3dc up) {
@@ -317,65 +288,47 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
         }
         Vector3d down = new Vector3d(up).negate();
         Hit hit = this.raycast(this.position, down, BODY_RADIUS);
-        if (hit == null || hit.inside()) {
-            return;
-        }
+        if (hit == null || hit.inside()) return;
         this.position.set(hit.position()).fma(BODY_RADIUS, up);
         double into = this.velocity.dot(down);
-        if (into > 0.0d) {
-            this.velocity.fma(-into, down);
-        }
+        if (into > 0.0d) this.velocity.fma(-into, down);
     }
 
     private void tether() {
         Vector3d hip = new Vector3d();
         for (int i = 0; i < this.legs.length; i++) {
             Leg leg = this.legs[i];
-            if (!leg.isGrounded()) {
-                continue;
-            }
+            if (!leg.isGrounded()) continue;
             Vector3d away = this.hip(i, hip).add(this.velocity).sub(leg.endEffector);
             double distance = away.length();
             if (distance > leg.reach * TETHER_REACH) {
                 away.div(distance);
                 double outward = this.velocity.dot(away);
-                if (outward > 0.0d) {
-                    this.velocity.fma(-outward, away);
-                }
+                if (outward > 0.0d) this.velocity.fma(-outward, away);
             }
         }
     }
 
     private boolean pushOut(Vector3d hip) {
-        if (this.escape(this.position)) {
-            return true;
-        }
+        if (this.escape(this.position)) return true;
         for (int i = 0; i < this.legs.length; i++) {
-            if (this.escape(this.hip(i, hip))) {
-                return true;
-            }
+            if (this.escape(this.hip(i, hip))) return true;
         }
         return false;
     }
 
     private boolean escape(Vector3dc point) {
         Vector3d exit = this.exit(point, null);
-        if (exit == null) {
-            return false;
-        }
+        if (exit == null) return false;
         this.position.add(exit);
         exit.normalize();
         double into = this.velocity.dot(exit);
-        if (into < 0.0d) {
-            this.velocity.fma(-into, exit);
-        }
+        if (into < 0.0d) this.velocity.fma(-into, exit);
         return true;
     }
 
     private @Nullable Vector3d exit(Vector3dc point, @Nullable Vector3dc toward) {
-        if (!this.host.isSolid(point)) {
-            return null;
-        }
+        if (!this.host.isSolid(point)) return null;
         Vector3d best = null;
         double bestDistance = Double.MAX_VALUE;
         Vector3d probe = new Vector3d();
@@ -419,9 +372,7 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
     }
 
     private void rotateTowards(Vector3d targetVector) {
-        if (targetVector.lengthSquared() < 1.0e-12d) {
-            return;
-        }
+        if (targetVector.lengthSquared() < 1.0e-12d) return;
         Vector3d up = UP.rotate(this.preferredOrientation, new Vector3d());
         Vector3d direction = new Vector3d(targetVector).normalize();
         Vector3d planar = new Vector3d(direction).fma(-direction.dot(up), up);
@@ -429,7 +380,7 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
             planar.set(FORWARD).rotate(this.preferredOrientation);
         }
         double leeway = this.gait.pitchLeewayRadians();
-        double pitch = Math.max(-leeway, Math.min(leeway, Math.asin(Math.max(-1.0d, Math.min(1.0d, direction.dot(up))))));
+        double pitch = Mth.clamp(Math.asin(Mth.clamp(direction.dot(up), -1.0d, 1.0d)), -leeway, leeway);
         Quaterniond targetOrientation = orientationFrom(up, planar).rotateX(-pitch);
         Quaterniond eased = new Quaterniond(this.orientation).slerp(targetOrientation, 1.0d - this.gait.rotationLerp());
         Quaterniond delta = eased.mul(new Quaterniond(this.orientation).invert(), new Quaterniond());
@@ -439,31 +390,29 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
 
         int grounded = 0;
         for (Leg leg : this.legs) {
-            if (leg.isGrounded()) {
-                grounded++;
-            }
+            if (leg.isGrounded()) grounded++;
         }
         moveTowards(this.rotationalVelocity, desired, this.gait.rotateAcceleration() * grounded / this.legs.length);
     }
 
     private boolean uncomfortable() {
         for (Leg leg : this.legs) {
-            if (leg.isUncomfortable() && !leg.moving) {
-                return true;
-            }
+            if (leg.isUncomfortable() && !leg.moving) return true;
         }
         return false;
     }
 
     private void updatePreferredAngles() {
-        if (this.legs.length < 2) {
-            return;
-        }
+        if (this.legs.length < 2) return;
         Vector3dc frontLeft = this.legs[0].supportPosition();
         Vector3dc frontRight = this.legs[1].supportPosition();
         Vector3dc backLeft = this.legs[this.legs.length - 2].supportPosition();
         Vector3dc backRight = this.legs[this.legs.length - 1].supportPosition();
-        Vector3d forward = new Vector3d(frontLeft).sub(backLeft).add(frontRight).sub(backRight).mul(0.5d);
+        Vector3d forward = new Vector3d(frontLeft)
+                .sub(backLeft)
+                .add(frontRight)
+                .sub(backRight)
+                .mul(0.5d);
 
         Vector3d sideways = new Vector3d();
         for (int i = 0; i + 1 < this.legs.length; i += 2) {
@@ -473,13 +422,9 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
         Vector3d up = UP.rotate(this.preferredOrientation, new Vector3d());
         Vector3d fitted = sideways.cross(forward);
         Vector3d centroid = new Vector3d();
-        for (Leg leg : this.legs) {
-            centroid.add(leg.supportPosition());
-        }
+        for (Leg leg : this.legs) centroid.add(leg.supportPosition());
         double side = new Vector3d(this.position).sub(centroid.div(this.legs.length)).dot(fitted);
-        if (side < 0.0d || side == 0.0d && fitted.dot(up) < 0.0d) {
-            fitted.negate();
-        }
+        if (side < 0.0d || side == 0.0d && fitted.dot(up) < 0.0d) fitted.negate();
         if (fitted.lengthSquared() > 1.0e-8d) {
             up.lerp(fitted.normalize(), 1.0d - this.gait.preferredRotationLerp()).normalize();
         }
@@ -503,9 +448,7 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
 
     private boolean hasGroundTarget() {
         for (Leg leg : this.legs) {
-            if (leg.groundTarget != null) {
-                return true;
-            }
+            if (leg.groundTarget != null) return true;
         }
         return false;
     }
@@ -522,21 +465,15 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
                 count++;
             }
         }
-        if (feetSupport != null) {
-            feetSupport.div(count);
-        }
+        if (feetSupport != null) feetSupport.div(count);
 
         Vector3d lookAhead = new Vector3d(this.position).add(this.velocity);
         Hit scan = this.raycast(lookAhead, new Vector3d(up).negate(), bodyHeight + this.gait.maxBodyDistanceFromGround());
         Vector3d scanSupport = scan == null ? null : scan.position();
 
         Vector3d support = feetSupport;
-        if (scanSupport != null && (support == null || scanSupport.dot(up) > support.dot(up))) {
-            support = scanSupport;
-        }
-        if (support == null) {
-            return new Vector3d(this.position);
-        }
+        if (scanSupport != null && (support == null || scanSupport.dot(up) > support.dot(up))) support = scanSupport;
+        if (support == null) return new Vector3d(this.position);
         double heightOffset = new Vector3d(support).sub(this.position).dot(up);
         Vector3d target = new Vector3d(this.position).fma(heightOffset + bodyHeight, up);
         return new Vector3d(this.position).lerp(target, this.gait.bodyHeightCorrectionFactor());
@@ -545,21 +482,15 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
     private @Nullable Contact contact() {
         Vector3d up = UP.rotate(this.scanOrientation(), new Vector3d()).normalize();
         Vector3d centreOfMass = new Vector3d();
-        for (Leg leg : this.legs) {
-            centreOfMass.add(leg.endEffector);
-        }
+        for (Leg leg : this.legs) centreOfMass.add(leg.endEffector);
         centreOfMass.div(this.legs.length).lerp(this.position, 0.5d).fma(0.01d, up);
 
         List<Vector3d> polygon = new ArrayList<>(this.legs.length);
-        for (int i = 0; i < this.legs.length; i += 2) {
-            addGrounded(polygon, this.legs[i]);
-        }
+        for (int i = 0; i < this.legs.length; i += 2) addGrounded(polygon, this.legs[i]);
         for (int i = this.legs.length % 2 == 0 ? this.legs.length - 1 : this.legs.length - 2; i >= 1; i -= 2) {
             addGrounded(polygon, this.legs[i]);
         }
-        if (polygon.isEmpty()) {
-            return null;
-        }
+        if (polygon.isEmpty()) return null;
         if (polygon.size() == 1) {
             Vector3d pressure = new Vector3d(polygon.get(0));
             return new Contact(new Vector3d(centreOfMass).sub(pressure).normalize(), pressure, centreOfMass, false);
@@ -589,9 +520,7 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
     }
 
     private static void addGrounded(List<Vector3d> polygon, Leg leg) {
-        if (leg.isGrounded()) {
-            polygon.add(new Vector3d(leg.endEffector));
-        }
+        if (leg.isGrounded()) polygon.add(new Vector3d(leg.endEffector));
     }
 
     private static Vector3d unproject(Vector2d point, Vector3d right, Vector3d forward, Vector3d up, double alongUp) {
@@ -603,9 +532,7 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
     }
 
     private boolean canWalk(Leg leg) {
-        if (!leg.target.grounded) {
-            return true;
-        }
+        if (!leg.target.grounded) return true;
         boolean atTarget = leg.endEffector.distanceSquared(leg.target.position) < 0.01d;
         boolean supported = this.onGround || this.anyGrounded();
         if (leg.urgent()) {
@@ -629,15 +556,9 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
     }
 
     private boolean canGallop(Leg leg) {
-        if (!this.walking) {
-            return this.canWalk(leg);
-        }
-        if (!leg.target.grounded) {
-            return true;
-        }
-        if (!this.onGround && !this.anyGrounded()) {
-            return false;
-        }
+        if (!this.walking) return this.canWalk(leg);
+        if (!leg.target.grounded) return true;
+        if (!this.onGround && !this.anyGrounded()) return false;
         Leg pair = this.leg(horizontal(leg.index));
         boolean primary = isDiagonal1(leg.index) || pair == null || !pair.target.grounded;
         if (primary) {
@@ -653,9 +574,7 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
     private int groundedExcept(Leg except) {
         int grounded = 0;
         for (Leg leg : this.legs) {
-            if (leg != except && leg.isGrounded()) {
-                grounded++;
-            }
+            if (leg != except && leg.isGrounded()) grounded++;
         }
         return grounded;
     }
@@ -663,9 +582,7 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
     private boolean neighbourStepping(int index) {
         for (int neighbour : new int[]{index - 2, index + 2, horizontal(index)}) {
             Leg other = this.leg(neighbour);
-            if (other != null && other.moving && other.target.grounded) {
-                return true;
-            }
+            if (other != null && other.moving && other.target.grounded) return true;
         }
         return false;
     }
@@ -679,9 +596,7 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
         int next = 0;
         for (int pass = 0; pass < 2; pass++) {
             for (int i = 0; i < legs; i++) {
-                if (isDiagonal1(i) == (pass == 0)) {
-                    order[next++] = i;
-                }
+                if (isDiagonal1(i) == (pass == 0)) order[next++] = i;
             }
         }
         return order;
@@ -706,17 +621,13 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
 
     private @Nullable Hit raycast(Vector3dc from, Vector3dc direction, double distance) {
         double length = direction.length();
-        if (length < 1.0e-12d || distance <= 0.0d) {
-            return null;
-        }
+        if (length < 1.0e-12d || distance <= 0.0d) return null;
         return this.host.clip(from, new Vector3d(direction).mul(distance / length).add(from));
     }
 
     private @Nullable Collision resolveCollision(Vector3dc position, Vector3dc direction) {
         double length = direction.length();
-        if (length * length < 1.0e-12d) {
-            return null;
-        }
+        if (length * length < 1.0e-12d) return null;
         Hit hit = this.raycast(new Vector3d(position).sub(direction), direction, length);
         return hit == null || hit.inside() ? null : new Collision(hit.position(), hit.normal());
     }
@@ -724,9 +635,7 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
     private @Nullable Collision sweep(Vector3dc from, Vector3dc to) {
         Vector3d direction = new Vector3d(to).sub(from);
         double length = direction.length();
-        if (length < 1.0e-6d) {
-            return null;
-        }
+        if (length < 1.0e-6d) return null;
         Hit hit = this.raycast(from, direction.div(length), length);
         return hit == null || hit.inside() ? null : new Collision(hit.position(), hit.normal());
     }
@@ -747,9 +656,7 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
     private static Quaterniond orientationFrom(Vector3dc up, Vector3dc forward) {
         Vector3d u = new Vector3d(up).normalize();
         Vector3d f = new Vector3d(forward).fma(-forward.dot(u), u);
-        if (f.lengthSquared() < 1.0e-8d) {
-            f.set(Math.abs(u.y) < 0.9d ? UP : FORWARD).fma(-f.dot(u), u);
-        }
+        if (f.lengthSquared() < 1.0e-8d) f.set(Math.abs(u.y) < 0.9d ? UP : FORWARD).fma(-f.dot(u), u);
         f.normalize();
         Vector3d right = new Vector3d(u).cross(f);
         return new Quaterniond().setFromNormalized(new Matrix3d(right, u, f));
@@ -763,11 +670,8 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
 
     private static void moveTowards(Vector3d value, Vector3dc target, double speed) {
         double distance = value.distance(target);
-        if (distance <= speed) {
-            value.set(target);
-        } else {
-            value.lerp(target, speed / distance);
-        }
+        if (distance <= speed) value.set(target);
+        else value.lerp(target, speed / distance);
     }
 
     private static double moveTowards(double value, double target, double speed) {
@@ -786,9 +690,7 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
             Vector2d b = polygon.get((i + 1) % polygon.size());
             if (a.y <= point.y && b.y > point.y || b.y <= point.y && a.y > point.y) {
                 double intersect = a.x + (point.y - a.y) * (b.x - a.x) / (b.y - a.y);
-                if (intersect < point.x) {
-                    count++;
-                }
+                if (intersect < point.x) count++;
             }
         }
         return count % 2 == 1;
@@ -803,7 +705,8 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
             double abX = b.x - a.x;
             double abY = b.y - a.y;
             double lengthSquared = abX * abX + abY * abY;
-            double t = lengthSquared < 1.0e-12d ? 0.0d : Math.max(0.0d, Math.min(1.0d, ((point.x - a.x) * abX + (point.y - a.y) * abY) / lengthSquared));
+            double along = ((point.x - a.x) * abX + (point.y - a.y) * abY) / lengthSquared;
+            double t = lengthSquared < 1.0e-12d ? 0.0d : Mth.clamp(along, 0.0d, 1.0d);
             Vector2d onLine = new Vector2d(a.x + t * abX, a.y + t * abY);
             double distance = point.distance(onLine);
             if (distance < closestDistance) {
@@ -821,7 +724,8 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
         double lengthSquared = abX * abX + abY * abY + abZ * abZ;
         double t = 0.0d;
         if (lengthSquared >= 1.0e-12d) {
-            t = Math.max(0.0d, Math.min(1.0d, ((point.x() - start.x()) * abX + (point.y() - start.y()) * abY + (point.z() - start.z()) * abZ) / lengthSquared));
+            double along = ((point.x() - start.x()) * abX + (point.y() - start.y()) * abY + (point.z() - start.z()) * abZ) / lengthSquared;
+            t = Mth.clamp(along, 0.0d, 1.0d);
         }
         double dx = point.x() - (start.x() + abX * t);
         double dy = point.y() - (start.y() + abY * t);
@@ -918,7 +822,9 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
                 return true;
             }
             double radius = GeoWalkerSimulation.this.gait.comfortRadius();
-            return Math.sqrt(segmentDistanceSquared(this.zoneStart, this.zoneEnd, foot)) > Math.sqrt(segmentDistanceSquared(this.zoneStart, this.zoneEnd, target)) + radius;
+            double footDistance = Math.sqrt(segmentDistanceSquared(this.zoneStart, this.zoneEnd, foot));
+            double targetDistance = Math.sqrt(segmentDistanceSquared(this.zoneStart, this.zoneEnd, target));
+            return footDistance > targetDistance + radius;
         }
 
         private boolean swept(Vector3dc point) {
@@ -961,7 +867,10 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
             double bodyHeight = walker.bodyHeight();
             this.triggerRadius = walker.triggerRadius();
             Vector3d up = this.up();
-            this.restPosition.set(this.rest).add(0.0d, -bodyHeight, 0.0d).rotate(walker.scanOrientation()).add(walker.position);
+            this.restPosition.set(this.rest)
+                    .add(0.0d, -bodyHeight, 0.0d)
+                    .rotate(walker.scanOrientation())
+                    .add(walker.position);
             this.lookAheadPosition.set(this.restPosition);
             if (walker.walking) {
                 Vector3d direction = walker.velocity.lengthSquared() < 1.0e-12d ? walker.forwardDirection() : new Vector3d(walker.velocity).normalize();
@@ -982,9 +891,7 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
             Vector3d oldTarget = new Vector3d(this.target.position);
             this.groundTarget = this.locateGroundTarget();
             boolean held = this.moving && this.holdsTarget();
-            if (this.groundTarget != null && !held) {
-                this.target = this.groundTarget;
-            }
+            if (this.groundTarget != null && !held) this.target = this.groundTarget;
             if (!held && (!this.target.grounded || !this.acceptable(this.target.position))) {
                 this.target = this.strandedTarget();
             }
@@ -996,9 +903,7 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
             Vector3d previous = new Vector3d(this.endEffector);
             if (!this.isGrounded()) {
                 applyBodyMotion(this.endEffector);
-                if (this.moving) {
-                    applyBodyMotion(this.stepStart);
-                }
+                if (this.moving) applyBodyMotion(this.stepStart);
             }
 
             boolean stepped = false;
@@ -1025,9 +930,7 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
                 this.endEffector.set(collision.position);
                 this.footNormal = collision.normal;
             }
-            if (stepped) {
-                walker.host.footStep(this.endEffector, down);
-            }
+            if (stepped) walker.host.footStep(this.endEffector, down);
         }
 
         private void applyBodyMotion(Vector3d point) {
@@ -1044,9 +947,7 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
             this.stepProgress = moveTowards(this.stepProgress, 1.0d, walker.gait.legMoveSpeed() / distance);
             double t = this.stepProgress;
             this.endEffector.set(this.stepStart).lerp(this.target.position, t).fma(walker.gait.legLiftHeight() * 4.0d * t * (1.0d - t), up);
-            if (this.stepProgress < 1.0d) {
-                return false;
-            }
+            if (this.stepProgress < 1.0d) return false;
             this.moving = false;
             this.timeSinceStopMove = 0;
             this.endEffector.set(this.target.position);
@@ -1061,14 +962,10 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
             Vector3d up = this.up();
             double scanLength = this.scanVector.length();
             Target main = this.scan(this.scanStart, scanLength);
-            if (!walker.gait.scanAlternativeGround()) {
-                return main;
-            }
+            if (!walker.gait.scanAlternativeGround()) return main;
             if (main != null) {
                 double height = new Vector3d(main.position).sub(this.lookAheadPosition).dot(up);
-                if (height >= PREFERRED_MIN_HEIGHT && height <= PREFERRED_MAX_HEIGHT) {
-                    return main;
-                }
+                if (height >= PREFERRED_MIN_HEIGHT && height <= PREFERRED_MAX_HEIGHT) return main;
             }
 
             int axis = Math.abs(up.x) >= Math.abs(up.y) && Math.abs(up.x) >= Math.abs(up.z) ? 0 : Math.abs(up.y) >= Math.abs(up.z) ? 1 : 2;
@@ -1102,18 +999,14 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
                     }
                 }
             }
-            if (best != null && this.acceptable(best.position)) {
-                return best;
-            }
+            if (best != null && this.acceptable(best.position)) return best;
             return this.reachAround();
         }
 
         private @Nullable Target reachAround() {
             GeoWalkerSimulation walker = GeoWalkerSimulation.this;
             Vector3d hip = walker.hip(this.index, new Vector3d());
-            if (walker.host.isSolid(hip)) {
-                return null;
-            }
+            if (walker.host.isSolid(hip)) return null;
             double length = this.reach * TARGET_REACH;
             Target best = null;
             double bestDistance = Double.MAX_VALUE;
@@ -1146,9 +1039,7 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
         private Target strandedTarget() {
             GeoWalkerSimulation walker = GeoWalkerSimulation.this;
             Vector3d position = new Vector3d(this.lookAheadPosition);
-            if (!walker.host.isSolid(position)) {
-                return new Target(position, NO_NORMAL, false);
-            }
+            if (!walker.host.isSolid(position)) return new Target(position, NO_NORMAL, false);
             Vector3d hip = walker.hip(this.index, new Vector3d());
             Collision collision = walker.sweep(hip, position);
             if (collision != null && !this.folded(collision.position)) {
@@ -1176,9 +1067,7 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
 
     private static void rotateAround(Vector3d point, Vector3dc angularVelocity, Vector3dc origin) {
         double angle = angularVelocity.length();
-        if (angle < 1.0e-12d) {
-            return;
-        }
+        if (angle < 1.0e-12d) return;
         point.sub(origin).rotateAxis(angle, angularVelocity.x() / angle, angularVelocity.y() / angle, angularVelocity.z() / angle).add(origin);
     }
 }

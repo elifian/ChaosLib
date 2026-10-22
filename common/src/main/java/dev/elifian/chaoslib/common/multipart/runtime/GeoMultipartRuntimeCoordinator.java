@@ -1,19 +1,19 @@
 package dev.elifian.chaoslib.common.multipart.runtime;
 
+import dev.elifian.chaoslib.common.api.multipart.GeoEntityPart;
+import dev.elifian.chaoslib.common.api.multipart.GeoMultipartEntity;
+import dev.elifian.chaoslib.common.api.multipart.GeoMultipartPoseProvider;
+import dev.elifian.chaoslib.common.api.multipart.GeoMultipartPoseSource;
+import dev.elifian.chaoslib.common.api.multipart.GeoMultipartPositionWriter;
+import dev.elifian.chaoslib.common.api.multipart.GeoTrackedBonePose;
 import dev.elifian.chaoslib.common.api.tick.ChaosTicks;
-import dev.elifian.chaoslib.common.multipart.collision.GeoMultipartPhysics;
 import dev.elifian.chaoslib.common.client.multipart.GeoMultipartClientPoseStore;
 import dev.elifian.chaoslib.common.client.multipart.GeoMultipartClientThrottle;
 import dev.elifian.chaoslib.common.client.multipart.GeoMultipartHitboxHelper;
-import dev.elifian.chaoslib.common.api.multipart.GeoEntityPart;
-import dev.elifian.chaoslib.common.api.multipart.GeoMultipartEntity;
-import dev.elifian.chaoslib.common.api.multipart.GeoMultipartPositionWriter;
-import dev.elifian.chaoslib.common.api.multipart.GeoMultipartPoseProvider;
-import dev.elifian.chaoslib.common.api.multipart.GeoMultipartPoseSource;
+import dev.elifian.chaoslib.common.multipart.collision.GeoMultipartPhysics;
 import dev.elifian.chaoslib.common.multipart.registry.GeoMultipartDefinitionRegistry;
-import dev.elifian.chaoslib.common.api.multipart.GeoTrackedBonePose;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -39,7 +39,7 @@ public final class GeoMultipartRuntimeCoordinator {
         }
 
         GeoMultipartPartManager<?> manager = multipart.getMultipartPartManager();
-        if (!entity.level().isClientSide) {
+        if (!entity.level().isClientSide()) {
             AABB box = manager.getMultipartEnclosingBoxOrNull();
             return box != null ? box : entity.getBoundingBox();
         }
@@ -55,9 +55,7 @@ public final class GeoMultipartRuntimeCoordinator {
         }
 
         List<? extends GeoEntityPart<?>> parts = multipart.getMultipartParts();
-        if (parts.isEmpty()) {
-            return entity.getBoundingBox();
-        }
+        if (parts.isEmpty()) return entity.getBoundingBox();
 
         double minX = Double.POSITIVE_INFINITY;
         double minY = Double.POSITIVE_INFINITY;
@@ -67,9 +65,7 @@ public final class GeoMultipartRuntimeCoordinator {
         double maxZ = Double.NEGATIVE_INFINITY;
         for (GeoEntityPart<?> part : parts) {
             GeoTrackedBonePose trackedPose = snapshot.getCurrentPoseOrNull(part.getTrackedBoneName());
-            GeoTrackedBonePose collisionPose = trackedPose != null
-                    ? GeoMultipartHitboxHelper.resolvePartPose(trackedPose, part)
-                    : part.getTrackedPose();
+            GeoTrackedBonePose collisionPose = trackedPose != null ? GeoMultipartHitboxHelper.resolvePartPose(trackedPose, part) : part.getTrackedPose();
             AABB partBox = part.computeEnclosingBox(collisionPose);
             minX = Math.min(minX, partBox.minX);
             minY = Math.min(minY, partBox.minY);
@@ -85,13 +81,11 @@ public final class GeoMultipartRuntimeCoordinator {
     }
 
     public static GeoTrackedBonePose getCollisionPose(GeoMultipartEntity multipart, GeoEntityPart<?> part) {
-        if ((Object) multipart instanceof Entity entity && entity.level().isClientSide) {
+        if ((Object) multipart instanceof Entity entity && entity.level().isClientSide()) {
             GeoMultipartClientPoseStore.PoseSnapshot snapshot = GeoMultipartClientPoseStore.snapshot(entity);
             if (snapshot != null) {
                 GeoTrackedBonePose trackedPose = snapshot.getCurrentPoseOrNull(part.getTrackedBoneName());
-                if (trackedPose != null) {
-                    return GeoMultipartHitboxHelper.resolvePartPose(trackedPose, part);
-                }
+                if (trackedPose != null) return GeoMultipartHitboxHelper.resolvePartPose(trackedPose, part);
             }
 
             return part.getTrackedPose();
@@ -101,19 +95,15 @@ public final class GeoMultipartRuntimeCoordinator {
     }
 
     public static void receiveTrackedBonePositions(GeoMultipartEntity multipart, Map<String, Vec3> positions) {
-        if (positions == null || positions.isEmpty()) {
-            return;
-        }
+        if (positions == null || positions.isEmpty()) return;
 
         multipart.getMultipartPartManager().applyTrackedBonePositions(positions);
     }
 
     public static void receiveTrackedBonePoses(GeoMultipartEntity multipart, Map<String, GeoTrackedBonePose> poses) {
-        if (poses == null || poses.isEmpty()) {
-            return;
-        }
+        if (poses == null || poses.isEmpty()) return;
 
-        if ((Object) multipart instanceof Entity entity && entity.level().isClientSide) {
+        if ((Object) multipart instanceof Entity entity && entity.level().isClientSide()) {
             GeoMultipartClientPoseStore.update(entity, poses);
             return;
         }
@@ -142,27 +132,19 @@ public final class GeoMultipartRuntimeCoordinator {
     }
 
     public static void onTickStart(GeoMultipartEntity multipart) {
-        if (!((Object) multipart instanceof Entity entity) || entity.level().isClientSide) {
-            return;
-        }
+        if (!((Object) multipart instanceof Entity entity) || entity.level().isClientSide()) return;
 
         ServerLevel serverWorld = (ServerLevel) entity.level();
         GeoMultipartPartManager<?> manager = multipart.getMultipartPartManager();
-        if (!manager.beginServerUpdate(multipart.shouldTickMultipartServerNow(serverWorld))) {
-            return;
-        }
+        if (!manager.beginServerUpdate(multipart.shouldTickMultipartServerNow(serverWorld))) return;
 
-        if (!manager.didServerUpdateActivateThisTick()) {
-            manager.syncPreviousPartPositions();
-        }
+        if (!manager.didServerUpdateActivateThisTick()) manager.syncPreviousPartPositions();
     }
 
     public static void onTickEnd(GeoMultipartEntity multipart) {
-        if (!((Object) multipart instanceof Entity entity)) {
-            return;
-        }
+        if (!((Object) multipart instanceof Entity entity)) return;
 
-        if (entity.level().isClientSide) {
+        if (entity.level().isClientSide()) {
             boolean fullRate = GeoMultipartClientThrottle.isFullRate(entity, multipart);
             if (multipart.writesOwnMultipartPoses()) {
                 GeoMultipartPartManager<?> ownManager = multipart.getMultipartPartManager();
@@ -173,9 +155,7 @@ public final class GeoMultipartRuntimeCoordinator {
                 GeoMultipartClientAnimationRuntime.predict(entity, multipart);
             }
 
-            if (fullRate) {
-                GeoMultipartPhysics.tick(multipart);
-            }
+            if (fullRate) GeoMultipartPhysics.tick(multipart);
             GeoMultipartPartManager<?> clientManager = multipart.getMultipartPartManager();
             GeoMultipartManagerStore.refresh(entity, clientManager);
             refreshClientBroadPhaseBox(entity, multipart, clientManager);
@@ -193,9 +173,7 @@ public final class GeoMultipartRuntimeCoordinator {
             manager.finishServerUpdate();
             return;
         }
-        if (!manager.didServerUpdateActivateThisTick()) {
-            manager.followOwnerMovement();
-        }
+        if (!manager.didServerUpdateActivateThisTick()) manager.followOwnerMovement();
         if (GeoMultipartDefinitionRegistry.hasServerOverrides()) {
             GeoMultipartDefinitionRegistry.Entry override = GeoMultipartDefinitionRegistry.getServerOverride(multipart.getMultipartDefinitionId()).orElse(null);
             if (override != null && override.compactHash() != manager.getRigHash()) {
@@ -203,9 +181,7 @@ public final class GeoMultipartRuntimeCoordinator {
             }
         }
         writeAuthoritativePoses(multipart, entity, manager, poseSource);
-        if (manager.didServerUpdateActivateThisTick()) {
-            resetPreviousPartPositions(multipart);
-        }
+        if (manager.didServerUpdateActivateThisTick()) resetPreviousPartPositions(multipart);
         manager.tickParts();
         manager.finishServerUpdate();
         GeoMultipartPhysics.tick(multipart);
@@ -213,12 +189,7 @@ public final class GeoMultipartRuntimeCoordinator {
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
-    private static void writeAuthoritativePoses(
-            GeoMultipartEntity multipart,
-            Entity entity,
-            GeoMultipartPartManager<?> manager,
-            GeoMultipartPoseSource poseSource
-    ) {
+    private static void writeAuthoritativePoses(GeoMultipartEntity multipart, Entity entity, GeoMultipartPartManager<?> manager, GeoMultipartPoseSource poseSource) {
         if (poseSource == GeoMultipartPoseSource.SERVER_ANIMATION && GeoMultipartServerAnimationRuntime.write(entity, multipart, manager.getPositionWriter())) {
             return;
         }

@@ -8,7 +8,9 @@ import dev.elifian.chaoslib.common.platform.ClientOnly;
 import dev.elifian.chaoslib.common.util.RenderUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
+//#if MC < 26.3
 import net.minecraft.world.phys.AABB;
+//#endif
 
 import java.util.Optional;
 
@@ -19,9 +21,7 @@ public final class GeoMultipartClientHooks {
 
     public static void updatePickTarget(Minecraft client, float tickDelta) {
         Entity cameraEntity = client.getCameraEntity();
-        if (cameraEntity == null) {
-            return;
-        }
+        if (cameraEntity == null) return;
 
         GeoMultipartRaycastHelper.findMultipartHit(client, cameraEntity, tickDelta).ifPresent(hitResult -> {
             client.hitResult = hitResult;
@@ -32,9 +32,7 @@ public final class GeoMultipartClientHooks {
     public static void sendAttackHint(Minecraft client) {
         findTargetedPart(client).ifPresent(hit -> {
             Entity owner = hit.part().getOwner();
-            if (!(owner instanceof GeoMultipartEntity)) {
-                return;
-            }
+            if (!(owner instanceof GeoMultipartEntity)) return;
 
             if (client.gameMode != null && client.gameMode.hasMissTime()) {
                 ((MinecraftClientAccessor) client).setAttackCooldown(10);
@@ -47,14 +45,10 @@ public final class GeoMultipartClientHooks {
     }
 
     public static boolean shouldForceRender(Entity entity, double cameraX, double cameraY, double cameraZ) {
-        if (!(entity instanceof GeoMultipartEntity multipart) || !multipart.hasMultipartCollisions()) {
-            return false;
-        }
+        if (!(entity instanceof GeoMultipartEntity multipart) || !multipart.hasMultipartCollisions()) return false;
 
         double distance = multipart.getMultipartForcedRenderDistance();
-        if (distance <= 0.0d) {
-            return false;
-        }
+        if (distance <= 0.0d) return false;
 
         return entity.distanceToSqr(cameraX, cameraY, cameraZ) <= distance * distance;
     }
@@ -63,19 +57,17 @@ public final class GeoMultipartClientHooks {
         return entity instanceof GeoMultipartEntity multipart && !multipart.shouldRenderRootDebugHitbox();
     }
 
+//#if MC < 26.3
     public static AABB resolveRootDebugHitbox(Entity entity, AABB vanillaBox) {
-        if (!shouldHideRootDebugHitbox(entity)) {
-            return vanillaBox;
-        }
+        if (!shouldHideRootDebugHitbox(entity)) return vanillaBox;
 
         return new AABB(entity.getX(), entity.getY(), entity.getZ(), entity.getX(), entity.getY(), entity.getZ());
     }
 
+//#endif
     public static Optional<GeoMultipartHitResult> findTargetedPart(Minecraft client) {
         Entity cameraEntity = client.getCameraEntity();
-        if (cameraEntity == null) {
-            return Optional.empty();
-        }
+        if (cameraEntity == null) return Optional.empty();
 
         return GeoMultipartRaycastHelper.findMultipartPartHit(client, cameraEntity, RenderUtils.partialTick(client));
     }

@@ -57,9 +57,7 @@ final class GeoMultipartDefinitionAssemblerTest {
         GeoMultipartDefinitionAssembler assembler = new GeoMultipartDefinitionAssembler();
         assembler.acceptManifest(manifest(encoded, hash, 2), 0L);
 
-        assertTrue(assembler.acceptChunk(new GeoMultipartDefinitionChunkS2CPacket(
-                ChaosLib.id("big_rig"), hash, 0, 2, new byte[100]
-        ), 1L).isEmpty());
+        assertTrue(assembler.acceptChunk(new GeoMultipartDefinitionChunkS2CPacket(ChaosLib.id("big_rig"), hash, 0, 2, new byte[100]), 1L).isEmpty());
         assertEquals(0, assembler.pendingCount());
     }
 
@@ -98,16 +96,10 @@ final class GeoMultipartDefinitionAssemblerTest {
     }
 
     private static GeoMultipartDefinition bigRig() {
-        GeoMultipartLocalBox box = new GeoMultipartLocalBox(
-                1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f,
-                0.0f, 0.0f, 0.0f, 1.0f
-        );
+        GeoMultipartLocalBox box = new GeoMultipartLocalBox(1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f);
         ArrayList<GeoMultipartDefinition.Part> parts = new ArrayList<>();
         for (int index = 0; index < 256; index++) {
-            parts.add(new GeoMultipartDefinition.Part(
-                    "bone_" + index, 1.0f, 1.0f, 1.0f, index, 0.0f, 0.0f,
-                    0.0f, 0.0f, 0.0f, 1.0f, List.of(box, box)
-            ));
+            parts.add(new GeoMultipartDefinition.Part("bone_" + index, 1.0f, 1.0f, 1.0f, index, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, List.of(box, box)));
         }
         return new GeoMultipartDefinition(ChaosLib.id("big_rig"), 1, parts);
     }

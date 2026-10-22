@@ -18,20 +18,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(Player.class)
 abstract class PlayerEntityMixin {
     //#if MC >= 1.21.1
-    @WrapOperation(
-            method = "canPlayerFitWithinBlocksAndEntitiesWhen",
-            at = @At(value = "INVOKE",
-                    target = "Lnet/minecraft/world/level/Level;noCollision(Lnet/minecraft/world/entity/Entity;Lnet" +
-                    "/minecraft/world/phys/AABB;)Z")
-    )
-    private boolean ignoreDefaultMultipartCollisionWhenSelectingPose(
-            Level level,
-            Entity entity,
-            AABB box,
-            Operation<Boolean> original
-    ) {
-        return GeoMultipartEntityHooks.noCollisionForPlayerPose(level, entity, box);
-    }
+    //$$ @WrapOperation(method = "canPlayerFitWithinBlocksAndEntitiesWhen", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;noCollision(Lnet/minecraft/world/entity/Entity;Lnet" + "/minecraft/world/phys/AABB;)Z"))
+    //$$ private boolean ignoreDefaultMultipartCollisionWhenSelectingPose(Level level, Entity entity, AABB box, Operation<Boolean> original) {
+        //$$ return GeoMultipartEntityHooks.noCollisionForPlayerPose(level, entity, box);
+    //$$ }
     //#endif
 
     @Inject(method = "attack", at = @At("HEAD"))

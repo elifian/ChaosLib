@@ -1,3 +1,4 @@
+//#file-if MC < 26.3
 package dev.elifian.chaoslib.common.mixin.multipart.client;
 
 import dev.elifian.chaoslib.common.multipart.hook.GeoMultipartClientHooks;

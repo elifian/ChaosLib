@@ -132,7 +132,7 @@ public final class GeoGait {
         return gait;
     }
 
-    /** Scales every distance and speed, for legs {@code scale} times as long as the defaults expect. */
+    /** Scales every distance and speed, for legs scale times as long as the defaults expect. */
     public GeoGait scaled(double scale) {
         GeoGait gait = new GeoGait(this);
         gait.stationaryBodyHeight *= scale;

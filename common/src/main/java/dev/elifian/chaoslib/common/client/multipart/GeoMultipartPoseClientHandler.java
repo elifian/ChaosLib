@@ -13,9 +13,7 @@ public final class GeoMultipartPoseClientHandler {
 
     public static void handle(GeoMultipartPoseSnapshotS2CPacket packet) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.level == null) {
-            return;
-        }
+        if (minecraft.level == null) return;
         Entity entity = minecraft.level.getEntity(packet.entityId());
         if (entity instanceof GeoMultipartEntity multipart) {
             GeoMultipartClientPoseStore.receiveServerSnapshot(entity, multipart, packet);

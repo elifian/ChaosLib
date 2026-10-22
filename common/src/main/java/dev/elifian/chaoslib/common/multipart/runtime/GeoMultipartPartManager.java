@@ -1,17 +1,17 @@
 package dev.elifian.chaoslib.common.multipart.runtime;
 
-import dev.elifian.chaoslib.common.api.multipart.GeoMultipartAnchor;
-import dev.elifian.chaoslib.common.api.multipart.GeoMultipartBoneBounds;
 import dev.elifian.chaoslib.common.api.multipart.GeoCompositeEntityPart;
 import dev.elifian.chaoslib.common.api.multipart.GeoEntityPart;
+import dev.elifian.chaoslib.common.api.multipart.GeoMultipartAnchor;
+import dev.elifian.chaoslib.common.api.multipart.GeoMultipartBoneBounds;
+import dev.elifian.chaoslib.common.api.multipart.GeoMultipartDefinition;
 import dev.elifian.chaoslib.common.api.multipart.GeoMultipartEntity;
 import dev.elifian.chaoslib.common.api.multipart.GeoMultipartLocalBox;
 import dev.elifian.chaoslib.common.api.multipart.GeoMultipartOffset;
-import dev.elifian.chaoslib.common.api.multipart.GeoMultipartPartState;
 import dev.elifian.chaoslib.common.api.multipart.GeoMultipartPartRegistrar;
+import dev.elifian.chaoslib.common.api.multipart.GeoMultipartPartState;
 import dev.elifian.chaoslib.common.api.multipart.GeoMultipartPositionWriter;
 import dev.elifian.chaoslib.common.api.multipart.GeoTrackedBonePose;
-import dev.elifian.chaoslib.common.api.multipart.GeoMultipartDefinition;
 import dev.elifian.chaoslib.common.multipart.registry.GeoMultipartDefinitionCodec;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -69,6 +69,7 @@ public final class GeoMultipartPartManager<T extends Entity & GeoMultipartEntity
 
     private void refreshPartCaches() {
         this.cachedParts = List.copyOf(this.partsByBone.values());
+        this.assignPartIds(this.owner.getId());
         this.cachedTrackedBoneNames = Set.copyOf(this.partsByBone.keySet());
         this.rigHashDirty = true;
         this.cachedDefinition = null;
@@ -87,58 +88,18 @@ public final class GeoMultipartPartManager<T extends Entity & GeoMultipartEntity
         float centerX = anchor == GeoMultipartAnchor.BONE_BOUNDS_CENTER ? bounds.centerX() : 0.0f;
         float centerY = anchor == GeoMultipartAnchor.BONE_BOUNDS_CENTER ? bounds.centerY() : 0.0f;
         float centerZ = anchor == GeoMultipartAnchor.BONE_BOUNDS_CENTER ? bounds.centerZ() : 0.0f;
-        this.track(new GeoEntityPart<>(
-                this.owner,
-                trackedBoneName,
-                bounds.width(),
-                bounds.height(),
-                bounds.depth(),
-                centerX + offset.x(),
-                centerY + offset.y(),
-                centerZ + offset.z(),
-                bounds.qx(),
-                bounds.qy(),
-                bounds.qz(),
-                bounds.qw()
-        ));
+        this.track(new GeoEntityPart<>(this.owner, trackedBoneName, bounds.width(), bounds.height(), bounds.depth(), centerX + offset.x(), centerY + offset.y(), centerZ + offset.z(), bounds.qx(), bounds.qy(), bounds.qz(), bounds.qw()));
     }
 
     @Override
     public void trackDetailed(String trackedBoneName, GeoMultipartOffset offset) {
         GeoMultipartBoneBounds bounds = this.resolveBoneBounds(trackedBoneName);
-        List<GeoMultipartLocalBox> localBoxes = GeoMultipartBoneShapeResolver.resolve(this.owner, trackedBoneName)
-                .orElseThrow(() -> new IllegalStateException(
-                        "Missing multipart bone shape for bone '" + trackedBoneName + "' on " + this.owner.getType()
-                                + ". Override getMultipartModelResource() and ensure the bone has cubes."
-                ));
-        this.track(new GeoCompositeEntityPart<>(
-                this.owner,
-                trackedBoneName,
-                bounds.width(),
-                bounds.height(),
-                bounds.depth(),
-                offset.x(),
-                offset.y(),
-                offset.z(),
-                0.0f,
-                0.0f,
-                0.0f,
-                1.0f,
-                localBoxes
-        ));
+        List<GeoMultipartLocalBox> localBoxes = GeoMultipartBoneShapeResolver.resolve(this.owner, trackedBoneName).orElseThrow(() -> new IllegalStateException("Missing multipart bone shape for bone '" + trackedBoneName + "' on " + this.owner.getType() + ". Override getMultipartModelResource() and ensure the bone has cubes."));
+        this.track(new GeoCompositeEntityPart<>(this.owner, trackedBoneName, bounds.width(), bounds.height(), bounds.depth(), offset.x(), offset.y(), offset.z(), 0.0f, 0.0f, 0.0f, 1.0f, localBoxes));
     }
 
     @Override
-    public void track(
-            String trackedBoneName,
-            GeoMultipartAnchor anchor,
-            float width,
-            float height,
-            float depth,
-            float offsetX,
-            float offsetY,
-            float offsetZ
-    ) {
+    public void track(String trackedBoneName, GeoMultipartAnchor anchor, float width, float height, float depth, float offsetX, float offsetY, float offsetZ) {
         float centerX = 0.0f;
         float centerY = 0.0f;
         float centerZ = 0.0f;
@@ -148,16 +109,7 @@ public final class GeoMultipartPartManager<T extends Entity & GeoMultipartEntity
             centerY = bounds.centerY();
             centerZ = bounds.centerZ();
         }
-        this.track(new GeoEntityPart<>(
-                this.owner,
-                trackedBoneName,
-                width,
-                height,
-                depth,
-                centerX + offsetX,
-                centerY + offsetY,
-                centerZ + offsetZ
-        ));
+        this.track(new GeoEntityPart<>(this.owner, trackedBoneName, width, height, depth, centerX + offsetX, centerY + offsetY, centerZ + offsetZ));
     }
 
     public Set<String> getTrackedBones() {
@@ -173,37 +125,22 @@ public final class GeoMultipartPartManager<T extends Entity & GeoMultipartEntity
     }
 
     public Optional<GeoEntityPart<T>> getPart(int partIndex) {
-        return partIndex >= 0 && partIndex < this.cachedParts.size()
-                ? Optional.of(this.cachedParts.get(partIndex))
-                : Optional.empty();
+        return partIndex >= 0 && partIndex < this.cachedParts.size() ? Optional.of(this.cachedParts.get(partIndex)) : Optional.empty();
     }
 
     public long getRigHash() {
-        if (!this.rigHashDirty) {
-            return this.rigHash;
-        }
-        this.rigHash = GeoMultipartDefinitionCodec.compactHash(
-                GeoMultipartDefinitionCodec.hash(GeoMultipartDefinitionCodec.encode(this.getDefinition()))
-        );
+        if (!this.rigHashDirty) return this.rigHash;
+        this.rigHash = GeoMultipartDefinitionCodec.compactHash(GeoMultipartDefinitionCodec.hash(GeoMultipartDefinitionCodec.encode(this.getDefinition())));
         this.rigHashDirty = false;
         return this.rigHash;
     }
 
     public GeoMultipartDefinition getDefinition() {
-        if (this.cachedDefinition != null) {
-            return this.cachedDefinition;
-        }
+        if (this.cachedDefinition != null) return this.cachedDefinition;
         ArrayList<GeoMultipartDefinition.Part> definitions = new ArrayList<>(this.cachedParts.size());
         for (GeoEntityPart<T> part : this.cachedParts) {
-            List<GeoMultipartLocalBox> boxes = part instanceof GeoCompositeEntityPart<?> composite
-                    ? composite.getLocalBoxes()
-                    : List.of();
-            definitions.add(new GeoMultipartDefinition.Part(
-                    part.getTrackedBoneName(), (float) part.getBoxWidth(), (float) part.getBoxHeight(),
-                    (float) part.getBoxDepth(), (float) part.getLocalOffsetX(), (float) part.getLocalOffsetY(),
-                    (float) part.getLocalOffsetZ(), part.getLocalRotationQx(), part.getLocalRotationQy(),
-                    part.getLocalRotationQz(), part.getLocalRotationQw(), boxes
-            ));
+            List<GeoMultipartLocalBox> boxes = part instanceof GeoCompositeEntityPart<?> composite ? composite.getLocalBoxes() : List.of();
+            definitions.add(new GeoMultipartDefinition.Part(part.getTrackedBoneName(), (float) part.getBoxWidth(), (float) part.getBoxHeight(), (float) part.getBoxDepth(), (float) part.getLocalOffsetX(), (float) part.getLocalOffsetY(), (float) part.getLocalOffsetZ(), part.getLocalRotationQx(), part.getLocalRotationQy(), part.getLocalRotationQz(), part.getLocalRotationQw(), boxes));
         }
         this.cachedDefinition = new GeoMultipartDefinition(this.owner.getMultipartDefinitionId(), 0, definitions);
         return this.cachedDefinition;
@@ -218,23 +155,13 @@ public final class GeoMultipartPartManager<T extends Entity & GeoMultipartEntity
         for (GeoMultipartDefinition.Part part : definition.parts()) {
             GeoEntityPart<T> runtimePart;
             if (part.composite()) {
-                runtimePart = new GeoCompositeEntityPart<>(
-                        this.owner, part.boneName(), part.width(), part.height(), part.depth(),
-                        part.offsetX(), part.offsetY(), part.offsetZ(), part.qx(), part.qy(), part.qz(), part.qw(),
-                        part.boxes()
-                );
+                runtimePart = new GeoCompositeEntityPart<>(this.owner, part.boneName(), part.width(), part.height(), part.depth(), part.offsetX(), part.offsetY(), part.offsetZ(), part.qx(), part.qy(), part.qz(), part.qw(), part.boxes());
             } else {
-                runtimePart = new GeoEntityPart<>(
-                        this.owner, part.boneName(), part.width(), part.height(), part.depth(),
-                        part.offsetX(), part.offsetY(), part.offsetZ(), part.qx(), part.qy(), part.qz(), part.qw()
-                );
+                runtimePart = new GeoEntityPart<>(this.owner, part.boneName(), part.width(), part.height(), part.depth(), part.offsetX(), part.offsetY(), part.offsetZ(), part.qx(), part.qy(), part.qz(), part.qw());
             }
             this.track(runtimePart);
         }
-        this.assignPartIds(this.owner.getId());
-        this.rigHash = GeoMultipartDefinitionCodec.compactHash(
-                GeoMultipartDefinitionCodec.hash(GeoMultipartDefinitionCodec.encode(definition))
-        );
+        this.rigHash = GeoMultipartDefinitionCodec.compactHash(GeoMultipartDefinitionCodec.hash(GeoMultipartDefinitionCodec.encode(definition)));
         this.rigHashDirty = false;
         this.cachedDefinition = definition;
     }
@@ -248,17 +175,13 @@ public final class GeoMultipartPartManager<T extends Entity & GeoMultipartEntity
     }
 
     public AABB getMultipartEnclosingBoxOrNull() {
-        if (this.multipartEnclosingBoxDirty || this.partSnapshotsDirty) {
-            this.rebuildPartSnapshots();
-        }
+        if (this.multipartEnclosingBoxDirty || this.partSnapshotsDirty) this.rebuildPartSnapshots();
 
         return this.cachedMultipartEnclosingBox;
     }
 
     public boolean mayReach(Entity owner, AABB searchBox) {
-        if (this.broadPhaseReach < 0.0d) {
-            return true;
-        }
+        if (this.broadPhaseReach < 0.0d) return true;
         double reach = this.broadPhaseReachBound();
         return searchBox.intersects(owner.getX() - reach, owner.getY() - reach, owner.getZ() - reach, owner.getX() + reach, owner.getY() + reach, owner.getZ() + reach);
     }
@@ -267,16 +190,15 @@ public final class GeoMultipartPartManager<T extends Entity & GeoMultipartEntity
         double x = owner.getX();
         double y = owner.getY();
         double z = owner.getZ();
-        this.broadPhaseReach = Math.max(Math.max(Math.max(x - box.minX, box.maxX - x), Math.max(y - box.minY, box.maxY - y)), Math.max(z - box.minZ, box.maxZ - z));
-        if (this.spatialIndex != null) {
-            this.spatialIndex.reachChanged(this, this.broadPhaseReachBound());
-        }
+        double reachX = Math.max(x - box.minX, box.maxX - x);
+        double reachY = Math.max(y - box.minY, box.maxY - y);
+        double reachZ = Math.max(z - box.minZ, box.maxZ - z);
+        this.broadPhaseReach = Math.max(Math.max(reachX, reachY), reachZ);
+        if (this.spatialIndex != null) this.spatialIndex.reachChanged(this, this.broadPhaseReachBound());
     }
 
     double broadPhaseReachBound() {
-        return this.broadPhaseReach < 0.0d
-                ? -1.0d
-                : this.broadPhaseReach * BROAD_PHASE_REACH_SLACK + BROAD_PHASE_REACH_MARGIN;
+        return this.broadPhaseReach < 0.0d ? -1.0d : this.broadPhaseReach * BROAD_PHASE_REACH_SLACK + BROAD_PHASE_REACH_MARGIN;
     }
 
     public AABB clientBroadPhaseBoxOrNull() {
@@ -310,9 +232,7 @@ public final class GeoMultipartPartManager<T extends Entity & GeoMultipartEntity
     }
 
     public List<PartSnapshot> getPartSnapshots() {
-        if (this.partSnapshotsDirty) {
-            this.rebuildPartSnapshots();
-        }
+        if (this.partSnapshotsDirty) this.rebuildPartSnapshots();
 
         return this.cachedPartSnapshots;
     }
@@ -322,9 +242,7 @@ public final class GeoMultipartPartManager<T extends Entity & GeoMultipartEntity
     }
 
     public void applyTrackedBonePoses(Map<String, GeoTrackedBonePose> poses, boolean alreadyInterpolated) {
-        if (poses.isEmpty()) {
-            return;
-        }
+        if (poses.isEmpty()) return;
 
         for (Map.Entry<String, GeoTrackedBonePose> entry : poses.entrySet()) {
             this.setPartPose(entry.getKey(), entry.getValue(), alreadyInterpolated);
@@ -332,9 +250,7 @@ public final class GeoMultipartPartManager<T extends Entity & GeoMultipartEntity
     }
 
     public void applyTrackedBonePositions(Map<String, Vec3> positions) {
-        if (positions.isEmpty()) {
-            return;
-        }
+        if (positions.isEmpty()) return;
 
         for (Map.Entry<String, Vec3> entry : positions.entrySet()) {
             this.setPartPosition(entry.getKey(), entry.getValue());
@@ -346,38 +262,28 @@ public final class GeoMultipartPartManager<T extends Entity & GeoMultipartEntity
     }
 
     public void setPartPose(String trackedBoneName, GeoTrackedBonePose pose, boolean alreadyInterpolated) {
-        if (pose == null) {
-            return;
-        }
+        if (pose == null) return;
 
         GeoEntityPart<T> part = this.partsByBone.get(trackedBoneName);
         if (part != null) {
             GeoTrackedBonePose previousPose = part.getTrackedPose();
             part.setTrackedPose(pose, alreadyInterpolated);
-            if (part.getTrackedPose() != previousPose) {
-                this.invalidateMultipartEnclosingBox();
-            }
+            if (part.getTrackedPose() != previousPose) this.invalidateMultipartEnclosingBox();
         }
     }
 
     public void setPartPosition(String trackedBoneName, Vec3 position) {
-        if (position == null) {
-            return;
-        }
+        if (position == null) return;
 
         this.setPartPose(trackedBoneName, GeoTrackedBonePose.atPosition(position));
     }
 
     public void syncPreviousPartPositions() {
-        for (GeoEntityPart<T> part : this.partsByBone.values()) {
-            part.syncPreviousPose();
-        }
+        for (GeoEntityPart<T> part : this.partsByBone.values()) part.syncPreviousPose();
     }
 
     public void resetPreviousPartPositions() {
-        for (GeoEntityPart<T> part : this.partsByBone.values()) {
-            part.resetPreviousPose();
-        }
+        for (GeoEntityPart<T> part : this.partsByBone.values()) part.resetPreviousPose();
     }
 
     public void followOwnerMovement() {
@@ -396,9 +302,7 @@ public final class GeoMultipartPartManager<T extends Entity & GeoMultipartEntity
         double deltaY = ownerY - this.lastOwnerY;
         double deltaZ = ownerZ - this.lastOwnerZ;
         if (deltaX != 0.0d || deltaY != 0.0d || deltaZ != 0.0d) {
-            for (GeoEntityPart<T> part : this.partsByBone.values()) {
-                part.offsetPose(deltaX, deltaY, deltaZ);
-            }
+            for (GeoEntityPart<T> part : this.partsByBone.values()) part.offsetPose(deltaX, deltaY, deltaZ);
             this.invalidateMultipartEnclosingBox();
         }
 
@@ -413,9 +317,7 @@ public final class GeoMultipartPartManager<T extends Entity & GeoMultipartEntity
 
     public void assignPartIds(int entityId) {
         int index = 0;
-        for (GeoEntityPart<T> part : this.partsByBone.values()) {
-            part.assignIdentity(entityId, index++);
-        }
+        for (GeoEntityPart<T> part : this.partsByBone.values()) part.assignIdentity(entityId, index++);
     }
 
     public void invalidateMultipartEnclosingBox() {
@@ -425,18 +327,14 @@ public final class GeoMultipartPartManager<T extends Entity & GeoMultipartEntity
     }
 
     public void tickParts() {
-        for (GeoEntityPart<T> part : this.partsByBone.values()) {
-            part.tick();
-        }
+        for (GeoEntityPart<T> part : this.partsByBone.values()) part.tick();
     }
 
     public boolean beginServerUpdate(boolean active) {
         boolean wasActive = this.serverUpdateActive;
         this.serverUpdateActive = active;
         this.serverActivatedThisTick = active && !wasActive;
-        if (!active) {
-            this.resetOwnerPositionTracking();
-        }
+        if (!active) this.resetOwnerPositionTracking();
         return active;
     }
 
@@ -466,11 +364,7 @@ public final class GeoMultipartPartManager<T extends Entity & GeoMultipartEntity
     }
 
     private GeoMultipartBoneBounds resolveBoneBounds(String trackedBoneName) {
-        return GeoMultipartBoneBoundsResolver.resolve(this.owner, trackedBoneName)
-                .orElseThrow(() -> new IllegalStateException(
-                        "Missing multipart bone bounds for bone '" + trackedBoneName + "' on " + this.owner.getType()
-                                + ". Override getMultipartModelResource() and ensure the bone has cubes."
-                ));
+        return GeoMultipartBoneBoundsResolver.resolve(this.owner, trackedBoneName).orElseThrow(() -> new IllegalStateException("Missing multipart bone bounds for bone '" + trackedBoneName + "' on " + this.owner.getType() + ". Override getMultipartModelResource() and ensure the bone has cubes."));
     }
 
     private void rebuildPartSnapshots() {
@@ -507,8 +401,6 @@ public final class GeoMultipartPartManager<T extends Entity & GeoMultipartEntity
         this.partSnapshotsDirty = false;
     }
 
-    public record PartSnapshot(GeoEntityPart<?> part, GeoTrackedBonePose pose, GeoTrackedBonePose previousPose,
-            AABB enclosingBox)
-            implements GeoMultipartPartState {
+    public record PartSnapshot(GeoEntityPart<?> part, GeoTrackedBonePose pose, GeoTrackedBonePose previousPose, AABB enclosingBox) implements GeoMultipartPartState {
     }
 }

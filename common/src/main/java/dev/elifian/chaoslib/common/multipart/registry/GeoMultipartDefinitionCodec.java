@@ -33,9 +33,7 @@ public final class GeoMultipartDefinitionCodec {
             writeString(output, definition.id().toString());
             output.writeInt(definition.revision());
             output.writeShort(definition.parts().size());
-            for (GeoMultipartDefinition.Part part : definition.parts()) {
-                writePart(output, part);
-            }
+            for (GeoMultipartDefinition.Part part : definition.parts()) writePart(output, part);
             output.flush();
             byte[] encoded = bytes.toByteArray();
             if (encoded.length > ChaosMultipartLimits.get().maxDefinitionBytes()) {
@@ -53,21 +51,15 @@ public final class GeoMultipartDefinitionCodec {
         }
         try {
             DataInputStream input = new DataInputStream(new ByteArrayInputStream(encoded));
-            if (input.readInt() != MAGIC) {
-                throw new IllegalArgumentException("Invalid multipart definition magic");
-            }
+            if (input.readInt() != MAGIC) throw new IllegalArgumentException("Invalid multipart definition magic");
             int version = input.readUnsignedByte();
             if (version != GeoMultipartDefinitionLimits.FORMAT_VERSION) {
                 throw new IllegalArgumentException("Unsupported multipart definition format " + version);
             }
             ResourceLocation id = ResourceLocation.tryParse(readString(input));
-            if (id == null) {
-                throw new IllegalArgumentException("Invalid multipart definition id");
-            }
+            if (id == null) throw new IllegalArgumentException("Invalid multipart definition id");
             int revision = input.readInt();
-            if (revision < 0) {
-                throw new IllegalArgumentException("Negative multipart definition revision");
-            }
+            if (revision < 0) throw new IllegalArgumentException("Negative multipart definition revision");
             int partCount = input.readUnsignedShort();
             if (partCount > ChaosMultipartLimits.get().maxParts()) {
                 throw new IllegalArgumentException("Multipart definition has too many parts");
@@ -82,9 +74,7 @@ public final class GeoMultipartDefinitionCodec {
                 }
                 parts.add(part);
             }
-            if (input.available() != 0) {
-                throw new IllegalArgumentException("Trailing multipart definition bytes");
-            }
+            if (input.available() != 0) throw new IllegalArgumentException("Trailing multipart definition bytes");
             GeoMultipartDefinition definition = new GeoMultipartDefinition(id, revision, parts);
             validate(definition);
             return definition;
@@ -112,9 +102,7 @@ public final class GeoMultipartDefinitionCodec {
             throw new IllegalArgumentException("Invalid multipart definition hash");
         }
         long value = 0L;
-        for (int index = 0; index < Long.BYTES; index++) {
-            value = (value << 8) | (hash[index] & 255L);
-        }
+        for (int index = 0; index < Long.BYTES; index++) value = (value << 8) | (hash[index] & 255L);
         return value;
     }
 
@@ -176,16 +164,12 @@ public final class GeoMultipartDefinitionCodec {
     }
 
     private static void writeFloats(DataOutputStream output, float... values) throws IOException {
-        for (float value : values) {
-            output.writeFloat(value);
-        }
+        for (float value : values) output.writeFloat(value);
     }
 
     private static float[] readFloats(DataInputStream input, int count) throws IOException {
         float[] values = new float[count];
-        for (int index = 0; index < count; index++) {
-            values[index] = input.readFloat();
-        }
+        for (int index = 0; index < count; index++) values[index] = input.readFloat();
         return values;
     }
 

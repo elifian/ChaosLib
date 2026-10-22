@@ -5,32 +5,61 @@ import dev.elifian.chaoslib.common.api.multipart.GeoMultipartSweepResult;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+//#if MC >= 26.3
+//$$ import it.unimi.dsi.fastutil.doubles.DoubleArrayList;
+//$$ import it.unimi.dsi.fastutil.doubles.DoubleList;
+//#endif
 import net.minecraft.world.phys.shapes.ArrayVoxelShape;
 import net.minecraft.world.phys.shapes.BitSetDiscreteVoxelShape;
+//#if MC >= 26.3
+//$$ import net.minecraft.world.phys.shapes.VoxelShape;
+//#endif
 
 import java.util.Optional;
 
+//#if MC >= 26.3
+//$$ public final class GeoOrientedVoxelShape extends VoxelShape {
+//#else
 public final class GeoOrientedVoxelShape extends ArrayVoxelShape {
+//#endif
     private static final double CONTACT_BACKOFF = 1.0E-7d;
     private static final double CONTACT_SKIN = 2.0E-3d;
 
     private final GeoMultipartPartState state;
     private final AABB envelope;
+//#if MC >= 26.3
+    //$$ private final DoubleList xs;
+    //$$ private final DoubleList ys;
+    //$$ private final DoubleList zs;
+//#endif
 
     public GeoOrientedVoxelShape(GeoMultipartPartState state) {
         this(state, state.enclosingBox());
     }
 
     private GeoOrientedVoxelShape(GeoMultipartPartState state, AABB envelope) {
-        super(
-                fullCell(),
-                new double[]{envelope.minX, envelope.maxX},
-                new double[]{envelope.minY, envelope.maxY},
-                new double[]{envelope.minZ, envelope.maxZ}
-        );
+//#if MC >= 26.3
+        //$$ super(fullCell());
+        //$$ this.xs = DoubleArrayList.wrap(new double[]{envelope.minX, envelope.maxX});
+        //$$ this.ys = DoubleArrayList.wrap(new double[]{envelope.minY, envelope.maxY});
+        //$$ this.zs = DoubleArrayList.wrap(new double[]{envelope.minZ, envelope.maxZ});
+//#else
+        super(fullCell(), new double[]{envelope.minX, envelope.maxX}, new double[]{envelope.minY, envelope.maxY}, new double[]{envelope.minZ, envelope.maxZ});
+//#endif
         this.state = state;
         this.envelope = envelope;
     }
+//#if MC >= 26.3
+//$$
+    //$$ @Override
+    //$$ public DoubleList getCoords(Direction.Axis axis) {
+        //$$ return switch (axis) {
+            //$$ case X -> this.xs;
+            //$$ case Y -> this.ys;
+            //$$ case Z -> this.zs;
+        //$$ };
+    //$$ }
+//#endif
 
     public GeoMultipartPartState state() {
         return this.state;
@@ -50,23 +79,12 @@ public final class GeoOrientedVoxelShape extends ArrayVoxelShape {
             case Z -> new Vec3(0.0d, 0.0d, desiredOffset);
         };
 
-        Optional<GeoMultipartSweepResult> hit = this.state.part().sweepAgainst(
-                this.state.pose(),
-                center,
-                halfExtents.x,
-                halfExtents.y,
-                halfExtents.z,
-                movement
-        );
-        if (hit.isEmpty()) {
-            return desiredOffset;
-        }
+        Optional<GeoMultipartSweepResult> hit = this.state.part().sweepAgainst(this.state.pose(), center, halfExtents.x, halfExtents.y, halfExtents.z, movement);
+        if (hit.isEmpty()) return desiredOffset;
 
         if (hit.get().time() <= 0.0d) {
             Double stuckOffset = this.escapeOffsetIfStuck(axis, center, halfExtents, desiredOffset);
-            if (stuckOffset != null) {
-                return stuckOffset;
-            }
+            if (stuckOffset != null) return stuckOffset;
         }
 
         double contactTime = Math.max(0.0d, hit.get().time() - CONTACT_BACKOFF / Math.max(Math.abs(desiredOffset), 1.0E-9d));
@@ -83,16 +101,8 @@ public final class GeoOrientedVoxelShape extends ArrayVoxelShape {
     }
 
     private Double escapeOffsetIfStuck(Direction.Axis axis, Vec3 center, Vec3 halfExtents, double desiredOffset) {
-        Vec3 penetration = this.state.part().computePenetration(
-                this.state.pose(),
-                center,
-                halfExtents.x,
-                halfExtents.y,
-                halfExtents.z
-        );
-        if (penetration.lengthSqr() <= CONTACT_SKIN * CONTACT_SKIN) {
-            return null;
-        }
+        Vec3 penetration = this.state.part().computePenetration(this.state.pose(), center, halfExtents.x, halfExtents.y, halfExtents.z);
+        if (penetration.lengthSqr() <= CONTACT_SKIN * CONTACT_SKIN) return null;
 
         double penetrationOnAxis = switch (axis) {
             case X -> penetration.x;

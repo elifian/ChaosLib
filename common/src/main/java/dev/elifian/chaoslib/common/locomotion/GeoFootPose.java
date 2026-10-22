@@ -75,10 +75,7 @@ interface GeoFootPose {
 
         @Override
         public void write(GeoBone bone, float[] channels) {
-            this.poses.put(bone.getName(), new EvaluatedBonePose(
-                    channels[0], channels[1], channels[2],
-                    channels[3], channels[4], channels[5],
-                    channels[6], channels[7], channels[8]));
+            this.poses.put(bone.getName(), new EvaluatedBonePose(channels[0], channels[1], channels[2], channels[3], channels[4], channels[5], channels[6], channels[7], channels[8]));
         }
     }
 }

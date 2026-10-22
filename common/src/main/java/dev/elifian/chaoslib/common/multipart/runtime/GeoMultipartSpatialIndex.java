@@ -43,11 +43,8 @@ public final class GeoMultipartSpatialIndex {
         this.managers.add(manager);
         this.sections.computeIfAbsent(section, ignored -> new ArrayList<>()).add(manager);
         double reach = manager.broadPhaseReachBound();
-        if (reach < 0.0d) {
-            this.unknownReach.add(manager);
-        } else {
-            this.maxReach = Math.max(this.maxReach, reach);
-        }
+        if (reach < 0.0d) this.unknownReach.add(manager);
+        else this.maxReach = Math.max(this.maxReach, reach);
         this.entitiesDirty = true;
     }
 
@@ -56,39 +53,29 @@ public final class GeoMultipartSpatialIndex {
         this.unknownReach.remove(manager);
         removeFromSection(manager, manager.spatialSection());
         manager.detachSpatialIndex();
-        if (this.managers.isEmpty()) {
-            this.maxReach = 0.0d;
-        }
+        if (this.managers.isEmpty()) this.maxReach = 0.0d;
         this.entitiesDirty = true;
     }
 
     void move(GeoMultipartPartManager<?> manager, double x, double y, double z) {
         long section = sectionOf(x, y, z);
         long previous = manager.spatialSection();
-        if (section == previous) {
-            return;
-        }
+        if (section == previous) return;
         removeFromSection(manager, previous);
         this.sections.computeIfAbsent(section, ignored -> new ArrayList<>()).add(manager);
         manager.attachSpatialIndex(this, section);
     }
 
     void reachChanged(GeoMultipartPartManager<?> manager, double reach) {
-        if (reach < 0.0d) {
-            return;
-        }
-        if (!this.unknownReach.isEmpty()) {
-            this.unknownReach.remove(manager);
-        }
+        if (reach < 0.0d) return;
+        if (!this.unknownReach.isEmpty()) this.unknownReach.remove(manager);
         this.maxReach = Math.max(this.maxReach, reach);
     }
 
     public List<GeoMultipartEntity> entities() {
         if (this.entitiesDirty) {
             ArrayList<GeoMultipartEntity> owners = new ArrayList<>(this.managers.size());
-            for (GeoMultipartPartManager<?> manager : this.managers) {
-                owners.add(manager.getOwner());
-            }
+            for (GeoMultipartPartManager<?> manager : this.managers) owners.add(manager.getOwner());
             this.entities = List.copyOf(owners);
             this.entitiesDirty = false;
         }
@@ -96,14 +83,10 @@ public final class GeoMultipartSpatialIndex {
     }
 
     public ArrayList<GeoMultipartEntity> acquireNearby(AABB searchBox) {
-        if (this.nearbyDepth == this.nearbyLists.size()) {
-            this.nearbyLists.add(new ArrayList<>());
-        }
+        if (this.nearbyDepth == this.nearbyLists.size()) this.nearbyLists.add(new ArrayList<>());
         ArrayList<GeoMultipartEntity> nearby = this.nearbyLists.get(this.nearbyDepth++);
         nearby.clear();
-        for (GeoMultipartPartManager<?> manager : this.unknownReach) {
-            nearby.add(manager.getOwner());
-        }
+        for (GeoMultipartPartManager<?> manager : this.unknownReach) nearby.add(manager.getOwner());
 
         double reach = this.maxReach;
         int minX = SectionPos.blockToSectionCoord(Mth.floor(searchBox.minX - reach));
@@ -130,9 +113,7 @@ public final class GeoMultipartSpatialIndex {
             for (int z = minZ; z <= maxZ; z++) {
                 for (int y = minY; y <= maxY; y++) {
                     ArrayList<GeoMultipartPartManager<?>> cell = this.sections.get(SectionPos.asLong(x, y, z));
-                    if (cell != null) {
-                        addKnownReach(cell, nearby);
-                    }
+                    if (cell != null) addKnownReach(cell, nearby);
                 }
             }
         }
@@ -146,17 +127,13 @@ public final class GeoMultipartSpatialIndex {
     private static void addKnownReach(ArrayList<GeoMultipartPartManager<?>> cell, ArrayList<GeoMultipartEntity> nearby) {
         for (int i = 0; i < cell.size(); i++) {
             GeoMultipartPartManager<?> manager = cell.get(i);
-            if (manager.broadPhaseReachBound() >= 0.0d) {
-                nearby.add(manager.getOwner());
-            }
+            if (manager.broadPhaseReachBound() >= 0.0d) nearby.add(manager.getOwner());
         }
     }
 
     private void removeFromSection(GeoMultipartPartManager<?> manager, long section) {
         ArrayList<GeoMultipartPartManager<?>> cell = this.sections.get(section);
-        if (cell != null && cell.remove(manager) && cell.isEmpty()) {
-            this.sections.remove(section);
-        }
+        if (cell != null && cell.remove(manager) && cell.isEmpty()) this.sections.remove(section);
     }
 
     static long sectionOf(double x, double y, double z) {

@@ -12,12 +12,8 @@ public final class GeoWalkerClientHandler {
 
     public static void handle(GeoWalkerSnapshotS2CPacket packet) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.level == null) {
-            return;
-        }
+        if (minecraft.level == null) return;
         Entity entity = minecraft.level.getEntity(packet.entityId());
-        if (entity != null) {
-            GeoWalkerRuntime.receive(entity, packet);
-        }
+        if (entity != null) GeoWalkerRuntime.receive(entity, packet);
     }
 }

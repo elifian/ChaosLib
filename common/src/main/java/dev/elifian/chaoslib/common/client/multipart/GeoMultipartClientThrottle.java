@@ -4,6 +4,9 @@ import dev.elifian.chaoslib.common.api.multipart.GeoMultipartEntity;
 import dev.elifian.chaoslib.common.multipart.runtime.GeoMultipartRuntimeCoordinator;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import net.minecraft.client.Minecraft;
+//#if MC >= 26.3
+//$$ import net.minecraft.client.gui.components.debug.DebugScreenEntries;
+//#endif
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
@@ -16,10 +19,12 @@ public final class GeoMultipartClientThrottle {
     public static boolean isFullRate(Entity entity, GeoMultipartEntity multipart) {
         Minecraft client = Minecraft.getInstance();
         Player player = client.player;
-        if (player == null || player.level() != entity.level()) {
-            return false;
-        }
+        if (player == null || player.level() != entity.level()) return false;
+//#if MC >= 26.3
+        //$$ if (client.debugEntries.isCurrentlyEnabled(DebugScreenEntries.ENTITY_HITBOXES)) {
+//#else
         if (client.getEntityRenderDispatcher().shouldRenderHitBoxes()) {
+//#endif
             return true;
         }
         AABB box = GeoMultipartRuntimeCoordinator.getBroadPhaseBoundingBox(multipart);

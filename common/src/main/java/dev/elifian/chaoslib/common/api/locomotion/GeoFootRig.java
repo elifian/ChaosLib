@@ -15,13 +15,7 @@ import java.util.List;
  */
 @ChaosApi.Since("2.2.0")
 @ChaosApi.Experimental
-public record GeoFootRig(
-        String pelvisBone,
-        List<GeoLeg> legs,
-        float maxPelvisDrop,
-        float maxPelvisLift,
-        float maxTiltDegrees
-) {
+public record GeoFootRig(String pelvisBone, List<GeoLeg> legs, float maxPelvisDrop, float maxPelvisLift, float maxTiltDegrees) {
     private static final float DEFAULT_PELVIS_DROP = 0.5f;
     private static final float DEFAULT_PELVIS_LIFT = 0.25f;
 

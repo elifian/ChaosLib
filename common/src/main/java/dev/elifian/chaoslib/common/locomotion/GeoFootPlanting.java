@@ -31,9 +31,7 @@ public final class GeoFootPlanting {
     private static final float SETTLED_WEIGHT = 0.01f;
 
     static {
-        for (Channel channel : Channel.values()) {
-            STATES.put(channel, new WeakHashMap<>());
-        }
+        for (Channel channel : Channel.values()) STATES.put(channel, new WeakHashMap<>());
     }
 
     private GeoFootPlanting() {
@@ -44,14 +42,10 @@ public final class GeoFootPlanting {
     }
 
     public static boolean applyLiveRestorable(Entity entity, BakedGeoModel model, Matrix4fc root) {
-        if (!(entity instanceof GeoFootPlantingEntity planting)) {
-            return false;
-        }
+        if (!(entity instanceof GeoFootPlantingEntity planting)) return false;
         SavedPose saved = SAVED.get();
         saved.capture(model, planting.getFootRig());
-        if (apply(entity, planting, model, GeoFootPose.LIVE, root, Channel.CLIENT_FRAME)) {
-            return true;
-        }
+        if (apply(entity, planting, model, GeoFootPose.LIVE, root, Channel.CLIENT_FRAME)) return true;
         saved.clear();
         return false;
     }
@@ -67,34 +61,22 @@ public final class GeoFootPlanting {
     }
 
     public static boolean needsLivePose(Entity entity, BakedGeoModel model, Matrix4fc root) {
-        if (!(entity instanceof GeoFootPlantingEntity planting)) {
-            return false;
-        }
-        if (entity instanceof GeoWalkerEntity) {
-            return GeoWalkerRuntime.hasClientBody(entity);
-        }
+        if (!(entity instanceof GeoFootPlantingEntity planting)) return false;
+        if (entity instanceof GeoWalkerEntity) return GeoWalkerRuntime.hasClientBody(entity);
         GeoFootState state = state(Channel.CLIENT_FRAME, entity);
-        if (planting.getFootPlantingWeight() <= 0.0f && state.currentWeight() <= SETTLED_WEIGHT) {
-            return false;
-        }
+        if (planting.getFootPlantingWeight() <= 0.0f && state.currentWeight() <= SETTLED_WEIGHT) return false;
         GeoFootRig rig = planting.getFootRig();
         GeoFootSolver solver = GeoFootSolver.get();
-        if (!solver.measure(model, rig, GeoFootPose.Evaluated.of(Map.of()), root)) {
-            return false;
-        }
+        if (!solver.measure(model, rig, GeoFootPose.Evaluated.of(Map.of()), root)) return false;
         state.offsets(entity, rig, solver, root.m31(), true, 0.0f);
         return !state.isFlat();
     }
 
     public static Set<String> withRigBones(Entity entity, Set<String> trackedBones) {
-        if (!(entity instanceof GeoFootPlantingEntity planting)) {
-            return trackedBones;
-        }
+        if (!(entity instanceof GeoFootPlantingEntity planting)) return trackedBones;
         GeoFootRig rig = planting.getFootRig();
         RigBones cached = RIG_BONES.get(rig);
-        if (cached != null && cached.trackedBones == trackedBones) {
-            return cached.bones;
-        }
+        if (cached != null && cached.trackedBones == trackedBones) return cached.bones;
         RigBones resolved = new RigBones(trackedBones, withRigBones(rig, trackedBones));
         RIG_BONES.put(rig, resolved);
         return resolved.bones;
@@ -110,9 +92,7 @@ public final class GeoFootPlanting {
         for (GeoLeg leg : rig.legs()) {
             bones.add(leg.hipBone());
             bones.add(leg.kneeBone());
-            if (leg.footBone() != null) {
-                bones.add(leg.footBone());
-            }
+            if (leg.footBone() != null) bones.add(leg.footBone());
         }
         return Set.copyOf(bones);
     }
@@ -124,14 +104,10 @@ public final class GeoFootPlanting {
         GeoFootState state = state(channel, entity);
         float seconds = state.advance();
         float weight = state.weight(planting.getFootPlantingWeight(), true, seconds);
-        if (weight <= 0.0f) {
-            return false;
-        }
+        if (weight <= 0.0f) return false;
         GeoFootRig rig = planting.getFootRig();
         GeoFootSolver solver = GeoFootSolver.get();
-        if (!solver.measure(model, rig, pose, root)) {
-            return false;
-        }
+        if (!solver.measure(model, rig, pose, root)) return false;
         solver.apply(pose, state.offsets(entity, rig, solver, root.m31(), true, seconds), weight);
         return true;
     }
@@ -151,17 +127,13 @@ public final class GeoFootPlanting {
             for (GeoLeg leg : rig.legs()) {
                 this.save(model, leg.hipBone());
                 this.save(model, leg.kneeBone());
-                if (leg.footBone() != null) {
-                    this.save(model, leg.footBone());
-                }
+                if (leg.footBone() != null) this.save(model, leg.footBone());
             }
         }
 
         private void save(BakedGeoModel model, String name) {
             GeoBone bone = model.boneIndex().get(name);
-            if (bone == null) {
-                return;
-            }
+            if (bone == null) return;
             if (this.count == this.bones.length) {
                 this.bones = Arrays.copyOf(this.bones, Math.max(8, this.count * 2));
                 this.channels = Arrays.copyOf(this.channels, this.bones.length * GeoFootPose.CHANNELS);

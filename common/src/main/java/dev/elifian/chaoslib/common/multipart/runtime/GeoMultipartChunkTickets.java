@@ -1,7 +1,13 @@
 package dev.elifian.chaoslib.common.multipart.runtime;
 
+//#if MC >= 26.3
+//$$ import dev.elifian.chaoslib.common.ChaosLib;
+//#endif
 import dev.elifian.chaoslib.common.api.multipart.GeoMultipartEntity;
 import dev.elifian.chaoslib.common.api.tick.ChaosTicks;
+//#if MC >= 26.3
+//$$ import dev.elifian.chaoslib.common.platform.Services;
+//#endif
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerChunkCache;
@@ -14,8 +20,13 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Map;
+//#if MC < 26.3
 import java.util.UUID;
+//#endif
 import java.util.WeakHashMap;
+//#if MC >= 26.3
+//$$ import java.util.function.Supplier;
+//#endif
 
 public final class GeoMultipartChunkTickets {
     private static final int LIFESPAN_TICKS = 60;
@@ -24,11 +35,21 @@ public final class GeoMultipartChunkTickets {
     private static final double MAX_LOOKAHEAD_BLOCKS = 20.0d;
     private static final double MARGIN_BLOCKS = 1.0d;
     private static final int MAX_CHUNK_SPAN = 4;
+//#if MC >= 26.3
+    //$$ private static Supplier<TicketType> ticket;
+//#else
     private static final TicketType<UUID> TICKET = TicketType.create("chaoslib_multipart", UUID::compareTo, LIFESPAN_TICKS);
+//#endif
     private static final Map<Entity, State> STATES = new WeakHashMap<>();
 
     private GeoMultipartChunkTickets() {
     }
+//#if MC >= 26.3
+//$$
+    //$$ public static void bootstrap() {
+        //$$ ticket = Services.REGISTRATION.registerTicketType(ChaosLib.id("multipart"), new TicketType(LIFESPAN_TICKS, TicketType.FLAG_LOADING));
+    //$$ }
+//#endif
 
     public static void tick(Entity entity, GeoMultipartEntity multipart) {
         if (!(entity.level() instanceof ServerLevel level) || entity.isRemoved() || !multipart.keepsMultipartChunksLoaded()) {
@@ -37,10 +58,7 @@ public final class GeoMultipartChunkTickets {
         }
         AABB bounds = entity.getBoundingBox().minmax(multipart.getMultipartBroadPhaseBoundingBox());
         Vec3 velocity = entity.getDeltaMovement().scale(LOOKAHEAD_TICKS);
-        bounds = bounds.expandTowards(
-                Mth.clamp(velocity.x, -MAX_LOOKAHEAD_BLOCKS, MAX_LOOKAHEAD_BLOCKS),
-                Mth.clamp(velocity.y, -MAX_LOOKAHEAD_BLOCKS, MAX_LOOKAHEAD_BLOCKS),
-                Mth.clamp(velocity.z, -MAX_LOOKAHEAD_BLOCKS, MAX_LOOKAHEAD_BLOCKS)).inflate(MARGIN_BLOCKS);
+        bounds = bounds.expandTowards(Mth.clamp(velocity.x, -MAX_LOOKAHEAD_BLOCKS, MAX_LOOKAHEAD_BLOCKS), Mth.clamp(velocity.y, -MAX_LOOKAHEAD_BLOCKS, MAX_LOOKAHEAD_BLOCKS), Mth.clamp(velocity.z, -MAX_LOOKAHEAD_BLOCKS, MAX_LOOKAHEAD_BLOCKS)).inflate(MARGIN_BLOCKS);
         int centreX = SectionPos.posToSectionCoord(entity.getX());
         int centreZ = SectionPos.posToSectionCoord(entity.getZ());
         int minX = Math.max(SectionPos.posToSectionCoord(bounds.minX), centreX - MAX_CHUNK_SPAN);
@@ -56,14 +74,18 @@ public final class GeoMultipartChunkTickets {
             state.chunks.clear();
         }
         ServerChunkCache chunks = level.getChunkSource();
-        UUID owner = entity.getUUID();
         for (int x = minX; x <= maxX; x++) {
-            for (int z = minZ; z <= maxZ; z++) {
-                if (state.chunks.add(ChunkPos.asLong(x, z))) {
-                    chunks.addRegionTicket(TICKET, new ChunkPos(x, z), 0, owner);
-                }
-            }
+            for (int z = minZ; z <= maxZ; z++) requestTicket(entity, chunks, state, x, z);
         }
+    }
+
+    private static void requestTicket(Entity entity, ServerChunkCache chunks, State state, int x, int z) {
+        if (!state.chunks.add(ChunkPos.asLong(x, z))) return;
+//#if MC >= 26.3
+        //$$ chunks.addTicketWithRadius(ticket.get(), new ChunkPos(x, z), 0);
+//#else
+        chunks.addRegionTicket(TICKET, new ChunkPos(x, z), 0, entity.getUUID());
+//#endif
     }
 
     private static final class State {

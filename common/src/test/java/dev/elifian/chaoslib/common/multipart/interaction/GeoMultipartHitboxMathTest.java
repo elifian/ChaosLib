@@ -50,12 +50,9 @@ final class GeoMultipartHitboxMathTest {
     void rotatedBoxEnds() {
         GeoTrackedBonePose pose = rollZ(30.0);
 
-        assertTrue(GeoMultipartHitboxMath.intersectsAabbAndOrientedBox(
-                pose, 0.5, 2.0, 0.5, new Vec3(-0.49, 0.848705, 0.0), 0.01, 0.01, 0.01));
-        assertTrue(GeoMultipartHitboxMath.intersectsAabbAndOrientedBox(
-                pose, 0.5, 2.0, 0.5, new Vec3(0.49, -0.848705, 0.0), 0.01, 0.01, 0.01));
-        assertFalse(GeoMultipartHitboxMath.intersectsAabbAndOrientedBox(
-                pose, 0.5, 2.0, 0.5, new Vec3(-0.55, 0.952628, 0.0), 0.01, 0.01, 0.01));
+        assertTrue(GeoMultipartHitboxMath.intersectsAabbAndOrientedBox(pose, 0.5, 2.0, 0.5, new Vec3(-0.49, 0.848705, 0.0), 0.01, 0.01, 0.01));
+        assertTrue(GeoMultipartHitboxMath.intersectsAabbAndOrientedBox(pose, 0.5, 2.0, 0.5, new Vec3(0.49, -0.848705, 0.0), 0.01, 0.01, 0.01));
+        assertFalse(GeoMultipartHitboxMath.intersectsAabbAndOrientedBox(pose, 0.5, 2.0, 0.5, new Vec3(-0.55, 0.952628, 0.0), 0.01, 0.01, 0.01));
     }
 
     @Test
@@ -89,8 +86,7 @@ final class GeoMultipartHitboxMathTest {
         Vec3 start = new Vec3(-1.5, 0.0, 0.0);
 
         assertFalse(GeoMultipartHitboxMath.intersectsAabbAndOrientedBox(pose, 1.0, 1.0, 1.0, start, 0.3, 0.9, 0.3));
-        GeoMultipartSweepResult hit = GeoMultipartHitboxMath.sweepAabbAgainstOrientedBox(
-                pose, 1.0, 1.0, 1.0, start, 0.3, 0.9, 0.3, new Vec3(3.0, 0.0, 0.0)).orElseThrow();
+        GeoMultipartSweepResult hit = GeoMultipartHitboxMath.sweepAabbAgainstOrientedBox(pose, 1.0, 1.0, 1.0, start, 0.3, 0.9, 0.3, new Vec3(3.0, 0.0, 0.0)).orElseThrow();
 
         assertEquals(0.164298, hit.time(), 1.0e-5);
         assertEquals(-1.0, hit.normal().x, EPSILON);
@@ -98,8 +94,7 @@ final class GeoMultipartHitboxMathTest {
 
     @Test
     void penetrationDepth() {
-        Vec3 push = GeoMultipartHitboxMath.penetrationVector(
-                GeoTrackedBonePose.IDENTITY, 1.0, 1.0, 1.0, new Vec3(0.9, 0.0, 0.0), 0.5, 0.5, 0.5);
+        Vec3 push = GeoMultipartHitboxMath.penetrationVector(GeoTrackedBonePose.IDENTITY, 1.0, 1.0, 1.0, new Vec3(0.9, 0.0, 0.0), 0.5, 0.5, 0.5);
 
         assertEquals(0.1, push.x, EPSILON);
         assertEquals(0.0, push.y, EPSILON);
@@ -116,11 +111,7 @@ final class GeoMultipartHitboxMathTest {
 
     @Test
     void surfaceDeltaTranslates() {
-        Vec3 delta = GeoMultipartHitboxMath.surfaceDeltaAtWorldPoint(
-                GeoTrackedBonePose.IDENTITY,
-                GeoTrackedBonePose.atPosition(new Vec3(0.4, 0.2, -0.3)),
-                1.0, 1.0, 1.0,
-                new Vec3(0.5, 0.5, 0.0));
+        Vec3 delta = GeoMultipartHitboxMath.surfaceDeltaAtWorldPoint(GeoTrackedBonePose.IDENTITY, GeoTrackedBonePose.atPosition(new Vec3(0.4, 0.2, -0.3)), 1.0, 1.0, 1.0, new Vec3(0.5, 0.5, 0.0));
 
         assertEquals(0.4, delta.x, EPSILON);
         assertEquals(0.2, delta.y, EPSILON);
@@ -129,10 +120,8 @@ final class GeoMultipartHitboxMathTest {
 
     @Test
     void surfaceDeltaRotates() {
-        Vec3 inside = GeoMultipartHitboxMath.surfaceDeltaAtWorldPoint(
-                GeoTrackedBonePose.IDENTITY, yawY(90.0), 1.0, 1.0, 1.0, new Vec3(0.5, 0.0, 0.0));
-        Vec3 clamped = GeoMultipartHitboxMath.surfaceDeltaAtWorldPoint(
-                GeoTrackedBonePose.IDENTITY, yawY(90.0), 1.0, 1.0, 1.0, new Vec3(2.0, 0.0, 0.0));
+        Vec3 inside = GeoMultipartHitboxMath.surfaceDeltaAtWorldPoint(GeoTrackedBonePose.IDENTITY, yawY(90.0), 1.0, 1.0, 1.0, new Vec3(0.5, 0.0, 0.0));
+        Vec3 clamped = GeoMultipartHitboxMath.surfaceDeltaAtWorldPoint(GeoTrackedBonePose.IDENTITY, yawY(90.0), 1.0, 1.0, 1.0, new Vec3(2.0, 0.0, 0.0));
 
         assertEquals(-0.5, inside.x, EPSILON);
         assertEquals(-0.5, inside.z, EPSILON);
@@ -148,23 +137,19 @@ final class GeoMultipartHitboxMathTest {
 
     @Test
     void raycastRotatedBox() {
-        Vec3 hit = GeoMultipartHitboxMath.raycast(
-                yawY(90.0), 2.0, 1.0, 1.0, new Vec3(-2.0, 0.0, 0.0), new Vec3(2.0, 0.0, 0.0)).orElseThrow();
+        Vec3 hit = GeoMultipartHitboxMath.raycast(yawY(90.0), 2.0, 1.0, 1.0, new Vec3(-2.0, 0.0, 0.0), new Vec3(2.0, 0.0, 0.0)).orElseThrow();
 
         assertEquals(-0.5, hit.x, EPSILON);
         assertEquals(0.0, hit.y, EPSILON);
         assertEquals(0.0, hit.z, EPSILON);
     }
 
-    private static Optional<GeoMultipartHitboxMath.SupportSurface> support(
-            GeoTrackedBonePose pose, double x, double y, double z, double maxPenetration) {
-        return GeoMultipartHitboxMath.findSupportSurface(
-                pose, 1.0, 1.0, 1.0, new Vec3(x, y, z), 0.3, 0.9, 0.3, 0.05, 0.1, maxPenetration);
+    private static Optional<GeoMultipartHitboxMath.SupportSurface> support(GeoTrackedBonePose pose, double x, double y, double z, double maxPenetration) {
+        return GeoMultipartHitboxMath.findSupportSurface(pose, 1.0, 1.0, 1.0, new Vec3(x, y, z), 0.3, 0.9, 0.3, 0.05, 0.1, maxPenetration);
     }
 
     private static Optional<GeoMultipartSweepResult> sweep(Vec3 center, Vec3 movement) {
-        return GeoMultipartHitboxMath.sweepAabbAgainstOrientedBox(
-                GeoTrackedBonePose.IDENTITY, 1.0, 1.0, 1.0, center, 0.5, 0.5, 0.5, movement);
+        return GeoMultipartHitboxMath.sweepAabbAgainstOrientedBox(GeoTrackedBonePose.IDENTITY, 1.0, 1.0, 1.0, center, 0.5, 0.5, 0.5, movement);
     }
 
     private static GeoTrackedBonePose rollZ(double degrees) {

@@ -46,16 +46,14 @@ final class GeoMultipartDefinitionCodecTest {
     void truncatedRejected() {
         byte[] encoded = GeoMultipartDefinitionCodec.encode(rig(0, part("head", 1.0f, 1)));
 
-        assertThrows(IllegalArgumentException.class,
-                () -> GeoMultipartDefinitionCodec.decode(Arrays.copyOf(encoded, encoded.length - 1)));
+        assertThrows(IllegalArgumentException.class, () -> GeoMultipartDefinitionCodec.decode(Arrays.copyOf(encoded, encoded.length - 1)));
     }
 
     @Test
     void trailingByteRejected() {
         byte[] encoded = GeoMultipartDefinitionCodec.encode(rig(0, part("head", 1.0f, 1)));
 
-        assertThrows(IllegalArgumentException.class,
-                () -> GeoMultipartDefinitionCodec.decode(Arrays.copyOf(encoded, encoded.length + 1)));
+        assertThrows(IllegalArgumentException.class, () -> GeoMultipartDefinitionCodec.decode(Arrays.copyOf(encoded, encoded.length + 1)));
     }
 
     @Test
@@ -95,9 +93,7 @@ final class GeoMultipartDefinitionCodecTest {
     @Test
     void sameIdKeepsBothRigs() {
         GeoMultipartDefinitionRegistry.Entry small = GeoMultipartDefinitionRegistry.registerServer(rig(1, part("head", 1.0f, 0)));
-        GeoMultipartDefinitionRegistry.Entry large = GeoMultipartDefinitionRegistry.registerServer(
-                rig(1, part("head", 1.0f, 0), part("tail", 1.0f, 0))
-        );
+        GeoMultipartDefinitionRegistry.Entry large = GeoMultipartDefinitionRegistry.registerServer(rig(1, part("head", 1.0f, 0), part("tail", 1.0f, 0)));
 
         assertEquals(1, GeoMultipartDefinitionRegistry.getServer(ChaosLib.id("test_rig"), small.compactHash()).orElseThrow().definition().parts().size());
         assertEquals(2, GeoMultipartDefinitionRegistry.getServer(ChaosLib.id("test_rig"), large.compactHash()).orElseThrow().definition().parts().size());
@@ -116,13 +112,7 @@ final class GeoMultipartDefinitionCodecTest {
     }
 
     private static GeoMultipartDefinition.Part part(String bone, float width, int boxCount) {
-        GeoMultipartLocalBox box = new GeoMultipartLocalBox(
-                0.5f, 1.25f, 0.75f, 0.1f, 0.2f, -0.3f,
-                0.0f, 0.0f, 0.0f, 1.0f
-        );
-        return new GeoMultipartDefinition.Part(
-                bone, width, 1.25f, 0.75f, 0.0f, 0.25f, 0.0f,
-                0.0f, 0.0f, 0.0f, 1.0f, Collections.nCopies(boxCount, box)
-        );
+        GeoMultipartLocalBox box = new GeoMultipartLocalBox(0.5f, 1.25f, 0.75f, 0.1f, 0.2f, -0.3f, 0.0f, 0.0f, 0.0f, 1.0f);
+        return new GeoMultipartDefinition.Part(bone, width, 1.25f, 0.75f, 0.0f, 0.25f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, Collections.nCopies(boxCount, box));
     }
 }

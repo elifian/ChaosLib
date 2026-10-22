@@ -26,11 +26,10 @@ final class GeoWalkerEntityHost implements GeoWalkerHost {
     @Override
     public @Nullable Hit clip(Vector3dc from, Vector3dc to) {
         BlockHitResult hit = this.entity.level().clip(new ClipContext(new Vec3(from.x(), from.y(), from.z()), new Vec3(to.x(), to.y(), to.z()), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this.entity));
-        if (hit.getType() == HitResult.Type.MISS) {
-            return null;
-        }
+        if (hit.getType() == HitResult.Type.MISS) return null;
         Vec3 location = hit.getLocation();
-        return new Hit(new Vector3d(location.x, location.y, location.z), new Vector3d(hit.getDirection().getStepX(), hit.getDirection().getStepY(), hit.getDirection().getStepZ()), hit.isInside());
+        Vector3d normal = new Vector3d(hit.getDirection().getStepX(), hit.getDirection().getStepY(), hit.getDirection().getStepZ());
+        return new Hit(new Vector3d(location.x, location.y, location.z), normal, hit.isInside());
     }
 
     @Override

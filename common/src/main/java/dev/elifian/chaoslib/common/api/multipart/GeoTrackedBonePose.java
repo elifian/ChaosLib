@@ -49,15 +49,7 @@ public record GeoTrackedBonePose(double x, double y, double z, float qx, float q
         double rotatedX = localX + this.qw * tx + this.qy * tz - this.qz * ty;
         double rotatedY = localY + this.qw * ty + this.qz * tx - this.qx * tz;
         double rotatedZ = localZ + this.qw * tz + this.qx * ty - this.qy * tx;
-        return new GeoTrackedBonePose(
-                this.x + rotatedX,
-                this.y + rotatedY,
-                this.z + rotatedZ,
-                this.qx,
-                this.qy,
-                this.qz,
-                this.qw
-        );
+        return new GeoTrackedBonePose(this.x + rotatedX, this.y + rotatedY, this.z + rotatedZ, this.qx, this.qy, this.qz, this.qw);
     }
 
     public GeoTrackedBonePose withRotation(Quaternionf rotation) {
@@ -74,15 +66,7 @@ public record GeoTrackedBonePose(double x, double y, double z, float qx, float q
         Quaternionf fromRotation = this.rotation();
         Quaternionf toRotation = target.rotation();
         Quaternionf rotation = fromRotation.slerp(toRotation, delta, new Quaternionf()).normalize();
-        return new GeoTrackedBonePose(
-                this.x + (target.x - this.x) * delta,
-                this.y + (target.y - this.y) * delta,
-                this.z + (target.z - this.z) * delta,
-                rotation.x,
-                rotation.y,
-                rotation.z,
-                rotation.w
-        );
+        return new GeoTrackedBonePose(this.x + (target.x - this.x) * delta, this.y + (target.y - this.y) * delta, this.z + (target.z - this.z) * delta, rotation.x, rotation.y, rotation.z, rotation.w);
     }
 
     public double squaredDistanceTo(GeoTrackedBonePose other) {
@@ -125,14 +109,7 @@ public record GeoTrackedBonePose(double x, double y, double z, float qx, float q
         double extentY = Math.abs(m10) * halfWidth + Math.abs(m11) * halfHeight + Math.abs(m12) * halfDepth;
         double extentZ = Math.abs(m20) * halfWidth + Math.abs(m21) * halfHeight + Math.abs(m22) * halfDepth;
 
-        return new AABB(
-                this.x - extentX,
-                this.y - extentY,
-                this.z - extentZ,
-                this.x + extentX,
-                this.y + extentY,
-                this.z + extentZ
-        );
+        return new AABB(this.x - extentX, this.y - extentY, this.z - extentZ, this.x + extentX, this.y + extentY, this.z + extentZ);
     }
 
     public Vector3f[] computeCorners(double width, double height, double depth) {
@@ -148,11 +125,7 @@ public record GeoTrackedBonePose(double x, double y, double z, float qx, float q
         for (int xSign = -1; xSign <= 1; xSign += 2) {
             for (int ySign = -1; ySign <= 1; ySign += 2) {
                 for (int zSign = -1; zSign <= 1; zSign += 2) {
-                    corners[index++] = rotation.transform(new Vector3f(
-                            halfWidth * xSign,
-                            halfHeight * ySign,
-                            halfDepth * zSign
-                    ));
+                    corners[index++] = rotation.transform(new Vector3f(halfWidth * xSign, halfHeight * ySign, halfDepth * zSign));
                 }
             }
         }

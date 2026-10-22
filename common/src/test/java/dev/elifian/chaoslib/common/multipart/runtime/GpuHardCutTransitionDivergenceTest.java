@@ -17,10 +17,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 final class GpuHardCutTransitionDivergenceTest {
-    private static final GeoAnimationData DATA = new GeoAnimationData(Map.of(
-            "idle", clip("0"),
-            "fly", clip("90.0")
-    ));
+    private static final GeoAnimationData DATA = new GeoAnimationData(Map.of("idle", clip("0"), "fly", clip("90.0")));
     private static final GeoBone BONE = new GeoBone(null, "root", 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
 
     @Test
@@ -36,17 +33,14 @@ final class GpuHardCutTransitionDivergenceTest {
 
     private static float serverRotationZ(int lastTick) {
         TestAnimatable animatable = new TestAnimatable();
-        AnimationController<TestAnimatable> controller = new AnimationController<>(
-                animatable, 10, state -> state.setAndContinue(
-                        RawAnimation.begin().thenLoop(state.getAnimationTick() < 5 ? "idle" : "fly"))
-        );
+        AnimationController<TestAnimatable> controller = new AnimationController<>(animatable, 10,
+                state -> state.setAndContinue(RawAnimation.begin().thenLoop(state.getAnimationTick() < 5 ? "idle" : "fly")));
         AnimationState<TestAnimatable> state = null;
         for (int tick = 0; tick <= lastTick; tick++) {
             state = new AnimationState<>(animatable, tick);
             controller.process(state);
         }
-        return GeoAnimationRuntime.evaluateBonePoses(DATA, List.of(controller), lastTick, state, name -> BONE)
-                .get("root").rotationZ();
+        return GeoAnimationRuntime.evaluateBonePoses(DATA, List.of(controller), lastTick, state, name -> BONE).get("root").rotationZ();
     }
 
     private static float clipRotationZ(String clipName) {
@@ -54,13 +48,7 @@ final class GpuHardCutTransitionDivergenceTest {
     }
 
     private static GeoAnimationData.AnimationClip clip(String rotationZDegrees) {
-        GeoAnimationData.Channel rotation = GeoAnimationData.Channel.constant(
-                new GeoAnimationData.VectorExpression(
-                        MolangRuntime.parse("0"),
-                        MolangRuntime.parse("0"),
-                        MolangRuntime.parse(rotationZDegrees)
-                )
-        );
+        GeoAnimationData.Channel rotation = GeoAnimationData.Channel.constant(new GeoAnimationData.VectorExpression(MolangRuntime.parse("0"), MolangRuntime.parse("0"), MolangRuntime.parse(rotationZDegrees)));
         GeoAnimationData.BoneAnimation bone = new GeoAnimationData.BoneAnimation(null, rotation, null);
         return new GeoAnimationData.AnimationClip(true, 4.0f, Map.of("root", bone));
     }

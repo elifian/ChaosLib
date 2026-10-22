@@ -1,18 +1,17 @@
 package dev.elifian.chaoslib.common.client.multipart;
 
+import dev.elifian.chaoslib.common.api.multipart.GeoEntityPart;
 import dev.elifian.chaoslib.common.api.multipart.GeoMultipartEntity;
 import dev.elifian.chaoslib.common.api.multipart.GeoTrackedBonePose;
 import dev.elifian.chaoslib.common.api.tick.ChaosTickSpreading;
 import dev.elifian.chaoslib.common.multipart.interaction.GeoMultipartHitResult;
-import dev.elifian.chaoslib.common.api.multipart.GeoEntityPart;
+import dev.elifian.chaoslib.common.platform.ClientOnly;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-
-import dev.elifian.chaoslib.common.platform.ClientOnly;
 
 import java.util.Optional;
 
@@ -26,14 +25,12 @@ public final class GeoMultipartRaycastHelper {
     }
 
     public static Optional<GeoMultipartHitResult> findMultipartPartHit(Minecraft client, Entity cameraEntity, float tickDelta) {
-        if (client.level == null || client.gameMode == null) {
-            return Optional.empty();
-        }
+        if (client.level == null || client.gameMode == null) return Optional.empty();
 
 //#if MC >= 1.21.1
-        double reach = client.player != null ? client.player.entityInteractionRange() : 3.0d;
+        //$$ double reach = client.player != null ? client.player.entityInteractionRange() : 3.0d;
 //#else
-        //$$ double reach = 3.0d;
+        double reach = 3.0d;
 //#endif
         Vec3 start = cameraEntity.getEyePosition(tickDelta);
         Vec3 end = start.add(cameraEntity.getViewVector(tickDelta).scale(reach));
@@ -45,29 +42,18 @@ public final class GeoMultipartRaycastHelper {
         double bestDistanceSquared = vanillaDistanceSquared;
 
         for (Entity entity : client.level.getEntities(cameraEntity, searchBox)) {
-            if (!(entity instanceof GeoMultipartEntity multipart) || entity.isSpectator()) {
-                continue;
-            }
+            if (!(entity instanceof GeoMultipartEntity multipart) || entity.isSpectator()) continue;
 
             GeoMultipartClientPoseStore.PoseSnapshot snapshot = GeoMultipartClientPoseStore.snapshot(entity);
-            if (snapshot == null || !snapshot.hasPoses()) {
-                continue;
-            }
+            if (snapshot == null || !snapshot.hasPoses()) continue;
 
             float partialTick = ChaosTickSpreading.partialTick(entity, tickDelta);
             for (GeoEntityPart<?> part : multipart.getMultipartPartManager().getTrackedParts()) {
-                if (!part.canBeTargetedBy(cameraEntity)) {
-                    continue;
-                }
+                if (!part.canBeTargetedBy(cameraEntity)) continue;
 
                 GeoTrackedBonePose trackedPose = snapshot.getPoseOrNull(part.getTrackedBoneName(), partialTick);
-                Optional<Vec3> hitPos = trackedPose != null
-                        ? GeoMultipartHitboxHelper.raycast(GeoMultipartHitboxHelper.resolvePartPose(trackedPose, part),
-                                part, start, end)
-                        : part.raycast(start, end);
-                if (hitPos.isEmpty()) {
-                    continue;
-                }
+                Optional<Vec3> hitPos = trackedPose != null ? GeoMultipartHitboxHelper.raycast(GeoMultipartHitboxHelper.resolvePartPose(trackedPose, part), part, start, end) : part.raycast(start, end);
+                if (hitPos.isEmpty()) continue;
 
                 double hitDistanceSquared = start.distanceToSqr(hitPos.get());
                 if (hitDistanceSquared < bestDistanceSquared) {
@@ -78,15 +64,11 @@ public final class GeoMultipartRaycastHelper {
             }
         }
 
-        return bestPart == null || bestHitPos == null
-                ? Optional.empty()
-                : Optional.of(new GeoMultipartHitResult(bestPart, bestHitPos, bestDistanceSquared));
+        return bestPart == null || bestHitPos == null ? Optional.empty() : Optional.of(new GeoMultipartHitResult(bestPart, bestHitPos, bestDistanceSquared));
     }
 
     private static double currentHitDistanceSquared(Vec3 start, HitResult hitResult, double reach) {
-        if (hitResult == null || hitResult.getType() == HitResult.Type.MISS) {
-            return reach * reach;
-        }
+        if (hitResult == null || hitResult.getType() == HitResult.Type.MISS) return reach * reach;
         return start.distanceToSqr(hitResult.getLocation());
     }
 }

@@ -1,7 +1,7 @@
 package dev.elifian.chaoslib.common.multipart.hook;
 
-import dev.elifian.chaoslib.common.api.multipart.GeoMultipartPartState;
 import dev.elifian.chaoslib.common.api.multipart.GeoMultipartEntity;
+import dev.elifian.chaoslib.common.api.multipart.GeoMultipartPartState;
 import dev.elifian.chaoslib.common.multipart.collision.GeoMultipartCollisionView;
 import dev.elifian.chaoslib.common.multipart.interaction.GeoMultipartServerHitHelper;
 import dev.elifian.chaoslib.common.multipart.runtime.GeoMultipartManagerStore;
@@ -16,9 +16,7 @@ public final class GeoMultipartNavigationHooks {
     }
 
     public static boolean isPathBlocked(Mob mob, int x, int y, int z) {
-        if (mob == null || GeoMultipartManagerStore.index(mob.level()) == null) {
-            return false;
-        }
+        if (mob == null || GeoMultipartManagerStore.index(mob.level()) == null) return false;
 
         AABB cell = new AABB(x, y, z, x + 1, y + 1, z + 1);
         Vec3 center = cell.getCenter();

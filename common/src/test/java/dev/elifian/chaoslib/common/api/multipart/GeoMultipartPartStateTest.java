@@ -10,11 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 final class GeoMultipartPartStateTest {
     @Test
     void broadPhaseMargin() {
-        TestState state = new TestState(
-                GeoTrackedBonePose.IDENTITY,
-                GeoTrackedBonePose.IDENTITY,
-                new AABB(0.0d, 0.0d, 0.0d, 1.0d, 1.0d, 1.0d)
-        );
+        TestState state = new TestState(GeoTrackedBonePose.IDENTITY, GeoTrackedBonePose.IDENTITY, new AABB(0.0d, 0.0d, 0.0d, 1.0d, 1.0d, 1.0d));
         AABB box = new AABB(1.1d, 0.0d, 0.0d, 2.0d, 1.0d, 1.0d);
 
         assertFalse(state.enclosingBoxIntersects(box, 0.0d));
@@ -23,11 +19,7 @@ final class GeoMultipartPartStateTest {
 
     @Test
     void poseDelta() {
-        TestState state = new TestState(
-                new GeoTrackedBonePose(4.0d, 5.0d, 6.0d, 0.0f, 0.0f, 0.0f, 1.0f),
-                new GeoTrackedBonePose(1.0d, 2.0d, 3.0d, 0.0f, 0.0f, 0.0f, 1.0f),
-                new AABB(0.0d, 0.0d, 0.0d, 1.0d, 1.0d, 1.0d)
-        );
+        TestState state = new TestState(new GeoTrackedBonePose(4.0d, 5.0d, 6.0d, 0.0f, 0.0f, 0.0f, 1.0f), new GeoTrackedBonePose(1.0d, 2.0d, 3.0d, 0.0f, 0.0f, 0.0f, 1.0f), new AABB(0.0d, 0.0d, 0.0d, 1.0d, 1.0d, 1.0d));
 
         assertEquals(3.0d, state.deltaX());
         assertEquals(3.0d, state.deltaY());
@@ -46,11 +38,7 @@ final class GeoMultipartPartStateTest {
         assertEquals(28.0d, offset.z(), 1.0e-5d);
     }
 
-    private record TestState(
-            GeoTrackedBonePose pose,
-            GeoTrackedBonePose previousPose,
-            AABB enclosingBox
-    ) implements GeoMultipartPartState {
+    private record TestState(GeoTrackedBonePose pose, GeoTrackedBonePose previousPose, AABB enclosingBox) implements GeoMultipartPartState {
         @Override
         public GeoEntityPart<?> part() {
             return null;

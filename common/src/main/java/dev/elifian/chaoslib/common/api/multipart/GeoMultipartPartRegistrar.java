@@ -41,15 +41,7 @@ public interface GeoMultipartPartRegistrar {
         this.track(trackedBoneName, GeoMultipartAnchor.PIVOT, width, height, width, offsetX, offsetY, offsetZ);
     }
 
-    default void track(
-            String trackedBoneName,
-            float width,
-            float height,
-            float depth,
-            float offsetX,
-            float offsetY,
-            float offsetZ
-    ) {
+    default void track(String trackedBoneName, float width, float height, float depth, float offsetX, float offsetY, float offsetZ) {
         this.track(trackedBoneName, GeoMultipartAnchor.PIVOT, width, height, depth, offsetX, offsetY, offsetZ);
     }
 
@@ -61,26 +53,9 @@ public interface GeoMultipartPartRegistrar {
         this.track(trackedBoneName, anchor, width, height, depth, 0.0f, 0.0f, 0.0f);
     }
 
-    default void track(
-            String trackedBoneName,
-            GeoMultipartAnchor anchor,
-            float width,
-            float height,
-            float offsetX,
-            float offsetY,
-            float offsetZ
-    ) {
+    default void track(String trackedBoneName, GeoMultipartAnchor anchor, float width, float height, float offsetX, float offsetY, float offsetZ) {
         this.track(trackedBoneName, anchor, width, height, width, offsetX, offsetY, offsetZ);
     }
 
-    void track(
-            String trackedBoneName,
-            GeoMultipartAnchor anchor,
-            float width,
-            float height,
-            float depth,
-            float offsetX,
-            float offsetY,
-            float offsetZ
-    );
+    void track(String trackedBoneName, GeoMultipartAnchor anchor, float width, float height, float depth, float offsetX, float offsetY, float offsetZ);
 }

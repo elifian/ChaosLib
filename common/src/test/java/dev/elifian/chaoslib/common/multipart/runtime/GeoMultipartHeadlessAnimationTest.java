@@ -6,34 +6,24 @@ import dev.elifian.chaoslib.common.cache.object.BakedGeoModel;
 import dev.elifian.chaoslib.common.client.animation.GeoAnimationRuntime;
 import dev.elifian.chaoslib.common.loading.GeoModelLoader;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.packs.PackResources;
-import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 
-import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
-import java.util.function.Predicate;
-import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 final class GeoMultipartHeadlessAnimationTest {
     private static final ResourceLocation MODEL = ChaosLib.id("geo/example_multipart_entity.geo.json");
-    private static final GeoAnimationRuntime.EvaluatedBonePose RAISED_TURNED = new GeoAnimationRuntime.EvaluatedBonePose(
-            0.0f, 16.0f, 0.0f, 0.0f, 0.0f, 1.5707964f, 1.0f, 1.0f, 1.0f
-    );
+    private static final GeoAnimationRuntime.EvaluatedBonePose RAISED_TURNED = new GeoAnimationRuntime.EvaluatedBonePose(0.0f, 16.0f, 0.0f, 0.0f, 0.0f, 1.5707964f, 1.0f, 1.0f, 1.0f);
 
     @Test
     void bindPoseFollowsBodyYaw() {
         BakedGeoModel model = loadModel();
-        Map<String, GeoTrackedBonePose> poses = GeoMultipartServerAnimationRuntime.buildWorldPoses(
-                model, Map.of(), Set.of("head", "arm_left"), 10.0d, 64.0d, -5.0d, 90.0f
-        );
+        Map<String, GeoTrackedBonePose> poses = GeoMultipartServerAnimationRuntime.buildWorldPoses(model, Map.of(), Set.of("head", "arm_left"), 10.0d, 64.0d, -5.0d, 90.0f);
 
         GeoTrackedBonePose head = poses.get("head");
         assertEquals(10.0d, head.x(), 1.0e-4d);
@@ -50,9 +40,7 @@ final class GeoMultipartHeadlessAnimationTest {
     @Test
     void animatedHeadMoves() {
         BakedGeoModel model = loadModel();
-        Map<String, GeoTrackedBonePose> poses = GeoMultipartServerAnimationRuntime.buildWorldPoses(
-                model, Map.of("head", RAISED_TURNED), Set.of("head"), 0.0d, 64.0d, 0.0d, 180.0f
-        );
+        Map<String, GeoTrackedBonePose> poses = GeoMultipartServerAnimationRuntime.buildWorldPoses(model, Map.of("head", RAISED_TURNED), Set.of("head"), 0.0d, 64.0d, 0.0d, 180.0f);
 
         GeoTrackedBonePose head = poses.get("head");
         assertEquals(0.0d, head.x(), 1.0e-4d);
@@ -66,9 +54,7 @@ final class GeoMultipartHeadlessAnimationTest {
     void cpuPoseMatchesHead() {
         BakedGeoModel model = loadModel();
         GeoMultipartServerAnimationRuntime.applyEvaluatedPoseToModel(model, Map.of("head", RAISED_TURNED));
-        Map<String, GeoTrackedBonePose> poses = GeoMultipartServerAnimationRuntime.captureCpuRenderWorldPoses(
-                model, Set.of("head"), 0.0d, 64.0d, 0.0d, 180.0f
-        );
+        Map<String, GeoTrackedBonePose> poses = GeoMultipartServerAnimationRuntime.captureCpuRenderWorldPoses(model, Set.of("head"), 0.0d, 64.0d, 0.0d, 180.0f);
 
         GeoTrackedBonePose head = poses.get("head");
         assertEquals(66.5d, head.y(), 1.0e-4d);
@@ -80,10 +66,8 @@ final class GeoMultipartHeadlessAnimationTest {
     void posedBonesIncludeAncestors() {
         BakedGeoModel model = loadModel();
 
-        assertEquals(
-                Set.of("root", "shell_bottom", "shell_mid", "shell_top", "head"),
-                new GeoMultipartModelCache().posedBones(MODEL, model, Set.of("head"))
-        );
+        assertEquals(Set.of("root", "shell_bottom", "shell_mid", "shell_top", "head"),
+                new GeoMultipartModelCache().posedBones(MODEL, model, Set.of("head")));
     }
 
     @Test
@@ -100,41 +84,6 @@ final class GeoMultipartHeadlessAnimationTest {
     }
 
     private static BakedGeoModel loadModel() {
-        return GeoModelLoader.load(MODEL, new EmptyServerResourceManager());
-    }
-
-    private static final class EmptyServerResourceManager implements ResourceManager {
-        @Override
-        public Set<String> getNamespaces() {
-            return Set.of();
-        }
-
-        @Override
-        public Optional<Resource> getResource(ResourceLocation location) {
-            return Optional.empty();
-        }
-
-        @Override
-        public List<Resource> getResourceStack(ResourceLocation location) {
-            return List.of();
-        }
-
-        @Override
-        public Map<ResourceLocation, Resource> listResources(String path, Predicate<ResourceLocation> filter) {
-            return Map.of();
-        }
-
-        @Override
-        public Map<ResourceLocation, List<Resource>> listResourceStacks(
-                String path,
-                Predicate<ResourceLocation> filter
-        ) {
-            return Map.of();
-        }
-
-        @Override
-        public Stream<PackResources> listPacks() {
-            return Stream.empty();
-        }
+        return GeoModelLoader.load(MODEL, ResourceManager.Empty.INSTANCE);
     }
 }

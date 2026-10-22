@@ -1,8 +1,8 @@
 package dev.elifian.chaoslib.common.multipart.registry;
 
+import dev.elifian.chaoslib.common.api.multipart.GeoMultipartDefinition;
 import dev.elifian.chaoslib.common.network.s2c.GeoMultipartDefinitionChunkS2CPacket;
 import dev.elifian.chaoslib.common.network.s2c.GeoMultipartDefinitionManifestS2CPacket;
-import dev.elifian.chaoslib.common.api.multipart.GeoMultipartDefinition;
 import net.minecraft.resources.ResourceLocation;
 
 import java.io.ByteArrayOutputStream;
@@ -20,18 +20,14 @@ public final class GeoMultipartDefinitionAssembler {
         if (this.pending.size() >= GeoMultipartDefinitionLimits.MAX_PENDING_DEFINITIONS && !this.pending.containsKey(key)) {
             return false;
         }
-        int expectedChunks = (manifest.encodedBytes() + GeoMultipartDefinitionLimits.CHUNK_BYTES - 1) / GeoMultipartDefinitionLimits.CHUNK_BYTES;
-        if (manifest.chunkCount() != expectedChunks) {
-            return false;
-        }
+        int expectedChunks = (manifest.encodedBytes() + GeoMultipartDefinitionLimits.CHUNK_BYTES - 1)
+                / GeoMultipartDefinitionLimits.CHUNK_BYTES;
+        if (manifest.chunkCount() != expectedChunks) return false;
         this.pending.put(key, new Pending(manifest, nowTick));
         return true;
     }
 
-    public synchronized Optional<GeoMultipartDefinitionRegistry.Entry> acceptChunk(
-            GeoMultipartDefinitionChunkS2CPacket chunk,
-            long nowTick
-    ) {
+    public synchronized Optional<GeoMultipartDefinitionRegistry.Entry> acceptChunk(GeoMultipartDefinitionChunkS2CPacket chunk, long nowTick) {
         this.expire(nowTick);
         byte[] chunkHash = chunk.hash();
         Key key = keyOf(chunk.definitionId(), chunkHash);
@@ -40,10 +36,7 @@ public final class GeoMultipartDefinitionAssembler {
             return Optional.empty();
         }
         byte[] data = chunk.data();
-        int expectedLength = Math.min(
-                GeoMultipartDefinitionLimits.CHUNK_BYTES,
-                state.manifest.encodedBytes() - chunk.chunkIndex() * GeoMultipartDefinitionLimits.CHUNK_BYTES
-        );
+        int expectedLength = Math.min(GeoMultipartDefinitionLimits.CHUNK_BYTES, state.manifest.encodedBytes() - chunk.chunkIndex() * GeoMultipartDefinitionLimits.CHUNK_BYTES);
         if (data.length != expectedLength) {
             this.pending.remove(key);
             return Optional.empty();
@@ -55,14 +48,10 @@ public final class GeoMultipartDefinitionAssembler {
             this.pending.remove(key);
             return Optional.empty();
         }
-        if (state.received != state.chunks.length) {
-            return Optional.empty();
-        }
+        if (state.received != state.chunks.length) return Optional.empty();
         this.pending.remove(key);
         ByteArrayOutputStream output = new ByteArrayOutputStream(state.manifest.encodedBytes());
-        for (byte[] piece : state.chunks) {
-            output.write(piece, 0, piece.length);
-        }
+        for (byte[] piece : state.chunks) output.write(piece, 0, piece.length);
         byte[] encoded = output.toByteArray();
         if (encoded.length != state.manifest.encodedBytes() || !GeoMultipartDefinitionCodec.hashMatches(encoded, state.manifest.hash())) {
             return Optional.empty();
@@ -71,9 +60,7 @@ public final class GeoMultipartDefinitionAssembler {
         if (!decoded.id().equals(state.manifest.definitionId()) || decoded.revision() != state.manifest.revision()) {
             return Optional.empty();
         }
-        GeoMultipartDefinitionRegistry.Entry entry = GeoMultipartDefinitionRegistry.registerClientEncoded(
-                encoded, state.manifest.hash()
-        );
+        GeoMultipartDefinitionRegistry.Entry entry = GeoMultipartDefinitionRegistry.registerClientEncoded(encoded, state.manifest.hash());
         return Optional.of(entry);
     }
 

@@ -1,14 +1,14 @@
 package dev.elifian.chaoslib.common.multipart.runtime;
 
-import dev.elifian.chaoslib.common.loading.json.raw.Bone;
-import dev.elifian.chaoslib.common.loading.json.raw.Cube;
-import dev.elifian.chaoslib.common.loading.json.raw.Model;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.elifian.chaoslib.common.api.multipart.GeoMultipartBoneBounds;
 import dev.elifian.chaoslib.common.api.multipart.GeoMultipartEntity;
-import net.minecraft.world.entity.Entity;
+import dev.elifian.chaoslib.common.loading.json.raw.Bone;
+import dev.elifian.chaoslib.common.loading.json.raw.Cube;
+import dev.elifian.chaoslib.common.loading.json.raw.Model;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Entity;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -31,14 +31,10 @@ final class GeoMultipartBoneBoundsResolver {
     }
 
     public static Optional<GeoMultipartBoneBounds> resolve(GeoMultipartEntity multipart, String trackedBoneName) {
-        if (!(multipart instanceof Entity)) {
-            return Optional.empty();
-        }
+        if (!(multipart instanceof Entity)) return Optional.empty();
 
         ResourceLocation modelResource = multipart.getMultipartModelResource();
-        if (modelResource == null) {
-            return Optional.empty();
-        }
+        if (modelResource == null) return Optional.empty();
 
         return Optional.ofNullable(CACHE.computeIfAbsent(modelResource, GeoMultipartBoneBoundsResolver::loadBounds).get(trackedBoneName));
     }
@@ -51,9 +47,7 @@ final class GeoMultipartBoneBoundsResolver {
             LinkedHashMap<String, GeoMultipartBoneBounds> boundsByBone = new LinkedHashMap<>();
             for (Bone bone : model.minecraftGeometry()[0].bones()) {
                 GeoMultipartBoneBounds bounds = readBoneBounds(bone);
-                if (bounds != null) {
-                    boundsByBone.put(bone.name(), bounds);
-                }
+                if (bounds != null) boundsByBone.put(bone.name(), bounds);
             }
             return Map.copyOf(boundsByBone);
         } catch (Exception exception) {
@@ -68,28 +62,20 @@ final class GeoMultipartBoneBoundsResolver {
         if (stream == null) {
             stream = GeoMultipartBoneBoundsResolver.class.getClassLoader().getResourceAsStream(resourcePath);
         }
-        if (stream == null) {
-            throw new IllegalStateException("Resource not found on classpath: " + resourcePath);
-        }
+        if (stream == null) throw new IllegalStateException("Resource not found on classpath: " + resourcePath);
         return stream;
     }
 
     private static GeoMultipartBoneBounds readBoneBounds(Bone bone) {
-        if (bone.cubes().length == 0) {
-            return null;
-        }
+        if (bone.cubes().length == 0) return null;
 
         float[] bonePivot = toFloatArray(bone.pivot(), 3);
         float pivotX = -bonePivot[0] / 16.0f;
         float pivotY = bonePivot[1] / 16.0f;
         float pivotZ = bonePivot[2] / 16.0f;
         BoundsAccumulator bounds = new BoundsAccumulator(pivotX, pivotY, pivotZ);
-        for (Cube cube : bone.cubes()) {
-            includeCube(bounds, cube);
-        }
-        if (!bounds.valid) {
-            return null;
-        }
+        for (Cube cube : bone.cubes()) includeCube(bounds, cube);
+        if (!bounds.valid) return null;
 
         float width = bounds.maxX - bounds.minX;
         float height = bounds.maxY - bounds.minY;
@@ -106,11 +92,7 @@ final class GeoMultipartBoneBoundsResolver {
             height = bounds.orientedMaxY - bounds.orientedMinY;
             depth = bounds.orientedMaxZ - bounds.orientedMinZ;
 
-            Vector3f orientedCenter = new Vector3f(
-                    (bounds.orientedMinX + bounds.orientedMaxX) * 0.5f,
-                    (bounds.orientedMinY + bounds.orientedMaxY) * 0.5f,
-                    (bounds.orientedMinZ + bounds.orientedMaxZ) * 0.5f
-            );
+            Vector3f orientedCenter = new Vector3f((bounds.orientedMinX + bounds.orientedMaxX) * 0.5f, (bounds.orientedMinY + bounds.orientedMaxY) * 0.5f, (bounds.orientedMinZ + bounds.orientedMaxZ) * 0.5f);
             Vector3f boneLocalCenter = bounds.rotation.transform(orientedCenter, new Vector3f());
             centerX = boneLocalCenter.x;
             centerY = boneLocalCenter.y;
@@ -121,18 +103,7 @@ final class GeoMultipartBoneBoundsResolver {
             rotationW = bounds.rotation.w;
         }
 
-        return new GeoMultipartBoneBounds(
-                width,
-                height,
-                depth,
-                centerX,
-                centerY,
-                centerZ,
-                rotationX,
-                rotationY,
-                rotationZ,
-                rotationW
-        );
+        return new GeoMultipartBoneBounds(width, height, depth, centerX, centerY, centerZ, rotationX, rotationY, rotationZ, rotationW);
     }
 
     private static void includeCube(BoundsAccumulator bounds, Cube cube) {
@@ -174,9 +145,7 @@ final class GeoMultipartBoneBoundsResolver {
 
     private static float[] toFloatArray(double[] source, int size) {
         float[] values = new float[size];
-        for (int i = 0; i < Math.min(source.length, size); i++) {
-            values[i] = (float) source[i];
-        }
+        for (int i = 0; i < Math.min(source.length, size); i++) values[i] = (float) source[i];
         return values;
     }
 
@@ -223,9 +192,7 @@ final class GeoMultipartBoneBoundsResolver {
         }
 
         private void includeRotation(float[] rotationDegrees, float weight) {
-            if (rotationDegrees == null || rotationDegrees.length < 3 || weight <= 0.0f) {
-                return;
-            }
+            if (rotationDegrees == null || rotationDegrees.length < 3 || weight <= 0.0f) return;
 
             Quaternionf cubeRotation = cubeRotation(rotationDegrees);
             for (RotationCandidate candidate : this.rotationCandidates) {
@@ -241,13 +208,9 @@ final class GeoMultipartBoneBoundsResolver {
         private boolean resolveDominantRotation() {
             RotationCandidate dominant = null;
             for (RotationCandidate candidate : this.rotationCandidates) {
-                if (dominant == null || candidate.weight > dominant.weight) {
-                    dominant = candidate;
-                }
+                if (dominant == null || candidate.weight > dominant.weight) dominant = candidate;
             }
-            if (dominant == null) {
-                return false;
-            }
+            if (dominant == null) return false;
 
             this.rotation.set(dominant.rotation);
             Quaternionf inverseRotation = new Quaternionf(this.rotation).conjugate();
@@ -258,11 +221,7 @@ final class GeoMultipartBoneBoundsResolver {
             this.orientedMaxY = Float.NEGATIVE_INFINITY;
             this.orientedMaxZ = Float.NEGATIVE_INFINITY;
             for (Vector3f point : this.points) {
-                Vector3f oriented = inverseRotation.transform(new Vector3f(
-                        point.x - this.bonePivotX,
-                        point.y - this.bonePivotY,
-                        point.z - this.bonePivotZ
-                ));
+                Vector3f oriented = inverseRotation.transform(new Vector3f(point.x - this.bonePivotX, point.y - this.bonePivotY, point.z - this.bonePivotZ));
                 this.orientedMinX = Math.min(this.orientedMinX, oriented.x);
                 this.orientedMinY = Math.min(this.orientedMinY, oriented.y);
                 this.orientedMinZ = Math.min(this.orientedMinZ, oriented.z);
@@ -271,9 +230,7 @@ final class GeoMultipartBoneBoundsResolver {
                 this.orientedMaxZ = Math.max(this.orientedMaxZ, oriented.z);
             }
 
-            return this.orientedMinX <= this.orientedMaxX
-                    && this.orientedMinY <= this.orientedMaxY
-                    && this.orientedMinZ <= this.orientedMaxZ;
+            return this.orientedMinX <= this.orientedMaxX && this.orientedMinY <= this.orientedMaxY && this.orientedMinZ <= this.orientedMaxZ;
         }
 
         private static final class RotationCandidate {

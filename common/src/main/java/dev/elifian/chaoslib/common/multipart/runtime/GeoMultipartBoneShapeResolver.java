@@ -7,8 +7,8 @@ import dev.elifian.chaoslib.common.api.multipart.GeoMultipartLocalBox;
 import dev.elifian.chaoslib.common.loading.json.raw.Bone;
 import dev.elifian.chaoslib.common.loading.json.raw.Cube;
 import dev.elifian.chaoslib.common.loading.json.raw.Model;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Entity;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -30,14 +30,10 @@ final class GeoMultipartBoneShapeResolver {
     }
 
     public static Optional<List<GeoMultipartLocalBox>> resolve(GeoMultipartEntity multipart, String trackedBoneName) {
-        if (!(multipart instanceof Entity)) {
-            return Optional.empty();
-        }
+        if (!(multipart instanceof Entity)) return Optional.empty();
 
         ResourceLocation modelResource = multipart.getMultipartModelResource();
-        if (modelResource == null) {
-            return Optional.empty();
-        }
+        if (modelResource == null) return Optional.empty();
 
         return Optional.ofNullable(CACHE.computeIfAbsent(modelResource, GeoMultipartBoneShapeResolver::loadShapes).get(trackedBoneName));
     }
@@ -50,9 +46,7 @@ final class GeoMultipartBoneShapeResolver {
             LinkedHashMap<String, List<GeoMultipartLocalBox>> shapesByBone = new LinkedHashMap<>();
             for (Bone bone : model.minecraftGeometry()[0].bones()) {
                 List<GeoMultipartLocalBox> boxes = readBoneBoxes(bone);
-                if (!boxes.isEmpty()) {
-                    shapesByBone.put(bone.name(), List.copyOf(boxes));
-                }
+                if (!boxes.isEmpty()) shapesByBone.put(bone.name(), List.copyOf(boxes));
             }
             return Map.copyOf(shapesByBone);
         } catch (Exception exception) {
@@ -67,16 +61,12 @@ final class GeoMultipartBoneShapeResolver {
         if (stream == null) {
             stream = GeoMultipartBoneShapeResolver.class.getClassLoader().getResourceAsStream(resourcePath);
         }
-        if (stream == null) {
-            throw new IllegalStateException("Resource not found on classpath: " + resourcePath);
-        }
+        if (stream == null) throw new IllegalStateException("Resource not found on classpath: " + resourcePath);
         return stream;
     }
 
     private static List<GeoMultipartLocalBox> readBoneBoxes(Bone bone) {
-        if (bone.cubes().length == 0) {
-            return List.of();
-        }
+        if (bone.cubes().length == 0) return List.of();
 
         float[] bonePivot = toFloatArray(bone.pivot(), 3);
         float pivotX = -bonePivot[0] / 16.0f;
@@ -85,9 +75,7 @@ final class GeoMultipartBoneShapeResolver {
         ArrayList<GeoMultipartLocalBox> boxes = new ArrayList<>(bone.cubes().length);
         for (Cube cube : bone.cubes()) {
             GeoMultipartLocalBox localBox = readCubeBox(cube, pivotX, pivotY, pivotZ);
-            if (localBox != null) {
-                boxes.add(localBox);
-            }
+            if (localBox != null) boxes.add(localBox);
         }
         return boxes;
     }
@@ -113,33 +101,15 @@ final class GeoMultipartBoneShapeResolver {
                 .rotateX((float) Math.toRadians(-rotation[0]))
                 .translate(pivot[0] / 16.0f, -pivot[1] / 16.0f, -pivot[2] / 16.0f);
 
-        Vector3f transformedCenter = cubeMatrix.transformPosition(
-                (minX + maxX) * 0.5f,
-                (minY + maxY) * 0.5f,
-                (minZ + maxZ) * 0.5f,
-                new Vector3f()
-        );
+        Vector3f transformedCenter = cubeMatrix.transformPosition((minX + maxX) * 0.5f, (minY + maxY) * 0.5f, (minZ + maxZ) * 0.5f, new Vector3f());
 
         Quaternionf quaternion = GeoMultipartBoneBoundsResolver.cubeRotation(rotation);
-        return new GeoMultipartLocalBox(
-                maxX - minX,
-                maxY - minY,
-                maxZ - minZ,
-                transformedCenter.x - bonePivotX,
-                transformedCenter.y - bonePivotY,
-                transformedCenter.z - bonePivotZ,
-                quaternion.x,
-                quaternion.y,
-                quaternion.z,
-                quaternion.w
-        );
+        return new GeoMultipartLocalBox(maxX - minX, maxY - minY, maxZ - minZ, transformedCenter.x - bonePivotX, transformedCenter.y - bonePivotY, transformedCenter.z - bonePivotZ, quaternion.x, quaternion.y, quaternion.z, quaternion.w);
     }
 
     private static float[] toFloatArray(double[] source, int size) {
         float[] values = new float[size];
-        for (int i = 0; i < Math.min(source.length, size); i++) {
-            values[i] = (float) source[i];
-        }
+        for (int i = 0; i < Math.min(source.length, size); i++) values[i] = (float) source[i];
         return values;
     }
 }

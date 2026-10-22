@@ -30,9 +30,7 @@ public final class GeoMultipartRules {
         }
 
         for (GeoMultipartRule rule : RULES) {
-            if (!rule.allows(type, part, other)) {
-                return false;
-            }
+            if (!rule.allows(type, part, other)) return false;
         }
 
         return true;

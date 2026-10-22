@@ -18,12 +18,7 @@ public interface GeoMultipartPartState {
     /** Broad-phase test without allocating an inflated box. */
     default boolean enclosingBoxIntersects(AABB box, double margin) {
         AABB enclosing = this.enclosingBox();
-        return enclosing.minX - margin < box.maxX
-                && enclosing.maxX + margin > box.minX
-                && enclosing.minY - margin < box.maxY
-                && enclosing.maxY + margin > box.minY
-                && enclosing.minZ - margin < box.maxZ
-                && enclosing.maxZ + margin > box.minZ;
+        return enclosing.minX - margin < box.maxX && enclosing.maxX + margin > box.minX && enclosing.minY - margin < box.maxY && enclosing.maxY + margin > box.minY && enclosing.minZ - margin < box.maxZ && enclosing.maxZ + margin > box.minZ;
     }
 
     default double deltaX() {

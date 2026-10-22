@@ -16,15 +16,7 @@ import org.joml.Vector3fc;
  */
 @ChaosApi.Since("2.2.0")
 @ChaosApi.Experimental
-public record GeoLeg(
-        String hipBone,
-        String kneeBone,
-        @Nullable String footBone,
-        Vector3fc sole,
-        Vector3fc pole,
-        float maxStepUp,
-        float maxStepDown
-) {
+public record GeoLeg(String hipBone, String kneeBone, @Nullable String footBone, Vector3fc sole, Vector3fc pole, float maxStepUp, float maxStepDown) {
     private static final Vector3fc FORWARD = new Vector3f(0.0f, 0.0f, -1.0f);
     private static final float DEFAULT_STEP_BLOCKS = 1.0f;
 
@@ -32,9 +24,7 @@ public record GeoLeg(
         if (hipBone == null || kneeBone == null || sole == null || pole == null) {
             throw new IllegalArgumentException("Leg bones, sole and pole cannot be null");
         }
-        if (pole.lengthSquared() < 1.0e-8f) {
-            throw new IllegalArgumentException("Leg pole must not be zero");
-        }
+        if (pole.lengthSquared() < 1.0e-8f) throw new IllegalArgumentException("Leg pole must not be zero");
         if (!(maxStepUp >= 0.0f) || !(maxStepDown >= 0.0f)) {
             throw new IllegalArgumentException("Leg step range must be non-negative");
         }

@@ -1,13 +1,13 @@
 package dev.elifian.chaoslib.common.multipart.registry;
 
-import dev.elifian.chaoslib.common.api.tick.ChaosTicks;
 import dev.elifian.chaoslib.common.api.multipart.ChaosMultipartLimits;
+import dev.elifian.chaoslib.common.api.tick.ChaosTicks;
 import dev.elifian.chaoslib.common.network.c2s.GeoMultipartDefinitionRequestC2SPacket;
 import dev.elifian.chaoslib.common.network.s2c.GeoMultipartDefinitionChunkS2CPacket;
 import dev.elifian.chaoslib.common.network.s2c.GeoMultipartDefinitionManifestS2CPacket;
 import dev.elifian.chaoslib.common.platform.Services;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 
 import java.util.HashSet;
 import java.util.Map;
@@ -24,23 +24,17 @@ public final class GeoMultipartDefinitionServerSync {
 
     public static void sendManifest(ServerPlayer player, GeoMultipartDefinitionRegistry.Entry entry) {
         int bytes = entry.encodedLength();
-        Services.NETWORK.sendToPlayer(player, new GeoMultipartDefinitionManifestS2CPacket(
-                entry.definition().id(), entry.definition().revision(), bytes, chunkCount(bytes), entry.hash()
-        ));
+        Services.NETWORK.sendToPlayer(player, new GeoMultipartDefinitionManifestS2CPacket(entry.definition().id(), entry.definition().revision(), bytes, chunkCount(bytes), entry.hash()));
     }
 
     public static void handleRequest(GeoMultipartDefinitionRequestC2SPacket request, ServerPlayer player) {
         GeoMultipartDefinitionRegistry.Entry entry = GeoMultipartDefinitionRegistry.getServer(request.definitionId(), request.hash()).orElse(null);
-        if (entry == null || !allowRequest(player, entry)) {
-            return;
-        }
+        if (entry == null || !allowRequest(player, entry)) return;
         int chunkCount = chunkCount(entry.encodedLength());
         for (int chunkIndex = 0; chunkIndex < chunkCount; chunkIndex++) {
             int from = chunkIndex * GeoMultipartDefinitionLimits.CHUNK_BYTES;
             int to = Math.min(entry.encodedLength(), from + GeoMultipartDefinitionLimits.CHUNK_BYTES);
-            Services.NETWORK.sendToPlayer(player, new GeoMultipartDefinitionChunkS2CPacket(
-                    entry.definition().id(), entry.hash(), chunkIndex, chunkCount, entry.encodedChunk(from, to)
-            ));
+            Services.NETWORK.sendToPlayer(player, new GeoMultipartDefinitionChunkS2CPacket(entry.definition().id(), entry.hash(), chunkIndex, chunkCount, entry.encodedChunk(from, to)));
         }
     }
 
@@ -62,9 +56,7 @@ public final class GeoMultipartDefinitionServerSync {
                 window.sentBytes = 0L;
                 window.served.clear();
             }
-            if (!window.served.add(new ServedDefinition(entry.definition().id(), entry.compactHash()))) {
-                return false;
-            }
+            if (!window.served.add(new ServedDefinition(entry.definition().id(), entry.compactHash()))) return false;
             if (window.sentBytes + entry.encodedLength() > 2L * ChaosMultipartLimits.get().maxDefinitionBytes()) {
                 return false;
             }

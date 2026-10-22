@@ -32,9 +32,7 @@ final class GeoMultipartPoseSnapshotTest {
 
     @Test
     void headerRoundTrips() {
-        GeoMultipartPoseSnapshotS2CPacket packet = roundTrip(new GeoMultipartPoseSnapshotS2CPacket(
-                17, 991L, 6, 2048L, true, false, List.of()
-        ));
+        GeoMultipartPoseSnapshotS2CPacket packet = roundTrip(new GeoMultipartPoseSnapshotS2CPacket(17, 991L, 6, 2048L, true, false, List.of()));
 
         assertEquals(17, packet.entityId());
         assertEquals(991L, packet.rigHash());
@@ -44,24 +42,21 @@ final class GeoMultipartPoseSnapshotTest {
 
     @Test
     void partCountOverLimitRejected() {
-        assertThrows(IllegalArgumentException.class,
-                () -> new GeoMultipartPoseSnapshotS2CPacket(1, 0L, 257, 0L, true, false, List.of()));
+        assertThrows(IllegalArgumentException.class, () -> new GeoMultipartPoseSnapshotS2CPacket(1, 0L, 257, 0L, true, false, List.of()));
     }
 
     private static GeoMultipartPoseSnapshotS2CPacket.Entry roundTrip(GeoTrackedBonePose pose) {
-        return roundTrip(new GeoMultipartPoseSnapshotS2CPacket(
-                1, 0L, 1, 0L, true, false, List.of(new GeoMultipartPoseSnapshotS2CPacket.Entry(3, pose))
-        )).entries().get(0);
+        return roundTrip(new GeoMultipartPoseSnapshotS2CPacket(1, 0L, 1, 0L, true, false, List.of(new GeoMultipartPoseSnapshotS2CPacket.Entry(3, pose)))).entries().get(0);
     }
 
     private static GeoMultipartPoseSnapshotS2CPacket roundTrip(GeoMultipartPoseSnapshotS2CPacket packet) {
         FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
 //#if MC >= 1.21.1
-        GeoMultipartPoseSnapshotS2CPacket.STREAM_CODEC.encode(buffer, packet);
-        return GeoMultipartPoseSnapshotS2CPacket.STREAM_CODEC.decode(buffer);
+        //$$ GeoMultipartPoseSnapshotS2CPacket.STREAM_CODEC.encode(buffer, packet);
+        //$$ return GeoMultipartPoseSnapshotS2CPacket.STREAM_CODEC.decode(buffer);
 //#else
-        //$$ packet.encode(buffer);
-        //$$ return GeoMultipartPoseSnapshotS2CPacket.decode(buffer);
+        packet.encode(buffer);
+        return GeoMultipartPoseSnapshotS2CPacket.decode(buffer);
 //#endif
     }
 }

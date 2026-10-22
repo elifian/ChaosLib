@@ -23,9 +23,7 @@ public final class GeoMultipartDefinitionClientSync {
         ensureCurrentConnection();
         byte[] hash = packet.hash();
         long compactHash = GeoMultipartDefinitionCodec.compactHash(hash);
-        if (GeoMultipartDefinitionRegistry.getClient(packet.definitionId(), compactHash).isPresent()) {
-            return;
-        }
+        if (GeoMultipartDefinitionRegistry.getClient(packet.definitionId(), compactHash).isPresent()) return;
         if (ASSEMBLER.acceptManifest(packet, ChaosClientTicks.local())) {
             Services.NETWORK.sendToServer(new GeoMultipartDefinitionRequestC2SPacket(packet.definitionId(), hash));
         }
@@ -39,9 +37,7 @@ public final class GeoMultipartDefinitionClientSync {
 
     private static void ensureCurrentConnection() {
         Object current = Minecraft.getInstance().getConnection();
-        if (connectionIdentity.get() == current) {
-            return;
-        }
+        if (connectionIdentity.get() == current) return;
         connectionIdentity = new WeakReference<>(current);
         ASSEMBLER.clear();
         GeoMultipartDefinitionRegistry.clearClient();

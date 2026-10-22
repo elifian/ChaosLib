@@ -8,6 +8,7 @@ import dev.elifian.chaoslib.common.network.s2c.GeoWalkerSnapshotS2CPacket;
 import dev.elifian.chaoslib.common.platform.Services;
 import dev.elifian.chaoslib.common.util.RenderUtils;
 import net.minecraft.client.Minecraft;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
@@ -32,10 +33,8 @@ public final class GeoWalkerRuntime {
     }
 
     public static void tick(Entity entity) {
-        if (!(entity instanceof GeoWalkerEntity walker)) {
-            return;
-        }
-        if (entity.level().isClientSide) {
+        if (!(entity instanceof GeoWalkerEntity walker)) return;
+        if (entity.level().isClientSide()) {
             ClientBody client = CLIENT_BODIES.get(entity);
             if (client != null) {
                 Vector3d body = client.position(ChaosTicks.client(0.0f) - PLAYBACK_DELAY, new Vector3d());
@@ -45,9 +44,7 @@ public final class GeoWalkerRuntime {
             return;
         }
         GeoWalkerSimulation simulation = simulation(entity, walker);
-        if (!simulation.isBound()) {
-            return;
-        }
+        if (!simulation.isBound()) return;
         double halfHeight = entity.getBbHeight() * 0.5d;
         if (entity instanceof LivingEntity living && living.isDeadOrDying()) {
             entity.setDeltaMovement(Vec3.ZERO);
@@ -71,8 +68,7 @@ public final class GeoWalkerRuntime {
             feet[i * 3 + 2] = (float) (simulation.foot(i).z() - simulation.position.z);
         }
         Quaterniond orientation = simulation.orientation;
-        Services.NETWORK.sendToTracking(entity, new GeoWalkerSnapshotS2CPacket(entity.getId(), ChaosTicks.server(), simulation.position.x, simulation.position.y, simulation.position.z,
-                (float) orientation.x, (float) orientation.y, (float) orientation.z, (float) orientation.w, feet));
+        Services.NETWORK.sendToTracking(entity, new GeoWalkerSnapshotS2CPacket(entity.getId(), ChaosTicks.server(), simulation.position.x, simulation.position.y, simulation.position.z, (float) orientation.x, (float) orientation.y, (float) orientation.z, (float) orientation.w, feet));
     }
 
     private static GeoWalkerSimulation simulation(Entity entity, GeoWalkerEntity walker) {
@@ -115,9 +111,7 @@ public final class GeoWalkerRuntime {
         double[] feet;
         if (channel == GeoFootPlanting.Channel.SERVER) {
             GeoWalkerSimulation simulation = simulation(entity, walker);
-            if (!simulation.isBound() && !bind(simulation, solver, model, rig)) {
-                return false;
-            }
+            if (!simulation.isBound() && !bind(simulation, solver, model, rig)) return false;
             int legs = simulation.legCount();
             body = new Vector3d(simulation.position);
             orientation = new Quaterniond(simulation.orientation);
@@ -129,25 +123,20 @@ public final class GeoWalkerRuntime {
             }
         } else {
             ClientBody client = CLIENT_BODIES.get(entity);
-            if (client == null) {
-                return false;
-            }
+            if (client == null) return false;
             body = new Vector3d();
             orientation = new Quaterniond();
-            feet = client.interpolate(ChaosTicks.client(RenderUtils.partialTick(Minecraft.getInstance())) - PLAYBACK_DELAY, body, orientation);
+            float partialTick = RenderUtils.partialTick(Minecraft.getInstance());
+            feet = client.interpolate(ChaosTicks.client(partialTick) - PLAYBACK_DELAY, body, orientation);
         }
-        if (!solver.measure(model, rig, pose, root) || feet.length != solver.legCount() * 3) {
-            return false;
-        }
+        if (!solver.measure(model, rig, pose, root) || feet.length != solver.legCount() * 3) return false;
         solver.applyWalker(pose, body, orientation, feet);
         return true;
     }
 
     static boolean bind(GeoWalkerSimulation simulation, GeoFootSolver solver, BakedGeoModel model, GeoFootRig rig) {
         GeoFootPose rest = new GeoFootPose.Evaluated();
-        if (!solver.measure(model, rig, rest, IDENTITY)) {
-            return false;
-        }
+        if (!solver.measure(model, rig, rest, IDENTITY)) return false;
         Vector3f pelvis = solver.pelvisPivot(rest, new Vector3f());
         int legs = solver.legCount();
         Vector3d[] restPositions = new Vector3d[legs];
@@ -206,15 +195,13 @@ public final class GeoWalkerRuntime {
 
         private int next(double tick) {
             int next = 0;
-            while (next < this.count - 1 && this.snapshots[next].tick < tick) {
-                next++;
-            }
+            while (next < this.count - 1 && this.snapshots[next].tick < tick) next++;
             return next;
         }
 
         private static double delta(Snapshot from, Snapshot to, double tick) {
             double span = to.tick - from.tick;
-            return span <= 0.0d ? 1.0d : Math.max(0.0d, Math.min(1.0d, (tick - from.tick) / span));
+            return span <= 0.0d ? 1.0d : Mth.clamp((tick - from.tick) / span, 0.0d, 1.0d);
         }
     }
 

@@ -1,12 +1,13 @@
 package dev.elifian.chaoslib.common.multipart.collision;
 
-import dev.elifian.chaoslib.common.api.multipart.GeoMultipartPartState;
 import dev.elifian.chaoslib.common.api.multipart.GeoEntityPart;
 import dev.elifian.chaoslib.common.api.multipart.GeoMultipartEntity;
+import dev.elifian.chaoslib.common.api.multipart.GeoMultipartPartState;
 import dev.elifian.chaoslib.common.api.multipart.GeoMultipartSweepResult;
-import dev.elifian.chaoslib.common.multipart.interaction.GeoMultipartServerHitHelper;
 import dev.elifian.chaoslib.common.multipart.interaction.GeoMultipartHitboxMath;
+import dev.elifian.chaoslib.common.multipart.interaction.GeoMultipartServerHitHelper;
 import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.CollisionGetter;
 import net.minecraft.world.phys.AABB;
@@ -34,18 +35,10 @@ public final class GeoMultipartCollisionSolver {
     }
 
     public static Vec3 clipMovement(CollisionGetter world, Entity entity, AABB box, Vec3 movement) {
-        if (movement.lengthSqr() < MIN_MOVEMENT_SQUARED) {
-            return movement;
-        }
+        if (movement.lengthSqr() < MIN_MOVEMENT_SQUARED) return movement;
 
-        List<GeoMultipartPartState> parts = collectCollidableParts(
-                world,
-                entity,
-                box.expandTowards(movement).inflate(SEARCH_MARGIN)
-        );
-        if (parts.isEmpty()) {
-            return movement;
-        }
+        List<GeoMultipartPartState> parts = collectCollidableParts(world, entity, box.expandTowards(movement).inflate(SEARCH_MARGIN));
+        if (parts.isEmpty()) return movement;
 
         Vec3 halfExtents = halfExtentsOf(box);
         Vec3 center = box.getCenter();
@@ -56,59 +49,33 @@ public final class GeoMultipartCollisionSolver {
 
         if (y != 0.0d) {
             y = clipAxis(parts, carrier, center, halfExtents, Direction.Axis.Y, y);
-            if (y != 0.0d) {
-                center = center.add(0.0d, y, 0.0d);
-            }
+            if (y != 0.0d) center = center.add(0.0d, y, 0.0d);
         }
 
         boolean clipZFirst = Math.abs(x) < Math.abs(z);
         if (clipZFirst && z != 0.0d) {
             z = clipAxis(parts, carrier, center, halfExtents, Direction.Axis.Z, z);
-            if (z != 0.0d) {
-                center = center.add(0.0d, 0.0d, z);
-            }
+            if (z != 0.0d) center = center.add(0.0d, 0.0d, z);
         }
 
         if (x != 0.0d) {
             x = clipAxis(parts, carrier, center, halfExtents, Direction.Axis.X, x);
-            if (!clipZFirst && x != 0.0d) {
-                center = center.add(x, 0.0d, 0.0d);
-            }
+            if (!clipZFirst && x != 0.0d) center = center.add(x, 0.0d, 0.0d);
         }
 
-        if (!clipZFirst && z != 0.0d) {
-            z = clipAxis(parts, carrier, center, halfExtents, Direction.Axis.Z, z);
-        }
+        if (!clipZFirst && z != 0.0d) z = clipAxis(parts, carrier, center, halfExtents, Direction.Axis.Z, z);
 
         return new Vec3(x, y, z);
     }
 
-    private static double clipAxis(
-            List<GeoMultipartPartState> parts,
-            GeoMultipartEntity carrier,
-            Vec3 center,
-            Vec3 halfExtents,
-            Direction.Axis axis,
-            double desiredOffset
-    ) {
+    private static double clipAxis(List<GeoMultipartPartState> parts, GeoMultipartEntity carrier, Vec3 center, Vec3 halfExtents, Direction.Axis axis, double desiredOffset) {
         Vec3 movement = axisVector(axis, desiredOffset);
         double allowed = desiredOffset;
 
         for (GeoMultipartPartState state : parts) {
-            Vec3 sweepMovement = axis == Direction.Axis.Y || state.part().getOwner() == carrier
-                    ? movement
-                    : movement.subtract(state.deltaX(), 0.0d, state.deltaZ());
-            Optional<GeoMultipartSweepResult> hit = state.part().sweepAgainst(
-                    state.pose(),
-                    center,
-                    halfExtents.x,
-                    halfExtents.y,
-                    halfExtents.z,
-                    sweepMovement
-            );
-            if (hit.isEmpty()) {
-                continue;
-            }
+            Vec3 sweepMovement = axis == Direction.Axis.Y || state.part().getOwner() == carrier ? movement : movement.subtract(state.deltaX(), 0.0d, state.deltaZ());
+            Optional<GeoMultipartSweepResult> hit = state.part().sweepAgainst(state.pose(), center, halfExtents.x, halfExtents.y, halfExtents.z, sweepMovement);
+            if (hit.isEmpty()) continue;
 
             if (hit.get().time() <= 0.0d && shouldBypassEmbeddedContact(state, center, halfExtents, axis, desiredOffset)) {
                 continue;
@@ -116,35 +83,17 @@ public final class GeoMultipartCollisionSolver {
 
             double contactTime = Math.max(0.0d, hit.get().time() - CONTACT_BACKOFF / Math.max(Math.abs(desiredOffset), 1.0E-9d));
             double partAllowed = desiredOffset * contactTime;
-            if (Math.abs(partAllowed) < Math.abs(allowed)) {
-                allowed = partAllowed;
-            }
+            if (Math.abs(partAllowed) < Math.abs(allowed)) allowed = partAllowed;
         }
 
         return allowed;
     }
 
-    private static GeoMultipartEntity findCarrier(
-            List<GeoMultipartPartState> parts,
-            Entity entity,
-            Vec3 center,
-            Vec3 halfExtents
-    ) {
+    private static GeoMultipartEntity findCarrier(List<GeoMultipartPartState> parts, Entity entity, Vec3 center, Vec3 halfExtents) {
         for (GeoMultipartPartState state : parts) {
-            if (!state.part().canSupport(entity)) {
-                continue;
-            }
+            if (!state.part().canSupport(entity)) continue;
 
-            Optional<GeoMultipartHitboxMath.SupportSurface> hit = state.part().findSupportSurface(
-                    state.pose(),
-                    center,
-                    halfExtents.x,
-                    halfExtents.y,
-                    halfExtents.z,
-                    SUPPORT_PROBE_DEPTH,
-                    MIN_UPWARD_NORMAL_Y,
-                    SLOPE_CONTACT_TOLERANCE
-            );
+            Optional<GeoMultipartHitboxMath.SupportSurface> hit = state.part().findSupportSurface(state.pose(), center, halfExtents.x, halfExtents.y, halfExtents.z, SUPPORT_PROBE_DEPTH, MIN_UPWARD_NORMAL_Y, SLOPE_CONTACT_TOLERANCE);
             if (hit.isPresent() && isStandableSlope(state.part().getOwner(), hit.get().normal())) {
                 return state.part().getOwner();
             }
@@ -177,60 +126,32 @@ public final class GeoMultipartCollisionSolver {
         double resolvedHorizontal = resolved.x * resolved.x + resolved.z * resolved.z;
         double slopeMaxRise = entity.maxUpStep();
         AABB startBox = entity.getBoundingBox();
-        List<GeoMultipartPartState> parts = collectCollidableParts(
-                entity.level(),
-                entity,
-                startBox.expandTowards(desired.x, Math.max(slopeMaxRise, desired.y), desired.z)
-                        .inflate(SUPPORT_PROBE_DEPTH + SEARCH_MARGIN)
-        );
-        if (parts.isEmpty()) {
-            return resolved;
-        }
+        List<GeoMultipartPartState> parts = collectCollidableParts(entity.level(), entity, startBox.expandTowards(desired.x, Math.max(slopeMaxRise, desired.y), desired.z).inflate(SUPPORT_PROBE_DEPTH + SEARCH_MARGIN));
+        if (parts.isEmpty()) return resolved;
         Vec3 halfExtents = halfExtentsOf(startBox);
         Vec3 steepSlide = resolveSteepSlopeMovement(entity, desired, resolved, startBox, halfExtents, parts);
-        if (steepSlide != null) {
-            return steepSlide;
-        }
+        if (steepSlide != null) return steepSlide;
 
-        if (desired.y > CONTACT_SKIN || desiredHorizontal < MIN_MOVEMENT_SQUARED) {
-            return resolved;
-        }
+        if (desired.y > CONTACT_SKIN || desiredHorizontal < MIN_MOVEMENT_SQUARED) return resolved;
 
         Vec3 horizontalMovement = new Vec3(desired.x, 0.0d, desired.z);
         Vec3 best = resolved;
         double bestHorizontal = resolvedHorizontal;
 
         for (GeoMultipartPartState state : parts) {
-            if (!state.part().canSupport(entity)) {
-                continue;
-            }
+            if (!state.part().canSupport(entity)) continue;
 
-            Optional<GeoMultipartHitboxMath.SupportSurface> currentSupport = state.part().findSupportSurface(
-                    state.pose(),
-                    startBox.getCenter(),
-                    halfExtents.x,
-                    halfExtents.y,
-                    halfExtents.z,
-                    SUPPORT_PROBE_DEPTH,
-                    MIN_UPWARD_NORMAL_Y,
-                    SLOPE_CONTACT_TOLERANCE
-            );
+            Optional<GeoMultipartHitboxMath.SupportSurface> currentSupport = state.part().findSupportSurface(state.pose(), startBox.getCenter(), halfExtents.x, halfExtents.y, halfExtents.z, SUPPORT_PROBE_DEPTH, MIN_UPWARD_NORMAL_Y, SLOPE_CONTACT_TOLERANCE);
             if (currentSupport.isPresent()) {
                 GeoMultipartHitboxMath.SupportSurface surface = currentSupport.get();
                 Vec3 normal = surface.normal();
                 double uphillDot = desired.x * normal.x + desired.z * normal.z;
                 double rise = -uphillDot / normal.y + (surface.descent() < 0.0d ? -surface.descent() + CONTACT_SKIN : 0.0d);
-                if (uphillDot < -MIN_MOVEMENT_SQUARED
-                        && isStandableSlope(state.part().getOwner(), normal)
-                        && rise > 0.0d
-                        && rise <= slopeMaxRise) {
+                if (uphillDot < -MIN_MOVEMENT_SQUARED && isStandableSlope(state.part().getOwner(), normal) && rise > 0.0d && rise <= slopeMaxRise) {
                     AABB candidateBox = startBox.move(desired.x, rise, desired.z);
                     Vec3 candidate = new Vec3(desired.x, rise, desired.z);
                     double horizontal = candidate.x * candidate.x + candidate.z * candidate.z;
-                    if (GeoMultipartServerHitHelper.isVanillaSpaceEmpty(entity.level(), entity, candidateBox)
-                            && !isOccupiedExcept(entity.level(), entity, candidateBox, state)
-                            && horizontal + MIN_MOVEMENT_SQUARED >= bestHorizontal
-                            && (horizontal > bestHorizontal + MIN_MOVEMENT_SQUARED || candidate.y > best.y)) {
+                    if (GeoMultipartServerHitHelper.isVanillaSpaceEmpty(entity.level(), entity, candidateBox) && !isOccupiedExcept(entity.level(), entity, candidateBox, state) && horizontal + MIN_MOVEMENT_SQUARED >= bestHorizontal && (horizontal > bestHorizontal + MIN_MOVEMENT_SQUARED || candidate.y > best.y)) {
                         best = candidate;
                         bestHorizontal = horizontal;
                     }
@@ -239,77 +160,37 @@ public final class GeoMultipartCollisionSolver {
             }
 
             GeoMultipartEntity owner = state.part().getOwner();
-            if (!owner.hasMultipartStepUp()) {
-                continue;
-            }
-            double maxRise = owner.getMultipartStepUpHeight(state.part(), entity).resolve(
-                    entity.maxUpStep(),
-                    entity.getBbHeight()
-            );
-            if (maxRise <= 0.0d) {
-                continue;
-            }
+            if (!owner.hasMultipartStepUp()) continue;
+            double maxRise = owner.getMultipartStepUpHeight(state.part(), entity).resolve(entity.maxUpStep(), entity.getBbHeight());
+            if (maxRise <= 0.0d) continue;
 
-            if (!blocksHorizontalSweep(state, startBox, halfExtents, horizontalMovement)) {
-                continue;
-            }
+            if (!blocksHorizontalSweep(state, startBox, halfExtents, horizontalMovement)) continue;
 
             double low = 0.0d;
             double high = maxRise;
-            if (blocksHorizontalSweep(
-                    state,
-                    startBox.move(0.0d, high, 0.0d),
-                    halfExtents,
-                    horizontalMovement
-            )) {
+            if (blocksHorizontalSweep(state, startBox.move(0.0d, high, 0.0d), halfExtents, horizontalMovement)) {
                 continue;
             }
             for (int iteration = 0; iteration < SLOPE_ASCENT_STEPS; iteration++) {
                 double middle = (low + high) * 0.5d;
                 AABB raisedProbe = startBox.move(0.0d, middle, 0.0d);
-                if (blocksHorizontalSweep(state, raisedProbe, halfExtents, horizontalMovement)) {
-                    low = middle;
-                } else {
-                    high = middle;
-                }
+                if (blocksHorizontalSweep(state, raisedProbe, halfExtents, horizontalMovement)) low = middle;
+                else high = middle;
             }
 
             double rise = Math.min(maxRise, high + CONTACT_SKIN);
             AABB raisedBox = startBox.move(0.0d, rise, 0.0d);
             Vec3 steppedHorizontal = clipStepHorizontalMovement(entity, raisedBox, desired);
             AABB raisedCandidateBox = raisedBox.move(steppedHorizontal.x, 0.0d, steppedHorizontal.z);
-            Optional<GeoMultipartHitboxMath.SupportSurface> support = state.part().findSupportSurface(
-                    state.pose(),
-                    raisedCandidateBox.getCenter(),
-                    halfExtents.x,
-                    halfExtents.y,
-                    halfExtents.z,
-                    rise + CONTACT_SKIN,
-                    MIN_UPWARD_NORMAL_Y
-            );
-            if (support.isEmpty()) {
-                continue;
-            }
+            Optional<GeoMultipartHitboxMath.SupportSurface> support = state.part().findSupportSurface(state.pose(), raisedCandidateBox.getCenter(), halfExtents.x, halfExtents.y, halfExtents.z, rise + CONTACT_SKIN, MIN_UPWARD_NORMAL_Y);
+            if (support.isEmpty()) continue;
 
             GeoMultipartHitboxMath.SupportSurface surface = support.get();
             double landedRise = rise - Math.max(0.0d, surface.descent());
-            if (landedRise <= CONTACT_SKIN || landedRise > maxRise + CONTACT_SKIN) {
-                continue;
-            }
-            AABB candidateBox = startBox.move(
-                    steppedHorizontal.x,
-                    landedRise,
-                    steppedHorizontal.z
-            );
+            if (landedRise <= CONTACT_SKIN || landedRise > maxRise + CONTACT_SKIN) continue;
+            AABB candidateBox = startBox.move(steppedHorizontal.x, landedRise, steppedHorizontal.z);
             Vec3 normal = surface.normal();
-            if (!allowsStepDirection(
-                        owner.restrictsMultipartStepUpDirection(state.part(), entity),
-                        normal,
-                        steppedHorizontal
-                    )
-                    || !isStandableSlope(owner, normal)
-                    || !GeoMultipartServerHitHelper.isVanillaSpaceEmpty(entity.level(), entity, candidateBox)
-                    || isOccupiedExcept(entity.level(), entity, candidateBox, state)) {
+            if (!allowsStepDirection(owner.restrictsMultipartStepUpDirection(state.part(), entity), normal, steppedHorizontal) || !isStandableSlope(owner, normal) || !GeoMultipartServerHitHelper.isVanillaSpaceEmpty(entity.level(), entity, candidateBox) || isOccupiedExcept(entity.level(), entity, candidateBox, state)) {
                 continue;
             }
 
@@ -324,55 +205,26 @@ public final class GeoMultipartCollisionSolver {
         return best;
     }
 
-    private static boolean blocksHorizontalSweep(
-            GeoMultipartPartState state,
-            AABB startBox,
-            Vec3 halfExtents,
-            Vec3 horizontalMovement
-    ) {
-        return state.part().sweepAgainst(
-                state.pose(),
-                startBox.getCenter(),
-                halfExtents.x,
-                halfExtents.y,
-                halfExtents.z,
-                horizontalMovement
-        ).isPresent();
+    private static boolean blocksHorizontalSweep(GeoMultipartPartState state, AABB startBox, Vec3 halfExtents, Vec3 horizontalMovement) {
+        return state.part().sweepAgainst(state.pose(), startBox.getCenter(), halfExtents.x, halfExtents.y, halfExtents.z, horizontalMovement).isPresent();
     }
 
     private static Vec3 clipStepHorizontalMovement(Entity entity, AABB raisedBox, Vec3 desired) {
         Vec3 horizontal = new Vec3(desired.x, 0.0d, desired.z);
         AABB searchBox = raisedBox.expandTowards(horizontal);
         List<VoxelShape> entityShapes = entity.level().getEntityCollisions(entity, searchBox);
-        Vec3 vanillaResolved = Entity.collideBoundingBox(
-                entity,
-                horizontal,
-                raisedBox,
-                entity.level(),
-                entityShapes
-        );
+        Vec3 vanillaResolved = Entity.collideBoundingBox(entity, horizontal, raisedBox, entity.level(), entityShapes);
         return clipMovement(entity.level(), entity, raisedBox, vanillaResolved);
     }
 
     static boolean allowsStepDirection(boolean restricted, Vec3 normal, Vec3 movement) {
-        if (!restricted) {
-            return true;
-        }
+        if (!restricted) return true;
         double horizontalNormalSquared = normal.x * normal.x + normal.z * normal.z;
         return horizontalNormalSquared <= MIN_MOVEMENT_SQUARED || movement.x * normal.x + movement.z * normal.z < -MIN_MOVEMENT_SQUARED;
     }
 
-    private static Vec3 resolveSteepSlopeMovement(
-            Entity entity,
-            Vec3 desired,
-            Vec3 resolved,
-            AABB startBox,
-            Vec3 halfExtents,
-            List<GeoMultipartPartState> parts
-    ) {
-        if (hasVanillaGroundSupport(entity, startBox)) {
-            return null;
-        }
+    private static Vec3 resolveSteepSlopeMovement(Entity entity, Vec3 desired, Vec3 resolved, AABB startBox, Vec3 halfExtents, List<GeoMultipartPartState> parts) {
+        if (hasVanillaGroundSupport(entity, startBox)) return null;
 
         GeoMultipartPartState steepState = null;
         Vec3 steepNormal = null;
@@ -380,23 +232,10 @@ public final class GeoMultipartCollisionSolver {
         Vec3 center = startBox.getCenter();
 
         for (GeoMultipartPartState state : parts) {
-            if (!state.part().canSupport(entity)) {
-                continue;
-            }
+            if (!state.part().canSupport(entity)) continue;
 
-            Optional<GeoMultipartHitboxMath.SupportSurface> support = state.part().findSupportSurface(
-                    state.pose(),
-                    center,
-                    halfExtents.x,
-                    halfExtents.y,
-                    halfExtents.z,
-                    SLIDE_CONTACT_DEPTH,
-                    MIN_UPWARD_NORMAL_Y,
-                    SLOPE_CONTACT_TOLERANCE
-            );
-            if (support.isEmpty() || isStandableSlope(state.part().getOwner(), support.get().normal())) {
-                continue;
-            }
+            Optional<GeoMultipartHitboxMath.SupportSurface> support = state.part().findSupportSurface(state.pose(), center, halfExtents.x, halfExtents.y, halfExtents.z, SLIDE_CONTACT_DEPTH, MIN_UPWARD_NORMAL_Y, SLOPE_CONTACT_TOLERANCE);
+            if (support.isEmpty() || isStandableSlope(state.part().getOwner(), support.get().normal())) continue;
 
             double descent = Math.abs(support.get().descent());
             if (descent < closestDescent) {
@@ -406,69 +245,34 @@ public final class GeoMultipartCollisionSolver {
             }
         }
 
-        if (steepState == null) {
-            return null;
-        }
+        if (steepState == null) return null;
 
         GeoMultipartEntity owner = steepState.part().getOwner();
         if (desired.y > CONTACT_SKIN) {
-            Vec3 jump = preserveJumpWhileRejectingUphillMovement(
-                    desired,
-                    steepNormal,
-                    owner.getMultipartMaxSlopeSlideSpeed()
-            );
+            Vec3 jump = preserveJumpWhileRejectingUphillMovement(desired, steepNormal, owner.getMultipartMaxSlopeSlideSpeed());
             return canApplySlopeMovement(entity, startBox, jump, steepState) ? jump : resolved;
         }
 
-        Vec3 candidate = projectMovementDownSlope(
-                desired,
-                steepNormal,
-                0.0d,
-                owner.getMultipartMaxSlopeSlideSpeed()
-        );
-        if (canApplySlopeMovement(entity, startBox, candidate, steepState)) {
-            return candidate;
-        }
+        Vec3 candidate = projectMovementDownSlope(desired, steepNormal, 0.0d, owner.getMultipartMaxSlopeSlideSpeed());
+        if (canApplySlopeMovement(entity, startBox, candidate, steepState)) return candidate;
 
-        Vec3 fallback = projectMovementDownSlope(
-                Vec3.ZERO,
-                steepNormal,
-                0.0d,
-                owner.getMultipartMaxSlopeSlideSpeed()
-        );
+        Vec3 fallback = projectMovementDownSlope(Vec3.ZERO, steepNormal, 0.0d, owner.getMultipartMaxSlopeSlideSpeed());
         return canApplySlopeMovement(entity, startBox, fallback, steepState) ? fallback : resolved;
     }
 
     public static boolean hasVanillaGroundSupport(Entity entity, AABB box) {
-        return entity.onGround()
-                && !GeoMultipartServerHitHelper.isVanillaSpaceEmpty(
-                        entity.level(),
-                        entity,
-                        box.move(0.0d, -SLIDE_CONTACT_DEPTH, 0.0d)
-                );
+        return entity.onGround() && !GeoMultipartServerHitHelper.isVanillaSpaceEmpty(entity.level(), entity, box.move(0.0d, -SLIDE_CONTACT_DEPTH, 0.0d));
     }
 
-    private static boolean canApplySlopeMovement(
-            Entity entity,
-            AABB startBox,
-            Vec3 movement,
-            GeoMultipartPartState support
-    ) {
+    private static boolean canApplySlopeMovement(Entity entity, AABB startBox, Vec3 movement, GeoMultipartPartState support) {
         AABB candidateBox = startBox.move(movement);
         return GeoMultipartServerHitHelper.isVanillaSpaceEmpty(entity.level(), entity, candidateBox) && !isOccupiedExcept(entity.level(), entity, candidateBox, support);
     }
 
-    static Vec3 projectMovementDownSlope(
-            Vec3 desired,
-            Vec3 normal,
-            double slideAcceleration,
-            double maximumSlideSpeed
-    ) {
+    static Vec3 projectMovementDownSlope(Vec3 desired, Vec3 normal, double slideAcceleration, double maximumSlideSpeed) {
         Vec3 downhill = new Vec3(0.0d, -1.0d, 0.0d).subtract(normal.scale(-normal.y));
         double downhillLength = downhill.length();
-        if (downhillLength < MIN_MOVEMENT_SQUARED) {
-            return desired;
-        }
+        if (downhillLength < MIN_MOVEMENT_SQUARED) return desired;
         downhill = downhill.scale(1.0d / downhillLength);
 
         Vec3 tangent = desired.subtract(normal.scale(desired.dot(normal)));
@@ -479,40 +283,24 @@ public final class GeoMultipartCollisionSolver {
         return lateral.add(downhill.scale(cappedSpeed));
     }
 
-    static Vec3 preserveJumpWhileRejectingUphillMovement(
-            Vec3 desired,
-            Vec3 normal,
-            double maximumSlideSpeed
-    ) {
+    static Vec3 preserveJumpWhileRejectingUphillMovement(Vec3 desired, Vec3 normal, double maximumSlideSpeed) {
         Vec3 horizontalDownhill = new Vec3(normal.x, 0.0d, normal.z);
         double horizontalLength = horizontalDownhill.length();
-        if (horizontalLength < MIN_MOVEMENT_SQUARED) {
-            return desired;
-        }
+        if (horizontalLength < MIN_MOVEMENT_SQUARED) return desired;
         horizontalDownhill = horizontalDownhill.scale(1.0d / horizontalLength);
 
         double downhillSpeed = desired.dot(horizontalDownhill);
         Vec3 lateral = new Vec3(desired.x, 0.0d, desired.z).subtract(horizontalDownhill.scale(downhillSpeed));
-        double retainedSpeed = Math.min(
-                Math.max(0.0d, maximumSlideSpeed),
-                Math.max(0.0d, downhillSpeed)
-        );
+        double retainedSpeed = Mth.clamp(downhillSpeed, 0.0d, Math.max(0.0d, maximumSlideSpeed));
         Vec3 retainedHorizontal = lateral.add(horizontalDownhill.scale(retainedSpeed));
         return new Vec3(retainedHorizontal.x, desired.y, retainedHorizontal.z);
     }
 
-    private static boolean isOccupiedExcept(
-            CollisionGetter world,
-            Entity entity,
-            AABB box,
-            GeoMultipartPartState excluded
-    ) {
+    private static boolean isOccupiedExcept(CollisionGetter world, Entity entity, AABB box, GeoMultipartPartState excluded) {
         Vec3 halfExtents = halfExtentsOf(box);
         Vec3 center = box.getCenter();
         for (GeoMultipartPartState state : collectCollidableParts(world, entity, box.inflate(SEARCH_MARGIN))) {
-            if (state.part() == excluded.part()) {
-                continue;
-            }
+            if (state.part() == excluded.part()) continue;
             if (state.part().intersectsAabb(state.pose(), center, halfExtents.x, halfExtents.y, halfExtents.z)) {
                 return true;
             }
@@ -552,9 +340,7 @@ public final class GeoMultipartCollisionSolver {
         double deepestLength = 0.0d;
 
         for (GeoMultipartPartState state : GeoMultipartCollisionView.statesOf(multipart)) {
-            if (!state.enclosingBoxIntersects(box, 0.0d) || !state.part().canCollideWith(entity)) {
-                continue;
-            }
+            if (!state.enclosingBoxIntersects(box, 0.0d) || !state.part().canCollideWith(entity)) continue;
 
             Vec3 offset = state.part().computePenetration(state.pose(), center, halfExtents.x, halfExtents.y, halfExtents.z);
             double length = offset.lengthSqr();
@@ -582,23 +368,10 @@ public final class GeoMultipartCollisionSolver {
         double closestTime = Double.POSITIVE_INFINITY;
 
         for (GeoMultipartPartState state : GeoMultipartCollisionView.statesOf(multipart)) {
-            if (!state.enclosingBoxIntersects(probeBox, 0.0d) || !state.part().canSupport(entity)) {
-                continue;
-            }
+            if (!state.enclosingBoxIntersects(probeBox, 0.0d) || !state.part().canSupport(entity)) continue;
 
-            Optional<GeoMultipartHitboxMath.SupportSurface> hit = state.part().findSupportSurface(
-                    state.pose(),
-                    center,
-                    halfExtents.x,
-                    halfExtents.y,
-                    halfExtents.z,
-                    SLIDE_CONTACT_DEPTH,
-                    MIN_UPWARD_NORMAL_Y,
-                    SLOPE_CONTACT_TOLERANCE
-            );
-            if (hit.isEmpty()) {
-                continue;
-            }
+            Optional<GeoMultipartHitboxMath.SupportSurface> hit = state.part().findSupportSurface(state.pose(), center, halfExtents.x, halfExtents.y, halfExtents.z, SLIDE_CONTACT_DEPTH, MIN_UPWARD_NORMAL_Y, SLOPE_CONTACT_TOLERANCE);
+            if (hit.isEmpty()) continue;
 
             double absoluteDescent = Math.abs(hit.get().descent());
             if (absoluteDescent < closestTime) {
@@ -612,7 +385,7 @@ public final class GeoMultipartCollisionSolver {
 
     public record SupportContact(GeoMultipartPartState state, Vec3 normal) {
         public double slopeDegrees() {
-            return Math.toDegrees(Math.acos(Math.min(1.0d, Math.max(-1.0d, this.normal.y))));
+            return Math.toDegrees(Math.acos(Mth.clamp(this.normal.y, -1.0d, 1.0d)));
         }
 
         public Vec3 downhillDirection() {
@@ -627,40 +400,25 @@ public final class GeoMultipartCollisionSolver {
     }
 
     public static boolean isStandableSlope(GeoMultipartEntity owner, Vec3 normal) {
-        if (!owner.hasMultipartSlopeSliding()) {
-            return normal.y > 0.0d;
-        }
+        if (!owner.hasMultipartSlopeSliding()) return normal.y > 0.0d;
         return isStandableSlope(owner.getMultipartMaxStandableSlope(), normal);
     }
 
     static boolean isStandableSlope(double maximumSlopeDegrees, Vec3 normal) {
-        double clampedAngle = Math.max(0.0d, Math.min(90.0d, maximumSlopeDegrees));
+        double clampedAngle = Mth.clamp(maximumSlopeDegrees, 0.0d, 90.0d);
         double minimumNormalY = Math.cos(Math.toRadians(clampedAngle));
         return normal.y + MIN_UPWARD_NORMAL_Y >= minimumNormalY;
     }
 
-    public static Optional<GeoMultipartPartState> findPreviousSupportingPart(
-            GeoMultipartEntity multipart,
-            Entity entity,
-            AABB box
-    ) {
+    public static Optional<GeoMultipartPartState> findPreviousSupportingPart(GeoMultipartEntity multipart, Entity entity, AABB box) {
         return findSupportingPart(multipart, entity, box, true);
     }
 
-    public static Optional<GeoMultipartPartState> findSupportingPart(
-            GeoMultipartEntity multipart,
-            Entity entity,
-            AABB box
-    ) {
+    public static Optional<GeoMultipartPartState> findSupportingPart(GeoMultipartEntity multipart, Entity entity, AABB box) {
         return findSupportingPart(multipart, entity, box, false);
     }
 
-    private static Optional<GeoMultipartPartState> findSupportingPart(
-            GeoMultipartEntity multipart,
-            Entity entity,
-            AABB box,
-            boolean previous
-    ) {
+    private static Optional<GeoMultipartPartState> findSupportingPart(GeoMultipartEntity multipart, Entity entity, AABB box, boolean previous) {
         Vec3 halfExtents = halfExtentsOf(box);
         Vec3 center = box.getCenter();
 
@@ -668,23 +426,10 @@ public final class GeoMultipartCollisionSolver {
         double closestTime = Double.POSITIVE_INFINITY;
 
         for (GeoMultipartPartState state : GeoMultipartCollisionView.statesOf(multipart)) {
-            if (!state.part().canSupport(entity)) {
-                continue;
-            }
+            if (!state.part().canSupport(entity)) continue;
 
-            Optional<GeoMultipartHitboxMath.SupportSurface> hit = state.part().findSupportSurface(
-                    previous ? state.previousPose() : state.pose(),
-                    center,
-                    halfExtents.x,
-                    halfExtents.y,
-                    halfExtents.z,
-                    SUPPORT_PROBE_DEPTH,
-                    MIN_UPWARD_NORMAL_Y,
-                    SLOPE_CONTACT_TOLERANCE
-            );
-            if (hit.isEmpty() || !isStandableSlope(state.part().getOwner(), hit.get().normal())) {
-                continue;
-            }
+            Optional<GeoMultipartHitboxMath.SupportSurface> hit = state.part().findSupportSurface(previous ? state.previousPose() : state.pose(), center, halfExtents.x, halfExtents.y, halfExtents.z, SUPPORT_PROBE_DEPTH, MIN_UPWARD_NORMAL_Y, SLOPE_CONTACT_TOLERANCE);
+            if (hit.isEmpty() || !isStandableSlope(state.part().getOwner(), hit.get().normal())) continue;
 
             double absoluteDescent = Math.abs(hit.get().descent());
             if (absoluteDescent < closestTime) {
@@ -700,18 +445,12 @@ public final class GeoMultipartCollisionSolver {
         ArrayList<GeoMultipartPartState> parts = null;
         for (GeoMultipartEntity multipart : GeoMultipartServerHitHelper.collectMultipartCandidates(world, entity, searchBox, null)) {
             for (GeoMultipartPartState state : GeoMultipartCollisionView.statesOf(multipart)) {
-                if (!state.part().canCollideWith(entity)) {
-                    continue;
-                }
+                if (!state.part().canCollideWith(entity)) continue;
 
                 double reach = Math.abs(state.deltaX()) + Math.abs(state.deltaY()) + Math.abs(state.deltaZ());
-                if (!state.enclosingBoxIntersects(searchBox, reach)) {
-                    continue;
-                }
+                if (!state.enclosingBoxIntersects(searchBox, reach)) continue;
 
-                if (parts == null) {
-                    parts = new ArrayList<>();
-                }
+                if (parts == null) parts = new ArrayList<>();
                 parts.add(state);
             }
         }
@@ -725,30 +464,12 @@ public final class GeoMultipartCollisionSolver {
     }
 
     public static Vec3 halfExtentsOf(AABB box) {
-        return new Vec3(
-                (box.maxX - box.minX) * 0.5d,
-                (box.maxY - box.minY) * 0.5d,
-                (box.maxZ - box.minZ) * 0.5d
-        );
+        return new Vec3((box.maxX - box.minX) * 0.5d, (box.maxY - box.minY) * 0.5d, (box.maxZ - box.minZ) * 0.5d);
     }
 
-    private static boolean shouldBypassEmbeddedContact(
-            GeoMultipartPartState state,
-            Vec3 center,
-            Vec3 halfExtents,
-            Direction.Axis axis,
-            double desiredOffset
-    ) {
-        Vec3 penetration = state.part().computePenetration(
-                state.pose(),
-                center,
-                halfExtents.x,
-                halfExtents.y,
-                halfExtents.z
-        );
-        if (penetration.lengthSqr() <= CONTACT_SKIN * CONTACT_SKIN) {
-            return false;
-        }
+    private static boolean shouldBypassEmbeddedContact(GeoMultipartPartState state, Vec3 center, Vec3 halfExtents, Direction.Axis axis, double desiredOffset) {
+        Vec3 penetration = state.part().computePenetration(state.pose(), center, halfExtents.x, halfExtents.y, halfExtents.z);
+        if (penetration.lengthSqr() <= CONTACT_SKIN * CONTACT_SKIN) return false;
 
         double penetrationOnAxis = switch (axis) {
             case X -> penetration.x;

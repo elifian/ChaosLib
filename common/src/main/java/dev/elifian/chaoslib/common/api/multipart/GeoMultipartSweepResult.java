@@ -18,9 +18,7 @@ public record GeoMultipartSweepResult(double time, Vec3 normal) {
 
     public Vec3 slide(Vec3 movement) {
         double into = movement.dot(this.normal);
-        if (into >= 0.0d) {
-            return movement;
-        }
+        if (into >= 0.0d) return movement;
 
         return movement.subtract(this.normal.scale(into));
     }

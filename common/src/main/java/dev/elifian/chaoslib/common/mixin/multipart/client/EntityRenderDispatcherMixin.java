@@ -1,3 +1,4 @@
+//#file-if MC < 26.3
 package dev.elifian.chaoslib.common.mixin.multipart.client;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -16,28 +17,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(EntityRenderDispatcher.class)
 abstract class EntityRenderDispatcherMixin {
     @Inject(method = "renderHitbox", at = @At("HEAD"), cancellable = true)
-    private static void skipVanillaRootDebugHitbox(
-            PoseStack matrices,
-            VertexConsumer vertices,
-            Entity entity,
-            float tickDelta,
+    private static void skipVanillaRootDebugHitbox(PoseStack matrices, VertexConsumer vertices, Entity entity, float tickDelta,
 //#if MC >= 1.21.1
-            float red,
-            float green,
-            float blue,
+            //$$ float red, float green, float blue,
 //#endif
-            CallbackInfo ci
-    ) {
-        if (GeoMultipartClientHooks.shouldHideRootDebugHitbox(entity)) {
-            ci.cancel();
-        }
+            CallbackInfo ci) {
+        if (GeoMultipartClientHooks.shouldHideRootDebugHitbox(entity)) ci.cancel();
     }
 
-    @WrapOperation(
-            method = "renderHitbox",
-            at = @At(value = "INVOKE",
-                    target = "Lnet/minecraft/world/entity/Entity;getBoundingBox()Lnet/minecraft/world/phys/AABB;")
-    )
+    @WrapOperation(method = "renderHitbox", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;getBoundingBox()Lnet/minecraft/world/phys/AABB;"))
     private static AABB optionallyHideRootDebugHitbox(Entity entity, Operation<AABB> original) {
         return GeoMultipartClientHooks.resolveRootDebugHitbox(entity, original.call(entity));
     }

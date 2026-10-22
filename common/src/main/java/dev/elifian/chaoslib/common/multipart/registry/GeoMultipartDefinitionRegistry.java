@@ -19,7 +19,7 @@ public final class GeoMultipartDefinitionRegistry {
     private static Map<Key, Entry> boundedEntries() {
         return Collections.synchronizedMap(new LinkedHashMap<>(16, 0.75f, true) {
             @Override
-            protected boolean removeEldestEntry(Map.Entry<Key, Entry> eldest) {
+            protected boolean removeEldestEntry(Map.Entry<Key, GeoMultipartDefinitionRegistry.Entry> eldest) {
                 return this.size() > MAX_ENTRIES_PER_SIDE;
             }
         });
@@ -35,8 +35,7 @@ public final class GeoMultipartDefinitionRegistry {
 
     public static Entry registerServerOverride(GeoMultipartDefinition definition) {
         Entry entry = registerServer(definition);
-        SERVER_OVERRIDES.compute(definition.id(), (id, previous) ->
-                previous != null && previous.definition().revision() > definition.revision() ? previous : entry);
+        SERVER_OVERRIDES.compute(definition.id(), (id, previous) -> previous != null && previous.definition().revision() > definition.revision() ? previous : entry);
         return SERVER_OVERRIDES.get(definition.id());
     }
 
@@ -48,12 +47,7 @@ public final class GeoMultipartDefinitionRegistry {
         return register(CLIENT_ENTRIES, definition, encoded, expectedHash);
     }
 
-    private static Entry register(
-            Map<Key, Entry> entries,
-            GeoMultipartDefinition definition,
-            byte[] encoded,
-            byte[] hash
-    ) {
+    private static Entry register(Map<Key, Entry> entries, GeoMultipartDefinition definition, byte[] encoded, byte[] hash) {
         Key key = new Key(definition.id(), GeoMultipartDefinitionCodec.compactHash(hash));
         return entries.computeIfAbsent(key, ignored -> new Entry(definition, encoded, hash));
     }

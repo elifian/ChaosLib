@@ -1,7 +1,7 @@
 package dev.elifian.chaoslib.common.client.multipart;
 
-import dev.elifian.chaoslib.common.api.multipart.GeoTrackedBonePose;
 import dev.elifian.chaoslib.common.api.multipart.GeoEntityPart;
+import dev.elifian.chaoslib.common.api.multipart.GeoTrackedBonePose;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 

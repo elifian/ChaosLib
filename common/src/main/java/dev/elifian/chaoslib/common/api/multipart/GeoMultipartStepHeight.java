@@ -13,9 +13,7 @@ public record GeoMultipartStepHeight(Mode mode, double value) {
     private static final GeoMultipartStepHeight VANILLA = new GeoMultipartStepHeight(Mode.VANILLA, 0.0d);
 
     public GeoMultipartStepHeight {
-        if (mode == null) {
-            throw new IllegalArgumentException("Multipart step height mode cannot be null");
-        }
+        if (mode == null) throw new IllegalArgumentException("Multipart step height mode cannot be null");
         if (!Double.isFinite(value) || value < 0.0d) {
             throw new IllegalArgumentException("Multipart step height value must be finite and non-negative");
         }

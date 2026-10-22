@@ -1,7 +1,7 @@
 package dev.elifian.chaoslib.common.multipart.interaction;
 
-import dev.elifian.chaoslib.common.api.multipart.GeoMultipartEntity;
 import dev.elifian.chaoslib.common.api.multipart.GeoEntityPart;
+import dev.elifian.chaoslib.common.api.multipart.GeoMultipartEntity;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.Projectile;
 
@@ -23,13 +23,9 @@ public final class GeoMultipartProjectileHitHintStore {
 
     public static Optional<GeoEntityPart<?>> take(Projectile projectile, GeoMultipartEntity owner, long worldTime) {
         Hint hint = HINTS.remove(projectile);
-        if (hint == null || worldTime > hint.expiresAtTick) {
-            return Optional.empty();
-        }
+        if (hint == null || worldTime > hint.expiresAtTick) return Optional.empty();
 
-        if (!(((Object) owner) instanceof Entity entity) || entity.getId() != hint.entityId) {
-            return Optional.empty();
-        }
+        if (!(((Object) owner) instanceof Entity entity) || entity.getId() != hint.entityId) return Optional.empty();
 
         return owner.getMultipartPartManager().getPart(hint.trackedBoneName).map(part -> (GeoEntityPart<?>) part);
     }

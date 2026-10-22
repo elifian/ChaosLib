@@ -4,6 +4,7 @@ import dev.elifian.chaoslib.common.api.locomotion.GeoFootRig;
 import dev.elifian.chaoslib.common.api.locomotion.GeoLeg;
 import dev.elifian.chaoslib.common.cache.object.BakedGeoModel;
 import dev.elifian.chaoslib.common.cache.object.GeoBone;
+import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
@@ -62,9 +63,7 @@ final class GeoFootSolver {
     boolean measure(BakedGeoModel model, GeoFootRig footRig, GeoFootPose pose, Matrix4fc rootTransform) {
         Rig resolved = this.resolve(model, footRig);
         this.rig = resolved;
-        if (resolved == null) {
-            return false;
-        }
+        if (resolved == null) return false;
 
         this.root.set(rootTransform);
         this.root.invert(this.rootInverse);
@@ -98,9 +97,7 @@ final class GeoFootSolver {
 
     Vector3f pelvisPivot(GeoFootPose pose, Vector3f out) {
         Rig resolved = this.rig;
-        if (resolved == null || resolved.pelvis == null) {
-            return out.zero();
-        }
+        if (resolved == null || resolved.pelvis == null) return out.zero();
         this.modelMatrix(resolved.pelvis, pose, this.boneMatrix);
         pivot(this.boneMatrix, resolved.pelvis, out);
         return out;
@@ -131,29 +128,21 @@ final class GeoFootSolver {
 
     void apply(GeoFootPose pose, float[] groundOffsets, float weight) {
         Rig resolved = this.rig;
-        if (resolved == null || weight <= 0.0f) {
-            return;
-        }
+        if (resolved == null || weight <= 0.0f) return;
 
         int legs = resolved.legs.length;
         for (int i = 0; i < legs; i++) {
             Vector3f sole = this.worldSoles[i];
             this.rootInverse.transformPosition(sole.x, sole.y + groundOffsets[i] * weight, sole.z, this.targets[i]);
         }
-        if (resolved.maxTiltRadians > 0.0f && legs >= 2) {
-            this.tiltPelvis(resolved, pose);
-        }
+        if (resolved.maxTiltRadians > 0.0f && legs >= 2) this.tiltPelvis(resolved, pose);
         this.liftPelvis(resolved, pose);
-        for (int i = 0; i < legs; i++) {
-            this.solveLeg(resolved.legs[i], i, pose);
-        }
+        for (int i = 0; i < legs; i++) this.solveLeg(resolved.legs[i], i, pose);
     }
 
     void applyWalker(GeoFootPose pose, Vector3dc body, Quaterniondc orientation, double[] feet) {
         Rig resolved = this.rig;
-        if (resolved == null || resolved.pelvis == null) {
-            return;
-        }
+        if (resolved == null || resolved.pelvis == null) return;
         GeoBone pelvis = resolved.pelvis;
         double rootX = this.root.m30();
         double rootY = this.root.m31();
@@ -185,9 +174,7 @@ final class GeoFootSolver {
             this.scratch.set((float) (feet[i * 3] - rootX), (float) (feet[i * 3 + 1] - rootY), (float) (feet[i * 3 + 2] - rootZ));
             this.rotation.transform(this.scratch, this.targets[i]);
         }
-        for (int i = 0; i < resolved.legs.length; i++) {
-            this.solveLeg(resolved.legs[i], i, pose);
-        }
+        for (int i = 0; i < resolved.legs.length; i++) this.solveLeg(resolved.legs[i], i, pose);
     }
 
     private void tiltPelvis(Rig resolved, GeoFootPose pose) {
@@ -219,16 +206,12 @@ final class GeoFootSolver {
             zr += z * rise;
         }
         float determinant = xx * zz - xz * xz;
-        if (Math.abs(determinant) < EPSILON) {
-            return;
-        }
+        if (Math.abs(determinant) < EPSILON) return;
         float slopeX = (xr * zz - zr * xz) / determinant;
         float slopeZ = (zr * xx - xr * xz) / determinant;
         this.axis.set(-slopeX, 1.0f, -slopeZ).normalize();
         float angle = (float) Math.acos(Math.min(1.0f, this.axis.y));
-        if (angle < 1.0e-4f) {
-            return;
-        }
+        if (angle < 1.0e-4f) return;
         this.axis.set(-slopeZ, 0.0f, slopeX).normalize();
         this.delta.rotationAxis(Math.min(angle, resolved.maxTiltRadians), this.axis);
         this.parentRotation(resolved.pelvis, pose);
@@ -256,10 +239,8 @@ final class GeoFootSolver {
             highest = Math.max(highest, minHip - this.hip.y);
         }
         float offset = Math.max(lowest, highest);
-        offset = Math.max(-resolved.maxDrop, Math.min(resolved.maxLift, offset));
-        if (Math.abs(offset) < EPSILON) {
-            return;
-        }
+        offset = Mth.clamp(offset, -resolved.maxDrop, resolved.maxLift);
+        if (Math.abs(offset) < EPSILON) return;
 
         this.parentRotation(resolved.pelvis, pose);
         this.scratch.set(0.0f, offset, 0.0f);
@@ -274,9 +255,7 @@ final class GeoFootSolver {
     private void solveLeg(Leg leg, int index, GeoFootPose pose) {
         float upper = this.upperLengths[index];
         float lower = this.lowerLengths[index];
-        if (upper < EPSILON || lower < EPSILON) {
-            return;
-        }
+        if (upper < EPSILON || lower < EPSILON) return;
 
         this.modelMatrix(leg.hip, pose, this.boneMatrix);
         pivot(this.boneMatrix, leg.hip, this.hip);
@@ -287,20 +266,15 @@ final class GeoFootSolver {
 
         Vector3f reachAxis = this.axis.set(this.effectorGoal).sub(this.hip);
         float distance = reachAxis.length();
-        if (distance < EPSILON) {
-            reachAxis.set(0.0f, -1.0f, 0.0f);
-        } else {
-            reachAxis.div(distance);
-        }
+        if (distance < EPSILON) reachAxis.set(0.0f, -1.0f, 0.0f);
+        else reachAxis.div(distance);
         float fold = Math.max(Math.abs(upper - lower), MIN_FOLD * (upper + lower));
         distance = Math.max(fold, Math.min(MAX_REACH * (upper + lower), distance));
 
         this.parentRotation(leg.hip, pose);
         this.parentRotation.transform(leg.pole, this.pole);
         this.pole.fma(-this.pole.dot(reachAxis), reachAxis);
-        if (this.pole.lengthSquared() > EPSILON) {
-            this.pole.normalize(POLE_BIAS * upper);
-        }
+        if (this.pole.lengthSquared() > EPSILON) this.pole.normalize(POLE_BIAS * upper);
         this.scratch.set(this.effector).sub(this.hip);
         float animatedLength = this.scratch.length();
         this.bend.set(this.knee).sub(this.hip);
@@ -317,22 +291,18 @@ final class GeoFootSolver {
         this.bend.normalize();
 
         float cos = (upper * upper + distance * distance - lower * lower) / (2.0f * upper * distance);
-        cos = Math.max(-1.0f, Math.min(1.0f, cos));
+        cos = Mth.clamp(cos, -1.0f, 1.0f);
         float sin = (float) Math.sqrt(1.0f - cos * cos);
         this.kneeGoal.set(this.hip).fma(upper * cos, reachAxis).fma(upper * sin, this.bend);
         this.effectorGoal.set(this.hip).fma(distance, reachAxis);
 
-        this.delta.rotationTo(
-                this.scratch.set(this.knee).sub(this.hip),
-                this.bend.set(this.kneeGoal).sub(this.hip));
+        this.delta.rotationTo(this.scratch.set(this.knee).sub(this.hip), this.bend.set(this.kneeGoal).sub(this.hip));
         this.rotateInModel(leg.hip, pose, this.delta);
 
         this.modelMatrix(leg.knee, pose, this.childMatrix);
         pivot(this.childMatrix, leg.knee, this.knee);
         this.effectorPoint(leg, pose, this.effector);
-        this.delta.rotationTo(
-                this.scratch.set(this.effector).sub(this.knee),
-                this.bend.set(this.effectorGoal).sub(this.knee));
+        this.delta.rotationTo(this.scratch.set(this.effector).sub(this.knee), this.bend.set(this.effectorGoal).sub(this.knee));
         this.modelMatrix(leg.hip, pose, this.boneMatrix);
         this.boneMatrix.getNormalizedRotation(this.parentRotation);
         this.rotateInModel(leg.knee, pose, this.delta);
@@ -366,7 +336,10 @@ final class GeoFootSolver {
     private void rotateInModel(GeoBone bone, GeoFootPose pose, Quaternionfc modelDelta) {
         pose.read(bone, this.channels);
         this.local.rotationZYX(this.channels[5], this.channels[4], this.channels[3]);
-        this.parentRotation.conjugate(this.rotation).mul(modelDelta).mul(this.parentRotation).mul(this.local);
+        this.parentRotation.conjugate(this.rotation)
+                .mul(modelDelta)
+                .mul(this.parentRotation)
+                .mul(this.local);
         this.writeRotation(bone, pose, this.rotation);
     }
 
@@ -382,7 +355,7 @@ final class GeoFootSolver {
         float y = localRotation.y;
         float z = localRotation.z;
         float w = localRotation.w;
-        float sinPitch = Math.max(-1.0f, Math.min(1.0f, 2.0f * (w * y - x * z)));
+        float sinPitch = Mth.clamp(2.0f * (w * y - x * z), -1.0f, 1.0f);
         this.channels[4] = (float) Math.asin(sinPitch);
         if (Math.abs(sinPitch) > 0.9999f) {
             this.channels[3] = 0.0f;
@@ -406,8 +379,7 @@ final class GeoFootSolver {
             float pivotX = current.getInitialPivotX() / PIXELS_PER_BLOCK;
             float pivotY = current.getInitialPivotY() / PIXELS_PER_BLOCK;
             float pivotZ = current.getInitialPivotZ() / PIXELS_PER_BLOCK;
-            out.translate(-this.channels[0] / PIXELS_PER_BLOCK, this.channels[1] / PIXELS_PER_BLOCK,
-                            this.channels[2] / PIXELS_PER_BLOCK)
+            out.translate(-this.channels[0] / PIXELS_PER_BLOCK, this.channels[1] / PIXELS_PER_BLOCK, this.channels[2] / PIXELS_PER_BLOCK)
                     .translate(pivotX, pivotY, pivotZ)
                     .rotateZ(this.channels[5])
                     .rotateY(this.channels[4])
@@ -423,34 +395,26 @@ final class GeoFootSolver {
     }
 
     private void ensureCapacity(int legs) {
-        if (this.modelSoles.length >= legs) {
-            return;
-        }
+        if (this.modelSoles.length >= legs) return;
         this.modelSoles = vectors(legs);
         this.worldSoles = vectors(legs);
         this.targets = vectors(legs);
         this.soleToEffector = vectors(legs);
         this.footRotations = new Quaternionf[legs];
-        for (int i = 0; i < legs; i++) {
-            this.footRotations[i] = new Quaternionf();
-        }
+        for (int i = 0; i < legs; i++) this.footRotations[i] = new Quaternionf();
         this.upperLengths = new float[legs];
         this.lowerLengths = new float[legs];
     }
 
     private static Vector3f[] vectors(int count) {
         Vector3f[] vectors = new Vector3f[count];
-        for (int i = 0; i < count; i++) {
-            vectors[i] = new Vector3f();
-        }
+        for (int i = 0; i < count; i++) vectors[i] = new Vector3f();
         return vectors;
     }
 
     private @Nullable Rig resolve(BakedGeoModel model, GeoFootRig footRig) {
         Rig cached = this.rigs.get(footRig);
-        if (cached != null && cached.model == model) {
-            return cached.valid ? cached : null;
-        }
+        if (cached != null && cached.model == model) return cached.valid ? cached : null;
         Rig resolved = Rig.resolve(model, footRig);
         this.rigs.put(footRig, resolved);
         return resolved.valid ? resolved : null;

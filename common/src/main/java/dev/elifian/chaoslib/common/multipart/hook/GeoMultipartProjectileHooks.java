@@ -1,14 +1,18 @@
 package dev.elifian.chaoslib.common.multipart.hook;
 
-import dev.elifian.chaoslib.common.api.tick.ChaosTicks;
 import dev.elifian.chaoslib.common.api.multipart.GeoEntityPart;
+import dev.elifian.chaoslib.common.api.tick.ChaosTicks;
 import dev.elifian.chaoslib.common.mixin.multipart.server.ProjectileEntityAccessor;
 import dev.elifian.chaoslib.common.multipart.interaction.GeoMultipartHitResult;
 import dev.elifian.chaoslib.common.multipart.interaction.GeoMultipartProjectileHitHintStore;
 import dev.elifian.chaoslib.common.multipart.interaction.GeoMultipartServerHitHelper;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import net.minecraft.world.entity.Entity;
+//#if MC >= 26.3
+//$$ import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+//#else
 import net.minecraft.world.entity.projectile.AbstractArrow;
+//#endif
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
@@ -23,9 +27,7 @@ public final class GeoMultipartProjectileHooks {
     }
 
     public static EntityHitResult mergeEntityHitResult(Level world, Entity source, Vec3 from, Vec3 to, AABB searchBox, Predicate<Entity> predicate, float margin, EntityHitResult vanillaHit) {
-        Predicate<Entity> entityFilter = source instanceof Projectile projectile
-                ? candidate -> canProjectileHit(projectile, candidate)
-                : predicate;
+        Predicate<Entity> entityFilter = source instanceof Projectile projectile ? candidate -> canProjectileHit(projectile, candidate) : predicate;
 
         return mergeHit(world, source, from, to, searchBox, entityFilter, margin, vanillaHit, part -> part.canBeHitByProjectile(source));
     }
@@ -38,28 +40,18 @@ public final class GeoMultipartProjectileHooks {
     }
 
     public static boolean canProjectileHit(Projectile projectile, Entity candidate) {
-        if (!candidate.isAlive() || candidate == projectile) {
-            return false;
-        }
+        if (!candidate.isAlive() || candidate == projectile) return false;
 
         Entity owner = projectile.getOwner();
         boolean leftOwner = ((ProjectileEntityAccessor) projectile).isLeftOwner();
         return owner == null || leftOwner || !owner.isPassengerOfSameVehicle(candidate);
     }
 
-    private static EntityHitResult mergeHit(Level world, Entity source, Vec3 from, Vec3 to, AABB searchBox,
-            Predicate<Entity> entityFilter, float margin, EntityHitResult vanillaHit,
-            Predicate<GeoEntityPart<?>> partFilter) {
-        double vanillaDistanceSquared = vanillaHit != null
-                ? from.distanceToSqr(vanillaHit.getLocation())
-                : Double.POSITIVE_INFINITY;
+    private static EntityHitResult mergeHit(Level world, Entity source, Vec3 from, Vec3 to, AABB searchBox, Predicate<Entity> entityFilter, float margin, EntityHitResult vanillaHit, Predicate<GeoEntityPart<?>> partFilter) {
+        double vanillaDistanceSquared = vanillaHit != null ? from.distanceToSqr(vanillaHit.getLocation()) : Double.POSITIVE_INFINITY;
 
-        Optional<GeoMultipartHitResult> multipartHit = GeoMultipartServerHitHelper.findWorldHit(world, source,
-                from, to, searchBox, entityFilter, vanillaDistanceSquared, margin, collisionHalfExtents(source),
-                partFilter);
-        if (multipartHit.isEmpty()) {
-            return vanillaHit;
-        }
+        Optional<GeoMultipartHitResult> multipartHit = GeoMultipartServerHitHelper.findWorldHit(world, source, from, to, searchBox, entityFilter, vanillaDistanceSquared, margin, collisionHalfExtents(source), partFilter);
+        if (multipartHit.isEmpty()) return vanillaHit;
 
         GeoEntityPart<?> part = multipartHit.get().part();
         if (source instanceof Projectile projectile) {

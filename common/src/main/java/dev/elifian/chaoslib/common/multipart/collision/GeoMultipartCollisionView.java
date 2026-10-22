@@ -22,9 +22,7 @@ public final class GeoMultipartCollisionView {
     }
 
     public static List<? extends GeoMultipartPartState> statesOf(GeoMultipartEntity multipart) {
-        if ((Object) multipart instanceof Entity entity
-                && entity.level().isClientSide
-                && multipart.getMultipartPoseSource() != GeoMultipartPoseSource.SERVER) {
+        if ((Object) multipart instanceof Entity entity && entity.level().isClientSide() && multipart.getMultipartPoseSource() != GeoMultipartPoseSource.SERVER) {
             return clientStates(multipart, entity);
         }
 
@@ -33,13 +31,9 @@ public final class GeoMultipartCollisionView {
 
     private static List<? extends GeoMultipartPartState> clientStates(GeoMultipartEntity multipart, Entity entity) {
         GeoMultipartClientPoseStore.PoseSnapshot snapshot = GeoMultipartClientPoseStore.snapshot(entity);
-        if (snapshot == null || !snapshot.hasPoses()) {
-            return List.of();
-        }
+        if (snapshot == null || !snapshot.hasPoses()) return List.of();
 
-        if (!snapshot.stopped() && entity.tickCount - snapshot.age() > MAX_POSE_AGE_TICKS) {
-            return List.of();
-        }
+        if (!snapshot.stopped() && entity.tickCount - snapshot.age() > MAX_POSE_AGE_TICKS) return List.of();
 
         ClientStateCache cache = CLIENT_STATES.computeIfAbsent(entity, ignored -> new ClientStateCache());
         Object token = snapshot.cacheToken();
@@ -51,15 +45,11 @@ public final class GeoMultipartCollisionView {
         int stateIndex = 0;
         for (GeoEntityPart<?> part : parts) {
             GeoTrackedBonePose trackedPose = snapshot.getCurrentPoseOrNull(part.getTrackedBoneName());
-            if (trackedPose == null) {
-                continue;
-            }
+            if (trackedPose == null) continue;
 
             GeoTrackedBonePose previousTrackedPose = snapshot.getPreviousPoseOrNull(part.getTrackedBoneName());
             GeoTrackedBonePose pose = part.resolveTrackedPose(trackedPose);
-            GeoTrackedBonePose previousPose = previousTrackedPose == null
-                    ? pose
-                    : part.resolveTrackedPose(previousTrackedPose);
+            GeoTrackedBonePose previousPose = previousTrackedPose == null ? pose : part.resolveTrackedPose(previousTrackedPose);
             ClientPartState state;
             if (stateIndex < cache.states.size()) {
                 state = cache.states.get(stateIndex);
@@ -71,9 +61,7 @@ public final class GeoMultipartCollisionView {
             stateIndex++;
         }
 
-        if (stateIndex < cache.states.size()) {
-            cache.states.subList(stateIndex, cache.states.size()).clear();
-        }
+        if (stateIndex < cache.states.size()) cache.states.subList(stateIndex, cache.states.size()).clear();
         cache.token = token;
         cache.age = snapshot.age();
         cache.serverTick = snapshot.serverTick();
@@ -86,12 +74,7 @@ public final class GeoMultipartCollisionView {
         private GeoTrackedBonePose previousPose;
         private AABB enclosingBox;
 
-        void set(
-                GeoEntityPart<?> part,
-                GeoTrackedBonePose pose,
-                GeoTrackedBonePose previousPose,
-                AABB enclosingBox
-        ) {
+        void set(GeoEntityPart<?> part, GeoTrackedBonePose pose, GeoTrackedBonePose previousPose, AABB enclosingBox) {
             this.part = part;
             this.pose = pose;
             this.previousPose = previousPose;

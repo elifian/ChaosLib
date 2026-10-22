@@ -43,12 +43,8 @@ public interface GeoMultipartEntity extends GeoBoneTrackingAnimatable {
     /** Stable id of the definition in the authoritative registry and the network cache. */
     default ResourceLocation getMultipartDefinitionId() {
         ResourceLocation model = this.getMultipartModelResource();
-        if (model != null) {
-            return model;
-        }
-        if ((Object) this instanceof Entity entity) {
-            return BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
-        }
+        if (model != null) return model;
+        if ((Object) this instanceof Entity entity) return BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
         throw new IllegalStateException("Multipart definition owner is not an entity");
     }
 
@@ -67,12 +63,8 @@ public interface GeoMultipartEntity extends GeoBoneTrackingAnimatable {
 
     /** Authority that produces collision poses. */
     default GeoMultipartPoseSource getMultipartPoseSource() {
-        if (this.writesOwnMultipartPoses()) {
-            return GeoMultipartPoseSource.SERVER;
-        }
-        return this.getMultipartModelResource() != null && this.getMultipartAnimationResource() != null
-                ? GeoMultipartPoseSource.SERVER_ANIMATION
-                : GeoMultipartPoseSource.CLIENT_VISUAL_ONLY;
+        if (this.writesOwnMultipartPoses()) return GeoMultipartPoseSource.SERVER;
+        return this.getMultipartModelResource() != null && this.getMultipartAnimationResource() != null ? GeoMultipartPoseSource.SERVER_ANIMATION : GeoMultipartPoseSource.CLIENT_VISUAL_ONLY;
     }
 
     /** Optional headless evaluator of server poses. */
@@ -156,7 +148,11 @@ public interface GeoMultipartEntity extends GeoBoneTrackingAnimatable {
     /** Damage that landed on a part, forwarded to the owner. */
     default boolean damageMultipartPart(GeoEntityPart<?> part, DamageSource source, float amount) {
         if ((Object) this instanceof LivingEntity livingEntity) {
+//#if MC >= 26.3
+            //$$ return livingEntity.hurtOrSimulate(source, amount);
+//#else
             return livingEntity.hurt(source, amount);
+//#endif
         }
 
         return false;
@@ -165,7 +161,11 @@ public interface GeoMultipartEntity extends GeoBoneTrackingAnimatable {
     /** Use interaction on a part, forwarded to the owner. */
     default InteractionResult interactMultipartPart(GeoEntityPart<?> part, Player player, InteractionHand hand, Vec3 hitPos) {
         if ((Object) this instanceof Entity entity) {
+//#if MC >= 26.3
+            //$$ return entity.interact(player, hand, hitPos);
+//#else
             return entity.interactAt(player, hitPos, hand);
+//#endif
         }
 
         return InteractionResult.PASS;
@@ -181,9 +181,7 @@ public interface GeoMultipartEntity extends GeoBoneTrackingAnimatable {
      * should keep that rule.
      */
     default boolean hasMultipartCollisions() {
-        if ((Object) this instanceof LivingEntity living && living.isDeadOrDying()) {
-            return false;
-        }
+        if ((Object) this instanceof LivingEntity living && living.isDeadOrDying()) return false;
         return this.getMultipartPoseSource() != GeoMultipartPoseSource.CLIENT_VISUAL_ONLY;
     }
 
@@ -424,9 +422,7 @@ public interface GeoMultipartEntity extends GeoBoneTrackingAnimatable {
      */
     default float getMultipartRenderYawDegrees(float partialTick) {
         Entity self = (Entity) this;
-        return 180.0f - (self instanceof LivingEntity living
-                ? Mth.rotLerp(partialTick, living.yBodyRotO, living.yBodyRot)
-                : self.getViewYRot(partialTick));
+        return 180.0f - (self instanceof LivingEntity living ? Mth.rotLerp(partialTick, living.yBodyRotO, living.yBodyRot) : self.getViewYRot(partialTick));
     }
 
     /**
@@ -464,9 +460,7 @@ public interface GeoMultipartEntity extends GeoBoneTrackingAnimatable {
     }
 
     default List<ServerPlayer> getMultipartTrackingPlayers(ServerLevel serverWorld) {
-        if (!((Object) this instanceof Entity entity)) {
-            return List.of();
-        }
+        if (!((Object) this instanceof Entity entity)) return List.of();
 
         return TrackingPlayerUtil.getChunkTrackingPlayers(entity, serverWorld);
     }
@@ -477,24 +471,16 @@ public interface GeoMultipartEntity extends GeoBoneTrackingAnimatable {
     }
 
     default boolean shouldTickMultipartServerNow(ServerLevel serverWorld) {
-        if (!((Object) this instanceof Entity entity)) {
-            return false;
-        }
+        if (!((Object) this instanceof Entity entity)) return false;
 
         List<ServerPlayer> trackingPlayers = this.getMultipartTrackingPlayers(serverWorld);
-        if (trackingPlayers.isEmpty()) {
-            return this.shouldTickMultipartServerUntracked();
-        }
+        if (trackingPlayers.isEmpty()) return this.shouldTickMultipartServerUntracked();
 
-        if (this.shouldForceMultipartFullUpdates(serverWorld, trackingPlayers)) {
-            return true;
-        }
+        if (this.shouldForceMultipartFullUpdates(serverWorld, trackingPlayers)) return true;
 
         double reducedDistanceSquared = this.getMultipartReducedUpdateDistanceSquared();
         for (ServerPlayer player : trackingPlayers) {
-            if (player.distanceToSqr(entity) <= reducedDistanceSquared) {
-                return true;
-            }
+            if (player.distanceToSqr(entity) <= reducedDistanceSquared) return true;
         }
 
         int interval = this.getMultipartReducedUpdateIntervalTicks();

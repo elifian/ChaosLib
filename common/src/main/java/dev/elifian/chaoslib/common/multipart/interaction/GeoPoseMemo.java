@@ -9,9 +9,7 @@ public final class GeoPoseMemo<V> {
     private V olderValue;
 
     public V get(GeoTrackedBonePose pose) {
-        if (pose == this.newerPose) {
-            return this.newerValue;
-        }
+        if (pose == this.newerPose) return this.newerValue;
         return pose == this.olderPose ? this.olderValue : null;
     }
 
