@@ -7,7 +7,6 @@ import java.util.function.LongConsumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.world.level.ChunkPos;
 import org.jetbrains.annotations.Nullable;
 
@@ -32,22 +31,16 @@ public final class BlockDataChunk {
 
     public void evictIfEmpty(int sectionY) {
         BlockDataSection section = this.sections.get(sectionY);
-        if (section != null && section.isEmpty()) {
-            this.sections.remove(sectionY);
-        }
+        if (section != null && section.isEmpty()) this.sections.remove(sectionY);
     }
 
     public void adopt(int sectionY, BlockDataSection section) {
-        if (!section.isEmpty()) {
-            this.sections.putIfAbsent(sectionY, section);
-        }
+        if (!section.isEmpty()) this.sections.putIfAbsent(sectionY, section);
     }
 
     public boolean isEmpty() {
         for (BlockDataSection section : this.sections.values()) {
-            if (!section.isEmpty()) {
-                return false;
-            }
+            if (!section.isEmpty()) return false;
         }
         return true;
     }
@@ -57,25 +50,28 @@ public final class BlockDataChunk {
         int originZ = chunk.getMinBlockZ();
         for (Int2ObjectMap.Entry<BlockDataSection> entry : this.sections.int2ObjectEntrySet()) {
             int originY = SectionPos.sectionToBlockCoord(entry.getIntKey());
-            entry.getValue().forEachTrue(key, local -> action.accept(BlockPos.asLong(originX + (local & 0xF), originY + ((local >> 8) & 0xF), originZ + ((local >> 4) & 0xF))));
+            entry.getValue().forEachTrue(key,
+                    local -> action.accept(BlockPos.asLong(originX + (local & 0xF), originY + ((local >> 8) & 0xF), originZ + ((local >> 4) & 0xF))));
         }
     }
 
     public CompoundTag write() {
         CompoundTag tag = new CompoundTag();
         for (Int2ObjectMap.Entry<BlockDataSection> entry : this.sections.int2ObjectEntrySet()) {
-            if (!entry.getValue().isEmpty()) {
-                tag.put(Integer.toString(entry.getIntKey()), entry.getValue().write());
-            }
+            if (!entry.getValue().isEmpty()) tag.put(Integer.toString(entry.getIntKey()), entry.getValue().write());
         }
         return tag;
     }
 
     public static BlockDataChunk read(CompoundTag tag) {
         BlockDataChunk chunk = new BlockDataChunk();
+//#if MC >= 26.3
+        //$$ for (String key : tag.keySet()) {
+//#else
         for (String key : tag.getAllKeys()) {
-            if (tag.contains(key, Tag.TAG_COMPOUND)) {
-                chunk.adopt(Integer.parseInt(key), BlockDataSection.read(tag.getCompound(key)));
+//#endif
+            if (tag.get(key) instanceof CompoundTag section) {
+                chunk.adopt(Integer.parseInt(key), BlockDataSection.read(section));
             }
         }
         return chunk;

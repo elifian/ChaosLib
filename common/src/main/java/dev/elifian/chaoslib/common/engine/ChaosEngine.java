@@ -4,25 +4,30 @@ import com.mojang.logging.LogUtils;
 import dev.elifian.chaoslib.common.compat.shaderpack.ChaosShaderPackRendering;
 import dev.elifian.chaoslib.common.engine.block.ChaosColoredLightVolume;
 import dev.elifian.chaoslib.common.engine.block.ChaosEngineBlockScene;
-import dev.elifian.chaoslib.common.engine.gpu.ChaosGpu;
-import dev.elifian.chaoslib.common.gpu.backend.ChaosGpuWorldLightVolumeStorage;
-import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuExecutor;
-import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuHostState;
-import dev.elifian.chaoslib.common.engine.block.ChaosRetainedLegacyBackend;
 import dev.elifian.chaoslib.common.engine.block.ChaosRetainedBlockEntityManager;
+import dev.elifian.chaoslib.common.engine.block.ChaosRetainedLegacyBackend;
 import dev.elifian.chaoslib.common.engine.block.ChaosRetainedRenderBackend;
 import dev.elifian.chaoslib.common.engine.block.ChaosRetainedWorldIndex;
 import dev.elifian.chaoslib.common.engine.entity.ChaosEngineEntityScene;
 import dev.elifian.chaoslib.common.engine.entity.ChaosRetainedEntityManager;
+//#if MC < 26.3
 import dev.elifian.chaoslib.common.engine.entity.ChaosShaderPackEffectDraw;
+//#endif
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpu;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuExecutor;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuHostState;
+import dev.elifian.chaoslib.common.gpu.backend.ChaosGpuWorldLightVolumeStorage;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import dev.elifian.chaoslib.common.platform.Services;
 import dev.elifian.chaoslib.common.platform.render.ChaosWorldRenderContext;
+//#if MC >= 26.3
+//$$ import dev.elifian.chaoslib.common.renderer.hook.TerrainColorLightHooks;
+//#endif
 import java.util.function.BooleanSupplier;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
@@ -75,23 +80,17 @@ public final class ChaosEngine {
 
     public static void markSectionDirty(int sectionX, int sectionY, int sectionZ) {
         ChaosRetainedWorldIndex index = retainedIndex;
-        if (index != null) {
-            index.markSectionDirty(sectionX, sectionY, sectionZ);
-        }
+        if (index != null) index.markSectionDirty(sectionX, sectionY, sectionZ);
     }
 
     public static void markSectionChanged(int sectionX, int sectionY, int sectionZ) {
         ChaosRetainedWorldIndex index = retainedIndex;
-        if (index != null) {
-            index.markSectionChanged(sectionX, sectionY, sectionZ);
-        }
+        if (index != null) index.markSectionChanged(sectionX, sectionY, sectionZ);
     }
 
     public static void markBlockChanged(int blockX, int blockY, int blockZ) {
         ChaosRetainedWorldIndex index = retainedIndex;
-        if (index != null) {
-            index.markBlockChanged(blockX, blockY, blockZ);
-        }
+        if (index != null) index.markBlockChanged(blockX, blockY, blockZ);
         ChaosColoredLightVolume lightVolume = coloredLightVolume;
         ClientLevel level = Minecraft.getInstance().level;
         if (lightVolume != null && level != null) {
@@ -101,18 +100,12 @@ public final class ChaosEngine {
 
     public static void triggerBlockAnimation(int blockX, int blockY, int blockZ, float cycle) {
         ChaosRetainedWorldIndex index = retainedIndex;
-        if (index != null) {
-            index.triggerBlockAnimation(blockX, blockY, blockZ, cycle);
-        }
+        if (index != null) index.triggerBlockAnimation(blockX, blockY, blockZ, cycle);
     }
 
-    public static void predictAnimation(
-            int blockX, int blockY, int blockZ, float activeCycle, float idleCycle, BooleanSupplier isActive
-    ) {
+    public static void predictAnimation(int blockX, int blockY, int blockZ, float activeCycle, float idleCycle, BooleanSupplier isActive) {
         ChaosRetainedWorldIndex index = retainedIndex;
-        if (index != null) {
-            index.predictAnimation(blockX, blockY, blockZ, activeCycle, idleCycle, isActive);
-        }
+        if (index != null) index.predictAnimation(blockX, blockY, blockZ, activeCycle, idleCycle, isActive);
     }
 
     public static boolean isLocalPlayerMenuOpen() {
@@ -122,33 +115,21 @@ public final class ChaosEngine {
 
     public static void markChunkDirty(int chunkX, int chunkZ) {
         ChaosRetainedWorldIndex index = retainedIndex;
-        if (index != null) {
-            index.markChunkDirty(chunkX, chunkZ);
-        }
+        if (index != null) index.markChunkDirty(chunkX, chunkZ);
     }
 
     public static void invalidateAll() {
         ChaosRetainedWorldIndex index = retainedIndex;
-        if (index != null) {
-            index.clear();
-        }
-        if (scene != null) {
-            scene.resetGpuAllocations();
-        }
-        if (entityScene != null) {
-            entityScene.resetGpuAllocations();
-        }
+        if (index != null) index.clear();
+        if (scene != null) scene.resetGpuAllocations();
+        if (entityScene != null) entityScene.resetGpuAllocations();
         ChaosRetainedBlockEntityManager.clear();
         ChaosRetainedEntityManager.clear();
     }
 
     public static void shutdown() {
-        if (backend != null) {
-            backend.close();
-        }
-        if (entityScene != null) {
-            entityScene.close();
-        }
+        if (backend != null) backend.close();
+        if (entityScene != null) entityScene.close();
         ChaosRetainedBlockEntityManager.clear();
         ChaosRetainedEntityManager.clear();
         backend = null;
@@ -165,31 +146,41 @@ public final class ChaosEngine {
         boolean running = ChaosEngineConfig.isEnabled() && !initializationFailed;
         switch (context.stage()) {
             case AFTER_SKY -> {
-                if (context.camera() != null) {
-                    ChaosSectionTransforms.INSTANCE.beginFrame(Minecraft.getInstance().level, context.viewMatrix(), context.camera().getPosition());
-                }
-                if (running) {
-                    prepareBlockScene(context);
-                }
+                beginSectionTransformsFrame(context);
+                if (running) prepareBlockScene(context);
                 propagateColoredLight();
             }
             case AFTER_ENTITIES -> {
-                ChaosShaderPackEffectDraw.flush();
-                if (running) {
-                    renderEntityScene(context);
-                }
+                flushEffectDraws();
+                if (running) renderEntityScene(context);
             }
             case AFTER_BLOCK_ENTITIES -> {
                 ChaosGpu.endFrame();
-                ChaosShaderPackEffectDraw.flush();
-                if (running) {
-                    renderBlockScene(context);
-                }
+                flushEffectDraws();
+                if (running) renderBlockScene(context);
             }
-            case AFTER_LEVEL -> {
-                ChaosSectionTransforms.INSTANCE.endFrame();
-            }
+            case AFTER_LEVEL -> endSectionTransformsFrame();
         }
+    }
+
+    private static void beginSectionTransformsFrame(ChaosWorldRenderContext context) {
+//#if MC < 26.3
+        if (context.camera() != null) {
+            ChaosSectionTransforms.INSTANCE.beginFrame(Minecraft.getInstance().level, context.viewMatrix(), context.camera().getPosition());
+        }
+//#endif
+    }
+
+    private static void endSectionTransformsFrame() {
+//#if MC < 26.3
+        ChaosSectionTransforms.INSTANCE.endFrame();
+//#endif
+    }
+
+    private static void flushEffectDraws() {
+//#if MC < 26.3
+        ChaosShaderPackEffectDraw.flush();
+//#endif
     }
 
     private static void propagateColoredLight() {
@@ -197,15 +188,16 @@ public final class ChaosEngine {
         gpu.captureHostState(HOST_STATE, ChaosGpuHostState.PIPELINE);
         try {
             ChaosGpuWorldLightVolumeStorage.propagate();
+//#if MC >= 26.3
+            //$$ TerrainColorLightHooks.prepare();
+//#endif
         } finally {
             gpu.restoreHostState(HOST_STATE);
         }
     }
 
     private static void prepareBlockScene(ChaosWorldRenderContext context) {
-        if (!ensureInitialized() || backend == null || retainedIndex == null) {
-            return;
-        }
+        if (!ensureInitialized() || backend == null || retainedIndex == null) return;
         ChaosGpuExecutor gpu = ChaosGpu.executor();
         try {
             updateRetainedWorld(backend, retainedIndex, context.partialTick());
@@ -223,13 +215,9 @@ public final class ChaosEngine {
     }
 
     private static void renderBlockScene(ChaosWorldRenderContext context) {
-        if (!ensureInitialized() || backend == null || retainedIndex == null) {
-            return;
-        }
+        if (!ensureInitialized() || backend == null || retainedIndex == null) return;
         try {
-            if (!framePrepared) {
-                updateRetainedWorld(backend, retainedIndex, context.partialTick());
-            }
+            if (!framePrepared) updateRetainedWorld(backend, retainedIndex, context.partialTick());
             framePrepared = false;
             backend.render(context);
         } catch (RuntimeException exception) {
@@ -242,9 +230,7 @@ public final class ChaosEngine {
         index.setLevel(level);
         ChaosRetainedBlockEntityManager.flush(activeBackend);
         index.processDirtySections(ChaosEngineConfig.getMaxSectionRefreshesPerFrame());
-        if (coloredLightVolume != null && level != null) {
-            coloredLightVolume.update(level, partialTick);
-        }
+        if (coloredLightVolume != null && level != null) coloredLightVolume.update(level, partialTick);
     }
 
     private static void disableAfterFailure(String message, RuntimeException exception) {
@@ -255,14 +241,10 @@ public final class ChaosEngine {
     }
 
     private static void renderEntityScene(ChaosWorldRenderContext context) {
-        if (!ensureInitialized()) {
-            return;
-        }
+        if (!ensureInitialized()) return;
 
         ChaosEngineEntityScene activeEntityScene = entityScene;
-        if (activeEntityScene == null) {
-            return;
-        }
+        if (activeEntityScene == null) return;
 
         try {
             ChaosRetainedEntityManager.updateTransientPoses(activeEntityScene, context);
@@ -287,9 +269,7 @@ public final class ChaosEngine {
     }
 
     private static boolean ensureInitialized() {
-        if (backend != null) {
-            return true;
-        }
+        if (backend != null) return true;
 
         try {
             ChaosRetainedRenderBackend created;
@@ -317,12 +297,8 @@ public final class ChaosEngine {
 
     private static void shutdownQuietly() {
         try {
-            if (backend != null) {
-                backend.close();
-            }
-            if (entityScene != null) {
-                entityScene.close();
-            }
+            if (backend != null) backend.close();
+            if (entityScene != null) entityScene.close();
         } catch (RuntimeException exception) {
             LOGGER.warn("ChaosEngine teardown failed", exception);
         } finally {

@@ -9,9 +9,7 @@ public abstract class ChaosRetainedRenderer<E, S> {
         ChaosRetainedDefinition<E, S> existing = this.definition;
         if (existing == null) {
             existing = this.define();
-            if (existing == null) {
-                throw new IllegalStateException(getClass().getName() + ".define() returned null");
-            }
+            if (existing == null) throw new IllegalStateException(getClass().getName() + ".define() returned null");
             this.definition = existing;
         }
         return existing;

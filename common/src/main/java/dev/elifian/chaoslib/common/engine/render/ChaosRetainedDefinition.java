@@ -1,26 +1,15 @@
 package dev.elifian.chaoslib.common.engine.render;
 
 import dev.elifian.chaoslib.common.engine.entity.ChaosRetainedEntityAppearance;
-import net.minecraft.resources.ResourceLocation;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
-import java.util.function.ToIntFunction;
 import java.util.function.ToDoubleFunction;
+import java.util.function.ToIntFunction;
+import net.minecraft.resources.ResourceLocation;
 
-public record ChaosRetainedDefinition<E, S>(
-        ChaosRetainedModel model,
-        ChaosInstanceLayout instanceLayout,
-        Function<E, S> state,
-        Function<S, ChaosRenderPose> pose,
-        Function<S, ResourceLocation> modelResource,
-        Function<S, ResourceLocation> animationResource,
-        ToDoubleFunction<S> boundingRadius,
-        ToIntFunction<S> tint,
-        boolean phaseByPosition,
-        List<ChaosRenderPass<S>> passes
-) {
+public record ChaosRetainedDefinition<E, S>(ChaosRetainedModel model, ChaosInstanceLayout instanceLayout, Function<E, S> state, Function<S, ChaosRenderPose> pose, Function<S, ResourceLocation> modelResource, Function<S, ResourceLocation> animationResource, ToDoubleFunction<S> boundingRadius, ToIntFunction<S> tint, boolean phaseByPosition, List<ChaosRenderPass<S>> passes) {
     public ChaosRetainedDefinition {
         Objects.requireNonNull(model, "model");
         Objects.requireNonNull(instanceLayout, "instanceLayout");
@@ -31,9 +20,7 @@ public record ChaosRetainedDefinition<E, S>(
         Objects.requireNonNull(animationResource, "animationResource");
         Objects.requireNonNull(boundingRadius, "boundingRadius");
         passes = List.copyOf(passes);
-        if (passes.isEmpty()) {
-            throw new IllegalArgumentException("A population renderer requires at least one pass");
-        }
+        if (passes.isEmpty()) throw new IllegalArgumentException("A population renderer requires at least one pass");
     }
 
     public static <E, S> Builder<E, S> builder(ChaosRetainedModel model) {
@@ -43,11 +30,7 @@ public record ChaosRetainedDefinition<E, S>(
     public ChaosRetainedEntityAppearance appearance(S state, ChaosRenderPass<S> pass) {
         ChaosRenderPose selected = this.pose.apply(state);
         ChaosMaterial material = pass.material(state);
-        return new ChaosRetainedEntityAppearance(
-                Objects.requireNonNull(this.modelResource.apply(state), "model selector returned null"),
-                material.texture(), material.mode(), this.animationResource.apply(state), selected.clipName(),
-                selected.animationSpeed(), (float) this.boundingRadius.applyAsDouble(state),
-                this.tint.applyAsInt(state), this.phaseByPosition, selected.transitionTicks());
+        return new ChaosRetainedEntityAppearance(Objects.requireNonNull(this.modelResource.apply(state), "model selector returned null"), material.texture(), material.mode(), this.animationResource.apply(state), selected.clipName(), selected.animationSpeed(), (float) this.boundingRadius.applyAsDouble(state), this.tint.applyAsInt(state), this.phaseByPosition, selected.transitionTicks());
     }
 
     public static final class Builder<E, S> {
@@ -114,10 +97,7 @@ public record ChaosRetainedDefinition<E, S>(
         }
 
         public ChaosRetainedDefinition<E, S> build() {
-            return new ChaosRetainedDefinition<>(this.model, this.layout,
-                    Objects.requireNonNull(this.state, "state"), Objects.requireNonNull(this.pose, "pose"),
-                    this.modelResource, this.animationResource, this.boundingRadius,
-                    this.tint, this.phaseByPosition, this.passes);
+            return new ChaosRetainedDefinition<>(this.model, this.layout, Objects.requireNonNull(this.state, "state"), Objects.requireNonNull(this.pose, "pose"), this.modelResource, this.animationResource, this.boundingRadius, this.tint, this.phaseByPosition, this.passes);
         }
     }
 }

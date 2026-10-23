@@ -12,9 +12,7 @@ public enum ChaosRenderStrategy {
     PORTABLE;
 
     public static ChaosRenderStrategy select(ChaosRetainedBackend preferred, ChaosGpuExecutor executor) {
-        if (preferred != ChaosRetainedBackend.AUTO) {
-            return PORTABLE;
-        }
+        if (preferred != ChaosRetainedBackend.AUTO) return PORTABLE;
         try {
             return executor.supports(ChaosGpuFeature.MULTI_DRAW_INDIRECT) ? GPU_DRIVEN : PORTABLE;
         } catch (IllegalStateException exception) {

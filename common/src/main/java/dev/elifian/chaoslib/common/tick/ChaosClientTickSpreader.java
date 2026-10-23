@@ -36,9 +36,7 @@ public final class ChaosClientTickSpreader {
     public static void beginTick(ClientLevel level) {
         isTickFrame = true;
         tickPartialTick = partialTick(Minecraft.getInstance());
-        if (pendingLevel == level) {
-            runPending(level, Float.POSITIVE_INFINITY, tickPartialTick);
-        }
+        if (pendingLevel == level) runPending(level, Float.POSITIVE_INFINITY, tickPartialTick);
         PENDING.clear();
         nextPending = 0;
         if (pendingLevel != level) {
@@ -48,9 +46,7 @@ public final class ChaosClientTickSpreader {
     }
 
     public static boolean defer(Entity entity) {
-        if (isRunningPending) {
-            return false;
-        }
+        if (isRunningPending) return false;
         if (!spreads(entity)) {
             ((ChaosTickSpreadEntity) entity).chaoslib$setTickPhase(-1.0f);
             return false;
@@ -73,9 +69,7 @@ public final class ChaosClientTickSpreader {
             isTickFrame = false;
             return;
         }
-        if (client.level == null) {
-            return;
-        }
+        if (client.level == null) return;
         frameStep += (Math.min(frameTickStep(client), MAX_FRAME_STEP) - frameStep) * FRAME_STEP_SMOOTHING;
         if (isTickFrame) {
             isTickFrame = false;
@@ -90,9 +84,7 @@ public final class ChaosClientTickSpreader {
         try {
             while (nextPending < PENDING.size()) {
                 Entity entity = PENDING.get(nextPending);
-                if (duePhase(entity) > dueBefore) {
-                    break;
-                }
+                if (duePhase(entity) > dueBefore) break;
                 nextPending++;
                 if (isTickable(level, entity)) {
                     ((ChaosTickSpreadEntity) entity).chaoslib$setTickPhase(partialTick);
@@ -116,28 +108,26 @@ public final class ChaosClientTickSpreader {
 
     private static float partialTick(Minecraft client) {
 //#if MC >= 1.21.1
-        return client.getTimer().getGameTimeDeltaPartialTick(false);
+        //$$ return client.getTimer().getGameTimeDeltaPartialTick(false);
 //#else
-        //$$ return client.getFrameTime();
+        return client.getFrameTime();
 //#endif
     }
 
     private static float frameTickStep(Minecraft client) {
 //#if MC >= 1.21.1
-        return client.getTimer().getGameTimeDeltaTicks();
+        //$$ return client.getTimer().getGameTimeDeltaTicks();
 //#else
-        //$$ return client.getDeltaFrameTime();
+        return client.getDeltaFrameTime();
 //#endif
     }
 
     private static boolean isTickable(ClientLevel level, Entity entity) {
-        if (entity.isRemoved() || entity.isPassenger() || entity.level() != level) {
-            return false;
-        }
+        if (entity.isRemoved() || entity.isPassenger() || entity.level() != level) return false;
 //#if MC >= 1.21.1
-        return !level.tickRateManager().isEntityFrozen(entity);
+        //$$ return !level.tickRateManager().isEntityFrozen(entity);
 //#else
-        //$$ return true;
+        return true;
 //#endif
     }
 

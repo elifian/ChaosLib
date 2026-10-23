@@ -3,8 +3,8 @@ package dev.elifian.chaoslib.common.engine.entity;
 import dev.elifian.chaoslib.common.api.shader.ChaosShaderEffect;
 import dev.elifian.chaoslib.common.cache.object.BakedGeoModel;
 import dev.elifian.chaoslib.common.engine.ChaosEngineInstanceStorage;
-import dev.elifian.chaoslib.common.engine.ChaosEngineSectionVisibility;
 import dev.elifian.chaoslib.common.engine.ChaosEngineRetainedScene;
+import dev.elifian.chaoslib.common.engine.ChaosEngineSectionVisibility;
 import dev.elifian.chaoslib.common.gpu.mesh.ChaosGpuGeoMesh;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import org.jetbrains.annotations.Nullable;
@@ -48,58 +48,16 @@ public final class ChaosEngineEntityScene extends ChaosEngineRetainedScene {
         return effect == null || effect.vertexSource() == null;
     }
 
-    public int addInstance(
-            int drawSlot,
-            int blockX,
-            int blockY,
-            int blockZ,
-            float offsetX,
-            float offsetY,
-            float offsetZ,
-            float yaw,
-            float pitch,
-            float phaseSeconds,
-            float animationSpeed,
-            int tint,
-            int packedLight
-    ) {
+    public int addInstance(int drawSlot, int blockX, int blockY, int blockZ, float offsetX, float offsetY, float offsetZ, float yaw, float pitch, float phaseSeconds, float animationSpeed, int tint, int packedLight) {
         DrawSlotInfo info = drawSlotInfo(drawSlot);
         int instanceSlot = this.instances.allocate();
-        this.instances.write(
-                instanceSlot,
-                blockX,
-                blockY,
-                blockZ,
-                offsetX,
-                offsetY,
-                offsetZ,
-                yaw,
-                pitch,
-                drawSlot,
-                info.poseBase(),
-                info.bucketCount(),
-                info.boneCount(),
-                tint,
-                packedLight,
-                phaseSeconds,
-                animationSpeed,
-                info.boundingRadius());
+        this.instances.write(instanceSlot, blockX, blockY, blockZ, offsetX, offsetY, offsetZ, yaw, pitch, drawSlot, info.poseBase(), info.bucketCount(), info.boneCount(), tint, packedLight, phaseSeconds, animationSpeed, info.boundingRadius());
 
         onInstanceAdded(drawSlot);
         return instanceSlot;
     }
 
-    public void tick(
-            int instanceSlot,
-            int blockX,
-            int blockY,
-            int blockZ,
-            float offsetX,
-            float offsetY,
-            float offsetZ,
-            float yaw,
-            float pitch
-    ) {
+    public void tick(int instanceSlot, int blockX, int blockY, int blockZ, float offsetX, float offsetY, float offsetZ, float yaw, float pitch) {
         this.instances.tick(instanceSlot, blockX, blockY, blockZ, offsetX, offsetY, offsetZ, yaw, pitch);
     }
 

@@ -41,7 +41,11 @@ public final class BlockData {
     public <T> void set(DataKey<T> key, T value) {
         LevelChunk chunk = chunk();
         ((BlockDataChunkHolder) chunk).chaoslib$blockDataOrCreate().sectionOrCreate(sectionY).set(key, localIndex, value);
+//#if MC >= 26.3
+        //$$ chunk.markUnsaved();
+//#else
         chunk.setUnsaved(true);
+//#endif
     }
 
     /** Whether the position holds a value other than {@link DataKey#defaultValue()}. */
@@ -68,9 +72,7 @@ public final class BlockData {
         BlockData data = new BlockData(level, pos);
         LevelChunk chunk = data.chunk();
         BlockDataSection section = data.sectionIfPresent(chunk);
-        if (section != null && section.clear(data.localIndex)) {
-            data.changed(chunk);
-        }
+        if (section != null && section.clear(data.localIndex)) data.changed(chunk);
     }
 
     private LevelChunk chunk() {
@@ -86,6 +88,10 @@ public final class BlockData {
     private void changed(LevelChunk chunk) {
         BlockDataChunk data = ((BlockDataChunkHolder) chunk).chaoslib$blockData();
         data.evictIfEmpty(sectionY);
+//#if MC >= 26.3
+        //$$ chunk.markUnsaved();
+//#else
         chunk.setUnsaved(true);
+//#endif
     }
 }

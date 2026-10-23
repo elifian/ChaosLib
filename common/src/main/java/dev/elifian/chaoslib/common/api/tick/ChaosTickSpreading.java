@@ -41,9 +41,7 @@ public final class ChaosTickSpreading {
     /** Partial tick to draw this entity with. Use it instead of the frame's when drawing outside entity rendering. */
     public static float partialTick(Entity entity, float framePartialTick) {
         float phase = ((ChaosTickSpreadEntity) entity).chaoslib$tickPhase();
-        if (phase < 0.0f) {
-            return framePartialTick;
-        }
+        if (phase < 0.0f) return framePartialTick;
         float shifted = framePartialTick - phase;
         return shifted < 0.0f ? shifted + 1.0f : shifted;
     }

@@ -45,16 +45,12 @@ public final class ChaosRetainedBlockInteraction {
     public static VoxelShape buildShape(ChaosRetainedBlock block, BlockState state) {
         String[] parts = block.getInteractionParts(state);
         ChaosRetainedAppearance appearance = block.getAppearance(state);
-        if (parts.length == 0 || appearance == null) {
-            return Shapes.block();
-        }
+        if (parts.length == 0 || appearance == null) return Shapes.block();
 
         VoxelShape shape = Shapes.empty();
         for (String part : parts) {
             Optional<AABB> local = ChaosRetainedBlockParts.boneBounds(appearance.model(), part);
-            if (local.isEmpty()) {
-                continue;
-            }
+            if (local.isEmpty()) continue;
             shape = Shapes.joinUnoptimized(shape, Shapes.create(toWorld(local.get(), block, state)), BooleanOp.OR);
         }
         return shape.isEmpty() ? Shapes.block() : shape.optimize();
@@ -74,15 +70,11 @@ public final class ChaosRetainedBlockInteraction {
     public static Optional<String> resolvePart(ChaosRetainedBlock block, BlockState state, Vec3 localHit, @Nullable Direction worldFace) {
         String[] parts = block.getInteractionParts(state);
         ChaosRetainedAppearance appearance = block.getAppearance(state);
-        if (parts.length == 0 || appearance == null) {
-            return Optional.empty();
-        }
+        if (parts.length == 0 || appearance == null) return Optional.empty();
 
         for (String part : parts) {
             Optional<AABB> local = ChaosRetainedBlockParts.boneBounds(appearance.model(), part);
-            if (local.isPresent()
-                    && toWorld(local.get(), block, state).inflate(1.0E-5).contains(localHit.x, localHit.y,
-                            localHit.z)) {
+            if (local.isPresent() && toWorld(local.get(), block, state).inflate(1.0E-5).contains(localHit.x, localHit.y, localHit.z)) {
                 return Optional.of(part);
             }
         }
@@ -100,9 +92,7 @@ public final class ChaosRetainedBlockInteraction {
      */
     public static Optional<String> resolvePart(Level level, ChaosRetainedBlock block, BlockState state, BlockHitResult hit) {
         Optional<ChaosRetainedBlockCollision.AnimatedPartHit> animated = ChaosRetainedBlockCollision.animatedPartAt(level, hit.getBlockPos(), hit.getLocation(), ANIMATED_HIT_TOLERANCE);
-        if (animated.isPresent()) {
-            return Optional.of(animated.get().partName());
-        }
+        if (animated.isPresent()) return Optional.of(animated.get().partName());
         return resolvePart(block, state, hit);
     }
 
@@ -111,10 +101,7 @@ public final class ChaosRetainedBlockInteraction {
      * reports the side actually hit.
      */
     public static Direction resolveLocalFace(Level level, ChaosRetainedBlock block, BlockState state, BlockHitResult hit) {
-        return ChaosRetainedBlockCollision.animatedPartAt(
-                        level, hit.getBlockPos(), hit.getLocation(), ANIMATED_HIT_TOLERANCE)
-                .map(ChaosRetainedBlockCollision.AnimatedPartHit::localFace)
-                .orElseGet(() -> resolveLocalFace(block, state, hit.getDirection()));
+        return ChaosRetainedBlockCollision.animatedPartAt(level, hit.getBlockPos(), hit.getLocation(), ANIMATED_HIT_TOLERANCE).map(ChaosRetainedBlockCollision.AnimatedPartHit::localFace).orElseGet(() -> resolveLocalFace(block, state, hit.getDirection()));
     }
 
     /**
@@ -123,9 +110,7 @@ public final class ChaosRetainedBlockInteraction {
      */
     public static Map<String, AABB> resolvePartBoxes(ChaosRetainedBlock block, BlockState state) {
         Map<String, AABB> cached = PART_BOX_CACHE.get(state);
-        if (cached != null) {
-            return cached;
-        }
+        if (cached != null) return cached;
 
         String[] parts = block.getInteractionParts(state);
         ChaosRetainedAppearance appearance = block.getAppearance(state);
@@ -156,9 +141,7 @@ public final class ChaosRetainedBlockInteraction {
     }
 
     private static Direction rotateFace(Direction face, int yawSteps) {
-        if (face.getAxis() == Direction.Axis.Y) {
-            return face;
-        }
+        if (face.getAxis() == Direction.Axis.Y) return face;
         double angle = yawSteps * (Math.PI * 0.5);
         double cosAngle = Math.cos(angle);
         double sinAngle = Math.sin(angle);
@@ -167,9 +150,7 @@ public final class ChaosRetainedBlockInteraction {
         int rotatedX = (int) Math.round(cosAngle * faceX + sinAngle * faceZ);
         int rotatedZ = (int) Math.round(-sinAngle * faceX + cosAngle * faceZ);
         for (Direction candidate : Direction.Plane.HORIZONTAL) {
-            if (candidate.getStepX() == rotatedX && candidate.getStepZ() == rotatedZ) {
-                return candidate;
-            }
+            if (candidate.getStepX() == rotatedX && candidate.getStepZ() == rotatedZ) return candidate;
         }
         return face;
     }
@@ -195,10 +176,7 @@ public final class ChaosRetainedBlockInteraction {
         return new AABB(minX, minY, minZ, maxX, maxY, maxZ);
     }
 
-    private static Vec3 rotateAndPlace(
-            double localX, double localY, double localZ,
-            float scale, int yawSteps, float offsetX, float offsetY, float offsetZ
-    ) {
+    private static Vec3 rotateAndPlace(double localX, double localY, double localZ, float scale, int yawSteps, float offsetX, float offsetY, float offsetZ) {
         double x = localX * scale;
         double y = localY * scale;
         double z = localZ * scale;

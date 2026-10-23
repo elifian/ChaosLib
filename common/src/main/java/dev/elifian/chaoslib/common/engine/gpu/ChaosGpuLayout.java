@@ -223,13 +223,9 @@ public final class ChaosGpuLayout {
 
     public static String inject(String source) {
         int version = versionDirective(source);
-        if (version < 0) {
-            return DEFINES + source;
-        }
+        if (version < 0) return DEFINES + source;
         int lineEnd = source.indexOf('\n', version);
-        if (lineEnd < 0) {
-            return source + '\n' + DEFINES;
-        }
+        if (lineEnd < 0) return source + '\n' + DEFINES;
         return source.substring(0, lineEnd + 1) + DEFINES + source.substring(lineEnd + 1);
     }
 
@@ -238,9 +234,7 @@ public final class ChaosGpuLayout {
         StringBuilder builder = new StringBuilder(source.length());
         while (matcher.find()) {
             Integer value = CONSTANTS.get(matcher.group());
-            if (value == null) {
-                throw new IllegalArgumentException("Unknown GPU layout constant " + matcher.group());
-            }
+            if (value == null) throw new IllegalArgumentException("Unknown GPU layout constant " + matcher.group());
             matcher.appendReplacement(builder, value.toString());
         }
         matcher.appendTail(builder);
@@ -286,8 +280,7 @@ public final class ChaosGpuLayout {
         StringBuilder builder = new StringBuilder(64 + constants.size() * 48);
         builder.append("#ifndef ").append(GLSL_GUARD).append('\n');
         builder.append("#define ").append(GLSL_GUARD).append('\n');
-        new TreeMap<>(constants).forEach((name, value) ->
-                builder.append("#define ").append(name).append(' ').append(value).append('\n'));
+        new TreeMap<>(constants).forEach((name, value) -> builder.append("#define ").append(name).append(' ').append(value).append('\n'));
         builder.append("#endif\n");
         return builder.toString();
     }

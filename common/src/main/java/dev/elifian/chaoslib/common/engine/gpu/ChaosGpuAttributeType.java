@@ -5,6 +5,7 @@ public enum ChaosGpuAttributeType {
     BYTE,
     UNSIGNED_BYTE,
     SHORT,
+    UNSIGNED_SHORT,
     SIGNED_INT,
     UNSIGNED_INT
 }

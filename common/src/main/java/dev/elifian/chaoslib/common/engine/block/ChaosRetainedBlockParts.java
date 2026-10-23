@@ -5,11 +5,6 @@ import com.google.gson.JsonParser;
 import dev.elifian.chaoslib.common.loading.json.raw.Bone;
 import dev.elifian.chaoslib.common.loading.json.raw.Cube;
 import dev.elifian.chaoslib.common.loading.json.raw.Model;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.phys.AABB;
-import org.joml.Matrix4f;
-import org.joml.Vector4f;
-
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -17,6 +12,10 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.AABB;
+import org.joml.Matrix4f;
+import org.joml.Vector4f;
 
 public final class ChaosRetainedBlockParts {
     private static final Map<ResourceLocation, Map<String, AABB>> CACHE = new ConcurrentHashMap<>();
@@ -40,22 +39,16 @@ public final class ChaosRetainedBlockParts {
             Bone[] bones = model.minecraftGeometry()[0].bones();
 
             Map<String, Bone> byName = new HashMap<>();
-            for (Bone bone : bones) {
-                byName.put(bone.name(), bone);
-            }
+            for (Bone bone : bones) byName.put(bone.name(), bone);
 
             Map<String, Matrix4f> boneMatrices = new HashMap<>();
             Map<String, AABB> bounds = new HashMap<>();
             for (Bone bone : bones) {
                 Matrix4f boneMatrix = boneModelMatrix(bone, byName, boneMatrices);
                 Bounds accumulated = new Bounds();
-                for (Cube cube : bone.cubes()) {
-                    includeCube(accumulated, boneMatrix, cube);
-                }
+                for (Cube cube : bone.cubes()) includeCube(accumulated, boneMatrix, cube);
                 if (accumulated.valid) {
-                    bounds.put(bone.name(), new AABB(
-                            accumulated.minX, accumulated.minY, accumulated.minZ,
-                            accumulated.maxX, accumulated.maxY, accumulated.maxZ));
+                    bounds.put(bone.name(), new AABB(accumulated.minX, accumulated.minY, accumulated.minZ, accumulated.maxX, accumulated.maxY, accumulated.maxZ));
                 }
             }
             return Map.copyOf(bounds);
@@ -68,20 +61,14 @@ public final class ChaosRetainedBlockParts {
         String resourcePath = "assets/" + modelResource.getNamespace() + "/" + modelResource.getPath();
         ClassLoader contextClassLoader = Thread.currentThread().getContextClassLoader();
         InputStream stream = contextClassLoader == null ? null : contextClassLoader.getResourceAsStream(resourcePath);
-        if (stream == null) {
-            stream = ChaosRetainedBlockParts.class.getClassLoader().getResourceAsStream(resourcePath);
-        }
-        if (stream == null) {
-            throw new IllegalStateException("Resource not found on classpath: " + resourcePath);
-        }
+        if (stream == null) stream = ChaosRetainedBlockParts.class.getClassLoader().getResourceAsStream(resourcePath);
+        if (stream == null) throw new IllegalStateException("Resource not found on classpath: " + resourcePath);
         return stream;
     }
 
     private static Matrix4f boneModelMatrix(Bone bone, Map<String, Bone> byName, Map<String, Matrix4f> cache) {
         Matrix4f cached = cache.get(bone.name());
-        if (cached != null) {
-            return cached;
-        }
+        if (cached != null) return cached;
 
         Bone parent = bone.parent() == null ? null : byName.get(bone.parent());
         Matrix4f parentMatrix = parent == null ? new Matrix4f() : boneModelMatrix(parent, byName, cache);

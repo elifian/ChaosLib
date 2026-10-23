@@ -28,12 +28,8 @@ public final class DataKey<T> {
         }
 
         public static DenseWidth widthFor(int maxValueInclusive) {
-            if (maxValueInclusive <= BYTE.maxInclusive) {
-                return BYTE;
-            }
-            if (maxValueInclusive <= SHORT.maxInclusive) {
-                return SHORT;
-            }
+            if (maxValueInclusive <= BYTE.maxInclusive) return BYTE;
+            if (maxValueInclusive <= SHORT.maxInclusive) return SHORT;
             return INT;
         }
     }
@@ -53,16 +49,7 @@ public final class DataKey<T> {
     private final Codec<T> sparseCodec;
     private final T sparseDefault;
 
-    private DataKey(
-            ResourceLocation id,
-            Kind kind,
-            DenseWidth denseWidth,
-            int denseIntMax,
-            int denseIntDefault,
-            boolean denseBooleanDefault,
-            Codec<T> sparseCodec,
-            T sparseDefault
-    ) {
+    private DataKey(ResourceLocation id, Kind kind, DenseWidth denseWidth, int denseIntMax, int denseIntDefault, boolean denseBooleanDefault, Codec<T> sparseCodec, T sparseDefault) {
         this.id = id;
         this.kind = kind;
         this.denseWidth = denseWidth;
@@ -75,15 +62,11 @@ public final class DataKey<T> {
 
     @SuppressWarnings("unchecked")
     public static DataKey<Integer> denseInt(ResourceLocation id, int maxValueInclusive, int defaultValue) {
-        if (maxValueInclusive < 0) {
-            throw new IllegalArgumentException("maxValueInclusive must be >= 0 for " + id);
-        }
+        if (maxValueInclusive < 0) throw new IllegalArgumentException("maxValueInclusive must be >= 0 for " + id);
         if (defaultValue < 0 || defaultValue > maxValueInclusive) {
             throw new IllegalArgumentException("defaultValue out of range for " + id);
         }
-        DataKey<Integer> key = new DataKey<>(
-                id, Kind.DENSE_INT, DenseWidth.widthFor(maxValueInclusive), maxValueInclusive, defaultValue, false, null, null
-        );
+        DataKey<Integer> key = new DataKey<>(id, Kind.DENSE_INT, DenseWidth.widthFor(maxValueInclusive), maxValueInclusive, defaultValue, false, null, null);
         DataKeyRegistry.register(key);
         return key;
     }

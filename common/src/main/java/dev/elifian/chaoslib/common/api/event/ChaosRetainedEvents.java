@@ -66,23 +66,17 @@ public final class ChaosRetainedEvents {
     public static InteractionResult firePartUse(Level level, BlockPos pos, BlockState state, Player player, String part, BlockHitResult hit) {
         for (PartUse listener : PART_USE) {
             InteractionResult result = listener.onPartUse(level, pos, state, player, part, hit);
-            if (result != InteractionResult.PASS) {
-                return result;
-            }
+            if (result != InteractionResult.PASS) return result;
         }
         return InteractionResult.PASS;
     }
 
     public static void fireAnimationFinished(Level level, BlockPos pos, BlockState state, float cycle) {
-        for (AnimationFinished listener : ANIMATION_FINISHED) {
-            listener.onAnimationFinished(level, pos, state, cycle);
-        }
+        for (AnimationFinished listener : ANIMATION_FINISHED) listener.onAnimationFinished(level, pos, state, cycle);
     }
 
     public static void fireColoredLightChanged(Level level, BlockPos min, BlockPos max) {
-        for (ColoredLightChanged listener : COLORED_LIGHT_CHANGED) {
-            listener.onColoredLightChanged(level, min, max);
-        }
+        for (ColoredLightChanged listener : COLORED_LIGHT_CHANGED) listener.onColoredLightChanged(level, min, max);
     }
 
     public static boolean hasPartUseListeners() {

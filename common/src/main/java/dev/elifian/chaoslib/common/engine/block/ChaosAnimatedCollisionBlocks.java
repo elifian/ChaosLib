@@ -32,33 +32,29 @@ public final class ChaosAnimatedCollisionBlocks {
 
     public static void forEachNear(Level level, AABB box, Visitor visitor) {
         Index current = index();
-        if (current.states().isEmpty()) {
-            return;
-        }
+        if (current.states().isEmpty()) return;
         double radius = current.radius();
         int minX = (int) Math.floor(box.minX - radius);
         int minY = Math.max(level.getMinBuildHeight(), (int) Math.floor(box.minY - radius));
         int minZ = (int) Math.floor(box.minZ - radius);
         int maxX = (int) Math.floor(box.maxX + radius);
+//#if MC >= 26.3
+        //$$ int maxY = Math.min(level.getMaxY(), (int) Math.floor(box.maxY + radius));
+//#else
         int maxY = Math.min(level.getMaxBuildHeight() - 1, (int) Math.floor(box.maxY + radius));
+//#endif
         int maxZ = (int) Math.floor(box.maxZ + radius);
-        if (minY > maxY) {
-            return;
-        }
+        if (minY > maxY) return;
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int chunkX = SectionPos.blockToSectionCoord(minX); chunkX <= SectionPos.blockToSectionCoord(maxX); chunkX++) {
             for (int chunkZ = SectionPos.blockToSectionCoord(minZ); chunkZ <= SectionPos.blockToSectionCoord(maxZ); chunkZ++) {
                 LevelChunk chunk = level.getChunkSource().getChunkNow(chunkX, chunkZ);
-                if (chunk == null) {
-                    continue;
-                }
+                if (chunk == null) continue;
                 LevelChunkSection[] sections = chunk.getSections();
                 for (int sectionY = SectionPos.blockToSectionCoord(minY);
                         sectionY <= SectionPos.blockToSectionCoord(maxY); sectionY++) {
                     LevelChunkSection section = sections[chunk.getSectionIndexFromSectionY(sectionY)];
-                    if (section.hasOnlyAir() || !section.maybeHas(current.states()::contains)) {
-                        continue;
-                    }
+                    if (section.hasOnlyAir() || !section.maybeHas(current.states()::contains)) continue;
                     int fromX = Math.max(minX, SectionPos.sectionToBlockCoord(chunkX));
                     int toX = Math.min(maxX, SectionPos.sectionToBlockCoord(chunkX, 15));
                     int fromY = Math.max(minY, SectionPos.sectionToBlockCoord(sectionY));
@@ -93,9 +89,7 @@ public final class ChaosAnimatedCollisionBlocks {
         Set<BlockState> states = new ReferenceOpenHashSet<>();
         double radius = 0.0d;
         for (Block block : BuiltInRegistries.BLOCK) {
-            if (!(block instanceof ChaosRetainedBlock retained)) {
-                continue;
-            }
+            if (!(block instanceof ChaosRetainedBlock retained)) continue;
             for (BlockState state : block.getStateDefinition().getPossibleStates()) {
                 ChaosRetainedAppearance appearance = retained.hasAnimatedCollision(state) ? retained.getAppearance(state) : null;
                 if (appearance != null) {

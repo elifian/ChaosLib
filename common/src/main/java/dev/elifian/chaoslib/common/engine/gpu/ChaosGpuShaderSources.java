@@ -1,7 +1,6 @@
 package dev.elifian.chaoslib.common.engine.gpu;
 
 import dev.elifian.chaoslib.common.platform.ClientOnly;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -27,9 +26,7 @@ public final class ChaosGpuShaderSources {
         }
 
         try (InputStream stream = ChaosGpuShaderSources.class.getClassLoader().getResourceAsStream(resourcePath)) {
-            if (stream == null) {
-                throw new IllegalStateException("Missing ChaosLib shader resource: " + resourcePath);
-            }
+            if (stream == null) throw new IllegalStateException("Missing ChaosLib shader resource: " + resourcePath);
 
             String source = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
             return resolveIncludes(resourcePath, source, includeStack);
@@ -63,9 +60,7 @@ public final class ChaosGpuShaderSources {
     }
 
     private static String resolvePath(String baseDirectory, String includePath) {
-        if (includePath.startsWith("/")) {
-            return includePath.substring(1);
-        }
+        if (includePath.startsWith("/")) return includePath.substring(1);
         return baseDirectory + includePath;
     }
 }

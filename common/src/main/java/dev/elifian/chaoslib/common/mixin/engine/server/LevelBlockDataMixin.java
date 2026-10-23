@@ -19,21 +19,13 @@ abstract class LevelBlockDataMixin {
     @Unique
     private final Deque<Block> chaoslib$retainedOldBlocks = new ArrayDeque<>();
 
-    @Inject(
-            method = "setBlock(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;II)Z",
-            at = @At("HEAD")
-    )
-    private void chaoslib$captureOldBlock(BlockPos pos, BlockState state, int flags, int recursionLeft,
-            CallbackInfoReturnable<Boolean> info) {
+    @Inject(method = "setBlock(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;II)Z", at = @At("HEAD"))
+    private void chaoslib$captureOldBlock(BlockPos pos, BlockState state, int flags, int recursionLeft, CallbackInfoReturnable<Boolean> info) {
         LevelBlockDataHooks.captureOldBlock((Level) (Object) this, chaoslib$retainedOldBlocks, pos);
     }
 
-    @Inject(
-            method = "setBlock(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;II)Z",
-            at = @At("RETURN")
-    )
-    private void chaoslib$onBlockChanged(BlockPos pos, BlockState state, int flags, int recursionLeft,
-            CallbackInfoReturnable<Boolean> info) {
+    @Inject(method = "setBlock(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;II)Z", at = @At("RETURN"))
+    private void chaoslib$onBlockChanged(BlockPos pos, BlockState state, int flags, int recursionLeft, CallbackInfoReturnable<Boolean> info) {
         LevelBlockDataHooks.onBlockChanged((Level) (Object) this, chaoslib$retainedOldBlocks, pos, state, info.getReturnValue());
     }
 }

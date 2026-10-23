@@ -8,11 +8,21 @@ import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+//#if MC >= 26.3
+//$$ import net.minecraft.util.ProblemReporter;
+//#endif
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.WorldlyContainer;
+//#if MC >= 26.3
+//$$ import net.minecraft.world.entity.ContainerUser;
+//#endif
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+//#if MC >= 26.3
+//$$ import net.minecraft.world.level.storage.TagValueInput;
+//$$ import net.minecraft.world.level.storage.TagValueOutput;
+//#endif
 
 import org.jetbrains.annotations.Nullable;
 
@@ -48,9 +58,7 @@ public final class BlockDataContainer implements WorldlyContainer {
     @Nullable
     private int[] allSlots;
 
-    private BlockDataContainer(
-            ServerLevel level, BlockPos pos, DataKey<CompoundTag> key, int size, @Nullable Viewers viewers
-    ) {
+    private BlockDataContainer(ServerLevel level, BlockPos pos, DataKey<CompoundTag> key, int size, @Nullable Viewers viewers) {
         this.level = level;
         this.pos = pos.immutable();
         this.key = key;
@@ -69,25 +77,33 @@ public final class BlockDataContainer implements WorldlyContainer {
     }
 
     /** Also reports menu opening and closing to the viewers. */
-    public static BlockDataContainer of(
-            ServerLevel level, BlockPos pos, DataKey<CompoundTag> key, int size, @Nullable Viewers viewers
-    ) {
+    public static BlockDataContainer of(ServerLevel level, BlockPos pos, DataKey<CompoundTag> key, int size, @Nullable Viewers viewers) {
         return new BlockDataContainer(level, pos, key, size, viewers);
     }
 
+//#if MC >= 26.3
+    //$$ @Override
+    //$$ public void startOpen(ContainerUser user) {
+        //$$ if (viewers != null && user instanceof Player player) viewers.opened(level, pos, player);
+    //$$ }
+//#else
     @Override
     public void startOpen(Player player) {
-        if (viewers != null) {
-            viewers.opened(level, pos, player);
-        }
+        if (viewers != null) viewers.opened(level, pos, player);
     }
+//#endif
 
+//#if MC >= 26.3
+    //$$ @Override
+    //$$ public void stopOpen(ContainerUser user) {
+        //$$ if (viewers != null && user instanceof Player player) viewers.closed(level, pos, player);
+    //$$ }
+//#else
     @Override
     public void stopOpen(Player player) {
-        if (viewers != null) {
-            viewers.closed(level, pos, player);
-        }
+        if (viewers != null) viewers.closed(level, pos, player);
     }
+//#endif
 
     private NonNullList<ItemStack> items() {
         NonNullList<ItemStack> loaded = items;
@@ -95,10 +111,12 @@ public final class BlockDataContainer implements WorldlyContainer {
         if (loaded == null || tag != loadedFrom) {
             loaded = NonNullList.withSize(size, ItemStack.EMPTY);
             if (!tag.isEmpty()) {
-                //#if MC >= 1.21.1
-                ContainerHelper.loadAllItems(tag, loaded, level.registryAccess());
+                //#if MC >= 26.3
+                //$$ ContainerHelper.loadAllItems(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), tag), loaded);
+                //#elseif MC >= 1.21.1
+                //$$ ContainerHelper.loadAllItems(tag, loaded, level.registryAccess());
                 //#else
-                //$$ ContainerHelper.loadAllItems(tag, loaded);
+                ContainerHelper.loadAllItems(tag, loaded);
                 //#endif
             }
             items = loaded;
@@ -113,11 +131,16 @@ public final class BlockDataContainer implements WorldlyContainer {
         if (isEmpty()) {
             data.remove(key);
         } else {
-            CompoundTag tag = new CompoundTag();
-            //#if MC >= 1.21.1
-            ContainerHelper.saveAllItems(tag, loaded, level.registryAccess());
+            //#if MC >= 26.3
+            //$$ TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
+            //$$ ContainerHelper.saveAllItems(output, loaded);
+            //$$ CompoundTag tag = output.buildResult();
+            //#elseif MC >= 1.21.1
+            //$$ CompoundTag tag = new CompoundTag();
+            //$$ ContainerHelper.saveAllItems(tag, loaded, level.registryAccess());
             //#else
-            //$$ ContainerHelper.saveAllItems(tag, loaded);
+            CompoundTag tag = new CompoundTag();
+            ContainerHelper.saveAllItems(tag, loaded);
             //#endif
             data.set(key, tag);
         }
@@ -135,9 +158,7 @@ public final class BlockDataContainer implements WorldlyContainer {
     @Override
     public boolean isEmpty() {
         for (ItemStack stack : items()) {
-            if (!stack.isEmpty()) {
-                return false;
-            }
+            if (!stack.isEmpty()) return false;
         }
         return true;
     }
@@ -150,29 +171,21 @@ public final class BlockDataContainer implements WorldlyContainer {
     @Override
     public ItemStack removeItem(int slot, int amount) {
         ItemStack removed = ContainerHelper.removeItem(items(), slot, amount);
-        if (!removed.isEmpty()) {
-            writeBack();
-        }
+        if (!removed.isEmpty()) writeBack();
         return removed;
     }
 
     @Override
     public ItemStack removeItemNoUpdate(int slot) {
         ItemStack removed = ContainerHelper.takeItem(items(), slot);
-        if (!removed.isEmpty()) {
-            writeBack();
-        }
+        if (!removed.isEmpty()) writeBack();
         return removed;
     }
 
     @Override
     public void setItem(int slot, ItemStack stack) {
-        if (slot < 0 || slot >= size) {
-            return;
-        }
-        if (stack.getCount() > getMaxStackSize()) {
-            stack.setCount(getMaxStackSize());
-        }
+        if (slot < 0 || slot >= size) return;
+        if (stack.getCount() > getMaxStackSize()) stack.setCount(getMaxStackSize());
         items().set(slot, stack);
         writeBack();
     }
@@ -200,9 +213,7 @@ public final class BlockDataContainer implements WorldlyContainer {
         int[] slots = allSlots;
         if (slots == null) {
             slots = new int[size];
-            for (int i = 0; i < size; i++) {
-                slots[i] = i;
-            }
+            for (int i = 0; i < size; i++) slots[i] = i;
             allSlots = slots;
         }
         return slots;

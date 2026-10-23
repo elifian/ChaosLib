@@ -3,7 +3,6 @@ package dev.elifian.chaoslib.common.engine.entity;
 import dev.elifian.chaoslib.common.engine.ChaosEngineSlotTable;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuLayout;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
-
 import java.nio.ByteBuffer;
 
 @ClientOnly
@@ -12,26 +11,7 @@ public final class ChaosEngineEntityTable extends ChaosEngineSlotTable {
         super("ChaosEngineEntityTable", ChaosGpuLayout.ENTITY_RECORD_BYTES, initialCapacity);
     }
 
-    public void write(
-            int slot,
-            int blockX,
-            int blockY,
-            int blockZ,
-            float offsetX,
-            float offsetY,
-            float offsetZ,
-            float yaw,
-            float pitch,
-            int drawSlot,
-            int poseBase,
-            int bucketCount,
-            int boneCount,
-            int tint,
-            int packedLight,
-            float phase,
-            float animSpeed,
-            float radius
-    ) {
+    public void write(int slot, int blockX, int blockY, int blockZ, float offsetX, float offsetY, float offsetZ, float yaw, float pitch, int drawSlot, int poseBase, int bucketCount, int boneCount, int tint, int packedLight, float phase, float animSpeed, float radius) {
         int base = recordOffset(slot);
         ByteBuffer buffer = this.mirror;
         buffer.putInt(base, blockX);
@@ -71,17 +51,7 @@ public final class ChaosEngineEntityTable extends ChaosEngineSlotTable {
         markDirty(slot);
     }
 
-    public void tick(
-            int slot,
-            int blockX,
-            int blockY,
-            int blockZ,
-            float offsetX,
-            float offsetY,
-            float offsetZ,
-            float yaw,
-            float pitch
-    ) {
+    public void tick(int slot, int blockX, int blockY, int blockZ, float offsetX, float offsetY, float offsetZ, float yaw, float pitch) {
         int base = recordOffset(slot);
         ByteBuffer buffer = this.mirror;
         buffer.putInt(base, buffer.getInt(base + 32));
@@ -128,10 +98,7 @@ public final class ChaosEngineEntityTable extends ChaosEngineSlotTable {
         ByteBuffer buffer = this.mirror;
         float storedRoll = buffer.getFloat(base + 120);
         float deathStart = deathRoll == 0.0f ? 0.0f : storedRoll == 0.0f ? deathStartSeconds : buffer.getFloat(base + 116);
-        if (buffer.getInt(base + 112) == damageTint
-                && buffer.getFloat(base + 116) == deathStart
-                && storedRoll == deathRoll
-                && buffer.getFloat(base + 124) == transparency) {
+        if (buffer.getInt(base + 112) == damageTint && buffer.getFloat(base + 116) == deathStart && storedRoll == deathRoll && buffer.getFloat(base + 124) == transparency) {
             return;
         }
         buffer.putInt(base + 112, damageTint);

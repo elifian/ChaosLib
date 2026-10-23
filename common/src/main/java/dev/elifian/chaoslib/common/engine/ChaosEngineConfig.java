@@ -1,12 +1,13 @@
 package dev.elifian.chaoslib.common.engine;
 
+import dev.elifian.chaoslib.common.api.tick.ChaosTicks;
 import dev.elifian.chaoslib.common.config.ChaosLibClientConfig;
 import dev.elifian.chaoslib.common.config.ChaosLibRenderingOptions;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
-import dev.elifian.chaoslib.common.api.tick.ChaosTicks;
-import dev.elifian.chaoslib.common.util.RenderUtils;
 import dev.elifian.chaoslib.common.tick.ChaosClientTicks;
+import dev.elifian.chaoslib.common.util.RenderUtils;
 import net.minecraft.client.Minecraft;
+import net.minecraft.util.Mth;
 
 @ClientOnly
 public final class ChaosEngineConfig {
@@ -42,12 +43,8 @@ public final class ChaosEngineConfig {
     public static float getBlockRenderDistanceBlocks() {
         float chunkDistance = getMaxRenderDistanceBlocks();
         int configured = ChaosLibClientConfig.rendering().blockRenderDistance;
-        if (configured >= ChaosLibRenderingOptions.BLOCK_RENDER_DISTANCE_UNLIMITED) {
-            return Float.MAX_VALUE;
-        }
-        if (configured >= ChaosLibRenderingOptions.BLOCK_RENDER_DISTANCE_CHUNKS) {
-            return chunkDistance;
-        }
+        if (configured >= ChaosLibRenderingOptions.BLOCK_RENDER_DISTANCE_UNLIMITED) return Float.MAX_VALUE;
+        if (configured >= ChaosLibRenderingOptions.BLOCK_RENDER_DISTANCE_CHUNKS) return chunkDistance;
         return Math.min(configured, chunkDistance);
     }
 
@@ -66,9 +63,7 @@ public final class ChaosEngineConfig {
     }
 
     public static float getLodDistanceFraction(int level) {
-        if (!isLodEnabled()) {
-            return Float.POSITIVE_INFINITY;
-        }
+        if (!isLodEnabled()) return Float.POSITIVE_INFINITY;
         return level == 1 ? LOD1_DISTANCE_FRACTION : level == 2 ? LOD2_DISTANCE_FRACTION : LOD3_DISTANCE_FRACTION;
     }
 
@@ -78,9 +73,7 @@ public final class ChaosEngineConfig {
 
     public static float currentAnimationSeconds() {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.level == null) {
-            return 0.0f;
-        }
+        if (minecraft.level == null) return 0.0f;
         double seconds = ChaosTicks.client(RenderUtils.partialTick(minecraft)) / 20.0d;
         return (float) (seconds % CLOCK_WRAP_SECONDS);
     }
@@ -95,8 +88,8 @@ public final class ChaosEngineConfig {
         double ticks = ChaosTicks.client(partialTick);
         double clientTicks = ChaosClientTicks.local() + partialTick;
         boolean continuous = hasFrame && !minecraft.isPaused();
-        frameDeltaTicks = continuous ? Math.max(0.0d, Math.min(MAX_FRAME_DELTA_TICKS, ticks - frameTicks)) : 0.0d;
-        frameDeltaClientTicks = continuous ? Math.max(0.0d, Math.min(1.0d, clientTicks - frameClientTicks)) : 0.0d;
+        frameDeltaTicks = continuous ? Mth.clamp(ticks - frameTicks, 0.0d, MAX_FRAME_DELTA_TICKS) : 0.0d;
+        frameDeltaClientTicks = continuous ? Mth.clamp(clientTicks - frameClientTicks, 0.0d, 1.0d) : 0.0d;
         frameTicks = ticks;
         frameClientTicks = clientTicks;
         hasFrame = true;

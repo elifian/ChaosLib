@@ -15,8 +15,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class BlockStateTickingMixin {
     @Inject(method = "tick", at = @At("HEAD"), cancellable = true)
     private void chaoslib$tickData(ServerLevel level, BlockPos pos, RandomSource random, CallbackInfo info) {
-        if (BlockDataTickHooks.runScheduledTick((BlockState) (Object) this, level, pos)) {
-            info.cancel();
-        }
+        if (BlockDataTickHooks.runScheduledTick((BlockState) (Object) this, level, pos)) info.cancel();
     }
 }

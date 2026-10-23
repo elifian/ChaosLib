@@ -10,9 +10,7 @@ final class ChaosGpuBindingsTest {
     @Test
     void growsPastEight() {
         ChaosGpuBindings bindings = new ChaosGpuBindings();
-        for (int slot = 0; slot < 20; slot++) {
-            bindings.storage(slot * 3, null);
-        }
+        for (int slot = 0; slot < 20; slot++) bindings.storage(slot * 3, null);
 
         assertEquals(20, bindings.size());
         assertEquals(ChaosGpuBindings.Kind.STORAGE, bindings.kind(19));
@@ -36,7 +34,10 @@ final class ChaosGpuBindingsTest {
     @Test
     void clearStartsOver() {
         ChaosGpuBindings bindings = new ChaosGpuBindings();
-        bindings.uniform(1, null).textureBuffer(2, null).clear().feedback(5, null);
+        bindings.uniform(1, null)
+                .textureBuffer(2, null)
+                .clear()
+                .feedback(5, null);
 
         assertEquals(1, bindings.size());
         assertEquals(ChaosGpuBindings.Kind.FEEDBACK, bindings.kind(0));

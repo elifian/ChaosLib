@@ -36,11 +36,7 @@ public final class ChaosRenderPass<S> {
         return new ChaosRenderPass<>(name, material, ignored -> true);
     }
 
-    public static <S> ChaosRenderPass<S> dynamic(
-            String name,
-            Function<S, ChaosMaterial> material,
-            Predicate<S> enabled
-    ) {
+    public static <S> ChaosRenderPass<S> dynamic(String name, Function<S, ChaosMaterial> material, Predicate<S> enabled) {
         return new ChaosRenderPass<>(name, material, enabled);
     }
 }

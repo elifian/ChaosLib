@@ -55,9 +55,7 @@ public final class ChaosLightRegistry {
     public static int emittedColor(BlockState state) {
         Block block = state.getBlock();
         ChaosLightEmitter emitter = EMITTERS.get(block);
-        if (emitter == null && block instanceof ChaosLightEmitter own) {
-            emitter = own;
-        }
+        if (emitter == null && block instanceof ChaosLightEmitter own) emitter = own;
         return emitter == null ? ChaosLightEmitter.NONE : emitter.getLightColor(state);
     }
 
@@ -68,12 +66,8 @@ public final class ChaosLightRegistry {
     public static int filterColor(BlockGetter level, BlockPos pos, BlockState state) {
         Block block = state.getBlock();
         ChaosLightFilter filter = FILTERS.get(block);
-        if (filter == null && block instanceof ChaosLightFilter own) {
-            filter = own;
-        }
-        if (filter != null) {
-            return filter.getLightFilter(state);
-        }
+        if (filter == null && block instanceof ChaosLightFilter own) filter = own;
+        if (filter != null) return filter.getLightFilter(state);
         return block instanceof BeaconBeamBlock ? state.getMapColor(level, pos).col : ChaosLightFilter.NONE;
     }
 

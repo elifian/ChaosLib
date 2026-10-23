@@ -26,10 +26,7 @@ public abstract class ChaosStatefulRetainedEntityRenderer<E extends Entity, S> e
     @Override
     protected final ChaosRetainedDefinition<E, S> define() {
         ChaosRetainedModel model = model();
-        ChaosRetainedDefinition.Builder<E, S> builder = ChaosRetainedDefinition.<E, S>builder(model)
-                .state(this::state)
-                .pose(this::pose)
-                .phaseByPosition(this.phaseByPosition());
+        ChaosRetainedDefinition.Builder<E, S> builder = ChaosRetainedDefinition.<E, S>builder(model).state(this::state).pose(this::pose).phaseByPosition(this.phaseByPosition());
         passes(builder, model);
         return builder.build();
     }

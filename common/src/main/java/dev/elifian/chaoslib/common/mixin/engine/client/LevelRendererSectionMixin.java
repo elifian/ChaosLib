@@ -1,13 +1,21 @@
 package dev.elifian.chaoslib.common.mixin.engine.client;
 
 import dev.elifian.chaoslib.common.engine.hook.LevelRendererHooks;
+//#if MC >= 26.3
+//$$ import net.minecraft.client.renderer.extract.LevelExtractor;
+//#else
 import net.minecraft.client.renderer.LevelRenderer;
+//#endif
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+//#if MC >= 26.3
+//$$ @Mixin(LevelExtractor.class)
+//#else
 @Mixin(LevelRenderer.class)
+//#endif
 abstract class LevelRendererSectionMixin {
     @Inject(method = "setSectionDirty(IIIZ)V", at = @At("HEAD"))
     private void chaoslib$markEngineSectionDirty(int sectionX, int sectionY, int sectionZ, boolean reRenderOnMainThread, CallbackInfo info) {

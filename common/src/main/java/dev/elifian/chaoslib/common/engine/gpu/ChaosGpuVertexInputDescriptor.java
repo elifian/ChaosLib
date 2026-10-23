@@ -28,9 +28,7 @@ public final class ChaosGpuVertexInputDescriptor {
         return add(location, buffer, components, type, ChaosGpuVertexAttribute.Kind.INTEGER, stride, offset, 0);
     }
 
-    public ChaosGpuVertexInputDescriptor add(int location, ChaosGpuBuffer buffer, int components,
-            ChaosGpuAttributeType type,
-                                             ChaosGpuVertexAttribute.Kind kind, int stride, long offset, int divisor) {
+    public ChaosGpuVertexInputDescriptor add(int location, ChaosGpuBuffer buffer, int components, ChaosGpuAttributeType type, ChaosGpuVertexAttribute.Kind kind, int stride, long offset, int divisor) {
         this.attributes.add(new ChaosGpuVertexAttribute(location, buffer, components, type, kind, stride, offset, divisor));
         return this;
     }

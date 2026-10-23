@@ -1,3 +1,4 @@
+//#file-if MC < 26.3
 package dev.elifian.chaoslib.common.engine;
 
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -8,6 +9,7 @@ import dev.elifian.chaoslib.common.compat.shaderpack.ChaosShaderPackRendering;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import java.nio.FloatBuffer;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -17,8 +19,6 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4d;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
-
-import java.nio.FloatBuffer;
 
 @ClientOnly
 public final class ChaosSectionTransforms implements ChaosRenderSpaceProvider {
@@ -68,9 +68,7 @@ public final class ChaosSectionTransforms implements ChaosRenderSpaceProvider {
     }
 
     public void onSectionBuffer(VertexBuffer buffer, BlockPos origin) {
-        if (!this.capturing) {
-            return;
-        }
+        if (!this.capturing) return;
         this.pendingBuffer = buffer;
         this.pendingOriginX = origin.getX();
         this.pendingOriginY = origin.getY();
@@ -78,9 +76,7 @@ public final class ChaosSectionTransforms implements ChaosRenderSpaceProvider {
     }
 
     public void onDraw(VertexBuffer buffer) {
-        if (buffer != this.pendingBuffer) {
-            return;
-        }
+        if (buffer != this.pendingBuffer) return;
         this.pendingBuffer = null;
         ShaderInstance shader = RenderSystem.getShader();
         ChaosShaderPackRenderer renderer = ChaosShaderPackRendering.activeRenderer();
@@ -88,27 +84,21 @@ public final class ChaosSectionTransforms implements ChaosRenderSpaceProvider {
             return;
         }
         this.drawModelView.set(shader.MODEL_VIEW_MATRIX.getFloatBuffer());
-        if (this.drawModelView.equals(this.cameraView, SAME_VIEW_EPSILON)) {
-            return;
-        }
+        if (this.drawModelView.equals(this.cameraView, SAME_VIEW_EPSILON)) return;
         FloatBuffer offset = shader.CHUNK_OFFSET.getFloatBuffer();
-        long key = SectionPos.asLong(SectionPos.blockToSectionCoord(this.pendingOriginX),
-                SectionPos.blockToSectionCoord(this.pendingOriginY),
-                SectionPos.blockToSectionCoord(this.pendingOriginZ));
+        long key = SectionPos.asLong(SectionPos.blockToSectionCoord(this.pendingOriginX), SectionPos.blockToSectionCoord(this.pendingOriginY), SectionPos.blockToSectionCoord(this.pendingOriginZ));
         SectionTransform transform = this.sections.get(key);
         boolean added = transform == null;
         if (added) {
             transform = new SectionTransform();
             this.sections.put(key, transform);
         }
-        transform.storageToWorld.translation(this.cameraX, this.cameraY, this.cameraZ)
+        transform.storageToWorld
+                .translation(this.cameraX, this.cameraY, this.cameraZ)
                 .mul(this.inverseCameraView)
                 .mul(this.drawModelViewScratch.set(this.drawModelView))
-                .translate(offset.get(0) - (double) this.pendingOriginX, offset.get(1) - (double) this.pendingOriginY,
-                        offset.get(2) - (double) this.pendingOriginZ);
-        if (added) {
-            ChaosEngine.markSectionChanged(SectionPos.x(key), SectionPos.y(key), SectionPos.z(key));
-        }
+                .translate(offset.get(0) - (double) this.pendingOriginX, offset.get(1) - (double) this.pendingOriginY, offset.get(2) - (double) this.pendingOriginZ);
+        if (added) ChaosEngine.markSectionChanged(SectionPos.x(key), SectionPos.y(key), SectionPos.z(key));
     }
 
     @Override

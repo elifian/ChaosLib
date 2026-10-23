@@ -1,11 +1,10 @@
 package dev.elifian.chaoslib.common.engine.blockdata;
 
 import dev.elifian.chaoslib.common.api.blockdata.DataKey;
-import net.minecraft.resources.ResourceLocation;
-
 import java.util.Collection;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.resources.ResourceLocation;
 
 public final class DataKeyRegistry {
     private static final Map<ResourceLocation, DataKey<?>> BY_ID = new ConcurrentHashMap<>();
@@ -15,9 +14,7 @@ public final class DataKeyRegistry {
 
     public static void register(DataKey<?> key) {
         DataKey<?> existing = BY_ID.putIfAbsent(key.id(), key);
-        if (existing != null && existing != key) {
-            throw new IllegalStateException("Duplicate DataKey id: " + key.id());
-        }
+        if (existing != null && existing != key) throw new IllegalStateException("Duplicate DataKey id: " + key.id());
     }
 
     public static DataKey<?> byId(ResourceLocation id) {

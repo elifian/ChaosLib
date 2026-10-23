@@ -50,9 +50,7 @@ public final class BlockNetworks {
 
     /** A saved node came into memory with its chunk; its network is rebuilt on the next tick. */
     public void onNodeLoaded(long node) {
-        if (!byNode.containsKey(node)) {
-            dirty.add(node);
-        }
+        if (!byNode.containsKey(node)) dirty.add(node);
     }
 
     /** Forces class loading so {@link #NODE} is registered before block data is read from disk. */
@@ -89,9 +87,7 @@ public final class BlockNetworks {
         }
         for (Direction direction : Direction.values()) {
             long neighbour = BlockPos.offset(key, direction);
-            if (byNode.containsKey(neighbour)) {
-                dirty.add(neighbour);
-            }
+            if (byNode.containsKey(neighbour)) dirty.add(neighbour);
         }
     }
 
@@ -119,23 +115,17 @@ public final class BlockNetworks {
     /** Advances every due network; called once per level tick. */
     public void tick() {
         long now = ChaosTicks.server();
-        if (now % PENDING_RETRY_TICKS == 0) {
-            promoteLoadedPending();
-        }
+        if (now % PENDING_RETRY_TICKS == 0) promoteLoadedPending();
         processDirty();
         for (int i = 0; i < awake.size(); i++) {
             BlockNetwork<?> network = awake.get(i);
-            if (network.dueTick > now) {
-                continue;
-            }
+            if (network.dueTick > now) continue;
             if (!chunksTicking(network)) {
                 network.dueTick = now + UNLOADED_RETRY_TICKS;
                 continue;
             }
             int next = network.tick();
-            if (!network.valid) {
-                continue;
-            }
+            if (!network.valid) continue;
             if (next < 0) {
                 network.awake = false;
                 network.dueTick = Long.MAX_VALUE;
@@ -150,17 +140,13 @@ public final class BlockNetworks {
 
     private boolean chunksTicking(BlockNetwork<?> network) {
         for (long chunk : network.chunks()) {
-            if (!level.shouldTickBlocksAt(chunk)) {
-                return false;
-            }
+            if (!level.shouldTickBlocksAt(chunk)) return false;
         }
         return true;
     }
 
     private void promoteLoadedPending() {
-        if (pendingByChunk.isEmpty()) {
-            return;
-        }
+        if (pendingByChunk.isEmpty()) return;
         ObjectIterator<Long2ObjectMap.Entry<LongArrayList>> iterator = pendingByChunk.long2ObjectEntrySet().fastIterator();
         while (iterator.hasNext()) {
             Long2ObjectMap.Entry<LongArrayList> entry = iterator.next();
@@ -173,9 +159,7 @@ public final class BlockNetworks {
     }
 
     private void processDirty() {
-        if (dirty.isEmpty()) {
-            return;
-        }
+        if (dirty.isEmpty()) return;
         LongOpenHashSet seeds = new LongOpenHashSet(dirty);
         dirty.clear();
 
@@ -206,9 +190,7 @@ public final class BlockNetworks {
         LongIterator iterator = seeds.iterator();
         while (iterator.hasNext()) {
             long seed = iterator.nextLong();
-            if (!byNode.containsKey(seed)) {
-                discover(seed, previousOwner);
-            }
+            if (!byNode.containsKey(seed)) discover(seed, previousOwner);
         }
     }
 
@@ -244,14 +226,10 @@ public final class BlockNetworks {
             BlockState nodeState = level.getBlockState(nodePos);
             BlockNetworkNode nodeBlock = (BlockNetworkNode) nodeState.getBlock();
             for (Direction direction : Direction.values()) {
-                if (!nodeBlock.connects(nodeState, direction)) {
-                    continue;
-                }
+                if (!nodeBlock.connects(nodeState, direction)) continue;
                 cursor.setWithOffset(nodePos, direction);
                 long neighbour = cursor.asLong();
-                if (nodes.contains(neighbour)) {
-                    continue;
-                }
+                if (nodes.contains(neighbour)) continue;
                 int chunkX = SectionPos.blockToSectionCoord(cursor.getX());
                 int chunkZ = SectionPos.blockToSectionCoord(cursor.getZ());
                 if (!isLoaded(chunkX, chunkZ)) {
@@ -259,9 +237,7 @@ public final class BlockNetworks {
                     continue;
                 }
                 BlockState neighbourState = level.getBlockState(cursor);
-                if (typeOf(neighbourState) == type
-                        && ((BlockNetworkNode) neighbourState.getBlock()).connects(neighbourState,
-                                direction.getOpposite())) {
+                if (typeOf(neighbourState) == type && ((BlockNetworkNode) neighbourState.getBlock()).connects(neighbourState, direction.getOpposite())) {
                     nodes.add(neighbour);
                     queue.add(neighbour);
                 } else if (!neighbourState.isAir()) {

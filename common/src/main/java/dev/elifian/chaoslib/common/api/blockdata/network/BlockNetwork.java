@@ -73,20 +73,14 @@ public final class BlockNetwork<S> {
 
     /** Runs this network next tick even if its ticker returned {@link BlockNetworkType#SLEEP}. */
     public void wake() {
-        if (valid) {
-            BlockNetworks.of(level).wake(this);
-        }
+        if (valid) BlockNetworks.of(level).wake(this);
     }
 
     /** Endpoints whose contents changed since the last call, so per-endpoint caches refresh only what changed. */
     public void drainChangedEndpoints(LongConsumer action) {
-        if (changedEndpoints.isEmpty()) {
-            return;
-        }
+        if (changedEndpoints.isEmpty()) return;
         LongIterator iterator = changedEndpoints.iterator();
-        while (iterator.hasNext()) {
-            action.accept(iterator.nextLong());
-        }
+        while (iterator.hasNext()) action.accept(iterator.nextLong());
         changedEndpoints.clear();
     }
 

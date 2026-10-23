@@ -9,8 +9,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 final class ChaosRetainedRendererTest {
-    private record Model(ResourceLocation model, ResourceLocation texture, ResourceLocation animation, float boundingRadius)
-            implements ChaosRetainedModel {
+    private record Model(ResourceLocation model, ResourceLocation texture, ResourceLocation animation, float boundingRadius) implements ChaosRetainedModel {
     }
 
     @Test
@@ -23,9 +22,9 @@ final class ChaosRetainedRendererTest {
                 .modelResource(value -> IdentifierUtil.id("chaoslibtest", "geo/" + value + ".json"))
                 .animationResource(value -> IdentifierUtil.id("chaoslibtest", "animations/" + value + ".json"))
                 .boundingRadius(String::length)
-                .pass(ChaosRenderPass.dynamic("body", value -> new ChaosMaterial(
-                        IdentifierUtil.id("chaoslibtest", "textures/" + value + ".png"),
-                        ChaosMaterial.Mode.TRANSLUCENT), value -> true))
+                .pass(ChaosRenderPass.dynamic("body", value -> new ChaosMaterial(IdentifierUtil.id("chaoslibtest", "textures/" + value + ".png"), ChaosMaterial.Mode.TRANSLUCENT),
+                        value -> true))
+
                 .build();
 
         ChaosRetainedEntityAppearance appearance = definition.appearance("variant", definition.passes().get(0));

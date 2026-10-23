@@ -15,9 +15,7 @@ public record ChaosGpuShaderSource(String label, String resourcePath, String inl
     }
 
     public String text() {
-        if (this.inlineSource == null) {
-            return ChaosGpuShaderSources.load(this.resourcePath);
-        }
+        if (this.inlineSource == null) return ChaosGpuShaderSources.load(this.resourcePath);
         return this.raw ? this.inlineSource : ChaosGpuLayout.inject(this.inlineSource);
     }
 }

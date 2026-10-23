@@ -2,6 +2,7 @@ package dev.elifian.chaoslib.common.api.render;
 
 import dev.elifian.chaoslib.common.api.ChaosApi;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
@@ -27,7 +28,7 @@ public final class ChaosModelRenderSettings {
      * the cost of GPU memory. Clamped to 1..1024.
      */
     public static void setPoseBuckets(ResourceLocation model, int buckets) {
-        POSE_BUCKETS.put(model, Math.max(1, Math.min(1024, buckets)));
+        POSE_BUCKETS.put(model, Mth.clamp(buckets, 1, 1024));
     }
 
     public static int poseBuckets(ResourceLocation model) {
@@ -40,9 +41,9 @@ public final class ChaosModelRenderSettings {
      * are clamped to 0..1 and forced to be non-decreasing. Ignored while LOD is disabled in client options.
      */
     public static void setLodDistances(ResourceLocation model, float level1, float level2, float level3) {
-        float first = Math.max(0.0f, Math.min(1.0f, level1));
-        float second = Math.max(first, Math.min(1.0f, level2));
-        float third = Math.max(second, Math.min(1.0f, level3));
+        float first = Mth.clamp(level1, 0.0f, 1.0f);
+        float second = Mth.clamp(level2, first, 1.0f);
+        float third = Mth.clamp(level3, second, 1.0f);
         LOD_FRACTIONS.put(model, new float[]{first, second, third});
     }
 

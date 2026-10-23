@@ -18,7 +18,8 @@ import org.jetbrains.annotations.Nullable;
  * Vanilla container automation for a block without a block entity, its inventory stored in {@link BlockData}.
  * Hoppers and droppers find it through {@link WorldlyContainerHolder} before looking for a block entity, as with
  * the composter. For comparators, delegate getAnalogOutputSignal to {@link #analogOutputSignal}; for drops, call
- * {@link #dropContents} from onRemove before super, while the position still holds its data.
+ * {@link #dropContents} from onRemove before super (affectNeighborsAfterRemoval on 26.3), while the position still holds
+ * its data.
  */
 @ChaosApi.Since("2.2.0")
 public interface BlockDataContainerBlock extends WorldlyContainerHolder {
@@ -35,9 +36,7 @@ public interface BlockDataContainerBlock extends WorldlyContainerHolder {
 
     /** Container at the position, null off the server, where block data does not exist. */
     default BlockDataContainer containerAt(LevelAccessor level, BlockPos pos) {
-        return level instanceof ServerLevel serverLevel
-                ? BlockDataContainer.of(serverLevel, pos, containerKey(), containerSize(), containerViewers())
-                : null;
+        return level instanceof ServerLevel serverLevel ? BlockDataContainer.of(serverLevel, pos, containerKey(), containerSize(), containerViewers()) : null;
     }
 
     @Override
@@ -54,8 +53,6 @@ public interface BlockDataContainerBlock extends WorldlyContainerHolder {
     /** Spills the inventory into the world; call from onRemove before super. */
     default void dropContents(Level level, BlockPos pos) {
         BlockDataContainer container = containerAt(level, pos);
-        if (container != null) {
-            Containers.dropContents(level, pos, container);
-        }
+        if (container != null) Containers.dropContents(level, pos, container);
     }
 }

@@ -16,9 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(BlockBehaviour.class)
 abstract class RetainedBlockCollisionShapeMixin {
     @Inject(method = "getCollisionShape", at = @At("HEAD"), cancellable = true)
-    private void replaceAnimatedRetainedCollision(
-            BlockState state, BlockGetter level, BlockPos pos, CollisionContext context,
-            CallbackInfoReturnable<VoxelShape> result) {
+    private void replaceAnimatedRetainedCollision(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context, CallbackInfoReturnable<VoxelShape> result) {
         if (state.getBlock() instanceof ChaosRetainedBlock retained && retained.hasAnimatedCollision(state)) {
             result.setReturnValue(Shapes.empty());
         }

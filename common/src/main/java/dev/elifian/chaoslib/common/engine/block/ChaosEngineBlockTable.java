@@ -3,8 +3,8 @@ package dev.elifian.chaoslib.common.engine.block;
 import dev.elifian.chaoslib.common.engine.ChaosEngineSlotTable;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuLayout;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
-
 import java.nio.ByteBuffer;
+import net.minecraft.util.Mth;
 
 @ClientOnly
 public final class ChaosEngineBlockTable extends ChaosEngineSlotTable {
@@ -14,33 +14,7 @@ public final class ChaosEngineBlockTable extends ChaosEngineSlotTable {
         super("ChaosEngineBlockTable", ChaosGpuLayout.BLOCK_RECORD_BYTES, initialCapacity);
     }
 
-    public void write(
-            int slot,
-            int blockX,
-            int blockY,
-            int blockZ,
-            int drawSlot,
-            float offsetX,
-            float offsetY,
-            float offsetZ,
-            float radius,
-            int poseBase,
-            int bucketCount,
-            int boneCount,
-            float phase,
-            float animSpeed,
-            int tint,
-            int packedLight,
-            int flags,
-            int faceLightWordA,
-            int faceLightWordB,
-            float startCycle,
-            int scaleAndYaw,
-            float effectX,
-            float effectY,
-            float effectZ,
-            float effectW
-    ) {
+    public void write(int slot, int blockX, int blockY, int blockZ, int drawSlot, float offsetX, float offsetY, float offsetZ, float radius, int poseBase, int bucketCount, int boneCount, float phase, float animSpeed, int tint, int packedLight, int flags, int faceLightWordA, int faceLightWordB, float startCycle, int scaleAndYaw, float effectX, float effectY, float effectZ, float effectW) {
         int base = recordOffset(slot);
         ByteBuffer buffer = this.mirror;
         buffer.putInt(base, blockX);
@@ -81,23 +55,15 @@ public final class ChaosEngineBlockTable extends ChaosEngineSlotTable {
         int bits = Float.floatToIntBits(value);
         int sign = (bits >>> 16) & 0x8000;
         int rounded = (bits & 0x7FFFFFFF) + 0x1000;
-        if (rounded >= 0x47800000) {
-            return sign | 0x7BFF;
-        }
-        if (rounded >= 0x38800000) {
-            return sign | ((rounded - 0x38000000) >>> 13);
-        }
-        if (rounded < 0x33000000) {
-            return sign;
-        }
+        if (rounded >= 0x47800000) return sign | 0x7BFF;
+        if (rounded >= 0x38800000) return sign | ((rounded - 0x38000000) >>> 13);
+        if (rounded < 0x33000000) return sign;
         int exponent = (bits & 0x7FFFFFFF) >>> 23;
         return sign | ((((bits & 0x7FFFFF) | 0x800000) + (0x800000 >>> (exponent - 102))) >>> (126 - exponent));
     }
 
     public void retrigger(int slot, float nowSeconds, float targetCycle) {
-        if (!isAllocated(slot)) {
-            return;
-        }
+        if (!isAllocated(slot)) return;
 
         int base = recordOffset(slot);
         int flags = this.mirror.getInt(base + 56);
@@ -119,7 +85,7 @@ public final class ChaosEngineBlockTable extends ChaosEngineSlotTable {
     }
 
     public static int packTarget(float cycle) {
-        int quantized = Math.round(Math.max(0.0f, Math.min(1.0f, cycle)) * 65535.0f);
+        int quantized = Math.round(Mth.clamp(cycle, 0.0f, 1.0f) * 65535.0f);
         return quantized << ChaosGpuLayout.BLOCK_TARGET_SHIFT;
     }
 
@@ -127,15 +93,9 @@ public final class ChaosEngineBlockTable extends ChaosEngineSlotTable {
         return (flags >>> ChaosGpuLayout.BLOCK_TARGET_SHIFT) / 65535.0f;
     }
 
-    static float interpolateTriggeredCycle(
-            float startCycle,
-            float targetCycle,
-            float triggerTime,
-            float nowSeconds,
-            float speed
-    ) {
+    static float interpolateTriggeredCycle(float startCycle, float targetCycle, float triggerTime, float nowSeconds, float speed) {
         float distance = Math.max(Math.abs(targetCycle - startCycle), 1.0e-4f);
-        float progress = Math.max(0.0f, Math.min(1.0f, (nowSeconds - triggerTime) * speed / distance));
+        float progress = Mth.clamp((nowSeconds - triggerTime) * speed / distance, 0.0f, 1.0f);
         return startCycle + (targetCycle - startCycle) * progress;
     }
     public float animationCycle(int slot, float nowSeconds) {

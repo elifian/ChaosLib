@@ -15,29 +15,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(LevelChunk.class)
 abstract class LevelChunkBlockDataMixin {
-    @Inject(
-            method = "getBlockEntity(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/chunk" +
-                    "/LevelChunk$EntityCreationType;)Lnet/minecraft/world/level/block/entity/BlockEntity;",
-            at = @At("RETURN"),
-            cancellable = true
-    )
-    private void chaoslib$virtualBlockEntity(BlockPos pos, LevelChunk.EntityCreationType creationType,
-            CallbackInfoReturnable<BlockEntity> info) {
+    @Inject(method = "getBlockEntity(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/chunk" + "/LevelChunk$EntityCreationType;)Lnet/minecraft/world/level/block/entity/BlockEntity;", at = @At("RETURN"), cancellable = true)
+    private void chaoslib$virtualBlockEntity(BlockPos pos, LevelChunk.EntityCreationType creationType, CallbackInfoReturnable<BlockEntity> info) {
         if (info.getReturnValue() == null) {
             BlockEntity virtual = LevelChunkBlockDataHooks.virtualBlockEntity((LevelChunk) (Object) this, pos);
-            if (virtual != null) {
-                info.setReturnValue(virtual);
-            }
+            if (virtual != null) info.setReturnValue(virtual);
         }
     }
 
-    @Inject(
-            method = "<init>(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/chunk/ProtoChunk;Lnet" +
-                    "/minecraft/world/level/chunk/LevelChunk$PostLoadProcessor;)V",
-            at = @At("RETURN")
-    )
-    private void chaoslib$promoteBlockData(ServerLevel level, ProtoChunk chunk,
-            LevelChunk.PostLoadProcessor postLoad, CallbackInfo info) {
+    @Inject(method = "<init>(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/chunk/ProtoChunk;Lnet" + "/minecraft/world/level/chunk/LevelChunk$PostLoadProcessor;)V", at = @At("RETURN"))
+    private void chaoslib$promoteBlockData(ServerLevel level, ProtoChunk chunk, LevelChunk.PostLoadProcessor postLoad, CallbackInfo info) {
         ChunkBlockDataHooks.promote(chunk, (LevelChunk) (Object) this);
     }
 

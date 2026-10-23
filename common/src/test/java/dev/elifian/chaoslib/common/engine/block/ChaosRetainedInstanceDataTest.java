@@ -65,9 +65,7 @@ final class ChaosRetainedInstanceDataTest {
 
     @Test
     void appearanceFlags() {
-        ChaosRetainedAppearance appearance = ChaosRetainedAppearanceLoader.parse(JsonParser.parseString(
-                "{\"model\":\"geo/cube.geo.json\",\"texture\":\"textures/cube.png\",\"bounding_radius\":1.0,"
-                        + "\"occludes_neighbors\":true,\"triggered\":true}").getAsJsonObject(), "chaoslibtest");
+        ChaosRetainedAppearance appearance = ChaosRetainedAppearanceLoader.parse(JsonParser.parseString("{\"model\":\"geo/cube.geo.json\",\"texture\":\"textures/cube.png\",\"bounding_radius\":1.0," + "\"occludes_neighbors\":true,\"triggered\":true}").getAsJsonObject(), "chaoslibtest");
 
         assertTrue(appearance.occludesNeighbors());
         assertTrue(appearance.triggered());
@@ -75,9 +73,7 @@ final class ChaosRetainedInstanceDataTest {
 
     @Test
     void appearanceWithoutFlags() {
-        ChaosRetainedAppearance appearance = ChaosRetainedAppearanceLoader.parse(JsonParser.parseString(
-                "{\"model\":\"geo/cube.geo.json\",\"texture\":\"textures/cube.png\",\"bounding_radius\":1.0}")
-                .getAsJsonObject(), "chaoslibtest");
+        ChaosRetainedAppearance appearance = ChaosRetainedAppearanceLoader.parse(JsonParser.parseString("{\"model\":\"geo/cube.geo.json\",\"texture\":\"textures/cube.png\",\"bounding_radius\":1.0}").getAsJsonObject(), "chaoslibtest");
 
         assertFalse(appearance.occludesNeighbors());
     }

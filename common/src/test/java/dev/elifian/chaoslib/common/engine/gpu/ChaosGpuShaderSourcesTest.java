@@ -14,8 +14,7 @@ final class ChaosGpuShaderSourcesTest {
 
     @Test
     void absoluteInclude() {
-        assertEquals("float helper() { return 1.0; }\n\n\n",
-                ChaosGpuShaderSources.loadResolved("chaoslibtest/shader/absolute.glsl"));
+        assertEquals("float helper() { return 1.0; }\n\n\n", ChaosGpuShaderSources.loadResolved("chaoslibtest/shader/absolute.glsl"));
     }
 
     @Test

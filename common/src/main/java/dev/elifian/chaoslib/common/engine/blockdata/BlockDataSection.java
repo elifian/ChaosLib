@@ -6,19 +6,18 @@ import dev.elifian.chaoslib.common.ChaosLib;
 import dev.elifian.chaoslib.common.api.blockdata.DataKey;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
-import net.minecraft.nbt.ByteArrayTag;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.IntArrayTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
-
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.IntConsumer;
+import net.minecraft.nbt.ByteArrayTag;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.IntArrayTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.LongArrayTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
 
 public final class BlockDataSection {
     private static final String BYTE_TAG = "byte";
@@ -45,9 +44,7 @@ public final class BlockDataSection {
 
     public void forEachTrue(DataKey<Boolean> key, IntConsumer action) {
         long[] bits = boolBitsets.get(key);
-        if (bits == null) {
-            return;
-        }
+        if (bits == null) return;
         for (int word = 0; word < bits.length; word++) {
             long remaining = bits[word];
             while (remaining != 0) {
@@ -89,9 +86,7 @@ public final class BlockDataSection {
             Int2ObjectOpenHashMap<Object> map = sparseMaps.get(key);
             if (map != null) {
                 map.remove(localIndex);
-                if (map.isEmpty()) {
-                    sparseMaps.remove(key);
-                }
+                if (map.isEmpty()) sparseMaps.remove(key);
             }
         }
     }
@@ -126,9 +121,7 @@ public final class BlockDataSection {
             }
         }
         for (Int2ObjectOpenHashMap<Object> map : sparseMaps.values()) {
-            if (map.remove(localIndex) != null) {
-                changed = true;
-            }
+            if (map.remove(localIndex) != null) changed = true;
         }
         sparseMaps.values().removeIf(Int2ObjectOpenHashMap::isEmpty);
         return changed;
@@ -153,8 +146,8 @@ public final class BlockDataSection {
 
     private void setDenseInt(DataKey<?> key, int localIndex, int value) {
         switch (key.denseWidth()) {
-            case BYTE -> byteArrays.computeIfAbsent(key, k -> filled(new byte[4096], (byte) k.denseIntDefault())) [localIndex] = (byte) value;
-            case SHORT -> shortArrays.computeIfAbsent(key, k -> filled(new short[4096], (short) k.denseIntDefault())) [localIndex] = (short) value;
+            case BYTE -> byteArrays.computeIfAbsent(key, k -> filled(new byte[4096], (byte) k.denseIntDefault()))[localIndex] = (byte) value;
+            case SHORT -> shortArrays.computeIfAbsent(key, k -> filled(new short[4096], (short) k.denseIntDefault()))[localIndex] = (short) value;
             case INT -> intArrays.computeIfAbsent(key, k -> filled(new int[4096], k.denseIntDefault())) [localIndex] = value;
         }
     }
@@ -167,9 +160,7 @@ public final class BlockDataSection {
     private void setDenseBoolean(DataKey<?> key, int localIndex, boolean value) {
         long[] bits = boolBitsets.computeIfAbsent(key, k -> {
             long[] fresh = new long[64];
-            if (k.denseBooleanDefault()) {
-                Arrays.fill(fresh, -1L);
-            }
+            if (k.denseBooleanDefault()) Arrays.fill(fresh, -1L);
             return fresh;
         });
         setBit(bits, localIndex, value);
@@ -178,9 +169,7 @@ public final class BlockDataSection {
     @SuppressWarnings("unchecked")
     private <T> T getSparse(DataKey<T> key, int localIndex) {
         Int2ObjectOpenHashMap<Object> map = sparseMaps.get(key);
-        if (map == null) {
-            return key.defaultValue();
-        }
+        if (map == null) return key.defaultValue();
         Object value = map.get(localIndex);
         return value == null ? key.defaultValue() : (T) value;
     }
@@ -196,11 +185,8 @@ public final class BlockDataSection {
     private static void setBit(long[] bits, int index, boolean value) {
         int word = index >>> 6;
         long mask = 1L << (index & 0x3F);
-        if (value) {
-            bits[word] |= mask;
-        } else {
-            bits[word] &= ~mask;
-        }
+        if (value) bits[word] |= mask;
+        else bits[word] &= ~mask;
     }
 
     private static byte[] filled(byte[] array, byte value) {
@@ -225,9 +211,7 @@ public final class BlockDataSection {
         writeDense(root, BYTE_TAG, byteArrays, (tag, key, array) -> tag.put(key, new ByteArrayTag(array)));
         writeDense(root, SHORT_TAG, shortArrays, (tag, key, array) -> {
             int[] widened = new int[array.length];
-            for (int i = 0; i < array.length; i++) {
-                widened[i] = array[i] & 0xFFFF;
-            }
+            for (int i = 0; i < array.length; i++) widened[i] = array[i] & 0xFFFF;
             tag.put(key, new IntArrayTag(widened));
         });
         writeDense(root, INT_TAG, intArrays, (tag, key, array) -> tag.put(key, new IntArrayTag(array)));
@@ -250,10 +234,8 @@ public final class BlockDataSection {
             DataResult<Tag> encoded = key.sparseCodec().encodeStart(NbtOps.INSTANCE, (T) entry.getValue());
             Tag encodedTag = encoded.result().orElse(null);
             if (encodedTag == null) {
-                ChaosLib.LOGGER.warn(
-                        "Failed to encode BlockData sparse value for {} at index {}: {}",
-                        key.id(), entry.getIntKey(), encoded.error().map(e -> e.message()).orElse("?")
-                );
+                ChaosLib.LOGGER.warn("Failed to encode BlockData sparse value for {} at index {}: {}", key.id(), entry.getIntKey(),
+                        encoded.error().map(e -> e.message()).orElse("?"));
                 continue;
             }
             CompoundTag entryTag = new CompoundTag();
@@ -266,21 +248,28 @@ public final class BlockDataSection {
 
     public static BlockDataSection read(CompoundTag tag) {
         BlockDataSection data = new BlockDataSection();
-        readDense(tag, BYTE_TAG, data.byteArrays, (t) -> t instanceof ByteArrayTag byteArrayTag ? byteArrayTag.getAsByteArray() : null, BlockDataSection::identity);
-        readDense(tag, SHORT_TAG, data.shortArrays, (t) -> t instanceof IntArrayTag intArrayTag ? intArrayTag.getAsIntArray() : null, BlockDataSection::toShortArray);
-        readDense(tag, INT_TAG, data.intArrays, (t) -> t instanceof IntArrayTag intArrayTag ? intArrayTag.getAsIntArray() : null, BlockDataSection::identity);
-        readDense(tag, BOOL_TAG, data.boolBitsets, (t) -> t instanceof LongArrayTag longArrayTag ? longArrayTag.getAsLongArray() : null, BlockDataSection::identity);
+        readDense(tag, BYTE_TAG, data.byteArrays, element -> element instanceof ByteArrayTag byteArrayTag ? byteArrayTag.getAsByteArray() : null, BlockDataSection::identity);
+        readDense(tag, SHORT_TAG, data.shortArrays, element -> element instanceof IntArrayTag intArrayTag ? intArrayTag.getAsIntArray() : null, BlockDataSection::toShortArray);
+        readDense(tag, INT_TAG, data.intArrays, element -> element instanceof IntArrayTag intArrayTag ? intArrayTag.getAsIntArray() : null, BlockDataSection::identity);
+        readDense(tag, BOOL_TAG, data.boolBitsets, element -> element instanceof LongArrayTag longArrayTag ? longArrayTag.getAsLongArray() : null, BlockDataSection::identity);
 
-        if (tag.contains(SPARSE_TAG, Tag.TAG_COMPOUND)) {
-            CompoundTag sparseRoot = tag.getCompound(SPARSE_TAG);
+        if (tag.get(SPARSE_TAG) instanceof CompoundTag sparseRoot) {
+//#if MC >= 26.3
+            //$$ for (String idString : sparseRoot.keySet()) {
+//#else
             for (String idString : sparseRoot.getAllKeys()) {
+//#endif
                 ResourceLocation id = ResourceLocation.tryParse(idString);
                 DataKey<?> key = id == null ? null : DataKeyRegistry.byId(id);
                 if (key == null || key.kind() != DataKey.Kind.SPARSE) {
                     ChaosLib.LOGGER.warn("Skipping unknown BlockData sparse key '{}' while loading a section", idString);
                     continue;
                 }
+//#if MC >= 26.3
+                //$$ data.sparseMaps.put(key, readSparseMap(key, sparseRoot.getListOrEmpty(idString)));
+//#else
                 data.sparseMaps.put(key, readSparseMap(key, sparseRoot.getList(idString, Tag.TAG_COMPOUND)));
+//#endif
             }
         }
         return data;
@@ -291,16 +280,15 @@ public final class BlockDataSection {
         Int2ObjectOpenHashMap<Object> map = new Int2ObjectOpenHashMap<>();
         DynamicOps<Tag> ops = NbtOps.INSTANCE;
         for (Tag entry : list) {
-            if (!(entry instanceof CompoundTag entryTag)) {
-                continue;
-            }
+            if (!(entry instanceof CompoundTag entryTag)) continue;
+//#if MC >= 26.3
+            //$$ int index = entryTag.getIntOr(SPARSE_INDEX_TAG, 0);
+//#else
             int index = entryTag.getInt(SPARSE_INDEX_TAG);
+//#endif
             DataResult<T> decoded = key.sparseCodec().parse(ops, entryTag.get(SPARSE_VALUE_TAG));
-            decoded.result().ifPresentOrElse(
-                    value -> map.put(index, (Object) value),
-                    () -> ChaosLib.LOGGER.warn("Failed to decode BlockData sparse value for {} at index {}", key.id(),
-                            index)
-            );
+            decoded.result().ifPresentOrElse(value -> map.put(index, (Object) value),
+                    () -> ChaosLib.LOGGER.warn("Failed to decode BlockData sparse value for {} at index {}", key.id(), index));
         }
         return map;
     }
@@ -311,9 +299,7 @@ public final class BlockDataSection {
 
     private static short[] toShortArray(int[] widened) {
         short[] result = new short[widened.length];
-        for (int i = 0; i < widened.length; i++) {
-            result[i] = (short) widened[i];
-        }
+        for (int i = 0; i < widened.length; i++) result[i] = (short) widened[i];
         return result;
     }
 
@@ -330,9 +316,7 @@ public final class BlockDataSection {
     }
 
     private <A> void writeDense(CompoundTag root, String tagName, Map<DataKey<?>, A> arrays, DenseWriter<A> writer) {
-        if (arrays.isEmpty()) {
-            return;
-        }
+        if (arrays.isEmpty()) return;
         CompoundTag group = new CompoundTag();
         for (Map.Entry<DataKey<?>, A> entry : arrays.entrySet()) {
             writer.write(group, entry.getKey().id().toString(), entry.getValue());
@@ -348,18 +332,13 @@ public final class BlockDataSection {
         A convert(R raw);
     }
 
-    private static <A, R> void readDense(
-            CompoundTag root,
-            String tagName,
-            Map<DataKey<?>, A> target,
-            RawExtractor<R> extractor,
-            RawConverter<R, A> converter
-    ) {
-        if (!root.contains(tagName, Tag.TAG_COMPOUND)) {
-            return;
-        }
-        CompoundTag group = root.getCompound(tagName);
+    private static <A, R> void readDense(CompoundTag root, String tagName, Map<DataKey<?>, A> target, RawExtractor<R> extractor, RawConverter<R, A> converter) {
+        if (!(root.get(tagName) instanceof CompoundTag group)) return;
+//#if MC >= 26.3
+        //$$ for (String idString : group.keySet()) {
+//#else
         for (String idString : group.getAllKeys()) {
+//#endif
             ResourceLocation id = ResourceLocation.tryParse(idString);
             DataKey<?> key = id == null ? null : DataKeyRegistry.byId(id);
             if (key == null) {
@@ -367,9 +346,7 @@ public final class BlockDataSection {
                 continue;
             }
             R raw = extractor.extract(group.get(idString));
-            if (raw == null) {
-                continue;
-            }
+            if (raw == null) continue;
             target.put(key, converter.convert(raw));
         }
     }

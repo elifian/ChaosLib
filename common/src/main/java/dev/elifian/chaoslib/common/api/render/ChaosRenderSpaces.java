@@ -45,9 +45,7 @@ public final class ChaosRenderSpaces {
      */
     public static void forEachMovedLight(Level level, float partialTick, MovedLightSink sink) {
         ChaosRetainedWorldIndex index = ChaosEngine.getRetainedIndex();
-        if (index == null) {
-            return;
-        }
+        if (index == null) return;
         Matrix4d transform = new Matrix4d();
         Vector3d world = new Vector3d();
         index.forEachMovedLightSection((section, positions) -> {
@@ -55,7 +53,8 @@ public final class ChaosRenderSpaces {
             int sectionY = SectionPos.y(section);
             int sectionZ = SectionPos.z(section);
             int sectionIndex = level.getSectionIndexFromSectionY(sectionY);
-            if (sectionIndex < 0 || sectionIndex >= level.getSectionsCount() || !ChaosEngineSpaces.storageToWorld(level, sectionX, sectionY, sectionZ, partialTick, transform)) {
+            boolean sectionInLevel = sectionIndex >= 0 && sectionIndex < level.getSectionsCount();
+            if (!sectionInLevel || !ChaosEngineSpaces.storageToWorld(level, sectionX, sectionY, sectionZ, partialTick, transform)) {
                 return;
             }
             LevelChunkSection blocks = level.getChunk(sectionX, sectionZ).getSection(sectionIndex);
@@ -65,12 +64,11 @@ public final class ChaosRenderSpaces {
                 int z = BlockPos.getZ(position);
                 BlockState state = blocks.getBlockState(x & 15, y & 15, z & 15);
                 int lightLevel = state.getLightEmission();
-                if (lightLevel <= 0) {
-                    continue;
-                }
+                if (lightLevel <= 0) continue;
                 int color = ChaosLightRegistry.emittedColor(state);
-                if (color == ChaosLightEmitter.NONE && state.getBlock() instanceof ChaosRetainedBlock retained && retained.getLightColor(state) != ChaosRetainedBlock.NO_LIGHT_COLOR) {
-                    color = retained.getLightColor(state);
+                boolean retainedLight = state.getBlock() instanceof ChaosRetainedBlock retained && retained.getLightColor(state) != ChaosRetainedBlock.NO_LIGHT_COLOR;
+                if (color == ChaosLightEmitter.NONE && retainedLight) {
+                    color = ((ChaosRetainedBlock) state.getBlock()).getLightColor(state);
                 }
                 transform.transformPosition(world.set(x + 0.5, y + 0.5, z + 0.5));
                 sink.accept(position, state, world.x, world.y, world.z, lightLevel, color == ChaosLightEmitter.NONE ? WHITE : color);
@@ -81,9 +79,7 @@ public final class ChaosRenderSpaces {
     /** Where a stored position is seen in the world; the position itself when its section renders in place. */
     public static Vec3 toWorld(Level level, Vec3 stored, float partialTick) {
         Matrix4d transform = storageToWorld(level, (int) Math.floor(stored.x), (int) Math.floor(stored.y), (int) Math.floor(stored.z), partialTick);
-        if (transform == null) {
-            return stored;
-        }
+        if (transform == null) return stored;
         Vector3d world = transform.transformPosition(new Vector3d(stored.x, stored.y, stored.z));
         return new Vec3(world.x, world.y, world.z);
     }

@@ -96,9 +96,7 @@ public final class ChaosGpuRenderState {
 
     public ChaosGpuRenderState blend(int attachment, ChaosGpuBlend blend) {
         this.mask |= BLEND;
-        if (this.attachmentBlends == null) {
-            this.attachmentBlends = new ChaosGpuBlend[MAX_ATTACHMENTS];
-        }
+        if (this.attachmentBlends == null) this.attachmentBlends = new ChaosGpuBlend[MAX_ATTACHMENTS];
         this.attachmentBlends[attachment] = blend;
         return this;
     }

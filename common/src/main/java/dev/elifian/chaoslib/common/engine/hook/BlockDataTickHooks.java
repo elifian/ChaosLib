@@ -13,20 +13,14 @@ public final class BlockDataTickHooks {
     }
 
     public static boolean runScheduledTick(BlockState state, ServerLevel level, BlockPos pos) {
-        if (!(state.getBlock() instanceof BlockDataTickingBlock ticking)) {
-            return false;
-        }
+        if (!(state.getBlock() instanceof BlockDataTickingBlock ticking)) return false;
         int next = ticking.tickData(level, pos, state);
-        if (next != BlockDataTickingBlock.SLEEP) {
-            level.scheduleTick(pos, state.getBlock(), Math.max(1, next));
-        }
+        if (next != BlockDataTickingBlock.SLEEP) level.scheduleTick(pos, state.getBlock(), Math.max(1, next));
         return true;
     }
 
     public static void onBlockEntityChanged(@Nullable Level level, BlockPos pos) {
-        if (level instanceof ServerLevel serverLevel) {
-            BlockNetworks.of(serverLevel).wakeAround(pos);
-        }
+        if (level instanceof ServerLevel serverLevel) BlockNetworks.of(serverLevel).wakeAround(pos);
     }
 
     public static void tickNetworks(ServerLevel level) {

@@ -12,8 +12,6 @@ import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuVertexInput;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuVertexInputDescriptor;
 import dev.elifian.chaoslib.common.gpu.mesh.ChaosGpuGeoMesh;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
-import org.lwjgl.system.MemoryUtil;
-
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.IntBuffer;
@@ -24,6 +22,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.lwjgl.system.MemoryUtil;
 
 @ClientOnly
 public final class ChaosEngineMeshArena implements AutoCloseable {
@@ -57,20 +56,12 @@ public final class ChaosEngineMeshArena implements AutoCloseable {
         this.indexBufferId = ChaosGpu.executor().createBuffer("ChaosEngineMeshArena.indices", (long) this.capacityIndices * Integer.BYTES, ChaosGpuBufferUsage.STATIC);
         this.vertexDataTextureId = ChaosGpu.executor().createTextureBuffer("ChaosEngineMeshArena.vertexData", this.vertexBufferId, ChaosGpuTextureBufferFormat.R32I);
         this.vertexArrayId = createGeometryInput(visibleIdBufferId);
-        this.packVertexArrayId = ChaosGpu.executor().createVertexInput(
-                configurePackAttributes(ChaosGpuVertexInputDescriptor.create("ChaosEngineMeshArena.pack"))
-                        .indices(this.indexBufferId));
+        this.packVertexArrayId = ChaosGpu.executor().createVertexInput(configurePackAttributes(ChaosGpuVertexInputDescriptor.create("ChaosEngineMeshArena.pack")).indices(this.indexBufferId));
         ChaosGpu.executor().checkErrors("ChaosEngineMeshArena.<init>");
     }
 
     private ChaosGpuVertexInput createGeometryInput(ChaosGpuBuffer visibleIdBufferId) {
-        return ChaosGpu.executor().createVertexInput(
-                configureGeometryAttributes(ChaosGpuVertexInputDescriptor.create("ChaosEngineMeshArena.geometry"))
-                        .integers(ChaosGpuLayout.ATTRIBUTE_INSTANCE_ID, visibleIdBufferId, 1,
-                                ChaosGpuAttributeType.UNSIGNED_INT,
-                                Integer.BYTES, 0L)
-                        .instanced(1)
-                        .indices(this.indexBufferId));
+        return ChaosGpu.executor().createVertexInput(configureGeometryAttributes(ChaosGpuVertexInputDescriptor.create("ChaosEngineMeshArena.geometry")).integers(ChaosGpuLayout.ATTRIBUTE_INSTANCE_ID, visibleIdBufferId, 1, ChaosGpuAttributeType.UNSIGNED_INT, Integer.BYTES, 0L).instanced(1).indices(this.indexBufferId));
     }
 
     private ChaosGpuVertexInputDescriptor configureGeometryAttributes(ChaosGpuVertexInputDescriptor descriptor) {
@@ -78,38 +69,24 @@ public final class ChaosEngineMeshArena implements AutoCloseable {
         int stride = this.stride;
         return descriptor
                 .floats(0, buffer, 3, ChaosGpuAttributeType.FLOAT, stride, ChaosGpuLayout.MESH_VERTEX_POSITION_OFFSET)
-                .normalized(1, buffer, 4, ChaosGpuAttributeType.UNSIGNED_BYTE, stride,
-                        ChaosGpuLayout.MESH_VERTEX_COLOR_OFFSET)
+                .normalized(1, buffer, 4, ChaosGpuAttributeType.UNSIGNED_BYTE, stride, ChaosGpuLayout.MESH_VERTEX_COLOR_OFFSET)
                 .floats(2, buffer, 2, ChaosGpuAttributeType.FLOAT, stride, ChaosGpuLayout.MESH_VERTEX_UV0_OFFSET)
-                .integers(3, buffer, 1, ChaosGpuAttributeType.SIGNED_INT, stride,
-                        ChaosGpuLayout.MESH_VERTEX_BONE_INDEX_OFFSET)
+                .integers(3, buffer, 1, ChaosGpuAttributeType.SIGNED_INT, stride, ChaosGpuLayout.MESH_VERTEX_BONE_INDEX_OFFSET)
                 .normalized(4, buffer, 4, ChaosGpuAttributeType.BYTE, stride, ChaosGpuLayout.MESH_VERTEX_NORMAL_OFFSET)
-                .floats(5, buffer, 2, ChaosGpuAttributeType.FLOAT, stride,
-                        ChaosGpuLayout.MESH_VERTEX_MID_TEX_COORD_OFFSET)
-                .normalized(6, buffer, 4, ChaosGpuAttributeType.BYTE, stride,
-                        ChaosGpuLayout.MESH_VERTEX_TANGENT_OFFSET);
+                .floats(5, buffer, 2, ChaosGpuAttributeType.FLOAT, stride, ChaosGpuLayout.MESH_VERTEX_MID_TEX_COORD_OFFSET)
+                .normalized(6, buffer, 4, ChaosGpuAttributeType.BYTE, stride, ChaosGpuLayout.MESH_VERTEX_TANGENT_OFFSET);
     }
 
     private ChaosGpuVertexInputDescriptor configurePackAttributes(ChaosGpuVertexInputDescriptor descriptor) {
         ChaosGpuBuffer buffer = this.vertexBufferId;
         int stride = this.stride;
         return descriptor
-                .floats(ChaosGpuLayout.ATTRIBUTE_PACK_POSITION, buffer, 3, ChaosGpuAttributeType.FLOAT, stride,
-                        ChaosGpuLayout.MESH_VERTEX_POSITION_OFFSET)
-                .normalized(ChaosGpuLayout.ATTRIBUTE_PACK_COLOR, buffer, 4, ChaosGpuAttributeType.UNSIGNED_BYTE, stride,
-                        ChaosGpuLayout.MESH_VERTEX_COLOR_OFFSET)
-                .floats(ChaosGpuLayout.ATTRIBUTE_PACK_UV0, buffer, 2, ChaosGpuAttributeType.FLOAT, stride,
-                        ChaosGpuLayout.MESH_VERTEX_UV0_OFFSET)
-                .normalized(ChaosGpuLayout.ATTRIBUTE_PACK_NORMAL, buffer, 4, ChaosGpuAttributeType.BYTE, stride,
-                        ChaosGpuLayout.MESH_VERTEX_NORMAL_OFFSET)
-                .floats(ChaosGpuLayout.ATTRIBUTE_PACK_MID_TEX_COORD,
-                        buffer,
-                        2,
-                        ChaosGpuAttributeType.FLOAT,
-                        stride,
-                        ChaosGpuLayout.MESH_VERTEX_MID_TEX_COORD_OFFSET)
-                .normalized(ChaosGpuLayout.ATTRIBUTE_PACK_TANGENT, buffer, 4, ChaosGpuAttributeType.BYTE, stride,
-                        ChaosGpuLayout.MESH_VERTEX_TANGENT_OFFSET);
+                .floats(ChaosGpuLayout.ATTRIBUTE_PACK_POSITION, buffer, 3, ChaosGpuAttributeType.FLOAT, stride, ChaosGpuLayout.MESH_VERTEX_POSITION_OFFSET)
+                .normalized(ChaosGpuLayout.ATTRIBUTE_PACK_COLOR, buffer, 4, ChaosGpuAttributeType.UNSIGNED_BYTE, stride, ChaosGpuLayout.MESH_VERTEX_COLOR_OFFSET)
+                .floats(ChaosGpuLayout.ATTRIBUTE_PACK_UV0, buffer, 2, ChaosGpuAttributeType.FLOAT, stride, ChaosGpuLayout.MESH_VERTEX_UV0_OFFSET)
+                .normalized(ChaosGpuLayout.ATTRIBUTE_PACK_NORMAL, buffer, 4, ChaosGpuAttributeType.BYTE, stride, ChaosGpuLayout.MESH_VERTEX_NORMAL_OFFSET)
+                .floats(ChaosGpuLayout.ATTRIBUTE_PACK_MID_TEX_COORD, buffer, 2, ChaosGpuAttributeType.FLOAT, stride, ChaosGpuLayout.MESH_VERTEX_MID_TEX_COORD_OFFSET)
+                .normalized(ChaosGpuLayout.ATTRIBUTE_PACK_TANGENT, buffer, 4, ChaosGpuAttributeType.BYTE, stride, ChaosGpuLayout.MESH_VERTEX_TANGENT_OFFSET);
     }
 
     public int getVertexStrideInts() {
@@ -134,9 +111,7 @@ public final class ChaosEngineMeshArena implements AutoCloseable {
     public ArenaMesh upload(ChaosGpuGeoMesh mesh, BitSet fixedBones) {
         UploadKey key = new UploadKey(mesh, fixedBones);
         ArenaMesh existing = this.uploadedMeshes.get(key);
-        if (existing != null) {
-            return existing;
-        }
+        if (existing != null) return existing;
 
         if (mesh.getVertexStride() != this.stride) {
             throw new IllegalArgumentException("ChaosEngine mesh arena stride mismatch: expected " + this.stride + " but mesh uses " + mesh.getVertexStride());
@@ -145,9 +120,7 @@ public final class ChaosEngineMeshArena implements AutoCloseable {
         int sourceVertices = mesh.getInstancedVertexCount();
         ByteBuffer source = MemoryUtil.memAlloc(Math.max(1, sourceVertices * this.stride)).order(ByteOrder.nativeOrder());
         int proxyCapacity = mesh.getCubeRanges().count();
-        ByteBuffer vertices = MemoryUtil.memAlloc(
-                        Math.max(1, (sourceVertices + proxyCapacity * BOX_VERTICES) * this.stride))
-                .order(ByteOrder.nativeOrder());
+        ByteBuffer vertices = MemoryUtil.memAlloc(Math.max(1, (sourceVertices + proxyCapacity * BOX_VERTICES) * this.stride)).order(ByteOrder.nativeOrder());
         int rawCapacity = Math.max(1, sourceVertices * 2 + proxyCapacity * BOX_INDICES);
         IntBuffer raw = MemoryUtil.memAllocInt(rawCapacity);
         IntBuffer indices = MemoryUtil.memAllocInt(rawCapacity * ChaosGpuLayout.MESH_LOD_LEVELS);
@@ -182,9 +155,7 @@ public final class ChaosEngineMeshArena implements AutoCloseable {
 
     private ArenaMesh index(ChaosGpuGeoMesh.CubeRanges cubes, ByteBuffer source, ByteBuffer vertices, IntBuffer raw, IntBuffer indices, BitSet fixedBones) {
         Integer[] order = new Integer[cubes.count()];
-        for (int cube = 0; cube < order.length; cube++) {
-            order[cube] = cube;
-        }
+        for (int cube = 0; cube < order.length; cube++) order[cube] = cube;
         Arrays.sort(order, (a, b) -> Float.compare(cubes.largestSide(b), cubes.largestSide(a)));
 
         float[] minSides = {0.0f, LOD1_MIN_SIDE, LOD2_MIN_SIDE};
@@ -215,9 +186,7 @@ public final class ChaosEngineMeshArena implements AutoCloseable {
                 doubleSided.set(cubeFirstIndex / 3, raw.position() / 3);
             }
             for (int level = 0; level < PROXY_LEVEL; level++) {
-                if (cubes.largestSide(cube) >= minSides[level]) {
-                    levelEnds[level] = raw.position();
-                }
+                if (cubes.largestSide(cube) >= minSides[level]) levelEnds[level] = raw.position();
             }
         }
 
@@ -241,9 +210,7 @@ public final class ChaosEngineMeshArena implements AutoCloseable {
                 int lane = level * ChaosGpuLayout.MESH_FACE_GROUPS + group;
                 laneOffsets[lane] = indices.position();
                 for (int triangle = levelStarts[level]; triangle < levelEnds[level]; triangle += 3) {
-                    int triangleGroup = doubleSided.get(triangle / 3)
-                            ? ChaosGpuLayout.MESH_ALWAYS_GROUP
-                            : faceGroup(vertices, raw.get(triangle), fixedBones);
+                    int triangleGroup = doubleSided.get(triangle / 3) ? ChaosGpuLayout.MESH_ALWAYS_GROUP : faceGroup(vertices, raw.get(triangle), fixedBones);
                     if (triangleGroup == group) {
                         indices.put(raw.get(triangle)).put(raw.get(triangle + 1)).put(raw.get(triangle + 2));
                     }
@@ -264,11 +231,8 @@ public final class ChaosEngineMeshArena implements AutoCloseable {
         int group = ChaosGpuLayout.MESH_ALWAYS_GROUP;
         for (int axis = 0; axis < 3; axis++) {
             int component = vertices.get(offset + ChaosGpuLayout.MESH_VERTEX_NORMAL_OFFSET + axis);
-            if (Math.abs(component) >= AXIS_NORMAL_MIN) {
-                group = axis * 2 + (component > 0 ? 0 : 1);
-            } else if (Math.abs(component) > AXIS_NORMAL_SLACK) {
-                return ChaosGpuLayout.MESH_ALWAYS_GROUP;
-            }
+            if (Math.abs(component) >= AXIS_NORMAL_MIN) group = axis * 2 + (component > 0 ? 0 : 1);
+            else if (Math.abs(component) > AXIS_NORMAL_SLACK) return ChaosGpuLayout.MESH_ALWAYS_GROUP;
         }
         return group;
     }
@@ -278,14 +242,11 @@ public final class ChaosEngineMeshArena implements AutoCloseable {
         Map<Integer, Integer> templates = new LinkedHashMap<>();
         Map<Integer, Float> templateSides = new LinkedHashMap<>();
         for (int cube = 0; cube < cubes.count(); cube++) {
-            if (cubes.isFlat(cube) || cubes.vertexCount(cube) == 0) {
-                continue;
-            }
+            if (cubes.isFlat(cube) || cubes.vertexCount(cube) == 0) continue;
             int first = cubes.firstVertex(cube);
             int bone = source.getInt(first * this.stride + ChaosGpuLayout.MESH_VERTEX_BONE_INDEX_OFFSET);
-            float[] box = bounds.computeIfAbsent(bone, key -> new float[] {
-                    Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY,
-                    Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY});
+            float[] box = bounds.computeIfAbsent(bone,
+                    key -> new float[] {Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY});
             for (int corner = 0; corner < cubes.vertexCount(cube); corner++) {
                 int offset = (first + corner) * this.stride + ChaosGpuLayout.MESH_VERTEX_POSITION_OFFSET;
                 for (int axis = 0; axis < 3; axis++) {
@@ -319,10 +280,7 @@ public final class ChaosEngineMeshArena implements AutoCloseable {
                         corner[v] = index >= 2 ? box[v + 3] : box[v];
                         System.arraycopy(corner, 0, corners[index], 0, 3);
                     }
-                    float nx = (corners[1][1] - corners[0][1]) * (corners[2][2] - corners[0][2]) - (corners[1][2] - corners[0][2]) * (corners[2][1] - corners[0][1]);
-                    float ny = (corners[1][2] - corners[0][2]) * (corners[2][0] - corners[0][0]) - (corners[1][0] - corners[0][0]) * (corners[2][2] - corners[0][2]);
-                    float nz = (corners[1][0] - corners[0][0]) * (corners[2][1] - corners[0][1]) - (corners[1][1] - corners[0][1]) * (corners[2][0] - corners[0][0]);
-                    float facing = (axis == 0 ? nx : axis == 1 ? ny : nz) * (sign == 1 ? 1.0f : -1.0f);
+                    float facing = faceFacing(corners, axis, sign);
                     int first = base + written;
                     for (int index = 0; index < 4; index++) {
                         int uvSource = faceCorner(cubes, source, templateCube, axis, sign, u, v, index == 1 || index == 2, index >= 2);
@@ -340,6 +298,13 @@ public final class ChaosEngineMeshArena implements AutoCloseable {
             }
         }
         return written;
+    }
+
+    private static float faceFacing(float[][] corners, int axis, int sign) {
+        float nx = (corners[1][1] - corners[0][1]) * (corners[2][2] - corners[0][2]) - (corners[1][2] - corners[0][2]) * (corners[2][1] - corners[0][1]);
+        float ny = (corners[1][2] - corners[0][2]) * (corners[2][0] - corners[0][0]) - (corners[1][0] - corners[0][0]) * (corners[2][2] - corners[0][2]);
+        float nz = (corners[1][0] - corners[0][0]) * (corners[2][1] - corners[0][1]) - (corners[1][1] - corners[0][1]) * (corners[2][0] - corners[0][0]);
+        return (axis == 0 ? nx : axis == 1 ? ny : nz) * (sign == 1 ? 1.0f : -1.0f);
     }
 
     private static float boxVolume(float[] box) {
@@ -386,9 +351,7 @@ public final class ChaosEngineMeshArena implements AutoCloseable {
         for (int vertex = 0; vertex < count; vertex++) {
             int offset = (first + vertex) * this.stride;
             byte normal = source.get(offset + ChaosGpuLayout.MESH_VERTEX_NORMAL_OFFSET + axis);
-            if (sign == 1 ? normal <= 0 : normal >= 0) {
-                continue;
-            }
+            if (sign == 1 ? normal <= 0 : normal >= 0) continue;
             float du = source.getFloat(offset + ChaosGpuLayout.MESH_VERTEX_POSITION_OFFSET + u * Float.BYTES) - targetU;
             float dv = source.getFloat(offset + ChaosGpuLayout.MESH_VERTEX_POSITION_OFFSET + v * Float.BYTES) - targetV;
             float distance = du * du + dv * dv;
@@ -410,9 +373,7 @@ public final class ChaosEngineMeshArena implements AutoCloseable {
                     break;
                 }
             }
-            if (same) {
-                return candidate;
-            }
+            if (same) return candidate;
         }
         return -1;
     }
@@ -424,32 +385,18 @@ public final class ChaosEngineMeshArena implements AutoCloseable {
     }
 
     private void ensureVertexCapacity(int requiredVertices) {
-        if (requiredVertices <= this.capacityVertices) {
-            return;
-        }
+        if (requiredVertices <= this.capacityVertices) return;
         int newCapacity = this.capacityVertices;
-        while (newCapacity < requiredVertices) {
-            newCapacity = newCapacity + (newCapacity >> 1) + 1024;
-        }
-        ChaosGpu.executor().resizeBuffer(
-                this.vertexBufferId,
-                (long) newCapacity * this.stride,
-                (long) this.usedVertices * this.stride);
+        while (newCapacity < requiredVertices) newCapacity = newCapacity + (newCapacity >> 1) + 1024;
+        ChaosGpu.executor().resizeBuffer(this.vertexBufferId, (long) newCapacity * this.stride, (long) this.usedVertices * this.stride);
         this.capacityVertices = newCapacity;
     }
 
     private void ensureIndexCapacity(int requiredIndices) {
-        if (requiredIndices <= this.capacityIndices) {
-            return;
-        }
+        if (requiredIndices <= this.capacityIndices) return;
         int newCapacity = this.capacityIndices;
-        while (newCapacity < requiredIndices) {
-            newCapacity = newCapacity + (newCapacity >> 1) + 1024;
-        }
-        ChaosGpu.executor().resizeBuffer(
-                this.indexBufferId,
-                (long) newCapacity * Integer.BYTES,
-                (long) this.usedIndices * Integer.BYTES);
+        while (newCapacity < requiredIndices) newCapacity = newCapacity + (newCapacity >> 1) + 1024;
+        ChaosGpu.executor().resizeBuffer(this.indexBufferId, (long) newCapacity * Integer.BYTES, (long) this.usedIndices * Integer.BYTES);
         this.capacityIndices = newCapacity;
     }
 
@@ -470,9 +417,7 @@ public final class ChaosEngineMeshArena implements AutoCloseable {
     private record UploadKey(ChaosGpuGeoMesh mesh, BitSet fixedBones) {
     }
 
-    public record ArenaMesh(
-            int firstIndex, int baseVertex, int vertexCount, int[] laneCounts, int[] laneOffsets,
-            int totalIndexCount) {
+    public record ArenaMesh(int firstIndex, int baseVertex, int vertexCount, int[] laneCounts, int[] laneOffsets, int totalIndexCount) {
         public int indexCount(int lane) {
             return this.laneCounts[lane];
         }

@@ -1,3 +1,4 @@
+//#file-if MC < 26.3
 package dev.elifian.chaoslib.common.mixin.engine.server;
 
 import dev.elifian.chaoslib.common.engine.hook.ChunkBlockDataHooks;
@@ -14,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 //#if MC >= 1.21.1
-import net.minecraft.world.level.chunk.storage.RegionStorageInfo;
+//$$ import net.minecraft.world.level.chunk.storage.RegionStorageInfo;
 //#endif
 
 @Mixin(ChunkSerializer.class)
@@ -26,11 +27,9 @@ abstract class ChunkSerializerBlockDataMixin {
 
     @Inject(method = "read", at = @At("RETURN"))
     //#if MC >= 1.21.1
-    private static void chaoslib$readBlockData(ServerLevel level, PoiManager poiManager,
-            RegionStorageInfo regionStorageInfo, ChunkPos pos, CompoundTag tag,
-            CallbackInfoReturnable<ProtoChunk> info) {
+    //$$ private static void chaoslib$readBlockData(ServerLevel level, PoiManager poiManager, RegionStorageInfo regionStorageInfo, ChunkPos pos, CompoundTag tag, CallbackInfoReturnable<ProtoChunk> info) {
     //#else
-    //$$ private static void chaoslib$readBlockData(ServerLevel level, PoiManager poiManager, ChunkPos pos, CompoundTag tag, CallbackInfoReturnable<ProtoChunk> info) {
+    private static void chaoslib$readBlockData(ServerLevel level, PoiManager poiManager, ChunkPos pos, CompoundTag tag, CallbackInfoReturnable<ProtoChunk> info) {
     //#endif
         ChunkBlockDataHooks.read(info.getReturnValue(), tag);
     }

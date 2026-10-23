@@ -153,9 +153,7 @@ public interface ChaosRetainedBlock {
 
     /** Plays the cycle, 0-1, once on the client-side instance ahead of the server. */
     default void predictAnimation(Level level, BlockPos pos, float cycle) {
-        if (level.isClientSide()) {
-            ChaosEngine.triggerBlockAnimation(pos.getX(), pos.getY(), pos.getZ(), cycle);
-        }
+        if (level.isClientSide()) ChaosEngine.triggerBlockAnimation(pos.getX(), pos.getY(), pos.getZ(), cycle);
     }
 
     /** Client-side two-state cycle such as open and idle, switched whenever isActive changes; polled each tick. */

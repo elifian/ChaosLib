@@ -1,16 +1,15 @@
 package dev.elifian.chaoslib.common.engine;
 
+import dev.elifian.chaoslib.common.compat.sodium.ChaosSodiumVisibility;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpu;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuBindings;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuBuffer;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuBufferUsage;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuPass;
-import dev.elifian.chaoslib.common.compat.sodium.ChaosSodiumVisibility;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
+import java.nio.IntBuffer;
 import net.minecraft.client.multiplayer.ClientLevel;
 import org.lwjgl.system.MemoryUtil;
-
-import java.nio.IntBuffer;
 
 @ClientOnly
 public final class ChaosEngineSectionVisibility implements AutoCloseable {
@@ -41,9 +40,7 @@ public final class ChaosEngineSectionVisibility implements AutoCloseable {
     public boolean begin(double cameraX, double cameraZ, ClientLevel level, float maxDistanceBlocks) {
         this.active = level != null && ChaosSodiumVisibility.isAvailable();
         this.built = this.active;
-        if (!this.active) {
-            return false;
-        }
+        if (!this.active) return false;
         this.uploaded = false;
         int radius = (int) Math.ceil(maxDistanceBlocks / 16.0f) + 1;
         this.sizeX = radius * 2 + 1;
@@ -61,9 +58,7 @@ public final class ChaosEngineSectionVisibility implements AutoCloseable {
 
     public void markSphere(double x, double y, double z, double radius) {
         int bit = bitIndex(((int) Math.floor(x)) >> 4, ((int) Math.floor(y)) >> 4, ((int) Math.floor(z)) >> 4);
-        if (bit < 0 || (isSet(this.evaluated, bit) && !isSet(this.hidden, bit))) {
-            return;
-        }
+        if (bit < 0 || (isSet(this.evaluated, bit) && !isSet(this.hidden, bit))) return;
         boolean visible = ChaosSodiumVisibility.isBoxVisible(x - radius, y - radius, z - radius, x + radius, y + radius, z + radius);
         if (visible) {
             clear(this.hidden, bit);
@@ -98,18 +93,14 @@ public final class ChaosEngineSectionVisibility implements AutoCloseable {
 
     private void record(int bit, boolean visible) {
         set(this.evaluated, bit);
-        if (!visible) {
-            set(this.hidden, bit);
-        }
+        if (!visible) set(this.hidden, bit);
     }
 
     private int bitIndex(int sectionX, int sectionY, int sectionZ) {
         int x = sectionX - this.originX;
         int y = sectionY - this.originY;
         int z = sectionZ - this.originZ;
-        if (!this.active || x < 0 || y < 0 || z < 0 || x >= this.sizeX || y >= this.sizeY || z >= this.sizeZ) {
-            return -1;
-        }
+        if (!this.active || x < 0 || y < 0 || z < 0 || x >= this.sizeX || y >= this.sizeY || z >= this.sizeZ) return -1;
         return (y * this.sizeZ + z) * this.sizeX + x;
     }
 

@@ -1,5 +1,7 @@
 package dev.elifian.chaoslib.common.tick;
 
+import net.minecraft.util.Mth;
+
 public final class ChaosClientTicks {
     private static final double RATE_SMOOTHING = 0.2d;
     private static final double OFFSET_SMOOTHING = 0.1d;
@@ -21,24 +23,19 @@ public final class ChaosClientTicks {
 
     public static void tick() {
         clientTicks++;
-        if (synced) {
-            estimate = clamp(estimate + rate);
-        } else {
-            estimate = clientTicks;
-        }
+        if (synced) estimate = clamp(estimate + rate);
+        else estimate = clientTicks;
     }
 
     public static void receive(long serverTick) {
-        if (synced && serverTick <= latestServerTick && latestServerTick - serverTick <= RESYNC_TICKS) {
-            return;
-        }
+        if (synced && serverTick <= latestServerTick && latestServerTick - serverTick <= RESYNC_TICKS) return;
         if (!synced || Math.abs(serverTick - estimate) > RESYNC_TICKS || clientTicks - latestClientTicks > RESYNC_TICKS) {
             synced = true;
             rate = 1.0d;
             estimate = serverTick;
         } else if (clientTicks > latestClientTicks) {
             double measured = (double) (serverTick - latestServerTick) / (clientTicks - latestClientTicks);
-            rate += (Math.max(MIN_RATE, Math.min(MAX_RATE, measured)) - rate) * RATE_SMOOTHING;
+            rate += (Mth.clamp(measured, MIN_RATE, MAX_RATE) - rate) * RATE_SMOOTHING;
             estimate += (serverTick - estimate) * OFFSET_SMOOTHING;
         }
         latestServerTick = serverTick;
@@ -55,6 +52,6 @@ public final class ChaosClientTicks {
     }
 
     private static double clamp(double tick) {
-        return Math.max(latestServerTick - MAX_LAG_TICKS, Math.min(latestServerTick + MAX_LEAD_TICKS, tick));
+        return Mth.clamp(tick, latestServerTick - MAX_LAG_TICKS, latestServerTick + MAX_LEAD_TICKS);
     }
 }

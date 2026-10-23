@@ -13,11 +13,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class ClientLevelChunkMixin {
     @Inject(method = "onChunkLoaded", at = @At("RETURN"))
     private void chaoslib$indexLoadedChunk(ChunkPos pos, CallbackInfo info) {
+//#if MC >= 26.3
+        //$$ ClientChunkCacheHooks.releaseDroppedChunk(pos.x(), pos.z());
+//#else
         ClientChunkCacheHooks.releaseDroppedChunk(pos.x, pos.z);
+//#endif
     }
 
     @Inject(method = "unload", at = @At("RETURN"))
     private void chaoslib$releaseUnloadedChunk(LevelChunk chunk, CallbackInfo info) {
+//#if MC >= 26.3
+        //$$ ClientChunkCacheHooks.releaseDroppedChunk(chunk.getPos().x(), chunk.getPos().z());
+//#else
         ClientChunkCacheHooks.releaseDroppedChunk(chunk.getPos().x, chunk.getPos().z);
+//#endif
     }
 }

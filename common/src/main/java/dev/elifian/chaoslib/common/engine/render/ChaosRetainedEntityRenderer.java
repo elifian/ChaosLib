@@ -32,25 +32,10 @@ public abstract class ChaosRetainedEntityRenderer<E extends Entity, S> extends C
         return false;
     }
 
-    public void renderImmediateAdditions(
-            E entity,
-            S state,
-            float entityYaw,
-            float partialTick,
-            PoseStack poseStack,
-            MultiBufferSource bufferSource,
-            int packedLight
-    ) {
+    public void renderImmediateAdditions(E entity, S state, float entityYaw, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight) {
     }
 
-    public final void renderAdditions(
-            E entity,
-            float entityYaw,
-            float partialTick,
-            PoseStack poseStack,
-            MultiBufferSource bufferSource,
-            int packedLight
-    ) {
+    public final void renderAdditions(E entity, float entityYaw, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight) {
         if (hasImmediateAdditions(entity)) {
             S state = definition().state().apply(entity);
             renderImmediateAdditions(entity, state, entityYaw, partialTick, poseStack, bufferSource, packedLight);

@@ -21,9 +21,7 @@ public final class ChaosServerTicks {
 
     public static void tick(MinecraftServer server) {
         //#if MC >= 1.21.1
-        if (!server.tickRateManager().runsNormally()) {
-            return;
-        }
+        //$$ if (!server.tickRateManager().runsNormally()) return;
         //#endif
         ticks++;
         listener.accept(server, ticks);

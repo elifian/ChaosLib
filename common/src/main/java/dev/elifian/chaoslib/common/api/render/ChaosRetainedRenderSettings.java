@@ -12,20 +12,15 @@ import dev.elifian.chaoslib.common.api.ChaosApi;
  * @param animationTickSeconds animation tick length for time-based queries, 1/20 by default
  */
 @ChaosApi.Since("2.2.0")
-public record ChaosRetainedRenderSettings(
-        float alphaCutoff,
-        float ambient,
-        float diffuse,
-        float light0X, float light0Y, float light0Z,
-        float light1X, float light1Y, float light1Z,
-        double animationTickSeconds) {
+public record ChaosRetainedRenderSettings(float alphaCutoff, float ambient, float diffuse, float light0X, float light0Y, float light0Z, float light1X, float light1Y, float light1Z, double animationTickSeconds) {
     /** Defaults matching vanilla entity shading. */
     public static final ChaosRetainedRenderSettings DEFAULT = new ChaosRetainedRenderSettings(0.1f, 0.4f, 0.6f, 0.2f, 1.0f, -0.7f, -0.2f, 1.0f, 0.7f, 1.0d / 20.0d);
 
     private static volatile ChaosRetainedRenderSettings current = DEFAULT;
 
     public ChaosRetainedRenderSettings {
-        if (alphaCutoff < 0.0f || alphaCutoff > 1.0f || ambient < 0.0f || ambient > 1.0f || diffuse < 0.0f || diffuse > 1.0f || !(animationTickSeconds > 0.0d)) {
+        boolean invalidShading = ambient < 0.0f || ambient > 1.0f || diffuse < 0.0f || diffuse > 1.0f;
+        if (alphaCutoff < 0.0f || alphaCutoff > 1.0f || invalidShading || !(animationTickSeconds > 0.0d)) {
             throw new IllegalArgumentException("Invalid retained render settings");
         }
     }

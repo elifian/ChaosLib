@@ -4,10 +4,9 @@ import dev.elifian.chaoslib.common.engine.gpu.ChaosGpu;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuBuffer;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuBufferUsage;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
-import org.lwjgl.system.MemoryUtil;
-
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import org.lwjgl.system.MemoryUtil;
 
 @ClientOnly
 public abstract class ChaosEngineSlotTable implements ChaosEngineInstanceStorage {
@@ -52,24 +51,16 @@ public abstract class ChaosEngineSlotTable implements ChaosEngineInstanceStorage
 
     @Override
     public int allocate() {
-        if (this.freeCount > 0) {
-            return this.freeSlots[--this.freeCount];
-        }
-        if (this.highWater == this.capacity) {
-            grow();
-        }
+        if (this.freeCount > 0) return this.freeSlots[--this.freeCount];
+        if (this.highWater == this.capacity) grow();
         return this.highWater++;
     }
 
     @Override
     public void free(int slot) {
-        if (!isAllocated(slot)) {
-            return;
-        }
+        if (!isAllocated(slot)) return;
         int base = recordOffset(slot);
-        for (int offset = 0; offset < this.recordBytes; offset += Integer.BYTES) {
-            this.mirror.putInt(base + offset, 0);
-        }
+        for (int offset = 0; offset < this.recordBytes; offset += Integer.BYTES) this.mirror.putInt(base + offset, 0);
         markDirty(slot);
         if (this.freeCount == this.freeSlots.length) {
             int[] grown = new int[this.freeSlots.length * 2];
@@ -80,26 +71,18 @@ public abstract class ChaosEngineSlotTable implements ChaosEngineInstanceStorage
     }
 
     protected final void markDirty(int slot) {
-        if (this.dirtyMinSlot == NO_SLOT || slot < this.dirtyMinSlot) {
-            this.dirtyMinSlot = slot;
-        }
-        if (slot > this.dirtyMaxSlot) {
-            this.dirtyMaxSlot = slot;
-        }
+        if (this.dirtyMinSlot == NO_SLOT || slot < this.dirtyMinSlot) this.dirtyMinSlot = slot;
+        if (slot > this.dirtyMaxSlot) this.dirtyMaxSlot = slot;
     }
 
     @Override
     public boolean flush() {
-        if (this.dirtyMinSlot == NO_SLOT) {
-            return false;
-        }
+        if (this.dirtyMinSlot == NO_SLOT) return false;
         int firstSlot = this.dirtyMinSlot;
         int lastSlot = Math.min(this.dirtyMaxSlot, this.capacity - 1);
         this.dirtyMinSlot = NO_SLOT;
         this.dirtyMaxSlot = NO_SLOT;
-        if (lastSlot < firstSlot) {
-            return false;
-        }
+        if (lastSlot < firstSlot) return false;
         int offset = recordOffset(firstSlot);
         int length = (lastSlot - firstSlot + 1) * this.recordBytes;
         ByteBuffer slice = this.mirror.duplicate().order(ByteOrder.nativeOrder());
