@@ -15,6 +15,9 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceLocation;
+//#if MC >= 26.3
+//$$ import net.minecraft.server.level.ServerLevel;
+//#endif
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -40,15 +43,9 @@ public class MultipartMobExample extends PathfinderMob implements GeoLivingEntit
     private static final int ATTACK_ANIMATION_TICKS = 12;
     private static final double MOVE_THRESHOLD_SQ = 0.0015d;
     private static final int POSE_TRANSITION_TICKS = 5;
-    private static final ChaosRetainedEntityPose WALK = new SimpleChaosRetainedEntityPose(
-            RawAnimation.begin().thenLoop("animation.example_multipart_entity.walk"),
-            "animation.example_multipart_entity.walk", POSE_TRANSITION_TICKS);
-    private static final ChaosRetainedEntityPose IDLE = new SimpleChaosRetainedEntityPose(
-            RawAnimation.begin().thenLoop("animation.example_multipart_entity.idle"),
-            "animation.example_multipart_entity.idle", POSE_TRANSITION_TICKS);
-    private static final ChaosRetainedEntityPose ATTACK = new SimpleChaosRetainedEntityPose(
-            RawAnimation.begin().thenPlayAndHold("animation.example_multipart_entity.attack"),
-            "animation.example_multipart_entity.attack");
+    private static final ChaosRetainedEntityPose WALK = new SimpleChaosRetainedEntityPose(RawAnimation.begin().thenLoop("animation.example_multipart_entity.walk"), "animation.example_multipart_entity.walk", POSE_TRANSITION_TICKS);
+    private static final ChaosRetainedEntityPose IDLE = new SimpleChaosRetainedEntityPose(RawAnimation.begin().thenLoop("animation.example_multipart_entity.idle"), "animation.example_multipart_entity.idle", POSE_TRANSITION_TICKS);
+    private static final ChaosRetainedEntityPose ATTACK = new SimpleChaosRetainedEntityPose(RawAnimation.begin().thenPlayAndHold("animation.example_multipart_entity.attack"), "animation.example_multipart_entity.attack");
     private static final boolean STEP_UP_ENABLED = false;
     private static final GeoMultipartStepHeight STEP_UP_HEIGHT = GeoMultipartStepHeight.voxels(8.0d);
     private static final boolean STEP_UP_DIRECTION_RESTRICTED = false;
@@ -86,13 +83,13 @@ public class MultipartMobExample extends PathfinderMob implements GeoLivingEntit
 
     @Override
 //#if MC >= 1.21.1
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        super.defineSynchedData(builder);
-        builder.define(ATTACK_TICKS, 0);
+    //$$ protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        //$$ super.defineSynchedData(builder);
+        //$$ builder.define(ATTACK_TICKS, 0);
 //#else
-        //$$ protected void defineSynchedData() {
-        //$$ super.defineSynchedData();
-        //$$ this.entityData.define(ATTACK_TICKS, 0);
+        protected void defineSynchedData() {
+        super.defineSynchedData();
+        this.entityData.define(ATTACK_TICKS, 0);
 //#endif
     }
 
@@ -100,22 +97,26 @@ public class MultipartMobExample extends PathfinderMob implements GeoLivingEntit
     public void tick() {
         super.tick();
 
-        if (!this.level().isClientSide) {
+        if (!this.level().isClientSide()) {
             int attackTicks = this.entityData.get(ATTACK_TICKS);
-            if (attackTicks > 0) {
-                this.entityData.set(ATTACK_TICKS, attackTicks - 1);
-            }
+            if (attackTicks > 0) this.entityData.set(ATTACK_TICKS, attackTicks - 1);
         }
     }
 
+//#if MC >= 26.3
+    //$$ @Override
+    //$$ public boolean doHurtTarget(ServerLevel level, Entity target) {
+        //$$ this.entityData.set(ATTACK_TICKS, ATTACK_ANIMATION_TICKS);
+        //$$ return super.doHurtTarget(level, target);
+    //$$ }
+//#else
     @Override
     public boolean doHurtTarget(Entity target) {
-        if (!this.level().isClientSide) {
-            this.entityData.set(ATTACK_TICKS, ATTACK_ANIMATION_TICKS);
-        }
+        if (!this.level().isClientSide()) this.entityData.set(ATTACK_TICKS, ATTACK_ANIMATION_TICKS);
 
         return super.doHurtTarget(target);
     }
+//#endif
 
     public boolean isAttackAnimationActive() {
         return this.entityData.get(ATTACK_TICKS) > 0;
@@ -124,17 +125,13 @@ public class MultipartMobExample extends PathfinderMob implements GeoLivingEntit
     /** Read by both the GPU mesh and the hitbox controller, so they always show the same pose. */
     @Override
     public ChaosRetainedEntityPose currentPose() {
-        if (this.isAttackAnimationActive()) {
-            return ATTACK;
-        }
+        if (this.isAttackAnimationActive()) return ATTACK;
         return this.getDeltaMovement().horizontalDistanceSqr() > MOVE_THRESHOLD_SQ ? WALK : IDLE;
     }
 
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-        controllers.add(new AnimationController<>(this, 5, this::poseAnimation)
-                .priority(0)
-                .blendMode(AnimationPlaybackController.BlendMode.AVERAGE));
+        controllers.add(new AnimationController<>(this, 5, this::poseAnimation).priority(0).blendMode(AnimationPlaybackController.BlendMode.AVERAGE));
     }
 
     private PlayState poseAnimation(AnimationState<MultipartMobExample> state) {
@@ -221,7 +218,11 @@ public class MultipartMobExample extends PathfinderMob implements GeoLivingEntit
             default -> 0.25f;
         };
 
+//#if MC >= 26.3
+        //$$ return this.hurtOrSimulate(source, amount * multiplier);
+//#else
         return this.hurt(source, amount * multiplier);
+//#endif
     }
 
     @Override

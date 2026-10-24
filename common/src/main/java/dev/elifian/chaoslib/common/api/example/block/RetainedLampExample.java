@@ -11,9 +11,18 @@ import dev.elifian.chaoslib.common.api.shader.ChaosShaderEffects;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
+//#if MC >= 26.3
+//$$ import net.minecraft.util.RandomSource;
+//#endif
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.LevelAccessor;
+//#if MC >= 26.3
+//$$ import net.minecraft.world.level.LevelReader;
+//#endif
+//#if MC >= 26.3
+//$$ import net.minecraft.world.level.ScheduledTickAccess;
+//#endif
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.SimpleWaterloggedBlock;
@@ -27,7 +36,8 @@ import org.jetbrains.annotations.Nullable;
  * white light that takes the colour of stained glass it passes. {@link ChaosShaderEffects#GLOW} keeps the texture
  * at full brightness; the vanilla light level makes it a real light source.
  */
-public class RetainedLampExample extends Block implements ChaosRetainedBlock, ChaosBreakParticleProvider, SimpleWaterloggedBlock {
+public class RetainedLampExample extends Block
+        implements ChaosRetainedBlock, ChaosBreakParticleProvider, SimpleWaterloggedBlock {
     /** Blue light derived from the lamp texture's average colour, brightness-normalised to full strength. */
     public static final int BLUE_LIGHT = 0x4688FF;
     /** Neutral light; stained glass on its path filters it into the glass colour. */
@@ -67,10 +77,17 @@ public class RetainedLampExample extends Block implements ChaosRetainedBlock, Ch
         return ChaosWaterlogging.fluidState(state);
     }
 
+//#if MC >= 26.3
+    //$$ @Override
+    //$$ protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks, BlockPos pos, Direction direction, BlockPos neighborPos, BlockState neighborState, RandomSource random) {
+        //$$ ChaosWaterlogging.scheduleFlow(state, level, ticks, pos);
+        //$$ return super.updateShape(state, level, ticks, pos, direction, neighborPos, neighborState, random);
+//#else
     @Override
     public BlockState updateShape(BlockState state, Direction direction, BlockState neighborState, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
         ChaosWaterlogging.scheduleFlow(state, level, pos);
         return super.updateShape(state, direction, neighborState, level, pos, neighborPos);
+//#endif
     }
 
     @Override
@@ -80,9 +97,9 @@ public class RetainedLampExample extends Block implements ChaosRetainedBlock, Ch
 
     @Override
 //#if MC >= 1.21.1
-    protected RenderShape getRenderShape(BlockState state) {
+    //$$ protected RenderShape getRenderShape(BlockState state) {
 //#else
-    //$$ public RenderShape getRenderShape(BlockState state) {
+    public RenderShape getRenderShape(BlockState state) {
 //#endif
         return RenderShape.INVISIBLE;
     }

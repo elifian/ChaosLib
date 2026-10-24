@@ -30,11 +30,9 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3d;
 
-/**
- * Spider whose legs are simulated instead of animated: it steps over anything and with grip walks up walls and along
- * ceilings. /summon chaoslib:example_spider
- */
-public class SpiderMobExample extends PathfinderMob implements GeoLivingEntity, GeoMultipartEntity, ChaosPosedRetainedEntity, GeoWalkerEntity {
+/** Spider whose legs are simulated instead of animated, so it walks over anything and up walls. /summon chaoslib:example_spider */
+public class SpiderMobExample extends PathfinderMob
+        implements GeoLivingEntity, GeoMultipartEntity, ChaosPosedRetainedEntity, GeoWalkerEntity {
     public static final String BONE_BODY = "body";
     public static final String BONE_ABDOMEN = "abdomen";
     public static final int LEG_COUNT = 8;
@@ -43,14 +41,13 @@ public class SpiderMobExample extends PathfinderMob implements GeoLivingEntity, 
     private static final double FOLLOW_RANGE = 12.0d;
     private static final double FOLLOW_STOP_DISTANCE = 2.5d;
     private static final int POSE_TRANSITION_TICKS = 5;
-    private static final ChaosRetainedEntityPose WALK = new SimpleChaosRetainedEntityPose(
-            RawAnimation.begin().thenLoop("animation.example_spider.walk"),
-            "animation.example_spider.walk", POSE_TRANSITION_TICKS);
-    private static final ChaosRetainedEntityPose IDLE = new SimpleChaosRetainedEntityPose(
-            RawAnimation.begin().thenLoop("animation.example_spider.idle"),
-            "animation.example_spider.idle", POSE_TRANSITION_TICKS);
+    private static final ChaosRetainedEntityPose WALK = new SimpleChaosRetainedEntityPose(RawAnimation.begin().thenLoop("animation.example_spider.walk"), "animation.example_spider.walk", POSE_TRANSITION_TICKS);
+    private static final ChaosRetainedEntityPose IDLE = new SimpleChaosRetainedEntityPose(RawAnimation.begin().thenLoop("animation.example_spider.idle"), "animation.example_spider.idle", POSE_TRANSITION_TICKS);
     public static final GeoFootRig FOOT_RIG = footRig();
-    public static final GeoGait GAIT = GeoGait.walk().scaled(0.57d).withGrip(true).withLegMoveSpeed(0.3d);
+    public static final GeoGait GAIT = GeoGait.walk()
+            .scaled(0.57d)
+            .withGrip(true)
+            .withLegMoveSpeed(0.3d);
 
     private Vec3 wanderDirection = Vec3.ZERO;
     private @Nullable Player followed;
@@ -65,9 +62,7 @@ public class SpiderMobExample extends PathfinderMob implements GeoLivingEntity, 
     }
 
     public static AttributeSupplier.Builder createAttributes() {
-        return Mob.createMobAttributes()
-                .add(Attributes.MAX_HEALTH, 24.0d)
-                .add(Attributes.FOLLOW_RANGE, FOLLOW_RANGE);
+        return Mob.createMobAttributes().add(Attributes.MAX_HEALTH, 24.0d).add(Attributes.FOLLOW_RANGE, FOLLOW_RANGE);
     }
 
     public static String upperLegBone(int leg) {
@@ -101,9 +96,7 @@ public class SpiderMobExample extends PathfinderMob implements GeoLivingEntity, 
 
     @Override
     public void steer(GeoWalkerSteering steering) {
-        if (--this.decisionTicks <= 0) {
-            this.decide(steering);
-        }
+        if (--this.decisionTicks <= 0) this.decide(steering);
         Vec3 desired = this.wanderDirection;
         if (this.followed != null) {
             Vec3 offset = this.followed.position().subtract(steering.position());
@@ -122,9 +115,7 @@ public class SpiderMobExample extends PathfinderMob implements GeoLivingEntity, 
             this.wanderDirection = along;
         }
         steering.face(along);
-        if (!this.resting) {
-            steering.walk(along.normalize().scale(GAIT.maxSpeed()));
-        }
+        if (!this.resting) steering.walk(along.normalize().scale(GAIT.maxSpeed()));
     }
 
     private void decide(GeoWalkerSteering steering) {
@@ -144,7 +135,8 @@ public class SpiderMobExample extends PathfinderMob implements GeoLivingEntity, 
         }
         Vec3 up = steering.up();
         Vec3 forward = steering.forward();
-        Vector3d turned = new Vector3d(forward.x, forward.y, forward.z).rotateAxis((this.random.nextDouble() - 0.5d) * Math.PI * 1.5d, up.x, up.y, up.z);
+        double turnAngle = (this.random.nextDouble() - 0.5d) * Math.PI * 1.5d;
+        Vector3d turned = new Vector3d(forward.x, forward.y, forward.z).rotateAxis(turnAngle, up.x, up.y, up.z);
         this.wanderDirection = new Vec3(turned.x, turned.y, turned.z);
     }
 
@@ -169,9 +161,7 @@ public class SpiderMobExample extends PathfinderMob implements GeoLivingEntity, 
 
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-        controllers.add(new AnimationController<>(this, 5, this::poseAnimation)
-                .priority(0)
-                .blendMode(AnimationPlaybackController.BlendMode.AVERAGE));
+        controllers.add(new AnimationController<>(this, 5, this::poseAnimation).priority(0).blendMode(AnimationPlaybackController.BlendMode.AVERAGE));
     }
 
     private PlayState poseAnimation(AnimationState<SpiderMobExample> state) {
@@ -210,9 +200,7 @@ public class SpiderMobExample extends PathfinderMob implements GeoLivingEntity, 
 
     @Override
     public int getMultipartDebugHitboxColor(String trackedBoneName) {
-        if (trackedBoneName.equals(BONE_BODY) || trackedBoneName.equals(BONE_ABDOMEN)) {
-            return 0xFFB22A30;
-        }
+        if (trackedBoneName.equals(BONE_BODY) || trackedBoneName.equals(BONE_ABDOMEN)) return 0xFFB22A30;
         return trackedBoneName.endsWith("_lower") ? 0xFF4884C4 : 0xFFD68E2C;
     }
 

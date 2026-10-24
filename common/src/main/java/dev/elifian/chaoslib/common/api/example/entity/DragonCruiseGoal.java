@@ -74,37 +74,28 @@ public class DragonCruiseGoal extends Goal {
         this.updateTurn();
         this.updateAltitude();
 
-        if (this.dragon.position().distanceTo(this.waypoint) < ARRIVAL_DISTANCE) {
-            this.waypoint = this.nextWaypoint();
-        } else {
-            this.waypoint = this.steerWaypoint();
-        }
+        if (this.dragon.position().distanceTo(this.waypoint) < ARRIVAL_DISTANCE) this.waypoint = this.nextWaypoint();
+        else this.waypoint = this.steerWaypoint();
 
         this.dragon.getMoveControl().setWantedPosition(this.waypoint.x, this.waypoint.y, this.waypoint.z, 1.0d);
     }
 
     private void updateTurn() {
-        if (--this.turnHoldTicks > 0) {
-            return;
-        }
+        if (--this.turnHoldTicks > 0) return;
 
         this.turnHoldTicks = this.rollTurnHold();
         this.turnDirection = this.dragon.getRandom().nextInt(3) == 0 ? -this.turnDirection : this.turnDirection;
     }
 
     private void updateAltitude() {
-        if (this.landing) {
-            return;
-        }
+        if (this.landing) return;
 
         if (this.inAirTicks > MIN_IN_AIR_TICKS + this.dragon.getRandom().nextInt(IN_AIR_JITTER_TICKS)) {
             this.landing = true;
             return;
         }
 
-        if (--this.altitudeHoldTicks > 0) {
-            return;
-        }
+        if (--this.altitudeHoldTicks > 0) return;
 
         this.altitudeHoldTicks = this.rollAltitudeHold();
         double step = (this.dragon.getRandom().nextDouble() * 2.0d - 1.0d) * ALTITUDE_STEP;

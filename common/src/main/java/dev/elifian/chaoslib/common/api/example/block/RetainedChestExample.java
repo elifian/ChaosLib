@@ -20,6 +20,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+//#if MC >= 26.3
+//$$ import net.minecraft.util.RandomSource;
+//#endif
 import net.minecraft.world.CompoundContainer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -31,6 +34,12 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
+//#if MC >= 26.3
+//$$ import net.minecraft.world.level.LevelReader;
+//#endif
+//#if MC >= 26.3
+//$$ import net.minecraft.world.level.ScheduledTickAccess;
+//#endif
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.DoubleBlockCombiner;
 import net.minecraft.world.level.block.RenderShape;
@@ -39,7 +48,11 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.ChestType;
+//#if MC >= 26.3
+//$$ import net.minecraft.world.level.block.state.properties.EnumProperty;
+//#else
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
+//#endif
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.BlockHitResult;
@@ -51,12 +64,13 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 /**
- * 27-slot chest without a block entity: its slots live in block data, so hoppers, droppers and comparators work
- * through {@link BlockDataContainerBlock} and a chunk full of chests costs only the bytes of non-empty slots.
- * Sneak-placing against a single chest with the same facing makes a 54-slot double chest like vanilla; each half
- * keeps its own data, they are joined with a CompoundContainer and drawn as one wide model.
+ * 27-slot chest without a block entity: slots live in block data, so hoppers, droppers and comparators work through
+ * {@link BlockDataContainerBlock} and a chunk full of chests costs only the bytes of non-empty slots. Sneak-placing
+ * against a single chest with the same facing makes a 54-slot double chest; each half keeps its own data, joined with a
+ * CompoundContainer and drawn as one wide model.
  */
-public class RetainedChestExample extends Block implements ChaosRetainedBlock, BlockDataContainerBlock, ChaosBreakParticleProvider, SimpleWaterloggedBlock {
+public class RetainedChestExample extends Block
+        implements ChaosRetainedBlock, BlockDataContainerBlock, ChaosBreakParticleProvider, SimpleWaterloggedBlock {
     private static final int SLOTS = 27;
     private static final int OPEN_EVENT = 1;
     private static final float LID_TRANSITION_SECONDS = 10.0f / 20.0f;
@@ -73,7 +87,11 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock, B
     private static final ChaosRetainedAppearance LEFT_APPEARANCE = ChaosRetainedAppearance.triggered(LEFT_MODEL, LEFT_TEXTURE, ANIMATION, LID_CLIP, LID_TRANSITION_SECONDS, 1.25f);
     private static final ChaosRetainedAppearance RIGHT_APPEARANCE = ChaosRetainedAppearance.triggered(RIGHT_MODEL, RIGHT_TEXTURE, ANIMATION, LID_CLIP, LID_TRANSITION_SECONDS, 1.25f);
 
+//#if MC >= 26.3
+    //$$ public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
+//#else
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
+//#endif
     public static final EnumProperty<ChestType> TYPE = BlockStateProperties.CHEST_TYPE;
 
     private static final VoxelShape SHAPE_SINGLE = Block.box(1.0, 0.0, 1.0, 15.0, 14.0, 15.0);
@@ -103,9 +121,7 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock, B
 
     private static boolean isOwnMenuOpen(BlockPos pos) {
         if (!ChaosEngine.isLocalPlayerMenuOpen()) {
-            if (pos.equals(pendingOpenPos)) {
-                pendingOpenPos = null;
-            }
+            if (pos.equals(pendingOpenPos)) pendingOpenPos = null;
             return false;
         }
         return pos.equals(pendingOpenPos);
@@ -113,11 +129,7 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock, B
 
     public RetainedChestExample(Properties properties) {
         super(properties);
-        registerDefaultState(getStateDefinition().any()
-                .setValue(FACING, Direction.NORTH)
-                .setValue(TYPE, ChestType.SINGLE)
-                .setValue(BlockStateProperties.OPEN, false)
-                .setValue(ChaosWaterlogging.WATERLOGGED, false));
+        registerDefaultState(getStateDefinition().any().setValue(FACING, Direction.NORTH).setValue(TYPE, ChestType.SINGLE).setValue(BlockStateProperties.OPEN, false).setValue(ChaosWaterlogging.WATERLOGGED, false));
     }
 
     @Override
@@ -136,18 +148,18 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock, B
 
     @Override
     //#if MC >= 1.21.1
-    protected RenderShape getRenderShape(BlockState state) {
+    //$$ protected RenderShape getRenderShape(BlockState state) {
     //#else
-    //$$ public RenderShape getRenderShape(BlockState state) {
+    public RenderShape getRenderShape(BlockState state) {
     //#endif
         return RenderShape.INVISIBLE;
     }
 
     @Override
     //#if MC >= 1.21.1
-    protected boolean triggerEvent(BlockState state, Level level, BlockPos pos, int id, int param) {
+    //$$ protected boolean triggerEvent(BlockState state, Level level, BlockPos pos, int id, int param) {
     //#else
-    //$$ public boolean triggerEvent(BlockState state, Level level, BlockPos pos, int id, int param) {
+    public boolean triggerEvent(BlockState state, Level level, BlockPos pos, int id, int param) {
     //#endif
         if (id == OPEN_EVENT) {
             predictAnimation(level, pos, param != 0 ? 1.0f : 0.0f);
@@ -175,15 +187,10 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock, B
         };
     }
 
-    /**
-     * The other half replays this trigger instead of waiting for its own OPEN state update, which may reach the
-     * client a frame later and split the lid.
-     */
+    /** The other half replays this trigger instead of waiting for its own OPEN update, which may reach the client a frame later. */
     @Override
     public BlockPos[] getMultiblockPartnerOffsets(BlockState state) {
-        if (state.getValue(TYPE) == ChestType.SINGLE) {
-            return NO_PARTNERS;
-        }
+        if (state.getValue(TYPE) == ChestType.SINGLE) return NO_PARTNERS;
         return new BlockPos[]{BlockPos.ZERO.relative(getConnectedDirection(state))};
     }
 
@@ -194,13 +201,11 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock, B
 
     @Override
     //#if MC >= 1.21.1
-    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+    //$$ protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
     //#else
-    //$$ public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+    public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
     //#endif
-        if (state.getValue(TYPE) == ChestType.SINGLE) {
-            return SHAPE_SINGLE;
-        }
+        if (state.getValue(TYPE) == ChestType.SINGLE) return SHAPE_SINGLE;
         return switch (getConnectedDirection(state)) {
             case SOUTH -> SHAPE_SOUTH;
             case WEST -> SHAPE_WEST;
@@ -229,10 +234,7 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock, B
                 chestType = ChestType.RIGHT;
             }
         }
-        return ChaosWaterlogging.placementState(defaultBlockState()
-                .setValue(FACING, direction)
-                .setValue(TYPE, chestType)
-                .setValue(BlockStateProperties.OPEN, false), context);
+        return ChaosWaterlogging.placementState(defaultBlockState().setValue(FACING, direction).setValue(TYPE, chestType).setValue(BlockStateProperties.OPEN, false), context);
     }
 
     @Override
@@ -243,29 +245,37 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock, B
     @Nullable
     private Direction candidatePartnerFacing(BlockPlaceContext context, Direction direction) {
         BlockState neighborState = context.getLevel().getBlockState(context.getClickedPos().relative(direction));
-        return neighborState.is(this) && neighborState.getValue(TYPE) == ChestType.SINGLE
-                ? neighborState.getValue(FACING)
-                : null;
+        return neighborState.is(this) && neighborState.getValue(TYPE) == ChestType.SINGLE ? neighborState.getValue(FACING) : null;
     }
 
+//#if MC >= 26.3
+    //$$ @Override
+    //$$ protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks, BlockPos pos, Direction direction, BlockPos neighborPos, BlockState neighborState, RandomSource random) {
+        //$$ ChaosWaterlogging.scheduleFlow(state, level, ticks, pos);
+        //$$ BlockState connected = connectChestHalves(state, direction, neighborState);
+        //$$ if (connected != null) return connected;
+        //$$ return super.updateShape(state, level, ticks, pos, direction, neighborPos, neighborState, random);
+//#else
     @Override
-    public BlockState updateShape(
-            BlockState state, Direction direction, BlockState neighborState, LevelAccessor level, BlockPos pos,
-                    BlockPos neighborPos
-    ) {
+    public BlockState updateShape(BlockState state, Direction direction, BlockState neighborState, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
         ChaosWaterlogging.scheduleFlow(state, level, pos);
+        BlockState connected = connectChestHalves(state, direction, neighborState);
+        if (connected != null) return connected;
+        return super.updateShape(state, direction, neighborState, level, pos, neighborPos);
+//#endif
+    }
+
+    @Nullable
+    private BlockState connectChestHalves(BlockState state, Direction direction, BlockState neighborState) {
         if (neighborState.is(this) && direction.getAxis().isHorizontal()) {
             ChestType neighborType = neighborState.getValue(TYPE);
-            if (state.getValue(TYPE) == ChestType.SINGLE
-                    && neighborType != ChestType.SINGLE
-                    && state.getValue(FACING) == neighborState.getValue(FACING)
-                    && getConnectedDirection(neighborState) == direction.getOpposite()) {
+            if (state.getValue(TYPE) == ChestType.SINGLE && neighborType != ChestType.SINGLE && state.getValue(FACING) == neighborState.getValue(FACING) && getConnectedDirection(neighborState) == direction.getOpposite()) {
                 return state.setValue(TYPE, neighborType.getOpposite());
             }
         } else if (getConnectedDirection(state) == direction) {
             return state.setValue(TYPE, ChestType.SINGLE);
         }
-        return super.updateShape(state, direction, neighborState, level, pos, neighborPos);
+        return null;
     }
 
     private static Direction getConnectedDirection(BlockState state) {
@@ -275,9 +285,7 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock, B
 
     private static DoubleBlockCombiner.BlockType getBlockType(BlockState state) {
         ChestType type = state.getValue(TYPE);
-        if (type == ChestType.SINGLE) {
-            return DoubleBlockCombiner.BlockType.SINGLE;
-        }
+        if (type == ChestType.SINGLE) return DoubleBlockCombiner.BlockType.SINGLE;
         return type == ChestType.RIGHT ? DoubleBlockCombiner.BlockType.FIRST : DoubleBlockCombiner.BlockType.SECOND;
     }
 
@@ -290,9 +298,7 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock, B
         BlockState neighborState = level.getBlockState(neighborPos);
         if (neighborState.is(this)) {
             DoubleBlockCombiner.BlockType neighborType = getBlockType(neighborState);
-            if (neighborType != DoubleBlockCombiner.BlockType.SINGLE
-                    && neighborType != blockType
-                    && neighborState.getValue(FACING) == state.getValue(FACING)) {
+            if (neighborType != DoubleBlockCombiner.BlockType.SINGLE && neighborType != blockType && neighborState.getValue(FACING) == state.getValue(FACING)) {
                 boolean thisIsFirst = blockType == DoubleBlockCombiner.BlockType.FIRST;
                 BlockPos first = thisIsFirst ? pos : neighborPos;
                 BlockPos second = thisIsFirst ? neighborPos : pos;
@@ -312,9 +318,7 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock, B
         int previous = counts.get(key);
         int next = previous + delta;
         BlockState state = level.getBlockState(pos);
-        if (!(state.getBlock() instanceof RetainedChestExample)) {
-            return;
-        }
+        if (!(state.getBlock() instanceof RetainedChestExample)) return;
         if (next <= 0) {
             counts.remove(key);
             if (previous > 0) {
@@ -334,9 +338,7 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock, B
 
     private static void playLidSound(ServerLevel level, BlockPos pos, BlockState state, SoundEvent sound) {
         ChestType type = state.getValue(TYPE);
-        if (type == ChestType.LEFT) {
-            return;
-        }
+        if (type == ChestType.LEFT) return;
         double x = pos.getX() + 0.5;
         double z = pos.getZ() + 0.5;
         if (type == ChestType.RIGHT) {
@@ -344,14 +346,14 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock, B
             x += toPartner.getStepX() * 0.5;
             z += toPartner.getStepZ() * 0.5;
         }
-        level.playSound(null, x, pos.getY() + 0.5, z, sound, SoundSource.BLOCKS, 0.5F, level.random.nextFloat() * 0.1F + 0.9F);
+        level.playSound(null, x, pos.getY() + 0.5, z, sound, SoundSource.BLOCKS, 0.5F, level.getRandom().nextFloat() * 0.1F + 0.9F);
     }
 
     @Override
     //#if MC >= 1.21.1
-    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+    //$$ protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
     //#else
-    //$$ public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+    public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
     //#endif
         if (level instanceof ServerLevel serverLevel) {
             DoubleBlockCombiner.NeighborCombineResult<BlockPos> combined = combine(state, serverLevel, pos.immutable());
@@ -368,13 +370,9 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock, B
                     return false;
                 }
             });
-            player.openMenu(new SimpleMenuProvider(
-                    (containerId, inventory, menuPlayer) -> combined.apply(new DoubleBlockCombiner.Combiner<BlockPos,
-                            AbstractContainerMenu>() {
+            player.openMenu(new SimpleMenuProvider((containerId, inventory, menuPlayer) -> combined.apply(new DoubleBlockCombiner.Combiner<BlockPos, AbstractContainerMenu>() {
                         public AbstractContainerMenu acceptDouble(BlockPos first, BlockPos second) {
-                            return ChestMenu.sixRows(containerId, inventory,
-                                    new CompoundContainer(containerAt(serverLevel, first), containerAt(serverLevel,
-                                            second)));
+                            return ChestMenu.sixRows(containerId, inventory, new CompoundContainer(containerAt(serverLevel, first), containerAt(serverLevel, second)));
                         }
 
                         public AbstractContainerMenu acceptSingle(BlockPos single) {
@@ -384,11 +382,7 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock, B
                         public AbstractContainerMenu acceptNone() {
                             return null;
                         }
-                    }),
-                    Component.translatable(isDouble
-                            ? "container.chaoslib.example_retained_chest_double"
-                            : "container.chaoslib.example_retained_chest")
-            ));
+                    }), Component.translatable(isDouble ? "container.chaoslib.example_retained_chest_double" : "container.chaoslib.example_retained_chest")));
         } else if (level.isClientSide()) {
             pendingOpenPos = pos.immutable();
             predictAnimationWhile(level, pos, 1.0f, 0.0f, () -> isOwnMenuOpen(pos));
@@ -396,17 +390,23 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock, B
         return InteractionResult.SUCCESS;
     }
 
+//#if MC >= 26.3
+    //$$ @Override
+    //$$ protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
+        //$$ dropContents(level, pos);
+        //$$ super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
+    //$$ }
+//#else
     @Override
     //#if MC >= 1.21.1
-    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+    //$$ protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
     //#else
-    //$$ public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
     //#endif
-        if (!state.is(newState.getBlock())) {
-            dropContents(level, pos);
-        }
+        if (!state.is(newState.getBlock())) dropContents(level, pos);
         super.onRemove(state, level, pos, newState, movedByPiston);
     }
+//#endif
 
     @Override
     public DataKey<CompoundTag> containerKey() {
@@ -425,19 +425,21 @@ public class RetainedChestExample extends Block implements ChaosRetainedBlock, B
 
     @Override
     //#if MC >= 1.21.1
-    protected boolean hasAnalogOutputSignal(BlockState state) {
+    //$$ protected boolean hasAnalogOutputSignal(BlockState state) {
     //#else
-    //$$ public boolean hasAnalogOutputSignal(BlockState state) {
+    public boolean hasAnalogOutputSignal(BlockState state) {
     //#endif
         return true;
     }
 
     @Override
-    //#if MC >= 1.21.1
-    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
-    //#else
-    //$$ public int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
-    //#endif
+//#if MC >= 26.3
+    //$$ protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos, Direction direction) {
+//#elseif MC >= 1.21.1
+    //$$ protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+//#else
+    public int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+//#endif
         return analogOutputSignal(level, pos);
     }
 }
