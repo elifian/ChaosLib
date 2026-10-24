@@ -34,15 +34,11 @@ public final class FabricPlatformHelper implements PlatformHelper {
 
     @Override
     public String modVersion(String modId) {
-        return FabricLoader.getInstance().getModContainer(modId)
-                .map(container -> container.getMetadata().getVersion().getFriendlyString())
-                .orElse("");
+        return FabricLoader.getInstance().getModContainer(modId).map(container -> container.getMetadata().getVersion().getFriendlyString()).orElse("");
     }
 
     @Override
     public String modName(String modId) {
-        return FabricLoader.getInstance().getModContainer(modId)
-                .map(container -> container.getMetadata().getName())
-                .orElse(modId);
+        return FabricLoader.getInstance().getModContainer(modId).map(container -> container.getMetadata().getName()).orElse(modId);
     }
 }

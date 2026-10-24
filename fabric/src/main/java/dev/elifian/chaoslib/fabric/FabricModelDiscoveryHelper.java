@@ -22,17 +22,13 @@ public final class FabricModelDiscoveryHelper implements ModelDiscoveryHelper {
     public List<Path> classScanRoots() {
         List<Path> roots = new ArrayList<>();
         for (ModContainer mod : FabricLoader.getInstance().getAllMods()) {
-            if (dependsOnChaosLib(mod)) {
-                roots.addAll(mod.getRootPaths());
-            }
+            if (dependsOnChaosLib(mod)) roots.addAll(mod.getRootPaths());
         }
 
         if (FabricLoader.getInstance().isDevelopmentEnvironment()) {
             for (String entry : System.getProperty("java.class.path", "").split(File.pathSeparator)) {
                 Path path = Path.of(entry);
-                if (Files.isDirectory(path)) {
-                    roots.add(path);
-                }
+                if (Files.isDirectory(path)) roots.add(path);
             }
         }
 
@@ -40,14 +36,10 @@ public final class FabricModelDiscoveryHelper implements ModelDiscoveryHelper {
     }
 
     private static boolean dependsOnChaosLib(ModContainer mod) {
-        if (ChaosLib.MOD_ID.equals(mod.getMetadata().getId())) {
-            return true;
-        }
+        if (ChaosLib.MOD_ID.equals(mod.getMetadata().getId())) return true;
 
         for (ModDependency dependency : mod.getMetadata().getDependencies()) {
-            if (ChaosLib.MOD_ID.equals(dependency.getModId())) {
-                return true;
-            }
+            if (ChaosLib.MOD_ID.equals(dependency.getModId())) return true;
         }
 
         return false;

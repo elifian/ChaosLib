@@ -36,15 +36,11 @@ public final class ForgePlatformHelper implements PlatformHelper {
 
     @Override
     public String modVersion(String modId) {
-        return ModList.get().getModContainerById(modId)
-                .map(container -> container.getModInfo().getVersion().toString())
-                .orElse("");
+        return ModList.get().getModContainerById(modId).map(container -> container.getModInfo().getVersion().toString()).orElse("");
     }
 
     @Override
     public String modName(String modId) {
-        return ModList.get().getModContainerById(modId)
-                .map(container -> container.getModInfo().getDisplayName())
-                .orElse(modId);
+        return ModList.get().getModContainerById(modId).map(container -> container.getModInfo().getDisplayName()).orElse(modId);
     }
 }

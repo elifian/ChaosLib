@@ -12,17 +12,13 @@ import java.util.Set;
 public final class ChaosLibCompatMixinPlugin implements IMixinConfigPlugin {
     private static final String GATED_MARKER = ".mixin.compat.";
 
-    private static final Map<String, List<String>> MODULE_MARKER_CLASSES = Map.of(
-//#if MC >= 1.21.1
-            "sodium", List.of("net.caffeinemc.mods.sodium.client.render.SodiumWorldRenderer"),
+//#if MC >= 26.3
+    //$$ private static final Map<String, List<String>> MODULE_MARKER_CLASSES = Map.of("sodium", List.of("net.caffeinemc.mods.sodium.client.render.SodiumWorldRenderer"));
+//#elseif MC >= 1.21.1
+    //$$ private static final Map<String, List<String>> MODULE_MARKER_CLASSES = Map.of("iris", List.of("net.irisshaders.iris.Iris"), "sodium", List.of("net.caffeinemc.mods.sodium.client.render.SodiumWorldRenderer"));
 //#else
-            //$$ "sodium", List.of(
-                    //$$ "net.caffeinemc.mods.sodium.client.render.SodiumWorldRenderer",
-                    //$$ "me.jellysquid.mods.sodium.client.render.SodiumWorldRenderer"),
-            //$$ "embeddium", List.of("me.jellysquid.mods.sodium.client.render.SodiumWorldRenderer"),
+    private static final Map<String, List<String>> MODULE_MARKER_CLASSES = Map.of("iris", List.of("net.irisshaders.iris.Iris"), "sodium", List.of("net.caffeinemc.mods.sodium.client.render.SodiumWorldRenderer", "me.jellysquid.mods.sodium.client.render.SodiumWorldRenderer"), "embeddium", List.of("me.jellysquid.mods.sodium.client.render.SodiumWorldRenderer"));
 //#endif
-            "iris", List.of("net.irisshaders.iris.Iris")
-    );
 
     @Override
     public void onLoad(String mixinPackage) {
@@ -36,14 +32,10 @@ public final class ChaosLibCompatMixinPlugin implements IMixinConfigPlugin {
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
         String module = moduleOf(mixinClassName);
-        if (module == null) {
-            return true;
-        }
+        if (module == null) return true;
 
         for (String markerClass : MODULE_MARKER_CLASSES.getOrDefault(module, List.of())) {
-            if (isClassPresent(markerClass)) {
-                return true;
-            }
+            if (isClassPresent(markerClass)) return true;
         }
 
         return false;
@@ -60,9 +52,7 @@ public final class ChaosLibCompatMixinPlugin implements IMixinConfigPlugin {
 
     private static String moduleOf(String mixinClassName) {
         int start = mixinClassName.indexOf(GATED_MARKER);
-        if (start < 0) {
-            return null;
-        }
+        if (start < 0) return null;
         start += GATED_MARKER.length();
         int end = mixinClassName.indexOf('.', start);
         return end >= 0 ? mixinClassName.substring(start, end) : null;

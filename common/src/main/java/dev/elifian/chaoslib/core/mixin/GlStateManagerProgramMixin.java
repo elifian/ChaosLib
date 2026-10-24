@@ -1,3 +1,4 @@
+//#file-if MC < 26.3
 package dev.elifian.chaoslib.core.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -18,10 +19,8 @@ abstract class GlStateManagerProgramMixin {
         ChaosGlInterop.forgetBoundPipeline();
     }
 
-    @WrapOperation(method = "_drawElements", at = @At(value = "INVOKE",
-            target = "Lorg/lwjgl/opengl/GL11;glDrawElements(IIIJ)V"), require = 0)
-    private static void chaoslib$drawPatchesWhenTessellating(int mode, int count, int type, long indices,
-            Operation<Void> glDrawElements) {
+    @WrapOperation(method = "_drawElements", at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/GL11;glDrawElements(IIIJ)V"), require = 0)
+    private static void chaoslib$drawPatchesWhenTessellating(int mode, int count, int type, long indices, Operation<Void> glDrawElements) {
         glDrawElements.call(ChaosGlInterop.drawMode(mode), count, type, indices);
     }
 }

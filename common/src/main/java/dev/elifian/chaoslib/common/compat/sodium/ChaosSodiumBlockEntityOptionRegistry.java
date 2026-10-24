@@ -36,31 +36,20 @@ public final class ChaosSodiumBlockEntityOptionRegistry {
     }
 
     private static void ensureDiscovered() {
-        if (!DISCOVERED.compareAndSet(false, true)) {
-            return;
-        }
+        if (!DISCOVERED.compareAndSet(false, true)) return;
         GeoModelScanner.findGeoModelClassNames().forEach(ChaosSodiumBlockEntityOptionRegistry::registerModel);
     }
 
     private static void registerModel(String className) {
         try {
             Class<?> rawClass = Class.forName(className);
-            if (!GeoModel.class.isAssignableFrom(rawClass) || Modifier.isAbstract(rawClass.getModifiers())) {
-                return;
-            }
+            if (!GeoModel.class.isAssignableFrom(rawClass) || Modifier.isAbstract(rawClass.getModifiers())) return;
 
             Class<? extends BlockEntity> blockEntityClass = resolveBlockEntityClass(rawClass);
-            if (blockEntityClass == null || !GeoBlockEntity.class.isAssignableFrom(blockEntityClass)) {
-                return;
-            }
+            if (blockEntityClass == null || !GeoBlockEntity.class.isAssignableFrom(blockEntityClass)) return;
 
             String key = blockEntityClass.getName();
-            ENTRIES.putIfAbsent(key, new Entry(
-                    key,
-                    blockEntityClass,
-                    Component.literal(blockEntityClass.getSimpleName()),
-                    sanitizePath(blockEntityClass.getName())
-            ));
+            ENTRIES.putIfAbsent(key, new Entry(key, blockEntityClass, Component.literal(blockEntityClass.getSimpleName()), sanitizePath(blockEntityClass.getName())));
         } catch (ReflectiveOperationException exception) {
             throw new IllegalStateException("Failed to discover ChaosLib block entity model " + className, exception);
         }
@@ -69,9 +58,7 @@ public final class ChaosSodiumBlockEntityOptionRegistry {
     @SuppressWarnings("unchecked")
     private static Class<? extends BlockEntity> resolveBlockEntityClass(Class<?> rawClass) {
         Type generic = rawClass.getGenericSuperclass();
-        if (!(generic instanceof ParameterizedType parameterizedType)) {
-            return null;
-        }
+        if (!(generic instanceof ParameterizedType parameterizedType)) return null;
 
         Type[] typeArguments = parameterizedType.getActualTypeArguments();
         if (typeArguments.length != 1 || !(typeArguments[0] instanceof Class<?> typeClass) || !BlockEntity.class.isAssignableFrom(typeClass)) {
@@ -85,11 +72,6 @@ public final class ChaosSodiumBlockEntityOptionRegistry {
         return normalized.isBlank() ? "unknown" : normalized;
     }
 
-    public record Entry(
-            String key,
-            Class<? extends BlockEntity> blockEntityClass,
-            MutableComponent displayName,
-            String optionPath
-    ) {
+    public record Entry(String key, Class<? extends BlockEntity> blockEntityClass, MutableComponent displayName, String optionPath) {
     }
 }

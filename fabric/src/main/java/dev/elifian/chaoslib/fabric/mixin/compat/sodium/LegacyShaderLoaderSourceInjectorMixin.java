@@ -13,9 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 abstract class LegacyShaderLoaderSourceInjectorMixin {
     @Inject(method = "getShaderSource", at = @At("RETURN"), cancellable = true, remap = false)
     private static void chaosLib$injectColoredLight(ResourceLocation location, CallbackInfoReturnable<String> cir) {
-        if (!location.getNamespace().equals("sodium")) {
-            return;
-        }
+        if (!location.getNamespace().equals("sodium")) return;
 
         String path = location.getPath();
         if (path.equals("blocks/block_layer_opaque.vsh")) {

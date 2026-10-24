@@ -8,8 +8,8 @@ import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
 import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
 //#if MC >= 1.21.1
-import net.minecraft.client.DeltaTracker;
-import net.minecraft.client.Minecraft;
+//$$ import net.minecraft.client.DeltaTracker;
+//$$ import net.minecraft.client.Minecraft;
 //#endif
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
@@ -34,8 +34,7 @@ public final class FabricClientLifecycleHelper implements ClientLifecycleHelper 
 
     @Override
     public void onClientResourceReload(Consumer<ResourceManager> callback) {
-        ResourceManagerHelper.get(PackType.CLIENT_RESOURCES).registerReloadListener(
-                new SimpleSynchronousResourceReloadListener() {
+        ResourceManagerHelper.get(PackType.CLIENT_RESOURCES).registerReloadListener(new SimpleSynchronousResourceReloadListener() {
                     @Override
                     public ResourceLocation getFabricId() {
                         return ChaosLib.id("client_reload");
@@ -50,12 +49,11 @@ public final class FabricClientLifecycleHelper implements ClientLifecycleHelper 
 
     @Override
 //#if MC >= 1.21.1
-    public void registerDebugOverlay(BiConsumer<GuiGraphics, DeltaTracker> renderer) {
-        HudRenderCallback.EVENT.register((graphics, deltaTracker) ->
-                renderer.accept(graphics, Minecraft.getInstance().getTimer()));
+    //$$ public void registerDebugOverlay(BiConsumer<GuiGraphics, DeltaTracker> renderer) {
+        //$$ HudRenderCallback.EVENT.register((graphics, deltaTracker) -> renderer.accept(graphics, Minecraft.getInstance().getTimer()));
 //#else
-    //$$ public void registerDebugOverlay(BiConsumer<GuiGraphics, Float> renderer) {
-        //$$ HudRenderCallback.EVENT.register(renderer::accept);
+    public void registerDebugOverlay(BiConsumer<GuiGraphics, Float> renderer) {
+        HudRenderCallback.EVENT.register(renderer::accept);
 //#endif
     }
 }

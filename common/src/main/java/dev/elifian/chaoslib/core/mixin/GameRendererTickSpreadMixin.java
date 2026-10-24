@@ -9,7 +9,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(GameRenderer.class)
 abstract class GameRendererTickSpreadMixin {
+//#if MC >= 26.3
+    //$$ @Inject(method = "extract", at = @At("HEAD"))
+//#else
     @Inject(method = "render", at = @At("HEAD"))
+//#endif
     private void chaoslib$runDueSpreadTicks(CallbackInfo info) {
         ChaosClientTickSpreader.runDue();
     }

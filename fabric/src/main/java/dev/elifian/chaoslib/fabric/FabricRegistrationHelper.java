@@ -46,11 +46,7 @@ public final class FabricRegistrationHelper implements RegistrationHelper {
 
     @Override
     public <T extends BlockEntity> Supplier<BlockEntityType<T>> registerBlockEntityType(ResourceLocation id, ChaosBlockEntityFactory<T> factory, Supplier<Block> block) {
-        BlockEntityType<T> registered = Registry.register(
-                BuiltInRegistries.BLOCK_ENTITY_TYPE,
-                id,
-                FabricBlockEntityTypeBuilder.create(factory::create, block.get()).build()
-        );
+        BlockEntityType<T> registered = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, id, FabricBlockEntityTypeBuilder.create(factory::create, block.get()).build());
 
         return () -> registered;
     }
@@ -65,7 +61,8 @@ public final class FabricRegistrationHelper implements RegistrationHelper {
 
     private static <T extends BlockEntity> void registerPerBlock(Block block, ResourceLocation id, Predicate<Block> filter, ChaosBlockEntityFactory<T> factory, BiConsumer<Block, BlockEntityType<T>> bound) {
         if (filter.test(block)) {
-            bound.accept(block, Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, id, FabricBlockEntityTypeBuilder.create(factory::create, block).build()));
+            BlockEntityType<T> registered = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, id, FabricBlockEntityTypeBuilder.create(factory::create, block).build());
+            bound.accept(block, registered);
         }
     }
 

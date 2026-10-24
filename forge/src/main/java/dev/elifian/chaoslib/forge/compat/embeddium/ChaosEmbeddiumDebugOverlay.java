@@ -1,11 +1,11 @@
 package dev.elifian.chaoslib.forge.compat.embeddium;
 
-import dev.elifian.chaoslib.forge.compat.chloride.ChlorideCompat;
 import dev.elifian.chaoslib.common.compat.sodium.ChaosGpuSkinningDebugLog;
-import dev.elifian.chaoslib.forge.mixin.compat.embeddium.ConsoleActiveMessageAccessor;
-import dev.elifian.chaoslib.forge.mixin.compat.embeddium.ConsoleRendererAccessor;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import dev.elifian.chaoslib.common.platform.Services;
+import dev.elifian.chaoslib.forge.compat.chloride.ChlorideCompat;
+import dev.elifian.chaoslib.forge.mixin.compat.embeddium.ConsoleActiveMessageAccessor;
+import dev.elifian.chaoslib.forge.mixin.compat.embeddium.ConsoleRendererAccessor;
 import me.jellysquid.mods.sodium.client.gui.console.ConsoleRenderer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -35,9 +35,7 @@ public final class ChaosEmbeddiumDebugOverlay {
 
     private static boolean isEmbeddiumLoaded() {
         Boolean cached = embeddiumLoaded;
-        if (cached != null) {
-            return cached;
-        }
+        if (cached != null) return cached;
 
         boolean loaded = Services.PLATFORM.isModLoaded("embeddium");
         embeddiumLoaded = loaded;
@@ -45,19 +43,13 @@ public final class ChaosEmbeddiumDebugOverlay {
     }
 
     private static int resolveConsoleOffset(Minecraft client) {
-        if (!isEmbeddiumLoaded()) {
-            return 0;
-        }
+        if (!isEmbeddiumLoaded()) return 0;
 
         ConsoleRenderer renderer = ConsoleRendererAccessor.getInstance();
-        if (renderer == null) {
-            return 0;
-        }
+        if (renderer == null) return 0;
 
         List<?> activeMessages = ((ConsoleRendererAccessor) renderer).getActiveMessages();
-        if (activeMessages == null || activeMessages.isEmpty()) {
-            return 0;
-        }
+        if (activeMessages == null || activeMessages.isEmpty()) return 0;
 
         int y = 4;
         for (Object message : activeMessages) {

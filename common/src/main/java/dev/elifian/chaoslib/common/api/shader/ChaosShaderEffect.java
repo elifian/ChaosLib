@@ -11,23 +11,25 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * GLSL effect compiled into the ChaosEngine instanced program: retained mobs and blocks using one effect stay one
+ * GLSL effect compiled into the ChaosEngine instanced program: retained mobs and blocks sharing one effect stay one
  * indirect draw, and each instance passes its own four float parameters.
  *
- * The vertex hook, void chaosEffectVertex(inout ChaosEffectVertex v, vec4 params, float time), edits position,
- * normal, uv, color and reads bone, in model space (1 unit = 1 block, origin at the pivot) after the animation pose
- * and before the instance transform. The fragment hook, void chaosEffectFragment(inout ChaosEffectFragment f,
- * vec4 params, float time), edits color, uv, normal and emissive and reads bone and mask, after texture and tint
- * sampling and before lighting and fog; it may discard. time is the engine clock in seconds. emissive (default 0)
- * blends the lit colour towards the unlit texture colour, 1 makes the pixel glow. bone is the index from
- * {@link #boneIndex}. mask is the {@link Builder#mask} texture at the pixel's UV, or vec4(0) without one. Prefix
- * helper names declared next to the hooks so they do not clash with engine names.
+ * Vertex hook: void chaosEffectVertex(inout ChaosEffectVertex v, vec4 params, float time). Edits position, normal, uv
+ * and color, reads bone, in model space (1 unit = 1 block, origin at the pivot), after the animation pose and before
+ * the instance transform.
+ *
+ * Fragment hook: void chaosEffectFragment(inout ChaosEffectFragment f, vec4 params, float time). Edits color, uv,
+ * normal and emissive, reads bone and mask, after texture and tint sampling and before lighting and fog; may discard.
+ * emissive (default 0) blends the lit colour towards the unlit texture colour, 1 makes the pixel glow.
+ *
+ * time is the engine clock in seconds. bone is the index from {@link #boneIndex}. mask is the {@link Builder#mask}
+ * texture at the pixel's UV, or vec4(0) without one. Prefix helper names declared next to the hooks so they do not
+ * clash with engine names.
  *
  * Under a shader pack mobs run the hooks inside the pack's entity program. Under Iris, pixels with emissive above 0
- * are drawn again through the pack's glowing-entity program, like vanilla spider eyes, and mobs whose pack program
- * cannot host the effect use {@link Builder#fallbackTint} instead. Under a ChaosShaderPackRenderer emissive marks
- * pixels self-lit on the pack surface, and blocks run the fragment hook there too. Blocks under Iris, and block
- * vertex hooks under any pack, draw without the effect.
+ * are drawn again through the pack's glowing-entity program, and mobs whose pack program cannot host the effect use
+ * {@link Builder#fallbackTint}. Under a ChaosShaderPackRenderer emissive marks pixels self-lit on the pack surface and
+ * blocks run the fragment hook too. Blocks under Iris, and block vertex hooks under any pack, draw without the effect.
  *
  * Effects are compared by identity: create each one once and keep it in a constant.
  */
@@ -79,13 +81,9 @@ public final class ChaosShaderEffect {
     private static int findBone(List<GeoBone> bones, String boneName, int[] counter) {
         for (GeoBone bone : bones) {
             int index = counter[0]++;
-            if (bone.getName().equals(boneName)) {
-                return index;
-            }
+            if (bone.getName().equals(boneName)) return index;
             int found = findBone(bone.getChildBones(), boneName, counter);
-            if (found >= 0) {
-                return found;
-            }
+            if (found >= 0) return found;
         }
         return -1;
     }
@@ -134,9 +132,7 @@ public final class ChaosShaderEffect {
      * {@link #NO_TINT} when the effect has no vanilla approximation.
      */
     public int fallbackTint(Applied applied, float time) {
-        return this.fallbackTint == null
-                ? NO_TINT
-                : this.fallbackTint.tint(applied.x(), applied.y(), applied.z(), applied.w(), time);
+        return this.fallbackTint == null ? NO_TINT : this.fallbackTint.tint(applied.x(), applied.y(), applied.z(), applied.w(), time);
     }
 
     @Override

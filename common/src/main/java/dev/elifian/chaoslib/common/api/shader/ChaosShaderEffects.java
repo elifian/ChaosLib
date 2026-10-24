@@ -3,6 +3,7 @@ package dev.elifian.chaoslib.common.api.shader;
 import dev.elifian.chaoslib.common.ChaosLib;
 import dev.elifian.chaoslib.common.api.ChaosApi;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
@@ -36,24 +37,14 @@ public final class ChaosShaderEffects {
     /** xyz: overlay colour, w: strength 0-1. */
     public static final ChaosShaderEffect COLOR_OVERLAY = ChaosShaderEffect.builder(ChaosLib.id("color_overlay"))
             .fragment(ChaosShaderEffect.glsl(ChaosLib.id("shaders/effect/color_overlay.glsl")))
-            .fallbackTint((r, g, b, strength, time) -> {
-                float s = Math.max(0.0f, Math.min(1.0f, strength));
-                return channel(1.0f + (r - 1.0f) * s) << 24
-                        | channel(1.0f + (g - 1.0f) * s) << 16
-                        | channel(1.0f + (b - 1.0f) * s) << 8
-                        | 0xFF;
-            })
+            .fallbackTint(ChaosShaderEffects::colorOverlayTint)
             .build();
 
     /** x: progress 0-1, 1 fully gone; yzw: colour of the burning edge. */
-    public static final ChaosShaderEffect DISSOLVE = ChaosShaderEffect.builder(ChaosLib.id("dissolve"))
-            .fragment(ChaosShaderEffect.glsl(ChaosLib.id("shaders/effect/dissolve.glsl")))
-            .build();
+    public static final ChaosShaderEffect DISSOLVE = ChaosShaderEffect.builder(ChaosLib.id("dissolve")).fragment(ChaosShaderEffect.glsl(ChaosLib.id("shaders/effect/dissolve.glsl"))).build();
 
     /** x: amplitude in blocks, y: waves per block of height, z: radians per second. */
-    public static final ChaosShaderEffect WAVE = ChaosShaderEffect.builder(ChaosLib.id("wave"))
-            .vertex(ChaosShaderEffect.glsl(ChaosLib.id("shaders/effect/wave.glsl")))
-            .build();
+    public static final ChaosShaderEffect WAVE = ChaosShaderEffect.builder(ChaosLib.id("wave")).vertex(ChaosShaderEffect.glsl(ChaosLib.id("shaders/effect/wave.glsl"))).build();
 
     /**
      * x: strength 0-1, y: colour cycles per second, z: hue bands across the texture, 0 for the whole model at once.
@@ -61,15 +52,7 @@ public final class ChaosShaderEffects {
      */
     public static final ChaosShaderEffect RAINBOW = ChaosShaderEffect.builder(ChaosLib.id("rainbow"))
             .fragment(ChaosShaderEffect.glsl(ChaosLib.id("shaders/effect/rainbow.glsl")))
-            .fallbackTint((strength, speed, bands, unused, time) -> {
-                float s = Math.max(0.0f, Math.min(1.0f, strength));
-                float hue = time * speed;
-                hue -= (float) Math.floor(hue);
-                return channel(1.0f + (hueChannel(hue) - 1.0f) * s) << 24
-                        | channel(1.0f + (hueChannel(hue + 2.0f / 3.0f) - 1.0f) * s) << 16
-                        | channel(1.0f + (hueChannel(hue + 1.0f / 3.0f) - 1.0f) * s) << 8
-                        | 0xFF;
-            })
+            .fallbackTint(ChaosShaderEffects::rainbowTint)
             .build();
 
     private ChaosShaderEffects() {
@@ -89,9 +72,7 @@ public final class ChaosShaderEffects {
 
     static ChaosShaderEffect register(ChaosShaderEffect effect) {
         ChaosShaderEffect previous = EFFECTS.putIfAbsent(effect.id(), effect);
-        if (previous != null) {
-            throw new IllegalStateException("Duplicate shader effect id " + effect.id());
-        }
+        if (previous != null) throw new IllegalStateException("Duplicate shader effect id " + effect.id());
         return effect;
     }
 
@@ -104,12 +85,24 @@ public final class ChaosShaderEffects {
         return EFFECTS.get(id);
     }
 
+    private static int colorOverlayTint(float r, float g, float b, float strength, float time) {
+        float s = Mth.clamp(strength, 0.0f, 1.0f);
+        return channel(1.0f + (r - 1.0f) * s) << 24 | channel(1.0f + (g - 1.0f) * s) << 16 | channel(1.0f + (b - 1.0f) * s) << 8 | 0xFF;
+    }
+
+    private static int rainbowTint(float strength, float speed, float bands, float unused, float time) {
+        float s = Mth.clamp(strength, 0.0f, 1.0f);
+        float hue = time * speed;
+        hue -= (float) Math.floor(hue);
+        return channel(1.0f + (hueChannel(hue) - 1.0f) * s) << 24 | channel(1.0f + (hueChannel(hue + 2.0f / 3.0f) - 1.0f) * s) << 16 | channel(1.0f + (hueChannel(hue + 1.0f / 3.0f) - 1.0f) * s) << 8 | 0xFF;
+    }
+
     private static float hueChannel(float hue) {
         float wrapped = hue - (float) Math.floor(hue);
-        return Math.max(0.0f, Math.min(1.0f, Math.abs(wrapped * 6.0f - 3.0f) - 1.0f));
+        return Mth.clamp(Math.abs(wrapped * 6.0f - 3.0f) - 1.0f, 0.0f, 1.0f);
     }
 
     private static int channel(float value) {
-        return Math.round(Math.max(0.0f, Math.min(1.0f, value)) * 255.0f);
+        return Math.round(Mth.clamp(value, 0.0f, 1.0f) * 255.0f);
     }
 }

@@ -1,3 +1,4 @@
+//#file-if MC < 26.3
 package dev.elifian.chaoslib.common.mixin.compat.iris;
 
 import dev.elifian.chaoslib.common.compat.iris.access.ProgramSourceAccess;
@@ -23,26 +24,8 @@ public abstract class ProgramSourceAccessor implements ProgramSourceAccess {
     @Unique
     private BlendModeOverride chaoslib$blendModeOverride;
 
-    @Inject(
-            method = "<init>(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;"
-                    + "Ljava/lang/String;Ljava/lang/String;"
-                    + "Lnet/irisshaders/iris/shaderpack/programs/ProgramSet;"
-                    + "Lnet/irisshaders/iris/shaderpack/properties/ShaderProperties;"
-                    + "Lnet/irisshaders/iris/gl/blending/BlendModeOverride;)V",
-            at = @At("TAIL")
-    )
-    private void captureSourceProperties(
-            String name,
-            String vertexSource,
-            String geometrySource,
-            String tessControlSource,
-            String tessEvalSource,
-            String fragmentSource,
-            ProgramSet parent,
-            ShaderProperties shaderProperties,
-            BlendModeOverride blendModeOverride,
-            CallbackInfo ci
-    ) {
+    @Inject(method = "<init>(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;" + "Ljava/lang/String;Ljava/lang/String;" + "Lnet/irisshaders/iris/shaderpack/programs/ProgramSet;" + "Lnet/irisshaders/iris/shaderpack/properties/ShaderProperties;" + "Lnet/irisshaders/iris/gl/blending/BlendModeOverride;)V", at = @At("TAIL"))
+    private void captureSourceProperties(String name, String vertexSource, String geometrySource, String tessControlSource, String tessEvalSource, String fragmentSource, ProgramSet parent, ShaderProperties shaderProperties, BlendModeOverride blendModeOverride, CallbackInfo ci) {
         this.chaoslib$shaderProperties = shaderProperties;
         this.chaoslib$blendModeOverride = blendModeOverride;
     }

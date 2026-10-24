@@ -1,4 +1,4 @@
-//#if MC >= 1.21.1
+//#file-if MC >= 1.21.1 && MC < 26.3
 package dev.elifian.chaoslib.common.mixin.compat.sodium;
 
 import com.llamalad7.mixinextras.sugar.ref.LocalBooleanRef;
@@ -22,14 +22,9 @@ import java.util.SortedSet;
 @Mixin(value = SodiumWorldRenderer.class, remap = false)
 abstract class SodiumWorldRendererMixin {
     @Inject(method = "renderBlockEntity", at = @At("HEAD"), cancellable = true, remap = false)
-    private static void fastPathGeoBlockEntity(PoseStack matrices, RenderBuffers bufferBuilders,
-            Long2ObjectMap<SortedSet<BlockDestructionProgress>> blockBreakingProgressions, float tickDelta,
-            MultiBufferSource.BufferSource immediate, double cameraX, double cameraY, double cameraZ,
-            BlockEntityRenderDispatcher dispatcher, BlockEntity blockEntity, LocalPlayer player,
-            LocalBooleanRef isGlowing, CallbackInfo ci) {
+    private static void fastPathGeoBlockEntity(PoseStack matrices, RenderBuffers bufferBuilders, Long2ObjectMap<SortedSet<BlockDestructionProgress>> blockBreakingProgressions, float tickDelta, MultiBufferSource.BufferSource immediate, double cameraX, double cameraY, double cameraZ, BlockEntityRenderDispatcher dispatcher, BlockEntity blockEntity, LocalPlayer player, LocalBooleanRef isGlowing, CallbackInfo ci) {
         if (SodiumWorldRendererHooks.renderBlockEntity(matrices, blockBreakingProgressions, tickDelta, immediate, cameraX, cameraY, cameraZ, dispatcher, blockEntity)) {
             ci.cancel();
         }
     }
 }
-//#endif

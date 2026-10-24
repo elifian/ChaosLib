@@ -1,3 +1,4 @@
+//#file-if MC < 26.3
 package dev.elifian.chaoslib.common.compat.sodium;
 
 import com.mojang.logging.LogUtils;
@@ -25,10 +26,7 @@ public final class ChaosSodiumTerrainColorInjector {
             warnSkipped("vertex");
             return source;
         }
-        return source
-                .replace(VERTEX_DECLARATION_ANCHOR, VERTEX_DECLARATION_ANCHOR + "\n"
-                        + load("terrain_vertex_declarations.glsl"))
-                .replace(VERTEX_ANCHOR, VERTEX_ANCHOR + "\n" + load("terrain_vertex.glsl"));
+        return source.replace(VERTEX_DECLARATION_ANCHOR, VERTEX_DECLARATION_ANCHOR + "\n" + load("terrain_vertex_declarations.glsl")).replace(VERTEX_ANCHOR, VERTEX_ANCHOR + "\n" + load("terrain_vertex.glsl"));
     }
 
     public static String injectFragment(String source) {
@@ -38,11 +36,7 @@ public final class ChaosSodiumTerrainColorInjector {
             warnSkipped("fragment");
             return source;
         }
-        return source
-                .replace(FRAGMENT_DECLARATION_ANCHOR,
-                        FRAGMENT_DECLARATION_ANCHOR + "\n" + load("terrain_fragment_declarations.glsl"))
-                .replace(tintAnchor, load(isLegacy ? "terrain_fragment_tint_legacy.glsl"
-                        : "terrain_fragment_tint.glsl"));
+        return source.replace(FRAGMENT_DECLARATION_ANCHOR, FRAGMENT_DECLARATION_ANCHOR + "\n" + load("terrain_fragment_declarations.glsl")).replace(tintAnchor, load(isLegacy ? "terrain_fragment_tint_legacy.glsl" : "terrain_fragment_tint.glsl"));
     }
 
     private static String load(String fileName) {

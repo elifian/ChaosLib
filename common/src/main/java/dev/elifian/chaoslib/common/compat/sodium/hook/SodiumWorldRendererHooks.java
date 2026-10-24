@@ -1,4 +1,4 @@
-//#if MC >= 1.21.1
+//#file-if MC >= 1.21.1 && MC < 26.3
 package dev.elifian.chaoslib.common.compat.sodium.hook;
 
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -19,20 +19,11 @@ public final class SodiumWorldRendererHooks {
     private SodiumWorldRendererHooks() {
     }
 
-    public static boolean renderBlockEntity(PoseStack matrices,
-            Long2ObjectMap<SortedSet<BlockDestructionProgress>> blockBreakingProgressions, float tickDelta,
-            MultiBufferSource.BufferSource immediate, double cameraX, double cameraY, double cameraZ,
-            BlockEntityRenderDispatcher dispatcher, BlockEntity blockEntity) {
-        if (!(blockEntity instanceof GeoBlockEntity)) {
-            return false;
-        }
-        if (ChaosGpuRenderRuntime.isShaderPackPipelineActive()) {
-            return false;
-        }
+    public static boolean renderBlockEntity(PoseStack matrices, Long2ObjectMap<SortedSet<BlockDestructionProgress>> blockBreakingProgressions, float tickDelta, MultiBufferSource.BufferSource immediate, double cameraX, double cameraY, double cameraZ, BlockEntityRenderDispatcher dispatcher, BlockEntity blockEntity) {
+        if (!(blockEntity instanceof GeoBlockEntity)) return false;
+        if (ChaosGpuRenderRuntime.isShaderPackPipelineActive()) return false;
         SortedSet<BlockDestructionProgress> breaking = blockBreakingProgressions.get(blockEntity.getBlockPos().asLong());
-        if (breaking != null && !breaking.isEmpty() && breaking.last().getProgress() >= 0) {
-            return false;
-        }
+        if (breaking != null && !breaking.isEmpty() && breaking.last().getProgress() >= 0) return false;
 
         BlockPos pos = blockEntity.getBlockPos();
         matrices.pushPose();
@@ -45,4 +36,3 @@ public final class SodiumWorldRendererHooks {
         return true;
     }
 }
-//#endif

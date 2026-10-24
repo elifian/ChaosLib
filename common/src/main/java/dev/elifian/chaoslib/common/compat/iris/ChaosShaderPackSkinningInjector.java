@@ -1,3 +1,4 @@
+//#file-if MC < 26.3
 package dev.elifian.chaoslib.common.compat.iris;
 
 import dev.elifian.chaoslib.common.ChaosLib;
@@ -15,9 +16,7 @@ public final class ChaosShaderPackSkinningInjector {
     private static final String SKINNING_MODULE_PATH = "assets/chaoslib/shaders/internal/shaderpack_inject/skinning.glsl";
     private static final String ENGINE_MODULE_PATH = "assets/chaoslib/shaders/internal/shaderpack_inject/engine.glsl";
 
-    private static final Pattern DIRECTIVE_PREFIX = Pattern.compile(
-            "(?s)\\A(\\s*(?:#version[^\\n]*\\n|#extension[^\\n]*\\n|//[^\\n]*\\n|/\\*.*?\\*/|\\s)*)"
-    );
+    private static final Pattern DIRECTIVE_PREFIX = Pattern.compile("(?s)\\A(\\s*(?:#version[^\\n]*\\n|#extension[^\\n]*\\n|//[^\\n]*\\n|/\\*.*?\\*/|\\s)*)");
 
     private static final Pattern FTRANSFORM_CALL = Pattern.compile("\\bftransform\\s*\\(\\s*\\)");
     private static final String FTRANSFORM_PLACEHOLDER = "CHAOS_FTRANSFORM_PLACEHOLDER";
@@ -26,12 +25,8 @@ public final class ChaosShaderPackSkinningInjector {
     private static @Nullable String skinningModule;
     private static @Nullable String engineModule;
 
-    private static final AttributeNames COMPATIBILITY_NAMES = new AttributeNames(
-            "gl_Vertex", "gl_Normal", "at_tangent", List.of("gl_MultiTexCoord1", "gl_MultiTexCoord2"), true
-    );
-    private static final AttributeNames CORE_NAMES = new AttributeNames(
-            "vaPosition", "vaNormal", "at_tangent", List.of("vaUV2"), false
-    );
+    private static final AttributeNames COMPATIBILITY_NAMES = new AttributeNames("gl_Vertex", "gl_Normal", "at_tangent", List.of("gl_MultiTexCoord1", "gl_MultiTexCoord2"), true);
+    private static final AttributeNames CORE_NAMES = new AttributeNames("vaPosition", "vaNormal", "at_tangent", List.of("vaUV2"), false);
 
     private ChaosShaderPackSkinningInjector() {
     }
@@ -63,14 +58,10 @@ public final class ChaosShaderPackSkinningInjector {
     }
 
     private static @Nullable String inject(@Nullable String vertexSource, String module, String flavourName) {
-        if (vertexSource == null || vertexSource.isBlank() || vertexSource.contains("chaos_skinPosition")) {
-            return null;
-        }
+        if (vertexSource == null || vertexSource.isBlank() || vertexSource.contains("chaos_skinPosition")) return null;
 
         AttributeNames names = resolveAttributeNames(vertexSource);
-        if (names == null) {
-            return null;
-        }
+        if (names == null) return null;
 
         String rewritten = vertexSource;
 
@@ -88,41 +79,23 @@ public final class ChaosShaderPackSkinningInjector {
             rewritten = replaceIdentifier(rewritten, names.tangent(), "chaos_skinTangent(" + names.tangent() + ")");
         }
 
-        rewritten = rewritten.replace(
-                FTRANSFORM_PLACEHOLDER,
-                "(gl_ModelViewProjectionMatrix * chaos_skinPosition(gl_Vertex))"
-        );
+        rewritten = rewritten.replace(FTRANSFORM_PLACEHOLDER, "(gl_ModelViewProjectionMatrix * chaos_skinPosition(gl_Vertex))");
 
-        if (positionCount == 0 && ftransformCount == 0) {
-            return null;
-        }
+        if (positionCount == 0 && ftransformCount == 0) return null;
 
         logRewriteOnce(flavourName, names, positionCount, ftransformCount);
         return insertAfterDirectives(rewritten, module);
     }
 
     private static void logRewriteOnce(String flavourName, AttributeNames names, int positionCount, int ftransformCount) {
-        if (!LOGGED_FLAVOURS.add(flavourName)) {
-            return;
-        }
+        if (!LOGGED_FLAVOURS.add(flavourName)) return;
 
-        ChaosLib.LOGGER.info(
-                "ChaosLib: {} injected into shader pack vertex stage ({} profile, {} position reads, {} ftransform " +
-                        "calls)",
-                flavourName,
-                names.compatibilityProfile() ? "compatibility" : "core",
-                positionCount,
-                ftransformCount
-        );
+        ChaosLib.LOGGER.info("ChaosLib: {} injected into shader pack vertex stage ({} profile, {} position reads, {} ftransform " + "calls)", flavourName, names.compatibilityProfile() ? "compatibility" : "core", positionCount, ftransformCount);
     }
 
     private static @Nullable AttributeNames resolveAttributeNames(String vertexSource) {
-        if (containsIdentifier(vertexSource, CORE_NAMES.position())) {
-            return CORE_NAMES;
-        }
-        if (containsIdentifier(vertexSource, COMPATIBILITY_NAMES.position())
-                || containsIdentifier(vertexSource, COMPATIBILITY_NAMES.normal())
-                || FTRANSFORM_CALL.matcher(vertexSource).find()) {
+        if (containsIdentifier(vertexSource, CORE_NAMES.position())) return CORE_NAMES;
+        if (containsIdentifier(vertexSource, COMPATIBILITY_NAMES.position()) || containsIdentifier(vertexSource, COMPATIBILITY_NAMES.normal()) || FTRANSFORM_CALL.matcher(vertexSource).find()) {
             return COMPATIBILITY_NAMES;
         }
 
@@ -130,9 +103,7 @@ public final class ChaosShaderPackSkinningInjector {
     }
 
     private static String rawPositionExpression(AttributeNames names) {
-        return names.compatibilityProfile()
-                ? names.position()
-                : "vec4(" + names.position() + ", 1.0)";
+        return names.compatibilityProfile() ? names.position() : "vec4(" + names.position() + ", 1.0)";
     }
 
     private static String lightmapAccessor(AttributeNames names) {
@@ -155,26 +126,16 @@ public final class ChaosShaderPackSkinningInjector {
     }
 
     private static String replaceIdentifier(String source, String identifier, String replacement) {
-        return identifierPattern(identifier)
-                .matcher(source)
-                .replaceAll(Matcher.quoteReplacement(replacement));
+        return identifierPattern(identifier).matcher(source).replaceAll(Matcher.quoteReplacement(replacement));
     }
 
     private static int countMatches(Pattern pattern, String source) {
         Matcher matcher = pattern.matcher(source);
         int count = 0;
-        while (matcher.find()) {
-            count++;
-        }
+        while (matcher.find()) count++;
         return count;
     }
 
-    private record AttributeNames(
-            String position,
-            String normal,
-            String tangent,
-            List<String> lightmap,
-            boolean compatibilityProfile
-    ) {
+    private record AttributeNames(String position, String normal, String tangent, List<String> lightmap, boolean compatibilityProfile) {
     }
 }

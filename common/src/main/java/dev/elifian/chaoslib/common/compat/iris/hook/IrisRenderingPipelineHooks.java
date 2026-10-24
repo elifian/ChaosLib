@@ -1,3 +1,4 @@
+//#file-if MC < 26.3
 package dev.elifian.chaoslib.common.compat.iris.hook;
 
 import dev.elifian.chaoslib.common.compat.iris.IrisCompatInternal;

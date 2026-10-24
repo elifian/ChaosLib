@@ -1,3 +1,4 @@
+//#file-if MC < 26.3
 package dev.elifian.chaoslib.core.mixin;
 
 import net.minecraft.client.renderer.ShaderInstance;

@@ -18,8 +18,7 @@ public final class ChaosLibRenderingOptions {
     public boolean lod = true;
     @ChaosConfigComment("Skip models hidden behind terrain using a depth pyramid of the current frame.")
     public boolean occlusionCulling = true;
-    @ChaosConfigComment("Distance in blocks at which retained blocks stop being drawn, 16..512 in steps of 16. 528 = " +
-            "chunk render distance, 544 = unlimited.")
+    @ChaosConfigComment("Distance in blocks at which retained blocks stop being drawn, 16..512 in steps of 16. 528 = " + "chunk render distance, 544 = unlimited.")
     public int blockRenderDistance = DEFAULT_BLOCK_RENDER_DISTANCE;
     @ChaosConfigComment("Radius of the light volume around the camera in chunk sections, 2..16.")
     public int lightVolumeRadiusSections = 6;

@@ -1,3 +1,4 @@
+//#file-if MC < 26.3
 package dev.elifian.chaoslib.common.mixin.compat.iris;
 
 import dev.elifian.chaoslib.common.compat.iris.hook.ShadowRendererHooks;
@@ -9,20 +10,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value = ShadowRenderer.class, remap = false)
 //#if MC >= 1.21.1
-@Deprecated
-public abstract class ShadowRendererMixin {
-//#else
+//$$ @Deprecated
 //$$ public abstract class ShadowRendererMixin {
+//#else
+public abstract class ShadowRendererMixin {
 //#endif
-    @Inject(
-            method = "renderShadows",
-            at = @At(
-                    value = "INVOKE",
-                    target = "Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;endBatch()V",
-                    shift = At.Shift.AFTER,
-                    remap = true
-            )
-    )
+    @Inject(method = "renderShadows", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;endBatch()V", shift = At.Shift.AFTER, remap = true))
     private void flushQueuedShadowSolid(CallbackInfo ci) {
         ShadowRendererHooks.flushQueuedShadowSolid();
     }

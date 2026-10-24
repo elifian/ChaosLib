@@ -1,7 +1,7 @@
 package dev.elifian.chaoslib.forge.compat.chloride;
 
-import net.minecraft.client.Minecraft;
 import dev.elifian.chaoslib.common.platform.Services;
+import net.minecraft.client.Minecraft;
 
 public final class ChlorideCompat {
     private static Boolean chlorideLoaded;
@@ -11,9 +11,7 @@ public final class ChlorideCompat {
 
     public static boolean isChlorideLoaded() {
         Boolean cached = chlorideLoaded;
-        if (cached != null) {
-            return cached;
-        }
+        if (cached != null) return cached;
 
         boolean loaded = Services.PLATFORM.isModLoaded("chloride");
         chlorideLoaded = loaded;
@@ -21,9 +19,7 @@ public final class ChlorideCompat {
     }
 
     public static int resolveTopLeftFpsHudOffset(Minecraft client) {
-        if (!isChlorideLoaded()) {
-            return 0;
-        }
+        if (!isChlorideLoaded()) return 0;
 
         return ChlorideBridge.resolveTopLeftFpsHudOffset(client);
     }

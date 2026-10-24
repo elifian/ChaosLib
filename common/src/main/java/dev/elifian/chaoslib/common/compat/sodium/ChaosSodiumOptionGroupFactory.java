@@ -1,4 +1,4 @@
-//#if MC >= 1.21.1
+//#file-if MC >= 1.21.1
 package dev.elifian.chaoslib.common.compat.sodium;
 
 import dev.elifian.chaoslib.common.ChaosLib;
@@ -14,7 +14,7 @@ import net.caffeinemc.mods.sodium.api.config.structure.EnumOptionBuilder;
 import net.caffeinemc.mods.sodium.api.config.structure.OptionGroupBuilder;
 import net.caffeinemc.mods.sodium.api.config.structure.OptionPageBuilder;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import org.jetbrains.annotations.Nullable;
@@ -23,12 +23,12 @@ import java.util.List;
 
 @ClientOnly
 final class ChaosSodiumOptionGroupFactory {
-    private static final ResourceLocation DEBUG_OVERLAY_ID = ChaosLib.id("sodium/debug_overlay");
-    private static final ResourceLocation BLOCK_ZONES_ID = ChaosLib.id("sodium/block_zones");
-    private static final ResourceLocation LOD_ID = ChaosLib.id("rendering/lod");
-    private static final ResourceLocation OCCLUSION_CULLING_ID = ChaosLib.id("rendering/occlusion_culling");
-    private static final ResourceLocation BLOCK_RENDER_DISTANCE_ID = ChaosLib.id("rendering/block_render_distance");
-    private static final ResourceLocation AMD_RENDERING_SAFETY_MODE_ID = ChaosLib.id("rendering/amd_rendering_safety_mode");
+    private static final Identifier DEBUG_OVERLAY_ID = ChaosLib.id("sodium/debug_overlay");
+    private static final Identifier BLOCK_ZONES_ID = ChaosLib.id("sodium/block_zones");
+    private static final Identifier LOD_ID = ChaosLib.id("rendering/lod");
+    private static final Identifier OCCLUSION_CULLING_ID = ChaosLib.id("rendering/occlusion_culling");
+    private static final Identifier BLOCK_RENDER_DISTANCE_ID = ChaosLib.id("rendering/block_render_distance");
+    private static final Identifier AMD_RENDERING_SAFETY_MODE_ID = ChaosLib.id("rendering/amd_rendering_safety_mode");
 
     private ChaosSodiumOptionGroupFactory() {
     }
@@ -41,18 +41,18 @@ final class ChaosSodiumOptionGroupFactory {
                         .setName(Component.translatable("chaoslib.sodium.option.debug_overlay"))
                         .setTooltip(Component.translatable("chaoslib.sodium.option.debug_overlay.tooltip"))
                         .setDefaultValue(false)
-                        .setBinding(value -> opts.sodium.showDebugOverlay = value,
-                                () -> opts.sodium.showDebugOverlay)
+                        .setBinding(value -> opts.sodium.showDebugOverlay = value, () -> opts.sodium.showDebugOverlay)
                         .setStorageHandler(storage::save)
                         .setImpact(OptionImpact.LOW))
+
                 .addOption(builder.createBooleanOption(BLOCK_ZONES_ID)
                         .setName(Component.translatable("chaoslib.sodium.option.block_zones"))
                         .setTooltip(Component.translatable("chaoslib.sodium.option.block_zones.tooltip"))
                         .setDefaultValue(true)
-                        .setBinding(value -> opts.sodium.showBlockZones = value,
-                                () -> opts.sodium.showBlockZones)
+                        .setBinding(value -> opts.sodium.showBlockZones = value, () -> opts.sodium.showBlockZones)
                         .setStorageHandler(storage::save)
                         .setImpact(OptionImpact.LOW))
+
                 .addOption(builder.createBooleanOption(LOD_ID)
                         .setName(Component.translatable("chaoslib.sodium.option.lod"))
                         .setTooltip(Component.translatable("chaoslib.sodium.option.lod.tooltip"))
@@ -60,55 +60,41 @@ final class ChaosSodiumOptionGroupFactory {
                         .setBinding(value -> opts.rendering.lod = value, () -> opts.rendering.lod)
                         .setStorageHandler(storage::save)
                         .setImpact(OptionImpact.MEDIUM))
+
                 .addOption(builder.createBooleanOption(OCCLUSION_CULLING_ID)
                         .setName(Component.translatable("chaoslib.sodium.option.occlusion_culling"))
                         .setTooltip(Component.translatable("chaoslib.sodium.option.occlusion_culling.tooltip"))
                         .setDefaultValue(true)
-                        .setBinding(value -> opts.rendering.occlusionCulling = value,
-                                () -> opts.rendering.occlusionCulling)
+                        .setBinding(value -> opts.rendering.occlusionCulling = value, () -> opts.rendering.occlusionCulling)
                         .setStorageHandler(storage::save)
                         .setImpact(OptionImpact.HIGH))
+
                 .addOption(builder.createIntegerOption(BLOCK_RENDER_DISTANCE_ID)
                         .setName(Component.translatable("chaoslib.sodium.option.block_render_distance"))
                         .setTooltip(Component.translatable("chaoslib.sodium.option.block_render_distance.tooltip"))
                         .setDefaultValue(ChaosLibRenderingOptions.DEFAULT_BLOCK_RENDER_DISTANCE)
-                        .setRange(ChaosLibRenderingOptions.BLOCK_RENDER_DISTANCE_STEP,
-                                ChaosLibRenderingOptions.BLOCK_RENDER_DISTANCE_UNLIMITED,
-                                ChaosLibRenderingOptions.BLOCK_RENDER_DISTANCE_STEP)
-                        .setValueFormatter(value -> {
-                            if (value >= ChaosLibRenderingOptions.BLOCK_RENDER_DISTANCE_UNLIMITED) {
-                                return Component.translatable("chaoslib.sodium.option.block_render_distance.unlimited");
-                            }
-                            if (value >= ChaosLibRenderingOptions.BLOCK_RENDER_DISTANCE_CHUNKS) {
-                                return Component.translatable("chaoslib.sodium.option.block_render_distance.chunks");
-                            }
-                            return Component.translatable("chaoslib.sodium.option.block_render_distance.value", value);
-                        })
-                        .setBinding(value -> opts.rendering.blockRenderDistance = value,
-                                () -> opts.rendering.blockRenderDistance)
+                        .setRange(ChaosLibRenderingOptions.BLOCK_RENDER_DISTANCE_STEP, ChaosLibRenderingOptions.BLOCK_RENDER_DISTANCE_UNLIMITED, ChaosLibRenderingOptions.BLOCK_RENDER_DISTANCE_STEP)
+                        .setValueFormatter(ChaosSodiumOptionGroupFactory::formatBlockDistance)
+                        .setBinding(value -> opts.rendering.blockRenderDistance = value, () -> opts.rendering.blockRenderDistance)
                         .setStorageHandler(storage::save)
                         .setImpact(OptionImpact.HIGH))
+
                 .addOption(builder.createEnumOption(AMD_RENDERING_SAFETY_MODE_ID, ChaosAmdRenderingSafetyMode.class)
                         .setName(Component.translatable("chaoslib.config.option.amd_rendering_safety_mode"))
                         .setTooltip(Component.translatable("chaoslib.config.option.amd_rendering_safety_mode.tooltip"))
                         .setElementNameProvider(ChaosAmdRenderingSafetyMode::displayText)
                         .setDefaultValue(ChaosAmdRenderingSafetyMode.AUTO)
-                        .setBinding(value -> opts.rendering.amdRenderingSafetyMode = value,
-                                () -> opts.rendering.amdRenderingSafetyMode)
+                        .setBinding(value -> opts.rendering.amdRenderingSafetyMode = value, () -> opts.rendering.amdRenderingSafetyMode)
                         .setStorageHandler(storage::save)
                         .setEnabled(ChaosGpuDriverInfo.isAmdAtiRadeon())
                         .setImpact(OptionImpact.HIGH)
                         .setFlags(OptionFlag.REQUIRES_RENDERER_UPDATE));
-        return builder.createOptionPage()
-                .setName(Component.translatable("chaoslib.sodium.page.block_entity_rendering"))
-                .addOptionGroup(group);
+        return builder.createOptionPage().setName(Component.translatable("chaoslib.sodium.page.block_entity_rendering")).addOptionGroup(group);
     }
 
     static @Nullable OptionPageBuilder createIndividualPage(ConfigBuilder builder, ChaosSodiumOptionsStorage storage) {
         List<ChaosSodiumBlockEntityOptionRegistry.Entry> entries = ChaosSodiumBlockEntityOptionRegistry.entries();
-        if (entries.isEmpty()) {
-            return null;
-        }
+        if (entries.isEmpty()) return null;
 
         OptionPageBuilder page = builder.createOptionPage().setName(Component.translatable("chaoslib.sodium.page.block_entity_rendering_individual"));
 
@@ -119,24 +105,19 @@ final class ChaosSodiumOptionGroupFactory {
         return page;
     }
 
-    private static OptionGroupBuilder createObjectGroup(ConfigBuilder builder,
-                                                        ChaosSodiumOptionsStorage storage,
-                                                        ChaosSodiumBlockEntityOptionRegistry.Entry entry) {
+    private static OptionGroupBuilder createObjectGroup(ConfigBuilder builder, ChaosSodiumOptionsStorage storage, ChaosSodiumBlockEntityOptionRegistry.Entry entry) {
         ChaosLibClientOptions opts = storage.getData();
-        ResourceLocation baseId = ChaosLib.id("sodium/object/" + entry.optionPath());
+        Identifier baseId = ChaosLib.id("sodium/object/" + entry.optionPath());
 
-        EnumOptionBuilder<ChaosSodiumGpuSkinningMode> skinningOption =
-                builder.createEnumOption(childId(baseId, "gpu_skinning"), ChaosSodiumGpuSkinningMode.class)
-                        .setName(Component.translatable("chaoslib.sodium.option.skinning_mode"))
-                        .setTooltip(Component.translatable("chaoslib.sodium.option.skinning_mode.tooltip"))
-                        .setElementNameProvider(ChaosSodiumGpuSkinningMode::displayText)
-                        .setDefaultValue(ChaosSodiumGpuSkinningMode.AUTO)
-                        .setBinding(
-                                value -> override(opts, entry).gpuSkinningMode = value,
-                                () -> override(opts, entry).gpuSkinningMode)
-                        .setStorageHandler(storage::save)
-                        .setImpact(OptionImpact.HIGH)
-                        .setFlags(OptionFlag.REQUIRES_RENDERER_UPDATE);
+        EnumOptionBuilder<ChaosSodiumGpuSkinningMode> skinningOption = builder.createEnumOption(childId(baseId, "gpu_skinning"), ChaosSodiumGpuSkinningMode.class)
+                .setName(Component.translatable("chaoslib.sodium.option.skinning_mode"))
+                .setTooltip(Component.translatable("chaoslib.sodium.option.skinning_mode.tooltip"))
+                .setElementNameProvider(ChaosSodiumGpuSkinningMode::displayText)
+                .setDefaultValue(ChaosSodiumGpuSkinningMode.AUTO)
+                .setBinding(value -> override(opts, entry).gpuSkinningMode = value, () -> override(opts, entry).gpuSkinningMode)
+                .setStorageHandler(storage::save)
+                .setImpact(OptionImpact.HIGH)
+                .setFlags(OptionFlag.REQUIRES_RENDERER_UPDATE);
 
         return builder.createOptionGroup()
                 .setName(entry.displayName().copy())
@@ -144,21 +125,30 @@ final class ChaosSodiumOptionGroupFactory {
                         .setName(entry.displayName().copy())
                         .setTooltip(Component.translatable("chaoslib.sodium.option.object_override.tooltip"))
                         .setDefaultValue(false)
-                        .setBinding(value -> override(opts, entry).enabled = value,
-                                () -> override(opts, entry).enabled)
+                        .setBinding(value -> override(opts, entry).enabled = value, () -> override(opts, entry).enabled)
                         .setStorageHandler(storage::save)
                         .setImpact(OptionImpact.HIGH)
                         .setFlags(OptionFlag.REQUIRES_RENDERER_UPDATE))
+
                 .addOption(skinningOption);
+    }
+
+    private static Component formatBlockDistance(int value) {
+        if (value >= ChaosLibRenderingOptions.BLOCK_RENDER_DISTANCE_UNLIMITED) {
+            return Component.translatable("chaoslib.sodium.option.block_render_distance.unlimited");
+        }
+        if (value >= ChaosLibRenderingOptions.BLOCK_RENDER_DISTANCE_CHUNKS) {
+            return Component.translatable("chaoslib.sodium.option.block_render_distance.chunks");
+        }
+        return Component.translatable("chaoslib.sodium.option.block_render_distance.value", value);
     }
 
     private static ChaosLibObjectOverride override(ChaosLibClientOptions opts, ChaosSodiumBlockEntityOptionRegistry.Entry entry) {
         return opts.sodium.getOrCreateObjectOverride(entry.key());
     }
 
-    private static ResourceLocation childId(ResourceLocation baseId, String suffix) {
-        return ResourceLocation.fromNamespaceAndPath(baseId.getNamespace(), baseId.getPath() + "/" + suffix);
+    private static Identifier childId(Identifier baseId, String suffix) {
+        return Identifier.fromNamespaceAndPath(baseId.getNamespace(), baseId.getPath() + "/" + suffix);
     }
 
 }
-//#endif

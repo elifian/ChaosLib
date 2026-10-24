@@ -54,9 +54,7 @@ public final class ChaosJson5Config<T> {
     }
 
     private T read(Path source) {
-        if (!Files.isRegularFile(source)) {
-            return this.defaults.get();
-        }
+        if (!Files.isRegularFile(source)) return this.defaults.get();
         try (JsonReader reader = new JsonReader(new StringReader(Files.readString(source, StandardCharsets.UTF_8)))) {
             reader.setLenient(true);
             T options = GSON.fromJson(JsonParser.parseReader(reader), this.type);
@@ -81,9 +79,7 @@ public final class ChaosJson5Config<T> {
             String key = entry.getKey();
             Field field = field(source, key);
             ChaosConfigComment comment = field == null ? null : field.getAnnotation(ChaosConfigComment.class);
-            if (comment != null) {
-                text.append(indent).append("// ").append(comment.value()).append('\n');
-            }
+            if (comment != null) text.append(indent).append("// ").append(comment.value()).append('\n');
             text.append(indent).append(IDENTIFIER.matcher(key).matches() ? key : GSON.toJson(key)).append(": ");
             writeValue(text, entry.getValue(), child(source, field, key), depth + 1);
             text.append(entries.hasNext() ? ",\n" : "\n");
@@ -92,9 +88,7 @@ public final class ChaosJson5Config<T> {
     }
 
     private static Field field(Object source, String key) {
-        if (source == null || source instanceof Map<?, ?>) {
-            return null;
-        }
+        if (source == null || source instanceof Map<?, ?>) return null;
         try {
             return source.getClass().getField(key);
         } catch (NoSuchFieldException exception) {
@@ -103,9 +97,7 @@ public final class ChaosJson5Config<T> {
     }
 
     private static Object child(Object source, Field field, String key) {
-        if (source instanceof Map<?, ?> map) {
-            return map.get(key);
-        }
+        if (source instanceof Map<?, ?> map) return map.get(key);
         try {
             return field == null ? null : field.get(source);
         } catch (IllegalAccessException exception) {

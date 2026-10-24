@@ -3,9 +3,13 @@ package dev.elifian.chaoslib.forge;
 import dev.elifian.chaoslib.common.ChaosLib;
 import dev.elifian.chaoslib.common.network.ChaosPacket;
 import dev.elifian.chaoslib.common.platform.services.NetworkHelper;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.network.NetworkEvent;
 import net.minecraftforge.network.NetworkRegistry;
@@ -15,21 +19,13 @@ import net.minecraftforge.network.simple.SimpleChannel;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
-import java.util.function.Consumer;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.server.level.ServerLevel;
 
 public final class ForgeNetworkHelper implements NetworkHelper {
     private static final String PROTOCOL_VERSION = "3";
-    private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
-            new ResourceLocation(ChaosLib.MOD_ID, "main"),
-            () -> PROTOCOL_VERSION,
-            NetworkRegistry.acceptMissingOr(PROTOCOL_VERSION),
-            NetworkRegistry.acceptMissingOr(PROTOCOL_VERSION));
+    private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(new ResourceLocation(ChaosLib.MOD_ID, "main"), () -> PROTOCOL_VERSION, NetworkRegistry.acceptMissingOr(PROTOCOL_VERSION), NetworkRegistry.acceptMissingOr(PROTOCOL_VERSION));
 
     private static final Map<ResourceLocation, Function<FriendlyByteBuf, ? extends ChaosPacket>> DECODERS = new HashMap<>();
     private static final Map<ResourceLocation, BiConsumer<ChaosPacket, ServerPlayer>> HANDLERS = new HashMap<>();
@@ -41,9 +37,7 @@ public final class ForgeNetworkHelper implements NetworkHelper {
     }
 
     private static synchronized void ensureChannel() {
-        if (channelRegistered) {
-            return;
-        }
+        if (channelRegistered) return;
         channelRegistered = true;
         CHANNEL.registerMessage(0, Envelope.class, Envelope::encode, Envelope::decode, ForgeNetworkHelper::receive);
     }
@@ -67,10 +61,7 @@ public final class ForgeNetworkHelper implements NetworkHelper {
     }
 
     @Override
-    public <T extends ChaosPacket> void registerClientbound(
-            ResourceLocation id,
-            Function<FriendlyByteBuf, T> decoder,
-            Consumer<T> handler) {
+    public <T extends ChaosPacket> void registerClientbound(ResourceLocation id, Function<FriendlyByteBuf, T> decoder, Consumer<T> handler) {
         ensureChannel();
         DECODERS.put(id, decoder);
         @SuppressWarnings("unchecked")
@@ -81,9 +72,7 @@ public final class ForgeNetworkHelper implements NetworkHelper {
     @Override
     public void sendToTracking(Entity entity, ChaosPacket packet) {
         ensureChannel();
-        if (!(entity.level() instanceof ServerLevel level)) {
-            return;
-        }
+        if (!(entity.level() instanceof ServerLevel level)) return;
         double range = entity.getType().clientTrackingRange() * 16.0d;
         double rangeSquared = range * range;
         for (ServerPlayer player : level.players()) {
@@ -106,16 +95,12 @@ public final class ForgeNetworkHelper implements NetworkHelper {
         context.enqueueWork(() -> {
             if (context.getDirection().getReceptionSide().isClient()) {
                 Consumer<ChaosPacket> handler = CLIENT_HANDLERS.get(envelope.packet().id());
-                if (handler != null) {
-                    handler.accept(envelope.packet());
-                }
+                if (handler != null) handler.accept(envelope.packet());
                 return;
             }
             ServerPlayer sender = context.getSender();
             BiConsumer<ChaosPacket, ServerPlayer> handler = HANDLERS.get(envelope.packet().id());
-            if (sender != null && handler != null) {
-                handler.accept(envelope.packet(), sender);
-            }
+            if (sender != null && handler != null) handler.accept(envelope.packet(), sender);
         });
         context.setPacketHandled(true);
     }
@@ -129,9 +114,7 @@ public final class ForgeNetworkHelper implements NetworkHelper {
         static Envelope decode(FriendlyByteBuf buf) {
             ResourceLocation id = buf.readResourceLocation();
             Function<FriendlyByteBuf, ? extends ChaosPacket> decoder = DECODERS.get(id);
-            if (decoder == null) {
-                throw new IllegalStateException("Unknown ChaosLib packet id " + id);
-            }
+            if (decoder == null) throw new IllegalStateException("Unknown ChaosLib packet id " + id);
             return new Envelope(decoder.apply(buf));
         }
     }

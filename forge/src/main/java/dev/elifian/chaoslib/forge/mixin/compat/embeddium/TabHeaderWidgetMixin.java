@@ -24,8 +24,6 @@ abstract class TabHeaderWidgetMixin {
 
     @Inject(method = "<init>", at = @At("TAIL"), require = 0, remap = false)
     private void chaosLib$useTabSizedIcon(Dim2i dim, String modId, CallbackInfo ci) {
-        if (ChaosLib.MOD_ID.equals(modId)) {
-            this.logoTexture = CHAOSLIB_TAB_ICON;
-        }
+        if (ChaosLib.MOD_ID.equals(modId)) this.logoTexture = CHAOSLIB_TAB_ICON;
     }
 }

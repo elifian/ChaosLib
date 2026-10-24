@@ -1,3 +1,4 @@
+//#file-if MC < 26.3
 package dev.elifian.chaoslib.common.api.iris;
 
 import dev.elifian.chaoslib.common.api.ChaosApi;

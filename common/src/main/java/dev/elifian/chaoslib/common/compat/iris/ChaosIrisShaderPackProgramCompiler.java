@@ -1,3 +1,4 @@
+//#file-if MC < 26.3
 package dev.elifian.chaoslib.common.compat.iris;
 
 import dev.elifian.chaoslib.common.ChaosLib;
@@ -27,17 +28,10 @@ import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.regex.Pattern;
 
-//#if MC < 1.21.1
-//$$ /** Compiles ChaosLib render programs against the shared Iris/Oculus 1.20.1 ABI. */
-//#endif
 @Deprecated
 public final class ChaosIrisShaderPackProgramCompiler {
-    private static final Pattern ENTITY_GENERATED_NORMALS_CALL = Pattern.compile(
-            "(?m)^(\\s*)if \\(!noGeneratedNormals\\) GenerateNormals\\(normalM, colorP\\);\\s*$"
-    );
-    private static final Pattern BLOCK_ENTITY_GENERATED_NORMALS_CALL = Pattern.compile(
-            "(?m)^(\\s*)GenerateNormals\\(normalM, colorP\\);\\s*$"
-    );
+    private static final Pattern ENTITY_GENERATED_NORMALS_CALL = Pattern.compile("(?m)^(\\s*)if \\(!noGeneratedNormals\\) GenerateNormals\\(normalM, colorP\\);\\s*$");
+    private static final Pattern BLOCK_ENTITY_GENERATED_NORMALS_CALL = Pattern.compile("(?m)^(\\s*)GenerateNormals\\(normalM, colorP\\);\\s*$");
     private static final Map<IrisRenderingPipeline, Map<CacheKey, Optional<ShaderInstance>>> SHADER_CACHE = new WeakHashMap<>();
     private static final Map<ProgramSet, ProgramFallbackResolver> RESOLVER_CACHE = new WeakHashMap<>();
     private static final Set<String> LOGGED_FAILURES = new HashSet<>();
@@ -66,25 +60,18 @@ public final class ChaosIrisShaderPackProgramCompiler {
 
     public static synchronized @Nullable ShaderInstance getEffectShader(RenderType renderLayer, ChaosShaderEffect effect, boolean glow) {
         WorldRenderingPipeline pipeline = Iris.getPipelineManager().getPipelineNullable();
-        if (!(pipeline instanceof IrisRenderingPipeline irisPipeline)) {
-            return null;
-        }
+        if (!(pipeline instanceof IrisRenderingPipeline irisPipeline)) return null;
 
         boolean shadowPass = ShadowRenderingState.areShadowsCurrentlyBeingRendered();
-        if (glow && shadowPass) {
-            return null;
-        }
-        ShaderKey shaderKey = glow
-                ? ShaderKey.ENTITIES_EYES
-                : selectShaderKey(ChaosShaderRenderPhase.ENTITIES, renderLayer, shadowPass);
-        return getOrCreateShader(irisPipeline, new CacheKey(shaderKey, ChaosShaderRenderPhase.ENTITIES, glow ? Injection.EFFECT_GLOW : Injection.EFFECT, effect));
+        if (glow && shadowPass) return null;
+        ShaderKey shaderKey = glow ? ShaderKey.ENTITIES_EYES : selectShaderKey(ChaosShaderRenderPhase.ENTITIES, renderLayer, shadowPass);
+        CacheKey cacheKey = new CacheKey(shaderKey, ChaosShaderRenderPhase.ENTITIES, glow ? Injection.EFFECT_GLOW : Injection.EFFECT, effect);
+        return getOrCreateShader(irisPipeline, cacheKey);
     }
 
     public static synchronized void warmEngineShaders() {
         WorldRenderingPipeline pipeline = Iris.getPipelineManager().getPipelineNullable();
-        if (!(pipeline instanceof IrisRenderingPipeline irisPipeline)) {
-            return;
-        }
+        if (!(pipeline instanceof IrisRenderingPipeline irisPipeline)) return;
 
         getOrCreateShader(irisPipeline, new CacheKey(ShaderKey.BLOCK_ENTITY_DIFFUSE, ChaosShaderRenderPhase.BLOCK_ENTITIES, Injection.ENGINE, null));
         getOrCreateShader(irisPipeline, new CacheKey(ShaderKey.BE_TRANSLUCENT, ChaosShaderRenderPhase.BLOCK_ENTITIES, Injection.ENGINE, null));
@@ -92,9 +79,7 @@ public final class ChaosIrisShaderPackProgramCompiler {
 
     private static @Nullable ShaderInstance getShader(ChaosShaderRenderPhase phase, RenderType renderLayer, Injection injection) {
         WorldRenderingPipeline pipeline = Iris.getPipelineManager().getPipelineNullable();
-        if (!(pipeline instanceof IrisRenderingPipeline irisPipeline)) {
-            return null;
-        }
+        if (!(pipeline instanceof IrisRenderingPipeline irisPipeline)) return null;
 
         boolean shadowPass = ShadowRenderingState.areShadowsCurrentlyBeingRendered();
         ShaderKey shaderKey = selectShaderKey(phase, renderLayer, shadowPass);
@@ -102,27 +87,18 @@ public final class ChaosIrisShaderPackProgramCompiler {
     }
 
     public static synchronized @Nullable ShaderInstance getShadowShader(ChaosShaderRenderPhase phase) {
-        if (!ShadowRenderingState.areShadowsCurrentlyBeingRendered()) {
-            return null;
-        }
+        if (!ShadowRenderingState.areShadowsCurrentlyBeingRendered()) return null;
 
         WorldRenderingPipeline pipeline = Iris.getPipelineManager().getPipelineNullable();
-        if (!(pipeline instanceof IrisRenderingPipeline irisPipeline)) {
-            return null;
-        }
+        if (!(pipeline instanceof IrisRenderingPipeline irisPipeline)) return null;
 
-        return getOrCreateShader(
-                irisPipeline,
-                new CacheKey(ShaderKey.SHADOW_ENTITIES_CUTOUT, phase, Injection.NONE, null)
-        );
+        return getOrCreateShader(irisPipeline, new CacheKey(ShaderKey.SHADOW_ENTITIES_CUTOUT, phase, Injection.NONE, null));
     }
 
     private static @Nullable ShaderInstance getOrCreateShader(IrisRenderingPipeline pipeline, CacheKey key) {
         Map<CacheKey, Optional<ShaderInstance>> pipelineCache = SHADER_CACHE.computeIfAbsent(pipeline, ignored -> new HashMap<>());
         Optional<ShaderInstance> cached = pipelineCache.get(key);
-        if (cached != null) {
-            return cached.orElse(null);
-        }
+        if (cached != null) return cached.orElse(null);
 
         ShaderInstance shader = createShader(pipeline, key);
         pipelineCache.put(key, Optional.ofNullable(shader));
@@ -139,66 +115,33 @@ public final class ChaosIrisShaderPackProgramCompiler {
 
         ProgramFallbackResolver resolver = RESOLVER_CACHE.computeIfAbsent(programSet, ProgramFallbackResolver::new);
         ProgramSource sourceReference = resolver.resolve(key.shaderKey().getProgram()).orElse(null);
-        if (sourceReference == null
-                || sourceReference.getVertexSource().isEmpty()
-                || sourceReference.getFragmentSource().isEmpty()) {
-            logFailureOnce("missing-source-" + key.shaderKey().getProgram(),
-                    "Iris shader pack program unavailable: source " + key.shaderKey().getProgram()
-                            + " has no vertex or fragment stage");
+        if (sourceReference == null || sourceReference.getVertexSource().isEmpty() || sourceReference.getFragmentSource().isEmpty()) {
+            logFailureOnce("missing-source-" + key.shaderKey().getProgram(), "Iris shader pack program unavailable: source " + key.shaderKey().getProgram() + " has no vertex or fragment stage");
             return null;
         }
 
-        ProgramSource source = copySource(
-                "chaoslib_" + key.shaderKey().getProgram().name().toLowerCase(Locale.ROOT) + "_" + programCounter++,
-                sourceReference,
-                programSet,
-                key.phase(),
-                key.injection(),
-                key.effect()
-        );
+        ProgramSource source = copySource("chaoslib_" + key.shaderKey().getProgram().name().toLowerCase(Locale.ROOT) + "_" + programCounter++, sourceReference, programSet, key.phase(), key.injection(), key.effect());
         if (source == null) {
-            logFailureOnce(key.injection() + "-injection-" + key.shaderKey().getProgram() + "-" + key.effect(),
-                    "Iris shader pack program " + key.shaderKey().getProgram()
-                            + " cannot host ChaosLib " + key.injection().name().toLowerCase(Locale.ROOT)
-                            + " injection" + (key.effect() == null ? "; falling back to transform feedback"
-                            : " for " + key.effect().id() + "; drawing its fallback tint"));
+            logFailureOnce(key.injection() + "-injection-" + key.shaderKey().getProgram() + "-" + key.effect(), "Iris shader pack program " + key.shaderKey().getProgram() + " cannot host ChaosLib " + key.injection().name().toLowerCase(Locale.ROOT) + " injection" + (key.effect() == null ? "; falling back to transform feedback" : " for " + key.effect().id() + "; drawing its fallback tint"));
             return null;
         }
 
         try {
             if (key.shaderKey().isShadow()) {
-                return pipelineAccess.chaoslib$createShadowShader(
-                        source.getName(),
-                        source,
-                        key.shaderKey().getProgram(),
-                        key.shaderKey().getAlphaTest(),
-                        key.shaderKey().getVertexFormat(),
-                        key.shaderKey().isIntensity(),
-                        key.shaderKey().shouldIgnoreLightmap(),
+                return pipelineAccess.chaoslib$createShadowShader(source.getName(), source, key.shaderKey().getProgram(), key.shaderKey().getAlphaTest(), key.shaderKey().getVertexFormat(), key.shaderKey().isIntensity(), key.shaderKey().shouldIgnoreLightmap(),
 //#if MC >= 1.21.1
-                        key.shaderKey().isText(),
-                        false
+                        //$$ key.shaderKey().isText(), false
 //#else
-                        //$$ key.shaderKey().isText()
+                        key.shaderKey().isText()
 //#endif
                 );
             }
 
-            return pipelineAccess.chaoslib$createShader(
-                    source.getName(),
-                    source,
-                    key.shaderKey().getProgram(),
-                    key.shaderKey().getAlphaTest(),
-                    key.shaderKey().getVertexFormat(),
-                    key.shaderKey().getFogMode(),
-                    key.shaderKey().isIntensity(),
-                    key.shaderKey().shouldIgnoreLightmap(),
-                    key.shaderKey().isGlint(),
+            return pipelineAccess.chaoslib$createShader(source.getName(), source, key.shaderKey().getProgram(), key.shaderKey().getAlphaTest(), key.shaderKey().getVertexFormat(), key.shaderKey().getFogMode(), key.shaderKey().isIntensity(), key.shaderKey().shouldIgnoreLightmap(), key.shaderKey().isGlint(),
 //#if MC >= 1.21.1
-                    key.shaderKey().isText(),
-                    false
+                    //$$ key.shaderKey().isText(), false
 //#else
-                    //$$ key.shaderKey().isText()
+                    key.shaderKey().isText()
 //#endif
             );
         } catch (IOException | RuntimeException exception) {
@@ -210,51 +153,26 @@ public final class ChaosIrisShaderPackProgramCompiler {
     }
 
     private static void logFailureOnce(String key, String message) {
-        if (LOGGED_FAILURES.add(key)) {
-            ChaosLib.LOGGER.warn("ChaosLib: {}", message);
-        }
+        if (LOGGED_FAILURES.add(key)) ChaosLib.LOGGER.warn("ChaosLib: {}", message);
     }
 
-    private static @Nullable ProgramSource copySource(
-            String name, ProgramSource source, ProgramSet programSet, ChaosShaderRenderPhase phase,
-            Injection injection, @Nullable ChaosShaderEffect effect) {
+    private static @Nullable ProgramSource copySource(String name, ProgramSource source, ProgramSet programSet, ChaosShaderRenderPhase phase, Injection injection, @Nullable ChaosShaderEffect effect) {
         ProgramSourceAccess sourceAccess = (ProgramSourceAccess) source;
         String vertexSource = source.getVertexSource().orElse(null);
         String fragmentSource = mutateFragmentSourceForPhase(source.getFragmentSource().orElse(null), phase);
         if ((injection == Injection.EFFECT || injection == Injection.EFFECT_GLOW) && effect != null) {
             vertexSource = ChaosShaderPackEffectInjector.injectVertex(vertexSource, effect);
-            fragmentSource = ChaosShaderPackEffectInjector.injectFragment(
-                    fragmentSource, effect, source.getGeometrySource().isPresent(),
-                    injection == Injection.EFFECT_GLOW);
-            if (vertexSource == null || fragmentSource == null) {
-                return null;
-            }
+            fragmentSource = ChaosShaderPackEffectInjector.injectFragment(fragmentSource, effect, source.getGeometrySource().isPresent(), injection == Injection.EFFECT_GLOW);
+            if (vertexSource == null || fragmentSource == null) return null;
         } else if (injection != Injection.NONE) {
-            vertexSource = injection == Injection.ENGINE
-                    ? ChaosShaderPackSkinningInjector.injectEngine(vertexSource)
-                    : ChaosShaderPackSkinningInjector.inject(vertexSource);
-            if (vertexSource == null) {
-                return null;
-            }
+            vertexSource = injection == Injection.ENGINE ? ChaosShaderPackSkinningInjector.injectEngine(vertexSource) : ChaosShaderPackSkinningInjector.inject(vertexSource);
+            if (vertexSource == null) return null;
         }
-        return new ProgramSource(
-                name,
-                vertexSource,
-                source.getGeometrySource().orElse(null),
-                source.getTessControlSource().orElse(null),
-                source.getTessEvalSource().orElse(null),
-                fragmentSource,
-                programSet,
-                sourceAccess.chaoslib$getShaderProperties(),
-                sourceAccess.chaoslib$getBlendModeOverride()
-        );
+        return new ProgramSource(name, vertexSource, source.getGeometrySource().orElse(null), source.getTessControlSource().orElse(null), source.getTessEvalSource().orElse(null), fragmentSource, programSet, sourceAccess.chaoslib$getShaderProperties(), sourceAccess.chaoslib$getBlendModeOverride());
     }
 
-    private static String mutateFragmentSourceForPhase(
-            @Nullable String fragmentSource, ChaosShaderRenderPhase phase) {
-        if (fragmentSource == null) {
-            return null;
-        }
+    private static String mutateFragmentSourceForPhase(@Nullable String fragmentSource, ChaosShaderRenderPhase phase) {
+        if (fragmentSource == null) return null;
 
         return switch (phase) {
             case ENTITIES -> ENTITY_GENERATED_NORMALS_CALL.matcher(fragmentSource).replaceAll("$1/* ChaosLib: generated normals disabled for geo entities */");
@@ -264,21 +182,15 @@ public final class ChaosIrisShaderPackProgramCompiler {
     }
 
     private static ShaderKey selectShaderKey(ChaosShaderRenderPhase phase, RenderType renderLayer, boolean shadowPass) {
-        if (shadowPass) {
-            return ShaderKey.SHADOW_ENTITIES_CUTOUT;
-        }
+        if (shadowPass) return ShaderKey.SHADOW_ENTITIES_CUTOUT;
 
         String layerName = renderLayer.toString().toLowerCase(Locale.ROOT);
         boolean translucent = layerName.contains("translucent") || layerName.contains("tripwire");
         boolean cutout = layerName.contains("cutout") || layerName.contains("decal") || layerName.contains("smooth");
 
         return switch (phase) {
-            case BLOCK_ENTITIES, NONE, OUTLINE -> translucent
-                    ? ShaderKey.BE_TRANSLUCENT
-                    : ShaderKey.BLOCK_ENTITY_DIFFUSE;
-            case ENTITIES -> translucent
-                    ? ShaderKey.ENTITIES_TRANSLUCENT
-                    : (cutout ? ShaderKey.ENTITIES_CUTOUT_DIFFUSE : ShaderKey.ENTITIES_CUTOUT);
+            case BLOCK_ENTITIES, NONE, OUTLINE -> translucent ? ShaderKey.BE_TRANSLUCENT : ShaderKey.BLOCK_ENTITY_DIFFUSE;
+            case ENTITIES -> translucent ? ShaderKey.ENTITIES_TRANSLUCENT : (cutout ? ShaderKey.ENTITIES_CUTOUT_DIFFUSE : ShaderKey.ENTITIES_CUTOUT);
         };
     }
 
@@ -290,11 +202,6 @@ public final class ChaosIrisShaderPackProgramCompiler {
         EFFECT_GLOW
     }
 
-    private record CacheKey(
-            ShaderKey shaderKey,
-            ChaosShaderRenderPhase phase,
-            Injection injection,
-            @Nullable ChaosShaderEffect effect
-    ) {
+    private record CacheKey(ShaderKey shaderKey, ChaosShaderRenderPhase phase, Injection injection, @Nullable ChaosShaderEffect effect) {
     }
 }

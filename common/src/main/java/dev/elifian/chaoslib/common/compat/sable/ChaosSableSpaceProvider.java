@@ -32,16 +32,17 @@ public final class ChaosSableSpaceProvider implements ChaosRenderSpaceProvider {
 
     @Override
     public boolean storageToWorld(Object space, float partialTick, Matrix4d target) {
-        if (!Handles.CLIENT_SUB_LEVEL.isInstance(space)) {
-            return false;
-        }
+        if (!Handles.CLIENT_SUB_LEVEL.isInstance(space)) return false;
         try {
             Object pose = Handles.RENDER_POSE.invoke(space, partialTick);
             Vector3dc position = (Vector3dc) Handles.POSITION.invoke(pose);
             Quaterniondc orientation = (Quaterniondc) Handles.ORIENTATION.invoke(pose);
             Vector3dc rotationPoint = (Vector3dc) Handles.ROTATION_POINT.invoke(pose);
             Vector3dc scale = (Vector3dc) Handles.SCALE.invoke(pose);
-            target.translation(position).rotate(orientation).scale(scale).translate(-rotationPoint.x(), -rotationPoint.y(), -rotationPoint.z());
+            target.translation(position)
+                    .rotate(orientation)
+                    .scale(scale)
+                    .translate(-rotationPoint.x(), -rotationPoint.y(), -rotationPoint.z());
             return true;
         } catch (Throwable failure) {
             throw Handles.fail(failure);
@@ -96,12 +97,8 @@ public final class ChaosSableSpaceProvider implements ChaosRenderSpaceProvider {
         }
 
         private static RuntimeException fail(Throwable failure) {
-            if (failure instanceof RuntimeException runtime) {
-                return runtime;
-            }
-            if (failure instanceof Error error) {
-                throw error;
-            }
+            if (failure instanceof RuntimeException runtime) return runtime;
+            if (failure instanceof Error error) throw error;
             return new IllegalStateException(failure);
         }
     }

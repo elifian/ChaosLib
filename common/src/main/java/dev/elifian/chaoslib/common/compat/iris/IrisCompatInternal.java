@@ -1,3 +1,4 @@
+//#file-if MC < 26.3
 package dev.elifian.chaoslib.common.compat.iris;
 
 import dev.elifian.chaoslib.common.api.shader.ChaosShaderEffect;
@@ -19,14 +20,12 @@ public final class IrisCompatInternal {
 
     public static boolean isIrisLoaded() {
         Boolean cached = irisLoaded;
-        if (cached != null) {
-            return cached;
-        }
+        if (cached != null) return cached;
 
 //#if MC >= 1.21.1
-        boolean loaded = Services.PLATFORM.isModLoaded("iris");
+        //$$ boolean loaded = Services.PLATFORM.isModLoaded("iris");
 //#else
-        //$$ boolean loaded = Services.PLATFORM.isModLoaded("iris") || Services.PLATFORM.isModLoaded("oculus");
+        boolean loaded = Services.PLATFORM.isModLoaded("iris") || Services.PLATFORM.isModLoaded("oculus");
 //#endif
         irisLoaded = loaded;
         return loaded;
@@ -37,9 +36,7 @@ public final class IrisCompatInternal {
     }
 
     public static RenderType wrapRenderLayer(RenderType renderLayer, ChaosShaderRenderPhase phase) {
-        if (!isIrisShaderPackActive()) {
-            return renderLayer;
-        }
+        if (!isIrisShaderPackActive()) return renderLayer;
 
         return IrisBridge.wrapRenderLayer(renderLayer, phase);
     }
@@ -70,9 +67,7 @@ public final class IrisCompatInternal {
     }
 
     public static <T> T withPhase(ChaosShaderRenderPhase phase, Supplier<T> action) {
-        if (!isIrisShaderPackActive()) {
-            return action.get();
-        }
+        if (!isIrisShaderPackActive()) return action.get();
 
         return IrisBridge.withPhase(phase, action);
     }
@@ -87,25 +82,19 @@ public final class IrisCompatInternal {
     }
 
     public static int currentRenderedEntityId() {
-        if (!isIrisShaderPackActive()) {
-            return 0;
-        }
+        if (!isIrisShaderPackActive()) return 0;
 
         return IrisBridge.currentRenderedEntityId();
     }
 
     public static int currentRenderedBlockEntityId() {
-        if (!isIrisShaderPackActive()) {
-            return 0;
-        }
+        if (!isIrisShaderPackActive()) return 0;
 
         return IrisBridge.currentRenderedBlockEntityId();
     }
 
     public static int currentRenderedItemId() {
-        if (!isIrisShaderPackActive()) {
-            return 0;
-        }
+        if (!isIrisShaderPackActive()) return 0;
 
         return IrisBridge.currentRenderedItemId();
     }
@@ -115,50 +104,42 @@ public final class IrisCompatInternal {
     }
 
     public static @Nullable ShaderInstance getShadowShader(ChaosShaderRenderPhase phase) {
-        if (!isShadowPassActive()) {
-            return null;
-        }
+        if (!isShadowPassActive()) return null;
 
 //#if MC >= 1.21.1
-        return ChaosIrisShaderPackProgramCompiler.getShadowShader(phase);
+        //$$ return ChaosIrisShaderPackProgramCompiler.getShadowShader(phase);
 //#else
-        //$$ return ChaosShaderPackPrograms.getShadowShader(phase);
+        return ChaosShaderPackPrograms.getShadowShader(phase);
 //#endif
     }
 
     public static @Nullable ShaderInstance getEngineShader(RenderType renderLayer) {
-        if (!isIrisShaderPackActive()) {
-            return null;
-        }
+        if (!isIrisShaderPackActive()) return null;
 
 //#if MC >= 1.21.1
-        return ChaosIrisShaderPackProgramCompiler.getEngineShader(ChaosShaderRenderPhase.BLOCK_ENTITIES, renderLayer);
+        //$$ return ChaosIrisShaderPackProgramCompiler.getEngineShader(ChaosShaderRenderPhase.BLOCK_ENTITIES, renderLayer);
 //#else
-        //$$ return ChaosShaderPackPrograms.getEngineShader(ChaosShaderRenderPhase.BLOCK_ENTITIES, renderLayer);
+        return ChaosShaderPackPrograms.getEngineShader(ChaosShaderRenderPhase.BLOCK_ENTITIES, renderLayer);
 //#endif
     }
 
     public static @Nullable ShaderInstance getEffectShader(RenderType renderLayer, ChaosShaderEffect effect, boolean glow) {
-        if (!isIrisShaderPackActive()) {
-            return null;
-        }
+        if (!isIrisShaderPackActive()) return null;
 
 //#if MC >= 1.21.1
-        return ChaosIrisShaderPackProgramCompiler.getEffectShader(renderLayer, effect, glow);
+        //$$ return ChaosIrisShaderPackProgramCompiler.getEffectShader(renderLayer, effect, glow);
 //#else
-        //$$ return ChaosShaderPackPrograms.getEffectShader(renderLayer, effect, glow);
+        return ChaosShaderPackPrograms.getEffectShader(renderLayer, effect, glow);
 //#endif
     }
 
     public static void warmEngineShaders() {
-        if (!isIrisShaderPackActive()) {
-            return;
-        }
+        if (!isIrisShaderPackActive()) return;
 
 //#if MC >= 1.21.1
-        ChaosIrisShaderPackProgramCompiler.warmEngineShaders();
+        //$$ ChaosIrisShaderPackProgramCompiler.warmEngineShaders();
 //#else
-        //$$ ChaosShaderPackPrograms.warmEngineShaders();
+        ChaosShaderPackPrograms.warmEngineShaders();
 //#endif
     }
 
@@ -176,33 +157,25 @@ public final class IrisCompatInternal {
     }
 
     public static void unlockDepthColorState() {
-        if (!isIrisShaderPackActive()) {
-            return;
-        }
+        if (!isIrisShaderPackActive()) return;
 
         IrisBridge.unlockDepthColorState();
     }
 
     public static boolean bindDefaultFramebuffer() {
-        if (!isIrisShaderPackActive() || isShadowPassActive()) {
-            return false;
-        }
+        if (!isIrisShaderPackActive() || isShadowPassActive()) return false;
 
         return IrisBridge.bindDefaultFramebuffer();
     }
 
     public static void restoreFramebuffer() {
-        if (!isIrisShaderPackActive() || isShadowPassActive()) {
-            return;
-        }
+        if (!isIrisShaderPackActive() || isShadowPassActive()) return;
 
         IrisBridge.restoreFramebuffer();
     }
 
     public static void invalidateCaches() {
-        if (!isIrisLoaded()) {
-            return;
-        }
+        if (!isIrisLoaded()) return;
 
         IrisBridge.clearCaches();
     }

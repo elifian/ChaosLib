@@ -19,17 +19,13 @@ public final class ChaosLibForge {
         IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
         ForgeRegistrationHelper.bind(modEventBus);
         ForgeNetworkHelper.bind(modEventBus);
-        if (FMLEnvironment.dist == Dist.CLIENT) {
-            ForgeClientLifecycleHelper.bind(modEventBus);
-        }
+        if (FMLEnvironment.dist == Dist.CLIENT) ForgeClientLifecycleHelper.bind(modEventBus);
 
         ChaosLibBootstrap.init();
         if (FMLEnvironment.dist == Dist.CLIENT) {
             ChaosLibBootstrap.initClient();
             ChaosEmbeddiumDebugOverlay.install();
-            if (ModList.get().isLoaded("embeddium")) {
-                ChaosEmbeddiumOptions.register();
-            }
+            if (ModList.get().isLoaded("embeddium")) ChaosEmbeddiumOptions.register();
         }
 
         modEventBus.addListener((FMLCommonSetupEvent event) ->

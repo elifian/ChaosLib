@@ -1,3 +1,4 @@
+//#file-if MC < 26.3
 package dev.elifian.chaoslib.common.api.iris;
 
 import com.mojang.blaze3d.vertex.VertexFormat;
@@ -23,19 +24,12 @@ public class IrisCompatibleShaderInstance extends ShaderInstance {
     private boolean framebufferBound;
 
     /** Shader drawn in the Iris entity phase; shaderLocation resolves to shaders/core/namespace:path.json. */
-    public IrisCompatibleShaderInstance(
-            ResourceProvider resourceProvider, ResourceLocation shaderLocation, VertexFormat vertexFormat)
-            throws IOException {
+    public IrisCompatibleShaderInstance(ResourceProvider resourceProvider, ResourceLocation shaderLocation, VertexFormat vertexFormat) throws IOException {
         this(resourceProvider, shaderLocation, vertexFormat, IrisRenderPhase.ENTITIES);
     }
 
     /** Shader whose shadow-pass program comes from the given Iris phase. */
-    public IrisCompatibleShaderInstance(
-            ResourceProvider resourceProvider,
-            ResourceLocation shaderLocation,
-            VertexFormat vertexFormat,
-            IrisRenderPhase phase
-    ) throws IOException {
+    public IrisCompatibleShaderInstance(ResourceProvider resourceProvider, ResourceLocation shaderLocation, VertexFormat vertexFormat, IrisRenderPhase phase) throws IOException {
         super(resourceProvider, shaderLocation.toString(), vertexFormat);
         this.phase = Objects.requireNonNull(phase, "phase");
     }

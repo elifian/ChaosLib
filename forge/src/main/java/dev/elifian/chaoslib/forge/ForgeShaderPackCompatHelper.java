@@ -10,9 +10,7 @@ import dev.elifian.chaoslib.common.platform.services.ShaderPackCompatHelper;
 public final class ForgeShaderPackCompatHelper implements ShaderPackCompatHelper {
     @Override
     public void registerIfAvailable() {
-        if (!Services.PLATFORM.isModLoaded("oculus")) {
-            return;
-        }
+        if (!Services.PLATFORM.isModLoaded("oculus")) return;
         LegacyIrisBridgeProvider provider = new LegacyIrisBridgeProvider();
         IrisBridge.setProvider(provider);
         ChaosShaderPackPrograms.setProvider(provider);

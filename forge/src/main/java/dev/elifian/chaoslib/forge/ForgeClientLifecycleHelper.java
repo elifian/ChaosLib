@@ -27,9 +27,7 @@ public final class ForgeClientLifecycleHelper implements ClientLifecycleHelper {
         modEventBus.addListener((RegisterShadersEvent event) -> {
             ChaosShaderRegistry registry = (id, vertexFormat, onLoaded) -> {
                 try {
-                    event.registerShader(
-                            new ShaderInstance(event.getResourceProvider(), id.toString(), vertexFormat),
-                            onLoaded::accept);
+                    event.registerShader(new ShaderInstance(event.getResourceProvider(), id.toString(), vertexFormat), onLoaded::accept);
                 } catch (IOException exception) {
                     throw new IllegalStateException("Failed to register ChaosLib shader " + id, exception);
                 }
@@ -38,15 +36,11 @@ public final class ForgeClientLifecycleHelper implements ClientLifecycleHelper {
             SHADER_CALLBACKS.forEach(callback -> callback.accept(registry));
         });
 
-        modEventBus.addListener((RegisterClientReloadListenersEvent event) ->
-                event.registerReloadListener((ResourceManagerReloadListener) resourceManager ->
-                        RELOAD_CALLBACKS.forEach(callback -> callback.accept(resourceManager))));
+        modEventBus.addListener((RegisterClientReloadListenersEvent event) -> event.registerReloadListener((ResourceManagerReloadListener) resourceManager -> RELOAD_CALLBACKS.forEach(callback -> callback.accept(resourceManager))));
 
         modEventBus.addListener((RegisterGuiOverlaysEvent event) -> {
             for (BiConsumer<GuiGraphics, Float> overlay : OVERLAYS) {
-                event.registerAbove(VanillaGuiOverlay.DEBUG_TEXT.id(), "debug_overlay",
-                        (gui, graphics, partialTick, width, height) ->
-                                overlay.accept(graphics, partialTick));
+                event.registerAbove(VanillaGuiOverlay.DEBUG_TEXT.id(), "debug_overlay", (gui, graphics, partialTick, width, height) -> overlay.accept(graphics, partialTick));
             }
         });
     }

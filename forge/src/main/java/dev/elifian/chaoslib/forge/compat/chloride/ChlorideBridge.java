@@ -12,28 +12,20 @@ final class ChlorideBridge {
     }
 
     static int resolveTopLeftFpsHudOffset(Minecraft client) {
-        if (client == null
-                || ChlorideConfig.fpsDisplayAlign != Overlay.FPSAlign.LEFT
-                || ChlorideConfig.fpsDisplayVAlign != Overlay.FPSVAlign.TOP) {
+        if (client == null || ChlorideConfig.fpsDisplayAlign != Overlay.FPSAlign.LEFT || ChlorideConfig.fpsDisplayVAlign != Overlay.FPSVAlign.TOP) {
             return 0;
         }
 
         int lineCount = fpsLineCount(ChlorideConfig.fpsDisplayMode) + systemLineCount(ChlorideConfig.fpsDisplaySystemMode);
-        if (lineCount == 0) {
-            return 0;
-        }
+        if (lineCount == 0) return 0;
 
         double guiScale = client.getWindow().getGuiScale();
-        int topMargin = guiScale > 0.0d
-                ? (int) Math.ceil(TOP_MARGIN_PIXELS / guiScale)
-                : TOP_MARGIN_PIXELS;
+        int topMargin = guiScale > 0.0d ? (int) Math.ceil(TOP_MARGIN_PIXELS / guiScale) : TOP_MARGIN_PIXELS;
         return topMargin + lineCount * LINE_HEIGHT_PIXELS;
     }
 
     private static int fpsLineCount(Overlay.FPS mode) {
-        if (mode == null) {
-            return 0;
-        }
+        if (mode == null) return 0;
 
         return switch (mode) {
             case OFF -> 0;
@@ -43,9 +35,7 @@ final class ChlorideBridge {
     }
 
     private static int systemLineCount(Overlay.FPSDetails mode) {
-        if (mode == null) {
-            return 0;
-        }
+        if (mode == null) return 0;
 
         return switch (mode) {
             case OFF -> 0;

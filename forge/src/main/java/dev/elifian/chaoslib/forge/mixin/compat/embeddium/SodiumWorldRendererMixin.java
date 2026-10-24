@@ -19,10 +19,7 @@ import java.util.SortedSet;
 @Mixin(value = SodiumWorldRenderer.class, remap = false)
 abstract class SodiumWorldRendererMixin {
     @Inject(method = "renderBlockEntity", at = @At("HEAD"), cancellable = true, remap = false)
-    private static void fastPathGeoBlockEntity(PoseStack matrices, RenderBuffers bufferBuilders,
-            Long2ObjectMap<SortedSet<BlockDestructionProgress>> blockBreakingProgressions, float tickDelta,
-            MultiBufferSource.BufferSource immediate, double cameraX, double cameraY, double cameraZ,
-            BlockEntityRenderDispatcher dispatcher, BlockEntity blockEntity, CallbackInfo ci) {
+    private static void fastPathGeoBlockEntity(PoseStack matrices, RenderBuffers bufferBuilders, Long2ObjectMap<SortedSet<BlockDestructionProgress>> blockBreakingProgressions, float tickDelta, MultiBufferSource.BufferSource immediate, double cameraX, double cameraY, double cameraZ, BlockEntityRenderDispatcher dispatcher, BlockEntity blockEntity, CallbackInfo ci) {
         if (SodiumWorldRendererHooks.renderBlockEntity(matrices, blockBreakingProgressions, tickDelta, immediate, cameraX, cameraY, cameraZ, dispatcher, blockEntity)) {
             ci.cancel();
         }

@@ -22,8 +22,6 @@ abstract class ClientLevelTickSpreadMixin {
 
     @Inject(method = "tickNonPassenger", at = @At("HEAD"), cancellable = true)
     private void chaoslib$spreadTick(Entity entity, CallbackInfo info) {
-        if (ChaosClientTickSpreader.defer(entity)) {
-            info.cancel();
-        }
+        if (ChaosClientTickSpreader.defer(entity)) info.cancel();
     }
 }

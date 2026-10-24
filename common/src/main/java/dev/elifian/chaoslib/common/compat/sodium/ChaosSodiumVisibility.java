@@ -3,9 +3,9 @@ package dev.elifian.chaoslib.common.compat.sodium;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import dev.elifian.chaoslib.common.platform.Services;
 //#if MC >= 1.21.1
-import net.caffeinemc.mods.sodium.client.render.SodiumWorldRenderer;
+//$$ import net.caffeinemc.mods.sodium.client.render.SodiumWorldRenderer;
 //#else
-//$$ import me.jellysquid.mods.sodium.client.render.SodiumWorldRenderer;
+import me.jellysquid.mods.sodium.client.render.SodiumWorldRenderer;
 //#endif
 
 @ClientOnly
@@ -20,9 +20,7 @@ public final class ChaosSodiumVisibility {
     }
 
     public static boolean isBoxVisible(double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
-        if (!LOADED) {
-            return true;
-        }
+        if (!LOADED) return true;
         return Bridge.isBoxVisible(minX, minY, minZ, maxX, maxY, maxZ);
     }
 

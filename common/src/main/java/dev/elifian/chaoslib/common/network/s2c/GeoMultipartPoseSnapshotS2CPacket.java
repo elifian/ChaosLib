@@ -3,36 +3,28 @@ package dev.elifian.chaoslib.common.network.s2c;
 import dev.elifian.chaoslib.common.ChaosLib;
 import dev.elifian.chaoslib.common.api.multipart.GeoTrackedBonePose;
 //#if MC < 1.21.1
-//$$ import dev.elifian.chaoslib.common.network.ChaosPacket;
+import dev.elifian.chaoslib.common.network.ChaosPacket;
 //#endif
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.util.Mth;
 //#if MC >= 1.21.1
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+//$$ import net.minecraft.network.codec.StreamCodec;
+//$$ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 //#else
-//$$ import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.ResourceLocation;
 //#endif
 
 import java.util.ArrayList;
 import java.util.List;
 
-public record GeoMultipartPoseSnapshotS2CPacket(
-        int entityId,
-        long rigHash,
-        int partCount,
-        long serverTick,
-        boolean full,
-        boolean stopped,
-        List<Entry> entries
+public record GeoMultipartPoseSnapshotS2CPacket(int entityId, long rigHash, int partCount, long serverTick, boolean full, boolean stopped, List<Entry> entries
 //#if MC >= 1.21.1
-) implements CustomPacketPayload {
-    public static final Type<GeoMultipartPoseSnapshotS2CPacket> TYPE = new Type<>(ChaosLib.id("multipart_pose_snapshot"));
-    public static final StreamCodec<FriendlyByteBuf, GeoMultipartPoseSnapshotS2CPacket> STREAM_CODEC =
-            CustomPacketPayload.codec(GeoMultipartPoseSnapshotS2CPacket::encode,
-                    GeoMultipartPoseSnapshotS2CPacket::decode);
+//$$ ) implements CustomPacketPayload {
+    //$$ public static final Type<GeoMultipartPoseSnapshotS2CPacket> TYPE = new Type<>(ChaosLib.id("multipart_pose_snapshot"));
+    //$$ public static final StreamCodec<FriendlyByteBuf, GeoMultipartPoseSnapshotS2CPacket> STREAM_CODEC = CustomPacketPayload.codec(GeoMultipartPoseSnapshotS2CPacket::encode, GeoMultipartPoseSnapshotS2CPacket::decode);
 //#else
-//$$ ) implements ChaosPacket {
-    //$$ public static final ResourceLocation ID = ChaosLib.id("multipart_pose_snapshot");
+) implements ChaosPacket {
+    public static final ResourceLocation ID = ChaosLib.id("multipart_pose_snapshot");
 //#endif
 
     private static final int MAX_PARTS = 256;
@@ -50,10 +42,10 @@ public record GeoMultipartPoseSnapshotS2CPacket(
     }
 
 //#if MC >= 1.21.1
-    private void encode(FriendlyByteBuf buffer) {
+    //$$ private void encode(FriendlyByteBuf buffer) {
 //#else
-    //$$ @Override
-    //$$ public void encode(FriendlyByteBuf buffer) {
+    @Override
+    public void encode(FriendlyByteBuf buffer) {
 //#endif
         buffer.writeVarInt(this.entityId);
         buffer.writeLong(this.rigHash);
@@ -76,9 +68,9 @@ public record GeoMultipartPoseSnapshotS2CPacket(
     }
 
 //#if MC >= 1.21.1
-    private static GeoMultipartPoseSnapshotS2CPacket decode(FriendlyByteBuf buffer) {
+    //$$ private static GeoMultipartPoseSnapshotS2CPacket decode(FriendlyByteBuf buffer) {
 //#else
-    //$$ public static GeoMultipartPoseSnapshotS2CPacket decode(FriendlyByteBuf buffer) {
+    public static GeoMultipartPoseSnapshotS2CPacket decode(FriendlyByteBuf buffer) {
 //#endif
         int entityId = buffer.readVarInt();
         long rigHash = buffer.readLong();
@@ -93,20 +85,14 @@ public record GeoMultipartPoseSnapshotS2CPacket(
         ArrayList<Entry> entries = new ArrayList<>(count);
         for (int index = 0; index < count; index++) {
             int partId = buffer.readVarInt();
-            GeoTrackedBonePose pose = new GeoTrackedBonePose(
-                    readSignedVarLong(buffer) / POSITION_SCALE,
-                    readSignedVarLong(buffer) / POSITION_SCALE,
-                    readSignedVarLong(buffer) / POSITION_SCALE,
-                    decodeQuaternion(buffer.readShort()), decodeQuaternion(buffer.readShort()),
-                    decodeQuaternion(buffer.readShort()), decodeQuaternion(buffer.readShort())
-            );
+            GeoTrackedBonePose pose = new GeoTrackedBonePose(readSignedVarLong(buffer) / POSITION_SCALE, readSignedVarLong(buffer) / POSITION_SCALE, readSignedVarLong(buffer) / POSITION_SCALE, decodeQuaternion(buffer.readShort()), decodeQuaternion(buffer.readShort()), decodeQuaternion(buffer.readShort()), decodeQuaternion(buffer.readShort()));
             entries.add(new Entry(partId, pose));
         }
         return new GeoMultipartPoseSnapshotS2CPacket(entityId, rigHash, partCount, serverTick, full, stopped, entries);
     }
 
     private static short encodeQuaternion(float value) {
-        return (short) Math.round(Math.max(-1.0f, Math.min(1.0f, value)) * QUATERNION_SCALE);
+        return (short) Math.round(Mth.clamp(value, -1.0f, 1.0f) * QUATERNION_SCALE);
     }
 
     private static float decodeQuaternion(short value) {
@@ -122,15 +108,17 @@ public record GeoMultipartPoseSnapshotS2CPacket(
         return (encoded >>> 1) ^ -(encoded & 1L);
     }
 
-    @Override
 //#if MC >= 1.21.1
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
+    //$$ @Override
+    //$$ public Type<? extends CustomPacketPayload> type() {
+        //$$ return TYPE;
+    //$$ }
 //#else
-    //$$ public ResourceLocation id() {
-        //$$ return ID;
-//#endif
+    @Override
+    public ResourceLocation id() {
+        return ID;
     }
+//#endif
 
     public record Entry(int partId, GeoTrackedBonePose pose) {
     }

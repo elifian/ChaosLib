@@ -17,11 +17,15 @@ import dev.elifian.chaoslib.common.api.example.renderer.DragonMobRetainedRendere
 import dev.elifian.chaoslib.common.api.example.renderer.MultipartMobRetainedRenderer;
 import dev.elifian.chaoslib.common.api.example.renderer.SpiderMobRetainedRenderer;
 import dev.elifian.chaoslib.common.api.example.renderer.TridentProjectileRetainedRenderer;
-import dev.elifian.chaoslib.common.engine.entity.ChaosRetainedEntityRenderers;
-import dev.elifian.chaoslib.common.engine.entity.ChaosRetainedEntityDispatcher;
 import dev.elifian.chaoslib.common.config.ChaosLibCommonConfig;
+import dev.elifian.chaoslib.common.engine.entity.ChaosRetainedEntityDispatcher;
+import dev.elifian.chaoslib.common.engine.entity.ChaosRetainedEntityRenderers;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import dev.elifian.chaoslib.common.platform.Services;
+//#if MC >= 26.3
+//$$ import net.minecraft.core.registries.Registries;
+//$$ import net.minecraft.resources.ResourceKey;
+//#endif
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.BlockItem;
@@ -48,122 +52,69 @@ public final class ChaosExampleRegistrations {
     }
 
     public static void register() {
-        multipartEntity = Services.REGISTRATION.registerEntityType(
-                ChaosLib.id(ChaosExampleContent.MULTIPART_ENTITY_ID),
+        multipartEntity = Services.REGISTRATION.registerEntityType(ChaosLib.id(ChaosExampleContent.MULTIPART_ENTITY_ID),
                 () -> EntityType.Builder.of(MultipartMobExample::new, MobCategory.CREATURE)
                         .sized(0.9f, 1.9f)
                         .clientTrackingRange(10)
-                        .build(ChaosExampleContent.MULTIPART_ENTITY_ID)
-        );
+                        .build(entityKey(ChaosExampleContent.MULTIPART_ENTITY_ID)));
 
-        dragonEntity = Services.REGISTRATION.registerEntityType(
-                ChaosLib.id(ChaosExampleContent.DRAGON_ENTITY_ID),
+        dragonEntity = Services.REGISTRATION.registerEntityType(ChaosLib.id(ChaosExampleContent.DRAGON_ENTITY_ID),
                 () -> EntityType.Builder.of(DragonMobExample::new, MobCategory.CREATURE)
                         .sized(1.6f, 1.4f)
                         .clientTrackingRange(12)
-                        .build(ChaosExampleContent.DRAGON_ENTITY_ID)
-        );
+                        .build(entityKey(ChaosExampleContent.DRAGON_ENTITY_ID)));
 
-        spiderEntity = Services.REGISTRATION.registerEntityType(
-                ChaosLib.id(ChaosExampleContent.SPIDER_ENTITY_ID),
+        spiderEntity = Services.REGISTRATION.registerEntityType(ChaosLib.id(ChaosExampleContent.SPIDER_ENTITY_ID),
                 () -> EntityType.Builder.of(SpiderMobExample::new, MobCategory.CREATURE)
                         .sized(1.0f, 0.8f)
                         .clientTrackingRange(10)
-                        .build(ChaosExampleContent.SPIDER_ENTITY_ID)
-        );
+                        .build(entityKey(ChaosExampleContent.SPIDER_ENTITY_ID)));
 
-        animatedEntity = Services.REGISTRATION.registerEntityType(
-                ChaosLib.id(ChaosExampleContent.ANIMATED_ENTITY_ID),
+        animatedEntity = Services.REGISTRATION.registerEntityType(ChaosLib.id(ChaosExampleContent.ANIMATED_ENTITY_ID),
                 () -> EntityType.Builder.of(AnimatedEntityExample::new, MobCategory.CREATURE)
                         .sized(0.8f, 1.6f)
                         .clientTrackingRange(10)
-                        .build(ChaosExampleContent.ANIMATED_ENTITY_ID)
-        );
+                        .build(entityKey(ChaosExampleContent.ANIMATED_ENTITY_ID)));
 
-        retainedBlock = Services.REGISTRATION.registerBlock(
-                ChaosLib.id(ChaosExampleContent.RETAINED_BLOCK_ID),
-                () -> new RetainedBlockExample(BlockBehaviour.Properties.of()
-                        .mapColor(MapColor.STONE)
-                        .strength(3.0f)
-                        .sound(SoundType.STONE)
-                        .noOcclusion())
-        );
+        retainedBlock = Services.REGISTRATION.registerBlock(ChaosLib.id(ChaosExampleContent.RETAINED_BLOCK_ID),
+                () -> new RetainedBlockExample(blockProperties(ChaosExampleContent.RETAINED_BLOCK_ID).mapColor(MapColor.STONE).strength(3.0f).sound(SoundType.STONE).noOcclusion()));
 
-        Services.REGISTRATION.registerItem(
-                ChaosLib.id(ChaosExampleContent.RETAINED_BLOCK_ID),
-                () -> new BlockItem(retainedBlock.get(), new Item.Properties())
-        );
+        Services.REGISTRATION.registerItem(ChaosLib.id(ChaosExampleContent.RETAINED_BLOCK_ID),
+                () -> new BlockItem(retainedBlock.get(), blockItemProperties(ChaosExampleContent.RETAINED_BLOCK_ID)));
 
-        retainedChest = Services.REGISTRATION.registerBlock(
-                ChaosLib.id(ChaosExampleContent.RETAINED_CHEST_ID),
-                () -> new RetainedChestExample(BlockBehaviour.Properties.of()
-                        .mapColor(MapColor.WOOD)
-                        .strength(2.5f)
-                        .sound(SoundType.WOOD))
-        );
+        retainedChest = Services.REGISTRATION.registerBlock(ChaosLib.id(ChaosExampleContent.RETAINED_CHEST_ID),
+                () -> new RetainedChestExample(blockProperties(ChaosExampleContent.RETAINED_CHEST_ID).mapColor(MapColor.WOOD).strength(2.5f).sound(SoundType.WOOD)));
 
-        Services.REGISTRATION.registerItem(
-                ChaosLib.id(ChaosExampleContent.RETAINED_CHEST_ID),
-                () -> new BlockItem(retainedChest.get(), new Item.Properties())
-        );
+        Services.REGISTRATION.registerItem(ChaosLib.id(ChaosExampleContent.RETAINED_CHEST_ID),
+                () -> new BlockItem(retainedChest.get(), blockItemProperties(ChaosExampleContent.RETAINED_CHEST_ID)));
 
-        Supplier<Block> itemPipe = Services.REGISTRATION.registerBlock(
-                ChaosLib.id(ChaosExampleContent.ITEM_PIPE_ID),
-                () -> new ItemPipeExample(BlockBehaviour.Properties.of()
-                        .mapColor(MapColor.METAL)
-                        .strength(1.0f)
-                        .sound(SoundType.COPPER)
-                        .noOcclusion())
-        );
+        Supplier<Block> itemPipe = Services.REGISTRATION.registerBlock(ChaosLib.id(ChaosExampleContent.ITEM_PIPE_ID),
+                () -> new ItemPipeExample(blockProperties(ChaosExampleContent.ITEM_PIPE_ID).mapColor(MapColor.METAL).strength(1.0f).sound(SoundType.COPPER).noOcclusion()));
 
-        Services.REGISTRATION.registerItem(
-                ChaosLib.id(ChaosExampleContent.ITEM_PIPE_ID),
-                () -> new BlockItem(itemPipe.get(), new Item.Properties())
-        );
+        Services.REGISTRATION.registerItem(ChaosLib.id(ChaosExampleContent.ITEM_PIPE_ID),
+                () -> new BlockItem(itemPipe.get(), blockItemProperties(ChaosExampleContent.ITEM_PIPE_ID)));
 
-        retainedLamp = Services.REGISTRATION.registerBlock(
-                ChaosLib.id(ChaosExampleContent.RETAINED_LAMP_ID),
-                () -> new RetainedLampExample(BlockBehaviour.Properties.of()
-                        .mapColor(MapColor.COLOR_LIGHT_BLUE)
-                        .strength(0.5f)
-                        .sound(SoundType.GLASS)
-                        .lightLevel(state -> 15), RetainedLampExample.BLUE_LIGHT,
-                        RetainedLampExample.BLUE_TEXTURE)
-        );
+        retainedLamp = Services.REGISTRATION.registerBlock(ChaosLib.id(ChaosExampleContent.RETAINED_LAMP_ID),
+                () -> new RetainedLampExample(blockProperties(ChaosExampleContent.RETAINED_LAMP_ID).mapColor(MapColor.COLOR_LIGHT_BLUE).strength(0.5f).sound(SoundType.GLASS).lightLevel(state -> 15), RetainedLampExample.BLUE_LIGHT, RetainedLampExample.BLUE_TEXTURE));
 
-        Services.REGISTRATION.registerItem(
-                ChaosLib.id(ChaosExampleContent.RETAINED_LAMP_ID),
-                () -> new BlockItem(retainedLamp.get(), new Item.Properties())
-        );
+        Services.REGISTRATION.registerItem(ChaosLib.id(ChaosExampleContent.RETAINED_LAMP_ID),
+                () -> new BlockItem(retainedLamp.get(), blockItemProperties(ChaosExampleContent.RETAINED_LAMP_ID)));
 
-        Supplier<Block> whiteLamp = Services.REGISTRATION.registerBlock(
-                ChaosLib.id(ChaosExampleContent.RETAINED_WHITE_LAMP_ID),
-                () -> new RetainedLampExample(BlockBehaviour.Properties.of()
-                        .mapColor(MapColor.SNOW)
-                        .strength(0.5f)
-                        .sound(SoundType.GLASS)
-                        .lightLevel(state -> 15), RetainedLampExample.WHITE_LIGHT,
-                        RetainedLampExample.WHITE_TEXTURE)
-        );
+        Supplier<Block> whiteLamp = Services.REGISTRATION.registerBlock(ChaosLib.id(ChaosExampleContent.RETAINED_WHITE_LAMP_ID),
+                () -> new RetainedLampExample(blockProperties(ChaosExampleContent.RETAINED_WHITE_LAMP_ID).mapColor(MapColor.SNOW).strength(0.5f).sound(SoundType.GLASS).lightLevel(state -> 15), RetainedLampExample.WHITE_LIGHT, RetainedLampExample.WHITE_TEXTURE));
 
-        Services.REGISTRATION.registerItem(
-                ChaosLib.id(ChaosExampleContent.RETAINED_WHITE_LAMP_ID),
-                () -> new BlockItem(whiteLamp.get(), new Item.Properties())
-        );
+        Services.REGISTRATION.registerItem(ChaosLib.id(ChaosExampleContent.RETAINED_WHITE_LAMP_ID),
+                () -> new BlockItem(whiteLamp.get(), blockItemProperties(ChaosExampleContent.RETAINED_WHITE_LAMP_ID)));
 
-        tridentProjectile = Services.REGISTRATION.registerEntityType(
-                ChaosLib.id(ChaosExampleContent.TRIDENT_PROJECTILE_ID),
+        tridentProjectile = Services.REGISTRATION.registerEntityType(ChaosLib.id(ChaosExampleContent.TRIDENT_PROJECTILE_ID),
                 () -> EntityType.Builder.<TridentProjectileExample>of(TridentProjectileExample::new, MobCategory.MISC)
                         .sized(0.5f, 0.5f)
                         .clientTrackingRange(4)
                         .updateInterval(20)
-                        .build(ChaosExampleContent.TRIDENT_PROJECTILE_ID)
-        );
+                        .build(entityKey(ChaosExampleContent.TRIDENT_PROJECTILE_ID)));
 
-        tridentItem = Services.REGISTRATION.registerItem(
-                ChaosLib.id(ChaosExampleContent.TRIDENT_ITEM_ID),
-                () -> new TridentItemExample(new Item.Properties().stacksTo(1).durability(250))
-        );
+        tridentItem = Services.REGISTRATION.registerItem(ChaosLib.id(ChaosExampleContent.TRIDENT_ITEM_ID),
+                () -> new TridentItemExample(itemProperties(ChaosExampleContent.TRIDENT_ITEM_ID).stacksTo(1).durability(250)));
 
         Services.REGISTRATION.registerAttributes(multipartEntity, () -> MultipartMobExample.createAttributes().build());
         Services.REGISTRATION.registerAttributes(dragonEntity, () -> DragonMobExample.createAttributes().build());
@@ -172,9 +123,7 @@ public final class ChaosExampleRegistrations {
     }
 
     public static void publish() {
-        if (!ChaosLibCommonConfig.examplesEnabled()) {
-            return;
-        }
+        if (!ChaosLibCommonConfig.examplesEnabled()) return;
         ChaosExampleContent.setMultipartEntity(multipartEntity.get());
         ChaosExampleContent.setDragonEntity(dragonEntity.get());
         ChaosExampleContent.setSpiderEntity(spiderEntity.get());
@@ -185,6 +134,40 @@ public final class ChaosExampleRegistrations {
         ChaosExampleContent.setTridentProjectile(tridentProjectile.get());
         ChaosExampleContent.setTridentItem(tridentItem.get());
     }
+
+//#if MC >= 26.3
+    //$$ private static ResourceKey<EntityType<?>> entityKey(String id) {
+        //$$ return ResourceKey.create(Registries.ENTITY_TYPE, ChaosLib.id(id));
+    //$$ }
+//$$
+    //$$ private static BlockBehaviour.Properties blockProperties(String id) {
+        //$$ return BlockBehaviour.Properties.of().setId(ResourceKey.create(Registries.BLOCK, ChaosLib.id(id)));
+    //$$ }
+//$$
+    //$$ private static Item.Properties itemProperties(String id) {
+        //$$ return new Item.Properties().setId(ResourceKey.create(Registries.ITEM, ChaosLib.id(id)));
+    //$$ }
+//$$
+    //$$ private static Item.Properties blockItemProperties(String id) {
+        //$$ return itemProperties(id).useBlockDescriptionPrefix();
+    //$$ }
+//#else
+    private static String entityKey(String id) {
+        return id;
+    }
+
+    private static BlockBehaviour.Properties blockProperties(String id) {
+        return BlockBehaviour.Properties.of();
+    }
+
+    private static Item.Properties itemProperties(String id) {
+        return new Item.Properties();
+    }
+
+    private static Item.Properties blockItemProperties(String id) {
+        return new Item.Properties();
+    }
+//#endif
 
     @ClientOnly
     public static void registerRenderers() {

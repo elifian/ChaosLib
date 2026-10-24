@@ -10,9 +10,7 @@ public final class ChaosSodiumCompatBootstrap {
     }
 
     public static void registerIfAvailable() {
-        if (!Services.PLATFORM.isModLoaded("sodium")) {
-            return;
-        }
+        if (!Services.PLATFORM.isModLoaded("sodium")) return;
 
         ChaosSodiumCompat.register();
     }

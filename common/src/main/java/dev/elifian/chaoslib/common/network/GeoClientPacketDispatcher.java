@@ -23,13 +23,7 @@ public final class GeoClientPacketDispatcher {
     private GeoClientPacketDispatcher() {
     }
 
-    public static void bind(
-            Consumer<GeoMultipartDefinitionManifestS2CPacket> manifests,
-            Consumer<GeoMultipartDefinitionChunkS2CPacket> chunks,
-            Consumer<GeoMultipartPoseSnapshotS2CPacket> poses,
-            Consumer<GeoAnimationTriggerS2CPacket> animations,
-            Consumer<GeoWalkerSnapshotS2CPacket> walkers
-    ) {
+    public static void bind(Consumer<GeoMultipartDefinitionManifestS2CPacket> manifests, Consumer<GeoMultipartDefinitionChunkS2CPacket> chunks, Consumer<GeoMultipartPoseSnapshotS2CPacket> poses, Consumer<GeoAnimationTriggerS2CPacket> animations, Consumer<GeoWalkerSnapshotS2CPacket> walkers) {
         manifestHandler = manifests;
         chunkHandler = chunks;
         poseHandler = poses;

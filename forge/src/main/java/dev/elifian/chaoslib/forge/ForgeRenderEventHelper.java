@@ -18,43 +18,25 @@ public final class ForgeRenderEventHelper implements RenderEventHelper {
     }
 
     private static void hook() {
-        if (hooked) {
-            return;
-        }
+        if (hooked) return;
 
         hooked = true;
         MinecraftForge.EVENT_BUS.addListener((RenderLevelStageEvent event) -> {
             ChaosWorldRenderStage stage = translate(event.getStage());
-            if (stage == null) {
-                return;
-            }
+            if (stage == null) return;
 
-            ChaosWorldRenderStageDispatcher.dispatch(
-                    stage,
-                    event.getProjectionMatrix(),
-                    event.getPoseStack().last().pose(),
-                    event.getPoseStack(),
-                    event.getCamera(),
-                    event.getFrustum(),
-                    event.getPartialTick()
-            );
+            ChaosWorldRenderStageDispatcher.dispatch(stage, event.getProjectionMatrix(), event.getPoseStack().last().pose(), event.getPoseStack(), event.getCamera(), event.getFrustum(), event.getPartialTick());
         });
     }
 
     @Nullable
     private static ChaosWorldRenderStage translate(RenderLevelStageEvent.Stage stage) {
-        if (stage == RenderLevelStageEvent.Stage.AFTER_SKY) {
-            return ChaosWorldRenderStage.AFTER_SKY;
-        }
-        if (stage == RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
-            return ChaosWorldRenderStage.AFTER_ENTITIES;
-        }
+        if (stage == RenderLevelStageEvent.Stage.AFTER_SKY) return ChaosWorldRenderStage.AFTER_SKY;
+        if (stage == RenderLevelStageEvent.Stage.AFTER_ENTITIES) return ChaosWorldRenderStage.AFTER_ENTITIES;
         if (stage == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
             return ChaosWorldRenderStage.AFTER_BLOCK_ENTITIES;
         }
-        if (stage == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
-            return ChaosWorldRenderStage.AFTER_LEVEL;
-        }
+        if (stage == RenderLevelStageEvent.Stage.AFTER_LEVEL) return ChaosWorldRenderStage.AFTER_LEVEL;
 
         return null;
     }

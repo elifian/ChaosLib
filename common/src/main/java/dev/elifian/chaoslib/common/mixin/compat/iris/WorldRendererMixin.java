@@ -1,3 +1,4 @@
+//#file-if MC < 26.3
 package dev.elifian.chaoslib.common.mixin.compat.iris;
 
 import dev.elifian.chaoslib.common.compat.iris.hook.WorldRendererHooks;
@@ -10,24 +11,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(LevelRenderer.class)
 //#if MC >= 1.21.1
-@Deprecated
-public abstract class WorldRendererMixin {
-//#else
+//$$ @Deprecated
 //$$ public abstract class WorldRendererMixin {
+//#else
+public abstract class WorldRendererMixin {
 //#endif
-    @Inject(
-            method = "renderLevel",
-            at = @At(
-                    value = "INVOKE",
-                    target = "Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;"
-                            + "endBatch(Lnet/minecraft/client/renderer/RenderType;)V",
-                    ordinal = 0
-            ),
-            slice = @Slice(
-                    from = @At(value = "CONSTANT", args = "stringValue=blockentities"),
-                    to = @At(value = "CONSTANT", args = "stringValue=destroyProgress")
-            )
-    )
+    @Inject(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;" + "endBatch(Lnet/minecraft/client/renderer/RenderType;)V", ordinal = 0), slice = @Slice(from = @At(value = "CONSTANT", args = "stringValue=blockentities"), to = @At(value = "CONSTANT", args = "stringValue=destroyProgress")))
     private void flushQueuedBlockEntitySolid(CallbackInfo ci) {
         WorldRendererHooks.flushQueuedBlockEntitySolid();
     }
