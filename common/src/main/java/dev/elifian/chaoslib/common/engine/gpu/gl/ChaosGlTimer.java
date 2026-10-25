@@ -1,3 +1,4 @@
+//#file-if MC < 26.3
 package dev.elifian.chaoslib.common.engine.gpu.gl;
 
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuTimer;
@@ -21,9 +22,7 @@ final class ChaosGlTimer extends ChaosGlResource implements ChaosGpuTimer {
         this.scopeCount = scopeCount;
         this.openBeginNanos = new long[scopeCount];
         Arrays.fill(this.openBeginNanos, NO_BEGIN);
-        for (int i = 0; i < FRAMES_IN_FLIGHT; i++) {
-            this.slots[i] = new FrameSlot(markersPerFrame);
-        }
+        for (int i = 0; i < FRAMES_IN_FLIGHT; i++) this.slots[i] = new FrameSlot(markersPerFrame);
     }
 
     @Override
@@ -33,13 +32,9 @@ final class ChaosGlTimer extends ChaosGlResource implements ChaosGpuTimer {
 
     @Override
     public boolean beginFrame() {
-        if (this.recording != null) {
-            endFrame();
-        }
+        if (this.recording != null) endFrame();
         FrameSlot slot = this.slots[this.nextWriteSlot];
-        if (isClosed() || slot.isPending) {
-            return false;
-        }
+        if (isClosed() || slot.isPending) return false;
         slot.markerCount = 0;
         this.recording = slot;
         this.nextWriteSlot = (this.nextWriteSlot + 1) % FRAMES_IN_FLIGHT;
@@ -69,17 +64,11 @@ final class ChaosGlTimer extends ChaosGlResource implements ChaosGpuTimer {
         while (!isClosed()) {
             FrameSlot slot = this.slots[this.nextReadSlot];
             boolean hasMarkers = slot.markerCount > 0;
-            if (!slot.isPending || (hasMarkers && !slot.areResultsAvailable())) {
-                return false;
-            }
-            if (hasMarkers) {
-                addElapsed(slot, elapsedNanos);
-            }
+            if (!slot.isPending || (hasMarkers && !slot.areResultsAvailable())) return false;
+            if (hasMarkers) addElapsed(slot, elapsedNanos);
             slot.isPending = false;
             this.nextReadSlot = (this.nextReadSlot + 1) % FRAMES_IN_FLIGHT;
-            if (hasMarkers) {
-                return true;
-            }
+            if (hasMarkers) return true;
         }
         return false;
     }
@@ -87,9 +76,7 @@ final class ChaosGlTimer extends ChaosGlResource implements ChaosGpuTimer {
     @Override
     void onClose() {
         for (FrameSlot slot : this.slots) {
-            for (int query : slot.queries) {
-                this.owner.deletions.enqueue(ChaosGlDeletionQueue.Kind.QUERY, query);
-            }
+            for (int query : slot.queries) this.owner.deletions.enqueue(ChaosGlDeletionQueue.Kind.QUERY, query);
         }
         this.recording = null;
     }
@@ -101,9 +88,7 @@ final class ChaosGlTimer extends ChaosGlResource implements ChaosGpuTimer {
 
     private void mark(int scope, boolean isEnd) {
         FrameSlot slot = this.recording;
-        if (slot == null || slot.markerCount == slot.queries.length || scope < 0 || scope >= this.scopeCount) {
-            return;
-        }
+        if (slot == null || slot.markerCount == slot.queries.length || scope < 0 || scope >= this.scopeCount) return;
         int index = slot.markerCount++;
         slot.scopes[index] = scope;
         slot.isEnd[index] = isEnd;
@@ -121,9 +106,7 @@ final class ChaosGlTimer extends ChaosGlResource implements ChaosGpuTimer {
                 this.openBeginNanos[scope] = NO_BEGIN;
             }
         }
-        for (int i = 0; i < slot.markerCount; i++) {
-            this.openBeginNanos[slot.scopes[i]] = NO_BEGIN;
-        }
+        for (int i = 0; i < slot.markerCount; i++) this.openBeginNanos[slot.scopes[i]] = NO_BEGIN;
     }
 
     private static final class FrameSlot {

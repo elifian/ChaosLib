@@ -1,3 +1,4 @@
+//#file-if MC < 26.3
 package dev.elifian.chaoslib.common.engine.gpu.gl;
 
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuRenderTarget;
@@ -20,12 +21,8 @@ final class ChaosGlRenderTarget extends ChaosGlResource implements ChaosGpuRende
     }
 
     boolean replaceDrawBuffers(int[] attachments) {
-        if (!this.owned) {
-            return true;
-        }
-        if (Arrays.equals(this.drawBuffers, attachments)) {
-            return false;
-        }
+        if (!this.owned) return true;
+        if (Arrays.equals(this.drawBuffers, attachments)) return false;
         this.drawBuffers = attachments.clone();
         return true;
     }
@@ -61,12 +58,8 @@ final class ChaosGlRenderTarget extends ChaosGlResource implements ChaosGpuRende
 
     @Override
     void onClose() {
-        for (ChaosGlTexture color : this.colors) {
-            color.renderTargets.remove(this);
-        }
-        if (this.depth != null) {
-            this.depth.renderTargets.remove(this);
-        }
+        for (ChaosGlTexture color : this.colors) color.renderTargets.remove(this);
+        if (this.depth != null) this.depth.renderTargets.remove(this);
     }
 
     @Override

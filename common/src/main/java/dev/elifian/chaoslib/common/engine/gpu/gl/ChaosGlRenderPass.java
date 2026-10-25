@@ -1,3 +1,4 @@
+//#file-if MC < 26.3
 package dev.elifian.chaoslib.common.engine.gpu.gl;
 
 import com.mojang.blaze3d.platform.GlStateManager;
@@ -55,18 +56,14 @@ final class ChaosGlRenderPass extends ChaosGlPass implements ChaosGpuRenderPass 
     @Override
     public void setRenderState(ChaosGpuRenderState state) {
         ChaosGpuCommandCounter counter = this.executor.commandCounter;
-        if (counter != null) {
-            counter.countRenderStateChange();
-        }
+        if (counter != null) counter.countRenderStateChange();
         applyRenderState(state);
     }
 
     @Override
     public void setRenderTarget(ChaosGpuRenderTarget target) {
         ChaosGpuCommandCounter counter = this.executor.commandCounter;
-        if (counter != null) {
-            counter.countTargetBind();
-        }
+        if (counter != null) counter.countTargetBind();
         if (this.initialFramebuffer == NOT_CAPTURED && this.restoresFramebuffer) {
             this.initialFramebuffer = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         }
@@ -80,9 +77,7 @@ final class ChaosGlRenderPass extends ChaosGlPass implements ChaosGpuRenderPass 
         }
         ChaosGlRenderTarget glTarget = (ChaosGlRenderTarget) ChaosGlExecutor.gl(target);
         this.boundTarget = glTarget;
-        if (GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING) != glTarget.id || GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING) != glTarget.id) {
-            GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, glTarget.id);
-        }
+        GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, glTarget.id);
         setViewport(0, 0, glTarget.width, glTarget.height);
     }
 
@@ -90,17 +85,14 @@ final class ChaosGlRenderPass extends ChaosGlPass implements ChaosGpuRenderPass 
     public void restorePipeline() {
         super.restorePipeline();
         ChaosGlRenderTarget target = this.boundTarget;
-        if (target != null && GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING) != target.id) {
-            GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, target.id);
-            GlStateManager._viewport(0, 0, target.width, target.height);
-        }
+        if (target == null) return;
+        GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, target.id);
+        GlStateManager._viewport(0, 0, target.width, target.height);
     }
 
     @Override
     public void setDrawBuffers(int[] attachments) {
-        if (this.boundTarget != null && !this.boundTarget.replaceDrawBuffers(attachments)) {
-            return;
-        }
+        if (this.boundTarget != null && !this.boundTarget.replaceDrawBuffers(attachments)) return;
         try (MemoryStack stack = MemoryStack.stackPush()) {
             IntBuffer buffers = stack.mallocInt(attachments.length);
             for (int attachment : attachments) {
@@ -114,9 +106,7 @@ final class ChaosGlRenderPass extends ChaosGlPass implements ChaosGpuRenderPass 
     @Override
     public void drawFullscreen() {
         if (!this.isFullscreenVaoBound) {
-            if (this.fullscreenVao == 0) {
-                this.fullscreenVao = GL30.glGenVertexArrays();
-            }
+            if (this.fullscreenVao == 0) this.fullscreenVao = GL30.glGenVertexArrays();
             GL30.glBindVertexArray(this.fullscreenVao);
             BufferUploader.invalidate();
             this.isFullscreenVaoBound = true;
@@ -126,9 +116,7 @@ final class ChaosGlRenderPass extends ChaosGlPass implements ChaosGpuRenderPass 
     }
 
     void releaseFullscreenVertexArray() {
-        if (!this.isFullscreenVaoBound) {
-            return;
-        }
+        if (!this.isFullscreenVaoBound) return;
         this.isFullscreenVaoBound = false;
         GL30.glBindVertexArray(0);
         BufferUploader.invalidate();
@@ -199,18 +187,13 @@ final class ChaosGlRenderPass extends ChaosGlPass implements ChaosGpuRenderPass 
 
     private void countDraw() {
         ChaosGpuCommandCounter counter = this.executor.commandCounter;
-        if (counter != null) {
-            counter.countDraw();
-        }
+        if (counter != null) counter.countDraw();
     }
 
     @Override
     public void rasterizerDiscard(boolean enabled) {
-        if (enabled) {
-            GL11.glEnable(GL30.GL_RASTERIZER_DISCARD);
-        } else {
-            GL11.glDisable(GL30.GL_RASTERIZER_DISCARD);
-        }
+        if (enabled) GL11.glEnable(GL30.GL_RASTERIZER_DISCARD);
+        else GL11.glDisable(GL30.GL_RASTERIZER_DISCARD);
     }
 
     @Override
@@ -225,9 +208,7 @@ final class ChaosGlRenderPass extends ChaosGlPass implements ChaosGpuRenderPass 
 
     @Override
     void finish() {
-        if (!this.retainsVertexInput) {
-            releaseFullscreenVertexArray();
-        }
+        if (!this.retainsVertexInput) releaseFullscreenVertexArray();
         if (this.indirectBound) {
             GL15.glBindBuffer(GL40.GL_DRAW_INDIRECT_BUFFER, 0);
             this.indirectBound = false;

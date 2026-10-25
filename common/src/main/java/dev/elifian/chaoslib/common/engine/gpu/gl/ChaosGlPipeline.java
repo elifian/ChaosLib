@@ -1,3 +1,4 @@
+//#file-if MC < 26.3
 package dev.elifian.chaoslib.common.engine.gpu.gl;
 
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuPipeline;
@@ -35,12 +36,8 @@ final class ChaosGlPipeline extends ChaosGlResource implements ChaosGpuPipeline 
 
     @Override
     public int uniform(String name) {
-        if (this.id == 0) {
-            return -1;
-        }
-        if (!this.owned) {
-            return GL20.glGetUniformLocation(this.id, name);
-        }
+        if (this.id == 0) return -1;
+        if (!this.owned) return GL20.glGetUniformLocation(this.id, name);
         int location = this.uniformLocations.getInt(name);
         if (location == UNRESOLVED_LOCATION) {
             location = GL20.glGetUniformLocation(this.id, name);
@@ -52,9 +49,7 @@ final class ChaosGlPipeline extends ChaosGlResource implements ChaosGpuPipeline 
     @Override
     public List<String> uniformNames() {
         List<String> names = new ArrayList<>();
-        if (this.id == 0) {
-            return names;
-        }
+        if (this.id == 0) return names;
         int count = GL20.glGetProgrami(this.id, GL20.GL_ACTIVE_UNIFORMS);
         try (MemoryStack stack = MemoryStack.stackPush()) {
             for (int index = 0; index < count; index++) {
@@ -66,13 +61,9 @@ final class ChaosGlPipeline extends ChaosGlResource implements ChaosGpuPipeline 
 
     void bindUniformBlock(String name, int binding) {
         Integer bound = this.uniformBlockBindings.get(name);
-        if (bound != null && bound == binding) {
-            return;
-        }
+        if (bound != null && bound == binding) return;
         int index = GL31.glGetUniformBlockIndex(this.id, name);
-        if (index != GL31.GL_INVALID_INDEX) {
-            GL31.glUniformBlockBinding(this.id, index, binding);
-        }
+        if (index != GL31.GL_INVALID_INDEX) GL31.glUniformBlockBinding(this.id, index, binding);
         this.uniformBlockBindings.put(name, binding);
     }
 

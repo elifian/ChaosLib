@@ -1,8 +1,12 @@
+//#file-if MC < 26.3
 package dev.elifian.chaoslib.common.engine.gpu.gl;
 
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.platform.GlStateManager;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpu;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuBuffer;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuPipeline;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuRenderTarget;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuResource;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuSampler;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuTexture;
@@ -13,7 +17,9 @@ import dev.elifian.chaoslib.core.mixin.EffectInstanceProgramAccessor;
 import dev.elifian.chaoslib.core.mixin.ShaderInstanceProgramAccessor;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL20;
+import org.lwjgl.opengl.GL30;
 import org.lwjgl.opengl.GL40;
+import org.lwjgl.opengl.GL45;
 
 @ClientOnly
 public final class ChaosGlInterop {
@@ -32,9 +38,7 @@ public final class ChaosGlInterop {
     }
 
     static void setDrawsPatches(boolean patches) {
-        if (patches && !drawsPatches) {
-            GL40.glPatchParameteri(GL40.GL_PATCH_VERTICES, 3);
-        }
+        if (patches && !drawsPatches) GL40.glPatchParameteri(GL40.GL_PATCH_VERTICES, 3);
         drawsPatches = patches;
     }
 
@@ -45,9 +49,7 @@ public final class ChaosGlInterop {
     }
 
     public static int id(ChaosGpuResource resource) {
-        if (!(resource instanceof ChaosGlResource glResource)) {
-            return 0;
-        }
+        if (!(resource instanceof ChaosGlResource glResource)) return 0;
         return glResource.id;
     }
 
@@ -88,10 +90,40 @@ public final class ChaosGlInterop {
         return executor().foreignTexture(texture, label);
     }
 
+    public static int drawFramebuffer() {
+        return GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+    }
+
+    public static int readFramebuffer() {
+        return GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
+    }
+
+    public static void bindFramebuffer(ChaosGpuRenderTarget target) {
+        bindFramebuffer(id(target));
+    }
+
+    public static void bindFramebuffer(int framebuffer) {
+        GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, framebuffer);
+    }
+
+    public static void bindFramebuffers(int drawFramebuffer, int readFramebuffer) {
+        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, drawFramebuffer);
+        GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, readFramebuffer);
+    }
+
+    public static void blitColor(RenderTarget source, RenderTarget target, boolean linear) {
+        bindFramebuffers(target.frameBufferId, source.frameBufferId);
+        GlStateManager._glBlitFrameBuffer(0, 0, source.width, source.height, 0, 0, target.width, target.height, GL11.GL_COLOR_BUFFER_BIT, linear ? GL11.GL_LINEAR : GL11.GL_NEAREST);
+    }
+
+    public static void useStandardDepth() {
+        ChaosGlStateTracker.clipControl(GL20.GL_LOWER_LEFT, GL45.GL_NEGATIVE_ONE_TO_ONE);
+        GlStateManager._depthFunc(GL11.GL_LEQUAL);
+        GL11.glDepthFunc(GL11.GL_LEQUAL);
+    }
+
     private static ChaosGlExecutor executor() {
-        if (ChaosGpu.executor().unwrap() instanceof ChaosGlExecutor executor) {
-            return executor;
-        }
+        if (ChaosGpu.executor().unwrap() instanceof ChaosGlExecutor executor) return executor;
         throw new IllegalStateException("OpenGL interop requires the OpenGL executor");
     }
 }

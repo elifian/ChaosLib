@@ -1,3 +1,4 @@
+//#file-if MC < 26.3
 package dev.elifian.chaoslib.common.engine.gpu.gl;
 
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuVertexAttribute;
@@ -15,13 +16,9 @@ final class ChaosGlVertexInput extends ChaosGlResource implements ChaosGpuVertex
     @Override
     void onClose() {
         for (ChaosGpuVertexAttribute attribute : this.descriptor.attributes()) {
-            if (attribute.buffer() instanceof ChaosGlBuffer buffer) {
-                buffer.dependents.remove(this);
-            }
+            if (attribute.buffer() instanceof ChaosGlBuffer buffer) buffer.dependents.remove(this);
         }
-        if (this.descriptor.indexBuffer() instanceof ChaosGlBuffer buffer) {
-            buffer.dependents.remove(this);
-        }
+        if (this.descriptor.indexBuffer() instanceof ChaosGlBuffer buffer) buffer.dependents.remove(this);
     }
 
     @Override

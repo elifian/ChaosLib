@@ -1,3 +1,4 @@
+//#file-if MC < 26.3
 package dev.elifian.chaoslib.common.engine.gpu.gl;
 
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuResource;
@@ -28,14 +29,10 @@ abstract class ChaosGlResource implements ChaosGpuResource {
 
     @Override
     public void close() {
-        if (this.closed) {
-            return;
-        }
+        if (this.closed) return;
         this.closed = true;
         onClose();
-        if (this.owned && this.id != 0) {
-            this.owner.deletions.enqueue(kind(), this.id);
-        }
+        if (this.owned && this.id != 0) this.owner.deletions.enqueue(kind(), this.id);
         this.id = 0;
     }
 

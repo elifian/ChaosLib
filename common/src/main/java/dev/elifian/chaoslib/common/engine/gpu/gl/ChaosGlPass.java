@@ -1,5 +1,7 @@
+//#file-if MC < 26.3
 package dev.elifian.chaoslib.common.engine.gpu.gl;
 
+import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuBindings;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuBlend;
@@ -65,9 +67,7 @@ abstract class ChaosGlPass implements ChaosGpuPass {
     @Override
     public void setPipeline(ChaosGpuPipeline pipeline) {
         ChaosGpuCommandCounter counter = this.executor.commandCounter;
-        if (counter != null) {
-            counter.countPipelineBind();
-        }
+        if (counter != null) counter.countPipelineBind();
         if (pipeline == null) {
             this.boundPipeline = null;
             ChaosGlInterop.useProgram(0);
@@ -78,38 +78,30 @@ abstract class ChaosGlPass implements ChaosGpuPass {
         this.boundPipeline = glPipeline;
         ChaosGlInterop.useProgram(glPipeline.id);
         ChaosGlInterop.setDrawsPatches(glPipeline.tessellated);
-        if (glPipeline.renderState != null) {
-            applyRenderState(glPipeline.renderState);
-        }
+        if (glPipeline.renderState != null) applyRenderState(glPipeline.renderState);
     }
 
     @Override
     public void restorePipeline() {
         ChaosGlPipeline pipeline = this.boundPipeline;
-        if (pipeline == null) {
-            return;
-        }
-        if (GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM) != pipeline.id) {
-            ChaosGlInterop.useProgram(pipeline.id);
-        }
+        if (pipeline == null) return;
+        ChaosGlInterop.useProgram(pipeline.id);
         ChaosGlInterop.setDrawsPatches(pipeline.tessellated);
     }
 
     void applyRenderState(ChaosGpuRenderState state) {
         int attachmentCount = this.executor.maxDrawBuffers();
-        if (state.has(ChaosGpuRenderState.CULL)) {
-            RenderSystem.enableCull();
-        }
+        if (state.has(ChaosGpuRenderState.CULL)) RenderSystem.enableCull();
         if (state.has(ChaosGpuRenderState.CULL_MODE)) {
             switch (state.cullMode()) {
                 case NONE -> RenderSystem.disableCull();
                 case BACK -> {
                     RenderSystem.enableCull();
-                    GL11.glCullFace(GL11.GL_BACK);
+                    ChaosGlStateTracker.cullFace(GL11.GL_BACK);
                 }
                 case FRONT -> {
                     RenderSystem.enableCull();
-                    GL11.glCullFace(GL11.GL_FRONT);
+                    ChaosGlStateTracker.cullFace(GL11.GL_FRONT);
                 }
             }
         }
@@ -123,9 +115,7 @@ abstract class ChaosGlPass implements ChaosGpuPass {
                 GL30.glColorMaski(attachment, (channels & 1) != 0, (channels & 2) != 0, (channels & 4) != 0, (channels & 8) != 0);
             }
         }
-        if (state.has(ChaosGpuRenderState.DEPTH_WRITE)) {
-            RenderSystem.depthMask(state.depthWriteEnabled());
-        }
+        if (state.has(ChaosGpuRenderState.DEPTH_WRITE)) RenderSystem.depthMask(state.depthWriteEnabled());
         if (state.has(ChaosGpuRenderState.DEPTH_TEST_LEQUAL)) {
             RenderSystem.enableDepthTest();
             RenderSystem.depthFunc(GL11.GL_LEQUAL);
@@ -139,9 +129,7 @@ abstract class ChaosGlPass implements ChaosGpuPass {
                 RenderSystem.depthFunc(glCompare(compare));
             }
         }
-        if (state.has(ChaosGpuRenderState.BLEND)) {
-            applyBlend(state, attachmentCount);
-        }
+        if (state.has(ChaosGpuRenderState.BLEND)) applyBlend(state, attachmentCount);
         if (state.has(ChaosGpuRenderState.POLYGON_OFFSET)) {
             if (state.offsetFactor() == 0.0f && state.offsetUnits() == 0.0f) {
                 RenderSystem.polygonOffset(0.0f, 0.0f);
@@ -181,9 +169,7 @@ abstract class ChaosGlPass implements ChaosGpuPass {
                 GL30.glDisablei(GL11.GL_BLEND, attachment);
             } else {
                 GL30.glEnablei(GL11.GL_BLEND, attachment);
-                GL40.glBlendFuncSeparatei(attachment, glFactor(attachmentBlend.srcRgb()),
-                        glFactor(attachmentBlend.dstRgb()),
-                        glFactor(attachmentBlend.srcAlpha()), glFactor(attachmentBlend.dstAlpha()));
+                GL40.glBlendFuncSeparatei(attachment, glFactor(attachmentBlend.srcRgb()), glFactor(attachmentBlend.dstRgb()), glFactor(attachmentBlend.srcAlpha()), glFactor(attachmentBlend.dstAlpha()));
             }
         }
     }
@@ -220,9 +206,7 @@ abstract class ChaosGlPass implements ChaosGpuPass {
     @Override
     public void bind(ChaosGpuBindings bindings) {
         ChaosGpuCommandCounter counter = this.executor.commandCounter;
-        if (counter != null) {
-            counter.countResourceBinds(bindings.size());
-        }
+        if (counter != null) counter.countResourceBinds(bindings.size());
         applyBindings(this.executor, bindings);
     }
 
@@ -236,18 +220,14 @@ abstract class ChaosGlPass implements ChaosGpuPass {
                 case STORAGE -> GL30.glBindBufferBase(GL43.GL_SHADER_STORAGE_BUFFER, slot, id);
                 case UNIFORM -> executor.bindUniformBuffer(slot, id);
                 case FEEDBACK -> GL30.glBindBufferBase(GL30.GL_TRANSFORM_FEEDBACK_BUFFER, slot, id);
-                case IMAGE -> GL42.glBindImageTexture(slot, id, bindings.level(index), false, 0,
-                        bindings.write(index) ? GL42.GL_WRITE_ONLY : GL42.GL_READ_ONLY,
-                        ChaosGlExecutor.glTextureFormat(bindings.format(index)));
+                case IMAGE -> GL42.glBindImageTexture(slot, id, bindings.level(index), false, 0, bindings.write(index) ? GL42.GL_WRITE_ONLY : GL42.GL_READ_ONLY, ChaosGlExecutor.glTextureFormat(bindings.format(index)));
                 case TEXTURE_BUFFER -> previousUnit = bindRawTexture(executor, previousUnit, slot, ChaosGlExecutor.RAW_TEXTURE_BUFFER, GL31.GL_TEXTURE_BUFFER, id);
                 case TEXTURE_1D -> previousUnit = bindRawTexture(executor, previousUnit, slot, ChaosGlExecutor.RAW_TEXTURE_1D, GL11.GL_TEXTURE_1D, id);
                 case TEXTURE_2D -> {
                     if (slot < ChaosGlExecutor.CACHED_TEXTURE_UNITS) {
-                        if (previousUnit < 0) {
-                            previousUnit = ChaosGlExecutor.activeUnit();
-                        }
+                        if (previousUnit < 0) previousUnit = ChaosGlExecutor.activeUnit();
                         RenderSystem.activeTexture(GL13.GL_TEXTURE0 + slot);
-                        RenderSystem.bindTexture(id);
+                        bindHostTexture2D(id);
                     } else {
                         previousUnit = bindRawTexture(executor, previousUnit, slot, ChaosGlExecutor.RAW_TEXTURE_2D, GL11.GL_TEXTURE_2D, id);
                     }
@@ -255,15 +235,16 @@ abstract class ChaosGlPass implements ChaosGpuPass {
                 case TEXTURE_3D -> previousUnit = bindRawTexture(executor, previousUnit, slot, ChaosGlExecutor.RAW_TEXTURE_3D, GL12.GL_TEXTURE_3D, id);
             }
         }
-        if (previousUnit >= 0) {
-            RenderSystem.activeTexture(GL13.GL_TEXTURE0 + previousUnit);
-        }
+        if (previousUnit >= 0) RenderSystem.activeTexture(GL13.GL_TEXTURE0 + previousUnit);
+    }
+
+    private static void bindHostTexture2D(int id) {
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, id);
+        GlStateManager._bindTexture(id);
     }
 
     private static int bindRawTexture(ChaosGlExecutor executor, int previousUnit, int slot, int kind, int target, int id) {
-        if (executor.isRawTextureBound(slot, kind, id)) {
-            return previousUnit;
-        }
+        if (executor.isRawTextureBound(slot, kind, id)) return previousUnit;
         int savedUnit = previousUnit < 0 ? ChaosGlExecutor.activeUnit() : previousUnit;
         RenderSystem.activeTexture(GL13.GL_TEXTURE0 + slot);
         GL11.glBindTexture(target, id);
@@ -331,9 +312,7 @@ abstract class ChaosGlPass implements ChaosGpuPass {
         } else {
             int program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
             int index = GL31.glGetUniformBlockIndex(program, name);
-            if (index != GL31.GL_INVALID_INDEX) {
-                GL31.glUniformBlockBinding(program, index, binding);
-            }
+            if (index != GL31.GL_INVALID_INDEX) GL31.glUniformBlockBinding(program, index, binding);
         }
         this.executor.bindUniformBuffer(binding, buffer == null ? 0 : this.executor.use(buffer));
     }
@@ -345,17 +324,11 @@ abstract class ChaosGlPass implements ChaosGpuPass {
 
     @Override
     public void close() {
-        if (!this.open) {
-            return;
-        }
+        if (!this.open) return;
         finish();
         this.open = false;
-        if (this.boundPipeline != null && this.boundPipeline.tessellated) {
-            ChaosGlInterop.setDrawsPatches(false);
-        }
-        if (CHECKS_ERRORS_PER_PASS) {
-            ChaosGlDebug.check(this.label);
-        }
+        if (this.boundPipeline != null && this.boundPipeline.tessellated) ChaosGlInterop.setDrawsPatches(false);
+        if (CHECKS_ERRORS_PER_PASS) ChaosGlDebug.check(this.label);
     }
 
     void finish() {

@@ -1,3 +1,4 @@
+//#file-if MC < 26.3
 package dev.elifian.chaoslib.common.engine.gpu.gl;
 
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuTextureFormat;
@@ -48,12 +49,8 @@ final class ChaosGlTextureFormats {
     }
 
     static int pixelFormat(ChaosGpuTextureFormat format) {
-        if (format == ChaosGpuTextureFormat.DEPTH24_STENCIL8) {
-            return GL30.GL_DEPTH_STENCIL;
-        }
-        if (format.isDepth()) {
-            return GL11.GL_DEPTH_COMPONENT;
-        }
+        if (format == ChaosGpuTextureFormat.DEPTH24_STENCIL8) return GL30.GL_DEPTH_STENCIL;
+        if (format.isDepth()) return GL11.GL_DEPTH_COMPONENT;
         boolean integer = format.isInteger();
         return switch (format.channels()) {
             case 1 -> integer ? GL30.GL_RED_INTEGER : GL11.GL_RED;

@@ -1,5 +1,11 @@
 package dev.elifian.chaoslib.common.engine.gpu;
 
+//#if MC >= 26.3
+//$$ import com.mojang.renderpearl.api.buffers.GpuBuffer;
+//$$ import com.mojang.renderpearl.api.textures.GpuSampler;
+//$$ import com.mojang.renderpearl.api.textures.GpuTextureView;
+//#endif
+import dev.elifian.chaoslib.common.api.ChaosApi;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
@@ -9,6 +15,10 @@ import net.minecraft.resources.ResourceLocation;
 @ClientOnly
 public interface ChaosGpuExecutor {
     String name();
+
+    default boolean isAvailable() {
+        return true;
+    }
 
     default ChaosGpuExecutor unwrap() {
         return this;
@@ -21,6 +31,10 @@ public interface ChaosGpuExecutor {
     String renderer();
 
     String version();
+
+    long videoMemoryTotalBytes();
+
+    long videoMemoryFreeBytes();
 
     int maxVertexTextureUnits();
 
@@ -76,9 +90,17 @@ public interface ChaosGpuExecutor {
 
     void clearRenderTarget(ChaosGpuRenderTarget target, int attachment, float r, float g, float b, float a);
 
+    @ChaosApi.Since("2.2.0")
+    void clearColorAttachments(ChaosGpuRenderTarget target, float[] rgba);
+
     void clearDepth(ChaosGpuRenderTarget target, float depth);
 
     void copyTexture(ChaosGpuTexture source, ChaosGpuTexture target);
+
+    @ChaosApi.Since("2.2.0")
+    void copyTexture(ChaosGpuTexture source, ChaosGpuTexture target, int x, int y, int width, int height);
+
+    void readTexture(ChaosGpuTexture texture, FloatBuffer destination);
 
     void copyDepth(ChaosGpuRenderTarget source, ChaosGpuRenderTarget target);
 
@@ -87,6 +109,21 @@ public interface ChaosGpuExecutor {
     ChaosGpuTexture minecraftTexture(ResourceLocation location);
 
     ChaosGpuTexture lightmapTexture();
+
+//#if MC >= 26.3
+    //$$ ChaosGpuBuffer foreignBuffer(GpuBuffer buffer);
+//$$
+    //$$ ChaosGpuTexture foreignTexture(GpuTextureView view);
+//$$
+    //$$ ChaosGpuTexture foreignTexture(GpuTextureView view, GpuSampler sampler);
+//$$
+    //$$ ChaosGpuTexture createHostTexture2D(String label, ChaosGpuTextureFormat format, int width, int height);
+//$$
+    //$$ GpuTextureView hostView(ChaosGpuTexture texture);
+//$$
+    //$$ GpuBuffer hostView(ChaosGpuBuffer buffer);
+//$$
+//#endif
 
     ChaosGpuHostGlobals hostGlobals();
 

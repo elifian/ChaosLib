@@ -1,3 +1,4 @@
+//#file-if MC < 26.3
 package dev.elifian.chaoslib.common.engine.gpu.gl;
 
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuPendingPipeline;
@@ -66,9 +67,7 @@ final class ChaosGlPendingPipeline implements ChaosGpuPendingPipeline {
         this.isFinished = true;
         String label = this.descriptor.label();
         try {
-            if (!this.isLoadedFromCache) {
-                checkLinked(label);
-            }
+            if (!this.isLoadedFromCache) checkLinked(label);
         } catch (RuntimeException exception) {
             release();
             throw exception;
@@ -80,17 +79,13 @@ final class ChaosGlPendingPipeline implements ChaosGpuPendingPipeline {
 
     @Override
     public void cancel() {
-        if (this.isFinished) {
-            return;
-        }
+        if (this.isFinished) return;
         this.isFinished = true;
         release();
     }
 
     private static void enableParallelCompile() {
-        if (compilesInParallel != null) {
-            return;
-        }
+        if (compilesInParallel != null) return;
         GLCapabilities caps = GL.getCapabilities();
         if (caps.GL_ARB_parallel_shader_compile) {
             ARBParallelShaderCompile.glMaxShaderCompilerThreadsARB(ALL_DRIVER_THREADS);
@@ -128,9 +123,7 @@ final class ChaosGlPendingPipeline implements ChaosGpuPendingPipeline {
     }
 
     private void addStage(int type, ChaosGpuShaderSource source) {
-        if (source == null) {
-            return;
-        }
+        if (source == null) return;
         int shader = GL20.glCreateShader(type);
         this.shaders[this.shaderCount] = shader;
         this.shaderSources[this.shaderCount] = source;
@@ -142,9 +135,7 @@ final class ChaosGlPendingPipeline implements ChaosGpuPendingPipeline {
 
     private void checkLinked(String label) {
         if (GL20.glGetProgrami(this.program, GL20.GL_LINK_STATUS) == GL11.GL_TRUE) {
-            if (this.cacheKey != null) {
-                this.programCache.store(this.program, this.cacheKey);
-            }
+            if (this.cacheKey != null) this.programCache.store(this.program, this.cacheKey);
             return;
         }
         for (int index = 0; index < this.shaderCount; index++) {

@@ -1,3 +1,4 @@
+//#file-if MC < 26.3
 package dev.elifian.chaoslib.common.engine.gpu.gl;
 
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuPipelineDescriptor;
@@ -30,9 +31,7 @@ final class ChaosGlProgramCache {
     }
 
     String key(ChaosGpuPipelineDescriptor descriptor) {
-        if (!initialize()) {
-            return null;
-        }
+        if (!initialize()) return null;
         MessageDigest digest = sha256();
         updateStage(digest, "compute", descriptor.compute());
         updateStage(digest, "vertex", descriptor.vertex());
@@ -51,9 +50,7 @@ final class ChaosGlProgramCache {
 
     boolean load(int program, String key) {
         Binary binary = this.binaries.get(key);
-        if (binary == null) {
-            return false;
-        }
+        if (binary == null) return false;
         ARBGetProgramBinary.glProgramBinary(program, binary.format(), binary.data());
         if (GL20.glGetProgrami(program, GL20.GL_LINK_STATUS) == GL11.GL_FALSE) {
             remove(key);
@@ -70,9 +67,7 @@ final class ChaosGlProgramCache {
 
     void store(int program, String key) {
         int length = GL20.glGetProgrami(program, ARBGetProgramBinary.GL_PROGRAM_BINARY_LENGTH);
-        if (length <= 0 || length > MAX_BYTES) {
-            return;
-        }
+        if (length <= 0 || length > MAX_BYTES) return;
         ByteBuffer data = MemoryUtil.memAlloc(length);
         int[] written = new int[1];
         int[] format = new int[1];

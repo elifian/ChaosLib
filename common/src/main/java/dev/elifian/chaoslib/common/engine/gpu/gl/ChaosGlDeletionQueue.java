@@ -1,3 +1,4 @@
+//#file-if MC < 26.3
 package dev.elifian.chaoslib.common.engine.gpu.gl;
 
 import it.unimi.dsi.fastutil.ints.IntArrayList;
@@ -52,9 +53,7 @@ final class ChaosGlDeletionQueue {
     }
 
     void flush() {
-        for (int index = 0; index < this.ids.size(); index++) {
-            delete(this.kinds.getInt(index), this.ids.getInt(index));
-        }
+        for (int index = 0; index < this.ids.size(); index++) delete(this.kinds.getInt(index), this.ids.getInt(index));
         this.kinds.clear();
         this.ids.clear();
         this.frames.clear();

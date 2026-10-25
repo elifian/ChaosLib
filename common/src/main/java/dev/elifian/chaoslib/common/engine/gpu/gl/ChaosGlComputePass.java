@@ -1,3 +1,4 @@
+//#file-if MC < 26.3
 package dev.elifian.chaoslib.common.engine.gpu.gl;
 
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuBuffer;
@@ -32,8 +33,6 @@ final class ChaosGlComputePass extends ChaosGlPass implements ChaosGpuComputePas
 
     private void countDispatch() {
         ChaosGpuCommandCounter counter = this.executor.commandCounter;
-        if (counter != null) {
-            counter.countDispatch();
-        }
+        if (counter != null) counter.countDispatch();
     }
 }
