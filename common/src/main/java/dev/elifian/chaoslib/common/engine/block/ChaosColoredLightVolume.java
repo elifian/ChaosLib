@@ -6,6 +6,7 @@ import dev.elifian.chaoslib.common.api.light.ChaosLightEmitter;
 import dev.elifian.chaoslib.common.api.light.ChaosLightFilter;
 import dev.elifian.chaoslib.common.api.light.ChaosLightRegistry;
 import dev.elifian.chaoslib.common.api.render.ChaosRenderSpaces;
+import dev.elifian.chaoslib.common.api.tick.ChaosClock;
 import dev.elifian.chaoslib.common.config.ChaosLibClientConfig;
 import dev.elifian.chaoslib.common.engine.ChaosEngine;
 import dev.elifian.chaoslib.common.engine.ChaosEngineSpaces;
@@ -455,15 +456,15 @@ public final class ChaosColoredLightVolume {
                 }
             }
 
-            long deadline = System.nanoTime() + budgetNanos;
+            long deadline = ChaosClock.nanos() + budgetNanos;
             int operations = 0;
             while (!this.decreasePositions.isEmpty()) {
                 decrease(this.decreasePositions.dequeueLong(), this.decreaseValues.dequeueInt());
-                if ((++operations & 255) == 0 && System.nanoTime() > deadline) return;
+                if ((++operations & 255) == 0 && ChaosClock.nanos() > deadline) return;
             }
             while (!this.increasePositions.isEmpty()) {
                 increase(this.increasePositions.dequeueLong(), this.increaseValues.dequeueInt());
-                if ((++operations & 255) == 0 && System.nanoTime() > deadline) return;
+                if ((++operations & 255) == 0 && ChaosClock.nanos() > deadline) return;
             }
 
             if (this.changed) {

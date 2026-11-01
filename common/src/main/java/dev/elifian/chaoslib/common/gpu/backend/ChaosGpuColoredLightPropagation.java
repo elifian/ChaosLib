@@ -1,6 +1,7 @@
 package dev.elifian.chaoslib.common.gpu.backend;
 
 import dev.elifian.chaoslib.common.api.event.ChaosRetainedEvents;
+import dev.elifian.chaoslib.common.api.tick.ChaosClock;
 import dev.elifian.chaoslib.common.config.ChaosLibClientConfig;
 import dev.elifian.chaoslib.common.engine.block.ChaosColoredLightVolume;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpu;
@@ -242,8 +243,8 @@ public final class ChaosGpuColoredLightPropagation {
 
     private void computeMedia(ClientLevel level, ChaosColoredLightVolume volume) {
         ChaosGpuExecutor gpu = ChaosGpu.executor();
-        long deadline = System.nanoTime() + ChaosLibClientConfig.rendering().coloredLightBudgetMicros * 1_000L;
-        while (!this.mediumQueue.isEmpty() && System.nanoTime() < deadline) {
+        long deadline = ChaosClock.nanos() + ChaosLibClientConfig.rendering().coloredLightBudgetMicros * 1_000L;
+        while (!this.mediumQueue.isEmpty() && ChaosClock.nanos() < deadline) {
             long section = this.mediumQueue.removeFirstLong();
             int page = this.pages.get(section);
             if (page == NO_PAGE) continue;

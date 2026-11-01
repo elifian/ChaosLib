@@ -2,6 +2,7 @@ package dev.elifian.chaoslib.common.locomotion;
 
 import dev.elifian.chaoslib.common.api.locomotion.GeoFootRig;
 import dev.elifian.chaoslib.common.api.locomotion.GeoLeg;
+import dev.elifian.chaoslib.common.api.tick.ChaosClock;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ClipContext;
@@ -40,7 +41,7 @@ final class GeoFootState {
     }
 
     float advance() {
-        long now = System.nanoTime();
+        long now = ChaosClock.nanos();
         float seconds = this.lastNanos == 0L ? 0.0f : Math.min(MAX_STEP_SECONDS, (now - this.lastNanos) / 1.0e9f);
         this.lastNanos = now;
         return seconds;
