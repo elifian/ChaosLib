@@ -53,6 +53,7 @@ final class ChaosGlProgramCache {
         if (binary == null) return false;
         ARBGetProgramBinary.glProgramBinary(program, binary.format(), binary.data());
         if (GL20.glGetProgrami(program, GL20.GL_LINK_STATUS) == GL11.GL_FALSE) {
+            ChaosGlShaderDiagnostics.cacheRejected();
             remove(key);
             return false;
         }

@@ -71,6 +71,9 @@ tasks.register('installCompatMods', Sync) {
 
 tasks.matching { it.name in ['runClient', 'runServer'] }.configureEach {
     dependsOn 'installCompatMods'
+    if (project.hasProperty('gpuDebug')) {
+        systemProperty 'chaoslib.gpu.debug', 'true'
+    }
 }
 
 tasks.named('remapSourcesJar') {

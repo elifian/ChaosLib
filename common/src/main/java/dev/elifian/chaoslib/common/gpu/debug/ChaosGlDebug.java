@@ -4,12 +4,15 @@ import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuDebugExecutor;
 
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
+import org.lwjgl.system.MemoryStack;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.lang.reflect.Field;
+import java.nio.IntBuffer;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
@@ -94,7 +97,8 @@ public final class ChaosGlDebug {
             int currentProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
             String key = stage + "-" + error + "-" + currentProgram;
             if (LOGGED_ERRORS.add(key)) {
-                LOGGER.warn("Chaos GL error after {}: {} ({}) currentProgram={}{}", stage, errorName(error), String.format("0x%04X", error), currentProgram, callbackDetail());
+                String drawState = error == GL11.GL_INVALID_OPERATION ? describeDrawState() : "";
+                LOGGER.warn("Chaos GL error after {}: {} ({}) currentProgram={}{}{}", stage, errorName(error), String.format("0x%04X", error), currentProgram, callbackDetail(), drawState);
             }
             error = GL11.glGetError();
         }
@@ -352,6 +356,122 @@ public final class ChaosGlDebug {
         if (LOGGED_VERTEX_ARRAY_WARNINGS.add(key)) {
             LOGGER.warn("Chaos invalid VAO binding detected at {}: vao={}", stage, vertexArrayId);
         }
+    }
+
+    /**
+     * Dumps why the current draw is illegal: the program's active vertex attributes against the bound vertex array's
+     * enabled arrays, flagging the usual causes of "Wrong component type or count" — a disabled array the shader reads,
+     * a float array feeding an integer attribute (or the reverse), a component-count mismatch or a missing buffer.
+     */
+    public static String describeDrawState() {
+        try {
+            int program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
+            if (program == 0) {
+                return " (draw state: no program bound — a draw with GL_CURRENT_PROGRAM=0 is GL_INVALID_OPERATION)";
+            }
+            int vao = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
+            int indexBuffer = GL11.glGetInteger(GL15.GL_ELEMENT_ARRAY_BUFFER_BINDING);
+            StringBuilder sb = new StringBuilder(" (draw state: program=").append(program)
+                    .append(", vao=").append(vao).append(", indexBuffer=").append(indexBuffer);
+            int attributes = GL20.glGetProgrami(program, GL20.GL_ACTIVE_ATTRIBUTES);
+            try (MemoryStack stack = MemoryStack.stackPush()) {
+                IntBuffer size = stack.mallocInt(1);
+                IntBuffer glslType = stack.mallocInt(1);
+                for (int i = 0; i < attributes; i++) {
+                    String name = GL20.glGetActiveAttrib(program, i, size, glslType);
+                    int location = GL20.glGetAttribLocation(program, name);
+                    if (location < 0) continue;
+                    int shaderType = glslType.get(0);
+                    boolean wantInteger = isIntegerAttribType(shaderType);
+                    int wantComponents = attribComponentCount(shaderType);
+                    boolean enabled = GL20.glGetVertexAttribi(location, GL20.GL_VERTEX_ATTRIB_ARRAY_ENABLED) != 0;
+                    int haveSize = GL20.glGetVertexAttribi(location, GL20.GL_VERTEX_ATTRIB_ARRAY_SIZE);
+                    int haveType = GL20.glGetVertexAttribi(location, GL20.GL_VERTEX_ATTRIB_ARRAY_TYPE);
+                    boolean haveInteger = GL20.glGetVertexAttribi(location, GL30.GL_VERTEX_ATTRIB_ARRAY_INTEGER) != 0;
+                    int buffer = GL20.glGetVertexAttribi(location, GL15.GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING);
+                    sb.append("\n  attr '").append(name).append("' loc=").append(location)
+                            .append(" shaderType=").append(glslTypeName(shaderType))
+                            .append(" | vao[enabled=").append(enabled)
+                            .append(", size=").append(haveSize)
+                            .append(", type=").append(glScalarTypeName(haveType))
+                            .append(", integer=").append(haveInteger)
+                            .append(", buffer=").append(buffer).append("]");
+                    List<String> problems = new ArrayList<>();
+                    if (!enabled) {
+                        problems.add("array DISABLED but the shader reads this attribute");
+                    } else {
+                        if (wantInteger != haveInteger) {
+                            problems.add(wantInteger
+                                    ? "shader attribute is integer but the array was set with glVertexAttribPointer (float); use glVertexAttribIPointer"
+                                    : "shader attribute is float but the array was set with glVertexAttribIPointer (integer); use glVertexAttribPointer");
+                        }
+                        if (wantComponents > 0 && wantComponents != haveSize) {
+                            problems.add("component count mismatch: shader wants " + wantComponents + ", array supplies " + haveSize);
+                        }
+                        if (buffer == 0) {
+                            problems.add("no vertex buffer bound to this attribute");
+                        }
+                    }
+                    if (!problems.isEmpty()) sb.append(" <-- ").append(String.join("; ", problems));
+                }
+            }
+            return sb.append(")").toString();
+        } catch (Throwable t) {
+            return " (draw state unavailable: " + t + ")";
+        }
+    }
+
+    private static boolean isIntegerAttribType(int type) {
+        return switch (type) {
+            case GL11.GL_INT, GL20.GL_INT_VEC2, GL20.GL_INT_VEC3, GL20.GL_INT_VEC4,
+                    GL11.GL_UNSIGNED_INT, GL30.GL_UNSIGNED_INT_VEC2, GL30.GL_UNSIGNED_INT_VEC3, GL30.GL_UNSIGNED_INT_VEC4 -> true;
+            default -> false;
+        };
+    }
+
+    private static int attribComponentCount(int type) {
+        return switch (type) {
+            case GL11.GL_FLOAT, GL11.GL_INT, GL11.GL_UNSIGNED_INT -> 1;
+            case GL20.GL_FLOAT_VEC2, GL20.GL_INT_VEC2, GL30.GL_UNSIGNED_INT_VEC2 -> 2;
+            case GL20.GL_FLOAT_VEC3, GL20.GL_INT_VEC3, GL30.GL_UNSIGNED_INT_VEC3 -> 3;
+            case GL20.GL_FLOAT_VEC4, GL20.GL_INT_VEC4, GL30.GL_UNSIGNED_INT_VEC4 -> 4;
+            default -> 0;
+        };
+    }
+
+    private static String glslTypeName(int type) {
+        return switch (type) {
+            case GL11.GL_FLOAT -> "float";
+            case GL20.GL_FLOAT_VEC2 -> "vec2";
+            case GL20.GL_FLOAT_VEC3 -> "vec3";
+            case GL20.GL_FLOAT_VEC4 -> "vec4";
+            case GL11.GL_INT -> "int";
+            case GL20.GL_INT_VEC2 -> "ivec2";
+            case GL20.GL_INT_VEC3 -> "ivec3";
+            case GL20.GL_INT_VEC4 -> "ivec4";
+            case GL11.GL_UNSIGNED_INT -> "uint";
+            case GL30.GL_UNSIGNED_INT_VEC2 -> "uvec2";
+            case GL30.GL_UNSIGNED_INT_VEC3 -> "uvec3";
+            case GL30.GL_UNSIGNED_INT_VEC4 -> "uvec4";
+            case GL20.GL_FLOAT_MAT2 -> "mat2";
+            case GL20.GL_FLOAT_MAT3 -> "mat3";
+            case GL20.GL_FLOAT_MAT4 -> "mat4";
+            default -> String.format("0x%04X", type);
+        };
+    }
+
+    private static String glScalarTypeName(int type) {
+        return switch (type) {
+            case GL11.GL_BYTE -> "byte";
+            case GL11.GL_UNSIGNED_BYTE -> "ubyte";
+            case GL11.GL_SHORT -> "short";
+            case GL11.GL_UNSIGNED_SHORT -> "ushort";
+            case GL11.GL_INT -> "int";
+            case GL11.GL_UNSIGNED_INT -> "uint";
+            case GL11.GL_FLOAT -> "float";
+            case GL11.GL_DOUBLE -> "double";
+            default -> String.format("0x%04X", type);
+        };
     }
 
     public static String errorName(int error) {

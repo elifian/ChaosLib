@@ -58,7 +58,8 @@ void main() {
 
     color *= vertexColor * ColorModulator * tintColorValue;
     color *= lightMapColor;
-    vec3 faceNormal = transpose(IViewRotMat) * normalize(cross(dFdx(worldPositionValue), dFdy(worldPositionValue)));
+    vec3 faceNormal = normalize(flatFaceNormalValue);
+    if (dot(faceNormal, viewPositionValue) > 0.0) faceNormal = -faceNormal;
     vec3 sunViewDirection = transpose(IViewRotMat) * SunDirection;
     vec3 directionalLight = minecraft_mix_light(sunViewDirection, Light1_Direction, faceNormal, vec4(1.0)).rgb;
     float blockLightStrength = clamp(blockLightStrengthValue, 0.0, 1.0);
