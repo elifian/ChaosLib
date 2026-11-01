@@ -17,7 +17,31 @@ import org.jetbrains.annotations.Nullable;
 public interface ChaosShaderPackRenderer {
     boolean isActive();
 
+    /** Whether a pack is loaded and will shade the next frame; unlike isActive this also holds between frames. */
+    default boolean isLoaded() {
+        return isActive();
+    }
+
     boolean isRenderingShadow();
+
+    /** Whether the pack can shade a second world inside a window of its own frame (see enterSecondaryRegion). */
+    default boolean supportsSecondaryWorld() {
+        return false;
+    }
+
+    /**
+     * Starts shading a secondary world into a window of the running pack frame: its geometry lands in the pack's
+     * G-buffer, is lit with the world's own uniforms and shares the frame's post chain. Valid only while a
+     * ChaosSecondaryRegionPass runs. Returns false when the window covers no pixel; no region is open then and
+     * the secondary world must not be rendered.
+     */
+    default boolean enterSecondaryRegion(ChaosSecondaryRegion region) {
+        return false;
+    }
+
+    /** Ends the region started by enterSecondaryRegion. */
+    default void exitSecondaryRegion() {
+    }
 
     /**
      * Binds the program for engine meshes: vertices at the ATTRIBUTE_PACK_* locations of ChaosGpuLayout, placed by

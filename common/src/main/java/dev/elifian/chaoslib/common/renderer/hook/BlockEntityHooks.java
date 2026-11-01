@@ -2,8 +2,8 @@ package dev.elifian.chaoslib.common.renderer.hook;
 
 import dev.elifian.chaoslib.common.animatable.state.GeoRenderStateAccess;
 import dev.elifian.chaoslib.common.api.animatable.GeoBlockEntity;
+import dev.elifian.chaoslib.common.engine.ChaosEngine;
 import dev.elifian.chaoslib.common.engine.block.ChaosRetainedBlockEntity;
-import dev.elifian.chaoslib.common.engine.block.ChaosRetainedBlockEntityManager;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
@@ -21,15 +21,15 @@ public final class BlockEntityHooks {
 
     public static void registerRetainedBlockEntity(BlockEntity blockEntity, Level level) {
         if (blockEntity instanceof ChaosRetainedBlockEntity && level.isClientSide()) {
-            ChaosRetainedBlockEntityManager.markDirty(blockEntity);
+            ChaosEngine.blockEntities().markDirty(blockEntity);
         }
     }
 
     public static void updateRetainedBlockEntity(BlockEntity blockEntity) {
-        if (blockEntity instanceof ChaosRetainedBlockEntity) ChaosRetainedBlockEntityManager.markDirty(blockEntity);
+        if (blockEntity instanceof ChaosRetainedBlockEntity) ChaosEngine.blockEntities().markDirty(blockEntity);
     }
 
     public static void removeRetainedBlockEntity(BlockEntity blockEntity) {
-        if (blockEntity instanceof ChaosRetainedBlockEntity) ChaosRetainedBlockEntityManager.remove(blockEntity);
+        if (blockEntity instanceof ChaosRetainedBlockEntity) ChaosEngine.blockEntities().remove(blockEntity);
     }
 }

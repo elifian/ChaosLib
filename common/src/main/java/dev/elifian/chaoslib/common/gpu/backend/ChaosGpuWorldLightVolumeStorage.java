@@ -1,5 +1,6 @@
 package dev.elifian.chaoslib.common.gpu.backend;
 
+import dev.elifian.chaoslib.common.api.tick.ChaosClock;
 import dev.elifian.chaoslib.common.config.ChaosLibClientConfig;
 import dev.elifian.chaoslib.common.engine.ChaosEngine;
 import dev.elifian.chaoslib.common.engine.block.ChaosColoredLightVolume;
@@ -37,15 +38,15 @@ import net.minecraft.world.level.lighting.LevelLightEngine;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.lwjgl.system.MemoryUtil;
-//#if MC < 26.3
-import com.mojang.blaze3d.shaders.Uniform;
-import net.minecraft.client.renderer.ShaderInstance;
-//#endif
 
 import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 import java.util.Arrays;
 import java.util.BitSet;
+//#if MC < 26.3
+import com.mojang.blaze3d.shaders.Uniform;
+import net.minecraft.client.renderer.ShaderInstance;
+//#endif
 
 @ClientOnly
 public final class ChaosGpuWorldLightVolumeStorage {
@@ -110,14 +111,14 @@ public final class ChaosGpuWorldLightVolumeStorage {
     }
 
     public static boolean shouldUseVolume(int fallbackPackedLight) {
-        if (!isSupported() || fallbackPackedLight == LightTexture.FULL_BRIGHT) return false;
+        if (!isSupported() || fallbackPackedLight == LightTexture.FULL_BRIGHT || ChaosEngine.isSecondary()) return false;
 
         Minecraft client = Minecraft.getInstance();
         return client.level != null && client.gameRenderer.getMainCamera() != null;
     }
 
     public static boolean ensureColorVolumeReady() {
-        if (!isSupported()) return false;
+        if (!isSupported() || ChaosEngine.isSecondary()) return false;
 
         int frameId = ChaosBlockEntityRenderFrameClock.frameId();
         if (frameId != preparedFrameId) {
@@ -276,35 +277,6 @@ public final class ChaosGpuWorldLightVolumeStorage {
                 .textureBuffer(ChaosGpuLayout.UNIT_SKY_LIGHT_VOLUME, null)
                 .textureBuffer(ChaosGpuLayout.UNIT_COLOR_LIGHT_VOLUME, null));
     }
-
-//#if MC < 26.3
-    public static boolean bindColorVolume(ShaderInstance shader) {
-        Uniform originUniform = shader.getUniform("ColoredLightVolumeOrigin");
-        Uniform sizeUniform = shader.getUniform("ColoredLightVolumeSize");
-        Uniform samplerUniform = shader.getUniform("ColoredLightVolumeSampler");
-        Uniform cameraWorldPosUniform = shader.getUniform("CameraWorldPos");
-        if (originUniform == null || sizeUniform == null || samplerUniform == null || cameraWorldPosUniform == null) {
-            return false;
-        }
-
-        if (!ensureColorVolumeReady()) {
-            sizeUniform.set(0, 0, 0);
-            return false;
-        }
-
-        Vec3 cameraPos = getLastCameraPos();
-        cameraWorldPosUniform.set((float) cameraPos.x, (float) cameraPos.y, (float) cameraPos.z);
-        Uniform viewInverseUniform = shader.getUniform("ChaosViewInverse");
-        if (viewInverseUniform != null && shader.MODEL_VIEW_MATRIX != null) {
-            viewInverseUniform.set(VIEW_INVERSE.set(0, shader.MODEL_VIEW_MATRIX.getFloatBuffer()).invert());
-        }
-        originUniform.set(blockOriginX, blockOriginY, blockOriginZ);
-        sizeUniform.set(sizeX, sizeY, sizeZ);
-        samplerUniform.set(ChaosGpuLayout.UNIT_COLOR_LIGHT_VOLUME);
-        bindColorTexture(ChaosGpuLayout.UNIT_COLOR_LIGHT_VOLUME);
-        return true;
-    }
-//#endif
 
     public static boolean bindCurrentVolumeRaw(ChaosGpuPass pass, int fallbackPackedLight, int useWorldLightVolumeUniformLocation, int lightVolumeBlockOriginUniformLocation, int lightVolumeSizeUniformLocation, int cameraWorldPosUniformLocation, int blockLightVolumeSamplerUniformLocation, int skyLightVolumeSamplerUniformLocation) {
         return bindCurrentVolumeRaw(pass, fallbackPackedLight, useWorldLightVolumeUniformLocation, lightVolumeBlockOriginUniformLocation, lightVolumeSizeUniformLocation, cameraWorldPosUniformLocation, blockLightVolumeSamplerUniformLocation, skyLightVolumeSamplerUniformLocation, ChaosGpuLayout.UNIT_BLOCK_LIGHT_VOLUME, ChaosGpuLayout.UNIT_SKY_LIGHT_VOLUME);
@@ -611,10 +583,10 @@ public final class ChaosGpuWorldLightVolumeStorage {
         LevelLightEngine lightingProvider = currentWorld.getLightEngine();
         LayerLightEventListener blockView = lightingProvider.getLayerListener(LightLayer.BLOCK);
         LayerLightEventListener skyView = lightingProvider.getLayerListener(LightLayer.SKY);
-        long deadline = System.nanoTime() + ChaosLibClientConfig.rendering().lightVolumeUpdateBudgetMicros * 1_000L;
+        long deadline = ChaosClock.nanos() + ChaosLibClientConfig.rendering().lightVolumeUpdateBudgetMicros * 1_000L;
 
         ObjectIterator<Long2IntMap.Entry> iterator = sectionBacklog.long2IntEntrySet().fastIterator();
-        while (iterator.hasNext() && System.nanoTime() < deadline) {
+        while (iterator.hasNext() && ChaosClock.nanos() < deadline) {
             Long2IntMap.Entry entry = iterator.next();
             long sectionKey = entry.getLongKey();
             int lightMask = entry.getIntValue();
@@ -819,4 +791,33 @@ public final class ChaosGpuWorldLightVolumeStorage {
             return this.buffer;
         }
     }
+
+//#if MC < 26.3
+    public static boolean bindColorVolume(ShaderInstance shader) {
+        Uniform originUniform = shader.getUniform("ColoredLightVolumeOrigin");
+        Uniform sizeUniform = shader.getUniform("ColoredLightVolumeSize");
+        Uniform samplerUniform = shader.getUniform("ColoredLightVolumeSampler");
+        Uniform cameraWorldPosUniform = shader.getUniform("CameraWorldPos");
+        if (originUniform == null || sizeUniform == null || samplerUniform == null || cameraWorldPosUniform == null) {
+            return false;
+        }
+
+        if (!ensureColorVolumeReady()) {
+            sizeUniform.set(0, 0, 0);
+            return false;
+        }
+
+        Vec3 cameraPos = getLastCameraPos();
+        cameraWorldPosUniform.set((float) cameraPos.x, (float) cameraPos.y, (float) cameraPos.z);
+        Uniform viewInverseUniform = shader.getUniform("ChaosViewInverse");
+        if (viewInverseUniform != null && shader.MODEL_VIEW_MATRIX != null) {
+            viewInverseUniform.set(VIEW_INVERSE.set(0, shader.MODEL_VIEW_MATRIX.getFloatBuffer()).invert());
+        }
+        originUniform.set(blockOriginX, blockOriginY, blockOriginZ);
+        sizeUniform.set(sizeX, sizeY, sizeZ);
+        samplerUniform.set(ChaosGpuLayout.UNIT_COLOR_LIGHT_VOLUME);
+        bindColorTexture(ChaosGpuLayout.UNIT_COLOR_LIGHT_VOLUME);
+        return true;
+    }
+//#endif
 }

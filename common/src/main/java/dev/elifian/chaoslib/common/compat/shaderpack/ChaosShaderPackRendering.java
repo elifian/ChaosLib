@@ -1,31 +1,29 @@
 package dev.elifian.chaoslib.common.compat.shaderpack;
 
+import dev.elifian.chaoslib.common.api.render.ChaosSecondaryRegion;
+import dev.elifian.chaoslib.common.api.render.ChaosSecondaryRegionOverlay;
+import dev.elifian.chaoslib.common.api.render.ChaosSecondaryRegionPass;
+import dev.elifian.chaoslib.common.api.render.ChaosShaderPackRenderer;
+import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArrayList;
+import org.jetbrains.annotations.Nullable;
 //#if MC < 26.3
 import com.mojang.blaze3d.systems.RenderSystem;
-//#endif
-import dev.elifian.chaoslib.common.api.render.ChaosShaderPackRenderer;
-//#if MC < 26.3
 import dev.elifian.chaoslib.common.compat.iris.IrisCompatInternal;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpu;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuHostGlobals;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuLayout;
 import dev.elifian.chaoslib.common.engine.gpu.gl.ChaosGlInterop;
 import dev.elifian.chaoslib.common.gpu.render.ChaosViewRotation;
-//#endif
-import java.util.Objects;
-//#if MC < 26.3
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ShaderInstance;
-//#endif
-import org.jetbrains.annotations.Nullable;
-//#if MC < 26.3
 import org.joml.Matrix4f;
 //#endif
 
 public final class ChaosShaderPackRendering {
-//#if MC < 26.3
-    private static final Matrix4f TEXTURE_MATRIX_SCRATCH = new Matrix4f();
-//#endif
+    private static final CopyOnWriteArrayList<ChaosSecondaryRegionPass> SECONDARY_REGION_PASSES = new CopyOnWriteArrayList<>();
+    private static final CopyOnWriteArrayList<ChaosSecondaryRegionOverlay> SECONDARY_REGION_OVERLAYS = new CopyOnWriteArrayList<>();
+
     private static volatile @Nullable ChaosShaderPackRenderer renderer;
 
     private ChaosShaderPackRendering() {
@@ -48,6 +46,50 @@ public final class ChaosShaderPackRendering {
 //#endif
     }
 
+    public static boolean isShaderPackLoaded() {
+        ChaosShaderPackRenderer current = renderer;
+        return current != null && current.isLoaded();
+    }
+
+    public static boolean isSecondaryWorldSupported() {
+        ChaosShaderPackRenderer current = renderer;
+        return current == null || !current.isLoaded() || current.supportsSecondaryWorld();
+    }
+
+    public static void registerSecondaryRegionPass(ChaosSecondaryRegionPass pass) {
+        SECONDARY_REGION_PASSES.addIfAbsent(Objects.requireNonNull(pass, "pass"));
+    }
+
+    public static void unregisterSecondaryRegionPass(ChaosSecondaryRegionPass pass) {
+        SECONDARY_REGION_PASSES.remove(pass);
+    }
+
+    public static void renderSecondaryRegionPasses(float partialTick) {
+        for (ChaosSecondaryRegionPass pass : SECONDARY_REGION_PASSES) pass.render(partialTick);
+    }
+
+    public static void registerSecondaryRegionOverlay(ChaosSecondaryRegionOverlay overlay) {
+        SECONDARY_REGION_OVERLAYS.addIfAbsent(Objects.requireNonNull(overlay, "overlay"));
+    }
+
+    public static void unregisterSecondaryRegionOverlay(ChaosSecondaryRegionOverlay overlay) {
+        SECONDARY_REGION_OVERLAYS.remove(overlay);
+    }
+
+    public static void drawSecondaryRegionOverlays() {
+        for (ChaosSecondaryRegionOverlay overlay : SECONDARY_REGION_OVERLAYS) overlay.draw();
+    }
+
+    public static boolean enterSecondaryRegion(ChaosSecondaryRegion region) {
+        ChaosShaderPackRenderer current = renderer;
+        return current != null && current.isLoaded() && current.enterSecondaryRegion(region);
+    }
+
+    public static void exitSecondaryRegion() {
+        ChaosShaderPackRenderer current = renderer;
+        if (current != null && current.isLoaded()) current.exitSecondaryRegion();
+    }
+
     public static boolean isRenderingShadow() {
         ChaosShaderPackRenderer current = activeRenderer();
 //#if MC >= 26.3
@@ -56,7 +98,9 @@ public final class ChaosShaderPackRendering {
         return current != null ? current.isRenderingShadow() : IrisCompatInternal.isShadowPassActive();
 //#endif
     }
+
 //#if MC < 26.3
+    private static final Matrix4f TEXTURE_MATRIX_SCRATCH = new Matrix4f();
 
     public static void writeVanillaUniforms(ShaderInstance shader, Matrix4f projectionMatrix, Matrix4f modelViewMatrix) {
         ChaosGpuHostGlobals host = ChaosGpu.executor().hostGlobals();

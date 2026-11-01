@@ -1,5 +1,6 @@
 package dev.elifian.chaoslib.common.engine.block;
 
+import dev.elifian.chaoslib.common.api.block.ChaosRetainedAppearance;
 import dev.elifian.chaoslib.common.client.animation.GeoAnimationData;
 import dev.elifian.chaoslib.common.client.animation.GeoAnimationLoader;
 import dev.elifian.chaoslib.common.engine.ChaosEnginePhase;
@@ -17,61 +18,61 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.entity.BlockEntity;
 //#if MC >= 26.3
 //$$ import net.minecraft.client.renderer.LightTexture;
 //#endif
-import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.block.entity.BlockEntity;
 
 @ClientOnly
 public final class ChaosRetainedBlockEntityManager {
     private record Instance(int drawSlot, int instanceSlot) {
     }
 
-    private static final Set<BlockEntity> DIRTY = Collections.newSetFromMap(new IdentityHashMap<>());
-    private static final Set<BlockEntity> REMOVED = Collections.newSetFromMap(new IdentityHashMap<>());
-    private static final Map<BlockEntity, List<Instance>> INSTANCES = new IdentityHashMap<>();
+    private final Set<BlockEntity> dirty = Collections.newSetFromMap(new IdentityHashMap<>());
+    private final Set<BlockEntity> removed = Collections.newSetFromMap(new IdentityHashMap<>());
+    private final Map<BlockEntity, List<Instance>> instances = new IdentityHashMap<>();
 
-    private ChaosRetainedBlockEntityManager() {
+    public ChaosRetainedBlockEntityManager() {
     }
 
-    public static void markDirty(BlockEntity blockEntity) {
+    public void markDirty(BlockEntity blockEntity) {
         if (blockEntity instanceof ChaosRetainedBlockEntity) {
-            synchronized (DIRTY) {
-                DIRTY.add(blockEntity);
+            synchronized (this.dirty) {
+                this.dirty.add(blockEntity);
             }
         }
     }
 
-    public static void remove(BlockEntity blockEntity) {
-        synchronized (DIRTY) {
-            DIRTY.remove(blockEntity);
-            REMOVED.add(blockEntity);
+    public void remove(BlockEntity blockEntity) {
+        synchronized (this.dirty) {
+            this.dirty.remove(blockEntity);
+            this.removed.add(blockEntity);
         }
     }
 
-    public static void flush(ChaosRetainedRenderBackend backend) {
-        BlockEntity[] dirty;
-        BlockEntity[] removed;
-        synchronized (DIRTY) {
-            removed = REMOVED.toArray(BlockEntity[]::new);
-            REMOVED.clear();
-            dirty = DIRTY.toArray(BlockEntity[]::new);
-            DIRTY.clear();
+    public void flush(ChaosRetainedRenderBackend backend) {
+        BlockEntity[] dirtyEntities;
+        BlockEntity[] removedEntities;
+        synchronized (this.dirty) {
+            removedEntities = this.removed.toArray(BlockEntity[]::new);
+            this.removed.clear();
+            dirtyEntities = this.dirty.toArray(BlockEntity[]::new);
+            this.dirty.clear();
         }
-        for (BlockEntity blockEntity : removed) release(backend, blockEntity);
-        for (BlockEntity blockEntity : dirty) refresh(backend, blockEntity);
+        for (BlockEntity blockEntity : removedEntities) release(backend, blockEntity);
+        for (BlockEntity blockEntity : dirtyEntities) refresh(backend, blockEntity);
     }
 
-    private static void release(ChaosRetainedRenderBackend backend, BlockEntity blockEntity) {
-        List<Instance> instances = INSTANCES.remove(blockEntity);
-        if (instances != null) {
-            for (Instance instance : instances) backend.removeInstance(instance.drawSlot(), instance.instanceSlot());
+    private void release(ChaosRetainedRenderBackend backend, BlockEntity blockEntity) {
+        List<Instance> released = this.instances.remove(blockEntity);
+        if (released != null) {
+            for (Instance instance : released) backend.removeInstance(instance.drawSlot(), instance.instanceSlot());
         }
     }
 
     @SuppressWarnings("unchecked")
-    private static void refresh(ChaosRetainedRenderBackend backend, BlockEntity blockEntity) {
+    private void refresh(ChaosRetainedRenderBackend backend, BlockEntity blockEntity) {
         release(backend, blockEntity);
         if (blockEntity.isRemoved() || blockEntity.getLevel() == null || !blockEntity.getLevel().isClientSide()) return;
         ChaosRetainedRenderer<BlockEntity, Object> renderer = ChaosRetainedBlockEntityRenderers.resolve(blockEntity.getType());
@@ -86,19 +87,19 @@ public final class ChaosRetainedBlockEntityManager {
             if (!pass.enabled().test(state)) continue;
             ChaosRetainedEntityAppearance appearance = definition.appearance(state, pass);
             GeoAnimationData animation = appearance.animation() == null ? null : GeoAnimationLoader.load(appearance.animation());
-            int drawSlot = backend.registerDraw(GeoModelLoader.load(appearance.model()), animation, appearance.clip(), appearance.texture(), new ChaosMaterial(appearance.texture(), appearance.materialMode()).renderType(), null, appearance.boundingRadius(), appearance.model());
+            int drawSlot = backend.registerDraw(GeoModelLoader.load(appearance.model()), animation, appearance.clip(), appearance.texture(), new ChaosMaterial(appearance.texture(), appearance.materialMode()).renderType(), null, appearance.boundingRadius(), appearance.model(), ChaosRetainedAppearance.IDENTITY_ROOT);
             float phase = appearance.phaseByPosition() ? ChaosEnginePhase.forPosition(pos.getX(), pos.getY(), pos.getZ()) : 0.0f;
             int instanceSlot = backend.addInstance(drawSlot, pos.getX(), pos.getY(), pos.getZ(), 0.0f, 0.0f, 0.0f, 1.0f, phase, appearance.animationSpeed(), appearance.tint(), packedLight, 0.0f, faceLight, 0, false, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
             admitted.add(new Instance(drawSlot, instanceSlot));
         }
-        if (!admitted.isEmpty()) INSTANCES.put(blockEntity, List.copyOf(admitted));
+        if (!admitted.isEmpty()) this.instances.put(blockEntity, List.copyOf(admitted));
     }
 
-    public static void clear() {
-        synchronized (DIRTY) {
-            DIRTY.clear();
-            REMOVED.clear();
+    public void clear() {
+        synchronized (this.dirty) {
+            this.dirty.clear();
+            this.removed.clear();
         }
-        INSTANCES.clear();
+        this.instances.clear();
     }
 }
