@@ -5,7 +5,7 @@ plugins {
     id 'fabric-loom' apply false
 }
 
-chaosPreprocess.api {
+nexa.api {
     id = 'chaoslib'
     packages 'dev.elifian.chaoslib.common.api'
     // Classes of the 2.2.0 jars testers run; bump after each release.
@@ -15,7 +15,7 @@ chaosPreprocess.api {
 // ChaosLib Core is the GPU executor, GUI pass splitting, the tick clock and the Sodium and Embeddium settings as a
 // small mod of its own. Avel and other mods nest it, so they run without the rest of ChaosLib; the shipped
 // ChaosLib jar nests it too instead of carrying those packages.
-chaosPreprocess.companion {
+nexa.companion {
     id = 'chaoslib_core'
     name = 'ChaosLib Core'
     description = 'The GPU executor, tick clock and Sodium settings of ChaosLib, nested by mods that need only those.'
@@ -32,14 +32,14 @@ chaosPreprocess.companion {
     entrypoint 'sodium:config_api_user', 'dev.elifian.chaoslib.core.sodium.ChaosCoreConfigEntryPoint'
 }
 
-configure(chaosPreprocess.nodes) {
+configure(nexa.nodes) {
     apply plugin: 'java'
 
     group = project.maven_group
     version = project.mod_version
 
     base {
-        archivesName = "${project.archives_name}-${chaosNode.loader}-${project.minecraft_version}"
+        archivesName = "${project.archives_name}-${nexaNode.loader}-${project.minecraft_version}"
     }
 
     repositories {
@@ -68,7 +68,18 @@ configure(chaosPreprocess.nodes) {
                 includeGroup 'org.spongepowered'
             }
         }
+        mavenLocal {
+            content {
+                includeGroup 'studio.thefallen.elifian'
+            }
+        }
         mavenCentral()
+    }
+
+    if (project.hasProperty('fallenlib_artifact')) {
+        dependencies {
+            compileOnly "studio.thefallen.elifian:${project.fallenlib_artifact}:1.0.0"
+        }
     }
 
     java {
@@ -137,10 +148,10 @@ configure(chaosPreprocess.nodes) {
     }
 }
 
-configure(chaosPreprocess.loaderNodes) {
+configure(nexa.loaderNodes) {
     apply plugin: 'maven-publish'
 
-    ext.shippedLibs = rootProject.layout.buildDirectory.dir("libs/${chaosNode.loader}")
+    ext.shippedLibs = rootProject.layout.buildDirectory.dir("libs/${nexaNode.loader}")
 
     tasks.withType(Jar).configureEach {
         from(rootProject.file('LICENSE')) {
@@ -159,7 +170,7 @@ configure(chaosPreprocess.loaderNodes) {
     publishing {
         publications {
             register('mavenJava', MavenPublication) {
-                artifactId = "${project.archives_name}-${chaosNode.loader}-${project.minecraft_version}"
+                artifactId = "${project.archives_name}-${nexaNode.loader}-${project.minecraft_version}"
                 from components.java
             }
         }

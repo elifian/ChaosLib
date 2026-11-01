@@ -11,19 +11,19 @@
 ./gradlew build
 ./gradlew :1.20.1:forge:build
 ./gradlew :1.21.1:neoforge:runClient
-./gradlew chaosVerify
-./gradlew chaosRunConfigs
+./gradlew nexaVerify
+./gradlew nexaRunConfigs
 ```
 
 Loader artifacts are separate jars under `build/libs/<loader>/`; there is no universal jar. Maven publication coordinates are `dev.elifian.chaoslib:chaoslib-<loader>-<minecraft>:<mod_version>`.
 
-`active_version` in the root `gradle.properties` selects which Java form is checked into the source folders. Active-version nodes compile those files directly. Other nodes preprocess copies into their own `build/preprocessed/` directories and leave checked-in sources untouched. To edit another version with native IntelliJ code insight, switch versions with the Chaos Preprocess plugin or run:
+`active_version` in the root `gradle.properties` selects which Java form is checked into the source folders. Active-version nodes compile those files directly. Other nodes preprocess copies into their own `build/preprocessed/` directories and leave checked-in sources untouched. To edit another version with native IntelliJ code insight, switch versions with the Nexa plugin or run:
 
 ```sh
-./gradlew chaosSwitch -Pto=1.20.1
+./gradlew nexaSwitch -Pto=1.20.1
 ```
 
-The switch verifies that the current source form is reproducible, rewrites the Java branches, updates `active_version`, and requires a Gradle reload in IntelliJ. Running a build never switches versions. `chaosVerify` checks every declared node and detects source forms that cannot round-trip.
+The switch verifies that the current source form is reproducible, rewrites the Java branches, updates `active_version`, and requires a Gradle reload in IntelliJ. Running a build never switches versions. `nexaVerify` checks every declared node and detects source forms that cannot round-trip.
 
 Java conditions support `MC`, `MC_NAME`, `LOADER`, `//#file-if`, and `//#swap`. Version properties can declare `pp.NAME` and `swap.name`, with `pp.<loader>.NAME` and `swap.<loader>.name` overrides. `versions/replacements.properties` provides reversible token replacements.
 

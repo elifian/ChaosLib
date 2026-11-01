@@ -16,7 +16,7 @@ pluginManagement {
 
 buildscript {
     dependencies {
-        classpath files('gradle/plugins/chaos-preprocess-0.6.0.jar')
+        classpath files('gradle/plugins/nexa-1.0.0.jar')
     }
 }
 
@@ -24,6 +24,6 @@ plugins {
     id 'org.gradle.toolchains.foojay-resolver-convention' version '0.8.0'
 }
 
-apply plugin: 'dev.elifian.chaospreprocess.settings'
+apply plugin: 'dev.elifian.nexa.settings'
 
 rootProject.name = 'chaoslib'

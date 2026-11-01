@@ -8,7 +8,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * API status annotations read by the chaos-preprocess build plugin. A library build turns {@link Formerly} and
+ * API status annotations read by the nexa build plugin. A library build turns {@link Formerly} and
  * {@link Removed} into real bytecode, so mods compiled against an older release keep linking instead of failing
  * with NoSuchMethodError. A mod build derives the lowest library release it needs from {@link Since}, fails when its
  * fabric.mod.json or mods.toml dependency allows an older one, and warns about {@link Experimental} use.
