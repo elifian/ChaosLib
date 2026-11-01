@@ -4,10 +4,15 @@ import dev.elifian.chaoslib.common.api.ChaosApi;
 import dev.elifian.chaoslib.common.api.shader.ChaosShaderEffect;
 import dev.elifian.chaoslib.common.engine.ChaosEngine;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.AttachFace;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
 import java.util.function.BooleanSupplier;
 import org.jetbrains.annotations.Nullable;
@@ -103,6 +108,17 @@ public interface ChaosRetainedBlock {
     /** Replaces the vanilla collision shape with server-authoritative oriented boxes of the animated parts. */
     default boolean hasAnimatedCollision(BlockState state) {
         return false;
+    }
+
+    /**
+     * State the block item is drawn with in hand, inventory and item frames. Defaults to the default state facing
+     * south and attached to the floor, for the properties it has.
+     */
+    default BlockState getItemDisplayState(ItemStack stack) {
+        BlockState state = ((Block) this).defaultBlockState();
+        if (state.hasProperty(BlockStateProperties.HORIZONTAL_FACING)) state = state.setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.SOUTH);
+        if (state.hasProperty(BlockStateProperties.ATTACH_FACE)) state = state.setValue(BlockStateProperties.ATTACH_FACE, AttachFace.FLOOR);
+        return state;
     }
 
     /** Queried when the block is scanned in a world; the other positional variants work the same way. */

@@ -6,8 +6,10 @@ import dev.elifian.chaoslib.common.api.event.ChaosRetainedEvents;
 import dev.elifian.chaoslib.common.api.light.ChaosLightFilter;
 import dev.elifian.chaoslib.common.api.light.ChaosLightRegistry;
 import dev.elifian.chaoslib.common.api.shader.ChaosShaderEffect;
+import dev.elifian.chaoslib.common.api.tick.ChaosClock;
 import dev.elifian.chaoslib.common.client.animation.GeoAnimationData;
 import dev.elifian.chaoslib.common.client.animation.GeoAnimationLoader;
+import dev.elifian.chaoslib.common.client.texture.AnimatedTextureSupport;
 import dev.elifian.chaoslib.common.engine.ChaosEnginePhase;
 import dev.elifian.chaoslib.common.engine.ChaosEngineSpaces;
 import dev.elifian.chaoslib.common.loading.GeoModelLoader;
@@ -23,7 +25,9 @@ import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongConsumer;
@@ -33,21 +37,20 @@ import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.LevelRenderer;
-//#if MC >= 26.3
-//$$ import net.minecraft.client.renderer.LightTexture;
-//#endif
 import net.minecraft.client.renderer.RenderType;
-//#if MC >= 26.3
-//$$ import net.minecraft.client.renderer.rendertype.RenderTypes;
-//#endif
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import org.jetbrains.annotations.Nullable;
+//#if MC >= 26.3
+//$$ import net.minecraft.client.renderer.LightTexture;
+//$$ import net.minecraft.client.renderer.rendertype.RenderTypes;
+//#endif
 
 @ClientOnly
 public final class ChaosRetainedWorldIndex {
@@ -63,6 +66,7 @@ public final class ChaosRetainedWorldIndex {
     private final LongLinkedOpenHashSet dirtySections = new LongLinkedOpenHashSet();
     private final LongLinkedOpenHashSet urgentSections = new LongLinkedOpenHashSet();
     private final Map<DrawSlotKey, Integer> drawSlotsByAppearance = new HashMap<>();
+    private final Set<ResourceLocation> animatedTextures = new HashSet<>();
     private @Nullable ClientLevel level;
     private boolean fullRescanPending;
     private final Long2ObjectOpenHashMap<long[]> lightSourcesBySection = new Long2ObjectOpenHashMap<>();
@@ -344,6 +348,7 @@ public final class ChaosRetainedWorldIndex {
         this.movedLightsBySection.clear();
         this.movedBlockersBySection.clear();
         this.drawSlotsByAppearance.clear();
+        this.animatedTextures.clear();
         this.backend.clear();
         this.fullRescanPending = true;
     }
@@ -365,9 +370,9 @@ public final class ChaosRetainedWorldIndex {
 
         while (!this.urgentSections.isEmpty()) rescanSection(this.urgentSections.removeFirstLong());
 
-        long deadline = System.nanoTime() + DIRTY_SCAN_NANOS;
+        long deadline = ChaosClock.nanos() + DIRTY_SCAN_NANOS;
         int rebuilt = 0;
-        while (rebuilt < budget && !this.dirtySections.isEmpty() && System.nanoTime() < deadline) {
+        while (rebuilt < budget && !this.dirtySections.isEmpty() && ChaosClock.nanos() < deadline) {
             if (rescanSection(this.dirtySections.removeFirstLong())) rebuilt++;
         }
     }
@@ -651,6 +656,11 @@ public final class ChaosRetainedWorldIndex {
         ChaosRetainedAppearance appearance = ChaosRetainedAppearanceRegistry.resolve(retainedBlock, state.getBlock(), state);
         return appearance != null && appearance.occludesNeighbors();
     }
+
+    public void advanceAnimatedTextures() {
+        for (ResourceLocation texture : this.animatedTextures) AnimatedTextureSupport.resolveRenderTexture(texture);
+    }
+
     public long revision() {
         return this.revision;
     }
@@ -669,15 +679,19 @@ public final class ChaosRetainedWorldIndex {
         if (existing != null) return existing;
 
         GeoAnimationData animationData = appearance.animation() == null ? null : GeoAnimationLoader.load(appearance.animation());
-        int drawSlot = this.backend.registerDraw(GeoModelLoader.load(appearance.model()), animationData, appearance.clip(), appearance.texture(),
-//#if MC >= 26.3
-                //$$ RenderTypes.entityCutout(appearance.texture()),
-//#else
-                RenderType.entityCutoutNoCull(appearance.texture()),
-//#endif
-                effect, appearance.boundingRadius(), appearance.model());
+        ResourceLocation texture = AnimatedTextureSupport.resolveRenderTexture(appearance.texture());
+        if (AnimatedTextureSupport.isGeneratedFrameTexture(texture)) this.animatedTextures.add(appearance.texture());
+        int drawSlot = this.backend.registerDraw(GeoModelLoader.load(appearance.model()), animationData, appearance.clip(), texture, cutoutRenderType(texture), effect, appearance.boundingRadius(), appearance.model(), appearance.root());
         this.drawSlotsByAppearance.put(key, drawSlot);
         return drawSlot;
+    }
+
+    private static RenderType cutoutRenderType(ResourceLocation texture) {
+//#if MC >= 26.3
+        //$$ return RenderTypes.entityCutout(texture);
+//#else
+        return RenderType.entityCutoutNoCull(texture);
+//#endif
     }
 
     private static int multiplyTint(int a, int b) {

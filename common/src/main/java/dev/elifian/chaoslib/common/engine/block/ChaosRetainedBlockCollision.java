@@ -36,8 +36,11 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.joml.Matrix4d;
 import org.joml.Matrix4f;
+import org.joml.Quaterniond;
 import org.joml.Quaternionf;
+import org.joml.Vector3d;
 import org.joml.Vector3f;
 
 public final class ChaosRetainedBlockCollision {
@@ -191,8 +194,9 @@ public final class ChaosRetainedBlockCollision {
             applyAnimation(level, pos, state, block, appearance, model, resources);
             ArrayList<Part> parts = new ArrayList<>();
             Matrix4f identity = new Matrix4f();
+            Matrix4d placement = ChaosRetainedPlacement.modelToBlock(block, level, pos, state, appearance);
             for (GeoBone root : model.topLevelBones()) {
-                collect(root, identity, level, pos, state, block, entry.localBounds(), parts);
+                collect(root, identity, pos, state, block, placement, entry.localBounds(), parts);
             }
             model.resetPose();
             return List.copyOf(parts);
@@ -242,7 +246,7 @@ public final class ChaosRetainedBlockCollision {
         return (hash & 0xFFFF) / 65536.0f;
     }
 
-    private static void collect(GeoBone bone, Matrix4f parent, Level level, BlockPos pos, BlockState state, ChaosRetainedBlock block, Map<String, LocalBounds> bounds, List<Part> result) {
+    private static void collect(GeoBone bone, Matrix4f parent, BlockPos pos, BlockState state, ChaosRetainedBlock block, Matrix4d placement, Map<String, LocalBounds> bounds, List<Part> result) {
         Matrix4f matrix = new Matrix4f(parent)
                 .translate(-bone.getPosX() / 16.0f, bone.getPosY() / 16.0f, bone.getPosZ() / 16.0f)
                 .translate(bone.getPivotX() / 16.0f, bone.getPivotY() / 16.0f, bone.getPivotZ() / 16.0f)
@@ -253,21 +257,18 @@ public final class ChaosRetainedBlockCollision {
                 .translate(-bone.getPivotX() / 16.0f, -bone.getPivotY() / 16.0f, -bone.getPivotZ() / 16.0f);
         LocalBounds local = bounds.get(bone.getName());
         if (local != null && block.usesAnimatedInteractionPose(state, bone.getName())) {
-            Vector3f center = matrix.transformPosition(local.centerX(), local.centerY(), local.centerZ(), new Vector3f());
-            Vector3f matrixScale = matrix.getScale(new Vector3f());
-            float scale = block.getScale(level, pos, state);
-            float angle = (float) Math.toRadians(block.getYawDegrees(level, pos, state));
-            float sin = (float) Math.sin(angle);
-            float cos = (float) Math.cos(angle);
-            Vec3 worldCenter = new Vec3(pos.getX() + block.getOffsetX(level, pos, state) + (cos * center.x + sin * center.z) * scale, pos.getY() + block.getOffsetY(level, pos, state) + center.y * scale, pos.getZ() + block.getOffsetZ(level, pos, state) + (-sin * center.x + cos * center.z) * scale);
-            Quaternionf rotation = new Quaternionf().rotationY(angle).mul(matrix.getNormalizedRotation(new Quaternionf())).normalize();
+            Matrix4d boneToBlock = new Matrix4d(placement).mul(new Matrix4d(matrix));
+            Vector3d center = boneToBlock.transformPosition(local.centerX(), local.centerY(), local.centerZ(), new Vector3d());
+            Vector3d scale = boneToBlock.getScale(new Vector3d());
+            Vec3 worldCenter = new Vec3(pos.getX() + center.x, pos.getY() + center.y, pos.getZ() + center.z);
+            Quaternionf rotation = new Quaternionf().set(boneToBlock.getNormalizedRotation(new Quaterniond()));
             GeoTrackedBonePose pose = new GeoTrackedBonePose(worldCenter, rotation);
-            double width = local.width() * Math.abs(matrixScale.x) * scale;
-            double height = local.height() * Math.abs(matrixScale.y) * scale;
-            double depth = local.depth() * Math.abs(matrixScale.z) * scale;
+            double width = local.width() * scale.x;
+            double height = local.height() * scale.y;
+            double depth = local.depth() * scale.z;
             result.add(new Part(pos, bone.getName(), pose, width, height, depth, pose.computeEnclosingBox(width, height, depth)));
         }
-        for (GeoBone child : bone.getChildBones()) collect(child, matrix, level, pos, state, block, bounds, result);
+        for (GeoBone child : bone.getChildBones()) collect(child, matrix, pos, state, block, placement, bounds, result);
     }
 
     private static ModelEntry loadModel(ResourceLocation resource, ResourceManager resources) {
@@ -282,6 +283,7 @@ public final class ChaosRetainedBlockCollision {
         float maxX = Float.NEGATIVE_INFINITY, maxY = Float.NEGATIVE_INFINITY, maxZ = Float.NEGATIVE_INFINITY;
         for (GeoCube cube : bone.getCubes()) {
             for (GeoQuad quad : cube.quads()) {
+                if (quad == null) continue;
                 for (GeoVertex vertex : quad.vertices()) {
                     minX = Math.min(minX, vertex.x()); minY = Math.min(minY, vertex.y()); minZ = Math.min(minZ, vertex.z());
                     maxX = Math.max(maxX, vertex.x()); maxY = Math.max(maxY, vertex.y()); maxZ = Math.max(maxZ, vertex.z());

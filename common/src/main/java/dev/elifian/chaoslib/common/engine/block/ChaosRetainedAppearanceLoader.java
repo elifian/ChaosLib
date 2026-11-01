@@ -1,5 +1,6 @@
 package dev.elifian.chaoslib.common.engine.block;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -19,6 +20,8 @@ import net.minecraft.util.GsonHelper;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
 
 public final class ChaosRetainedAppearanceLoader {
     private static final String FOLDER = "retained_appearances";
@@ -113,7 +116,23 @@ public final class ChaosRetainedAppearanceLoader {
         boolean occludesNeighbors = GsonHelper.getAsBoolean(json, "occludes_neighbors", false);
         boolean triggered = GsonHelper.getAsBoolean(json, "triggered", false);
 
-        return new ChaosRetainedAppearance(model, texture, animation, clip, animationSpeed, boundingRadius, tint, phaseByPosition, animateInHand, occludesNeighbors, triggered);
+        return new ChaosRetainedAppearance(model, texture, animation, clip, animationSpeed, boundingRadius, tint, phaseByPosition, animateInHand, occludesNeighbors, triggered, parseRoot(json));
+    }
+
+    private static Matrix4fc parseRoot(JsonObject json) {
+        if (!json.has("root_rotation")) return ChaosRetainedAppearance.IDENTITY_ROOT;
+        float[] rotation = parseVector(json, "root_rotation");
+        float[] pivot = json.has("root_pivot") ? parseVector(json, "root_pivot") : new float[] {0.5f, 0.5f, 0.5f};
+        return new Matrix4f()
+                .translate(pivot[0], pivot[1], pivot[2])
+                .rotateXYZ((float) Math.toRadians(rotation[0]), (float) Math.toRadians(rotation[1]), (float) Math.toRadians(rotation[2]))
+                .translate(-pivot[0], -pivot[1], -pivot[2]);
+    }
+
+    private static float[] parseVector(JsonObject json, String key) {
+        JsonArray array = GsonHelper.getAsJsonArray(json, key);
+        if (array.size() != 3) throw new IllegalStateException("\"" + key + "\" must have exactly 3 numbers");
+        return new float[] {array.get(0).getAsFloat(), array.get(1).getAsFloat(), array.get(2).getAsFloat()};
     }
 
     private static ResourceLocation parseId(String raw, String defaultNamespace) {

@@ -16,6 +16,7 @@ import dev.elifian.chaoslib.common.client.animation.GeoAnimationLoader;
 import dev.elifian.chaoslib.common.client.animation.GeoAnimationRuntime;
 import dev.elifian.chaoslib.common.engine.ChaosEngine;
 import dev.elifian.chaoslib.common.engine.block.ChaosAnimatedCollisionBlocks;
+import dev.elifian.chaoslib.common.engine.block.ChaosRetainedPlacement;
 import dev.elifian.chaoslib.common.engine.block.ChaosRetainedWorldIndex;
 import dev.elifian.chaoslib.common.loading.GeoModelLoader;
 import dev.elifian.chaoslib.common.multipart.collision.GeoMultipartCollisionSolver;
@@ -36,9 +37,9 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4d;
 import org.joml.Matrix4f;
+import org.joml.Quaterniond;
 import org.joml.Quaternionf;
 import org.joml.Vector3d;
-import org.joml.Vector3f;
 
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -130,30 +131,66 @@ public final class ChaosAnimatedBlockInteraction {
         ChaosRetainedAppearance appearance = block.getAppearance(state);
         if (appearance == null) return Map.of();
 
-        ModelEntry entry;
-        synchronized (MODELS) {
-            entry = MODELS.computeIfAbsent(appearance.model(), ChaosAnimatedBlockInteraction::loadModel);
-        }
-        BakedGeoModel model = entry.model();
-        model.resetPose();
-        if (appearance.animation() != null && appearance.clip() != null) {
-            GeoAnimationData animation = GeoAnimationLoader.load(appearance.animation());
-            GeoAnimationData.AnimationClip clip = animation.get(appearance.clip());
-            if (clip != null) {
-                ChaosRetainedWorldIndex index = ChaosEngine.getRetainedIndex();
-                float cycle = index == null ? 0.0f : index.animationCycle(pos);
-                GeoAnimationRuntime.applyClipPose(animation, appearance.clip(), clip.lengthSeconds() * cycle, model.boneIndex()::get);
-            }
-        }
+        ModelEntry entry = modelEntry(appearance);
+        entry.model().resetPose();
+        applyAnimation(entry.model(), pos, appearance);
+        Map<String, Matrix4f> bones = poseBones(entry.model(), state, block);
+        entry.model().resetPose();
 
+        Matrix4d placement = ChaosRetainedPlacement.modelToBlock(block, Minecraft.getInstance().level, pos, state, appearance);
         Map<String, AnimatedPart> resolved = new LinkedHashMap<>();
-        PoseStack poseStack = new PoseStack();
-        for (GeoBone root : model.topLevelBones()) {
-            collect(root, poseStack, pos, state, block, entry.localBounds(), resolved);
-        }
-        model.resetPose();
+        bones.forEach((name, bone) -> {
+            LocalBounds local = entry.localBounds().get(name);
+            if (local != null) resolved.put(name, animatedPart(name, bone, local, pos, placement));
+        });
         return Map.copyOf(resolved);
     }
+
+    /** Per animated-pose bone, the block-local matrix from its rest-pose geometry to its current pose. */
+    public static Map<String, Matrix4f> boneDeltas(BlockPos pos, BlockState state, ChaosRetainedBlock block) {
+        ChaosRetainedAppearance appearance = block.getAppearance(state);
+        if (appearance == null) return Map.of();
+
+        BakedGeoModel model = modelEntry(appearance).model();
+        model.resetPose();
+        Map<String, Matrix4f> rest = poseBones(model, state, block);
+        Map<String, Matrix4f> posed = applyAnimation(model, pos, appearance) ? poseBones(model, state, block) : Map.of();
+        model.resetPose();
+
+        Matrix4d placement = ChaosRetainedPlacement.modelToBlock(block, Minecraft.getInstance().level, pos, state, appearance);
+        Matrix4d inversePlacement = new Matrix4d(placement).invert();
+        Map<String, Matrix4f> deltas = new LinkedHashMap<>();
+        posed.forEach((name, bone) -> {
+            Matrix4d delta = new Matrix4d(placement).mul(new Matrix4d(bone)).mul(new Matrix4d(rest.get(name)).invert()).mul(inversePlacement);
+            deltas.put(name, new Matrix4f().set(delta));
+        });
+        return deltas;
+    }
+
+    private static ModelEntry modelEntry(ChaosRetainedAppearance appearance) {
+        synchronized (MODELS) {
+            return MODELS.computeIfAbsent(appearance.model(), ChaosAnimatedBlockInteraction::loadModel);
+        }
+    }
+
+    private static boolean applyAnimation(BakedGeoModel model, BlockPos pos, ChaosRetainedAppearance appearance) {
+        if (appearance.animation() == null || appearance.clip() == null) return false;
+        GeoAnimationData animation = GeoAnimationLoader.load(appearance.animation());
+        GeoAnimationData.AnimationClip clip = animation.get(appearance.clip());
+        if (clip == null) return false;
+        ChaosRetainedWorldIndex index = ChaosEngine.getRetainedIndex();
+        float cycle = index == null ? 0.0f : index.animationCycle(pos);
+        GeoAnimationRuntime.applyClipPose(animation, appearance.clip(), clip.lengthSeconds() * cycle, model.boneIndex()::get);
+        return true;
+    }
+
+    private static Map<String, Matrix4f> poseBones(BakedGeoModel model, BlockState state, ChaosRetainedBlock block) {
+        Map<String, Matrix4f> bones = new LinkedHashMap<>();
+        PoseStack poseStack = new PoseStack();
+        for (GeoBone root : model.topLevelBones()) collect(root, poseStack, state, block, bones);
+        return bones;
+    }
+
     public static Optional<AnimatedHit> raycast(BlockPos pos, BlockState state, ChaosRetainedBlock block, Vec3 from, Vec3 to) {
         AnimatedHit nearest = null;
         for (AnimatedPart part : resolve(pos, state, block).values()) {
@@ -179,27 +216,21 @@ public final class ChaosAnimatedBlockInteraction {
         return new ModelEntry(model, Map.copyOf(bounds));
     }
 
-    private static void collect(GeoBone bone, PoseStack stack, BlockPos pos, BlockState state, ChaosRetainedBlock block, Map<String, LocalBounds> bounds, Map<String, AnimatedPart> resolved) {
+    private static void collect(GeoBone bone, PoseStack stack, BlockState state, ChaosRetainedBlock block, Map<String, Matrix4f> bones) {
         stack.pushPose();
         RenderUtils.prepMatrixForBone(stack, bone);
-        LocalBounds local = bounds.get(bone.getName());
-        if (local != null && block.usesAnimatedInteractionPose(state, bone.getName())) {
-            Matrix4f matrix = stack.last().pose();
-            Vector3f center = matrix.transformPosition(local.centerX(), local.centerY(), local.centerZ(), new Vector3f());
-            Vector3f matrixScale = matrix.getScale(new Vector3f());
-            float scale = block.getScale(Minecraft.getInstance().level, pos, state);
-            float angle = (float) Math.toRadians(block.getYawDegrees(Minecraft.getInstance().level, pos, state));
-            float sin = (float) Math.sin(angle);
-            float cos = (float) Math.cos(angle);
-            double rotatedX = (cos * center.x + sin * center.z) * scale;
-            double rotatedZ = (-sin * center.x + cos * center.z) * scale;
-            Vec3 worldCenter = new Vec3(pos.getX() + block.getOffsetX(Minecraft.getInstance().level, pos, state) + rotatedX, pos.getY() + block.getOffsetY(Minecraft.getInstance().level, pos, state) + center.y * scale, pos.getZ() + block.getOffsetZ(Minecraft.getInstance().level, pos, state) + rotatedZ);
-            Quaternionf rotation = new Quaternionf().rotationY(angle).mul(matrix.getNormalizedRotation(new Quaternionf())).normalize();
-            GeoTrackedBonePose pose = new GeoTrackedBonePose(worldCenter, rotation);
-            resolved.put(bone.getName(), new AnimatedPart(bone.getName(), pose, local.width() * Math.abs(matrixScale.x) * scale, local.height() * Math.abs(matrixScale.y) * scale, local.depth() * Math.abs(matrixScale.z) * scale));
-        }
-        for (GeoBone child : bone.getChildBones()) collect(child, stack, pos, state, block, bounds, resolved);
+        if (block.usesAnimatedInteractionPose(state, bone.getName())) bones.put(bone.getName(), new Matrix4f(stack.last().pose()));
+        for (GeoBone child : bone.getChildBones()) collect(child, stack, state, block, bones);
         stack.popPose();
+    }
+
+    private static AnimatedPart animatedPart(String name, Matrix4f bone, LocalBounds local, BlockPos pos, Matrix4d placement) {
+        Matrix4d boneToBlock = new Matrix4d(placement).mul(new Matrix4d(bone));
+        Vector3d center = boneToBlock.transformPosition(local.centerX(), local.centerY(), local.centerZ(), new Vector3d());
+        Vector3d scale = boneToBlock.getScale(new Vector3d());
+        Vec3 worldCenter = new Vec3(pos.getX() + center.x, pos.getY() + center.y, pos.getZ() + center.z);
+        Quaternionf rotation = new Quaternionf().set(boneToBlock.getNormalizedRotation(new Quaterniond()));
+        return new AnimatedPart(name, new GeoTrackedBonePose(worldCenter, rotation), local.width() * scale.x, local.height() * scale.y, local.depth() * scale.z);
     }
 
     private static void collectBounds(GeoBone bone, Map<String, LocalBounds> bounds) {
@@ -211,6 +242,7 @@ public final class ChaosAnimatedBlockInteraction {
         float maxZ = Float.NEGATIVE_INFINITY;
         for (GeoCube cube : bone.getCubes()) {
             for (GeoQuad quad : cube.quads()) {
+                if (quad == null) continue;
                 for (GeoVertex vertex : quad.vertices()) {
                     minX = Math.min(minX, vertex.x());
                     minY = Math.min(minY, vertex.y());
@@ -301,12 +333,14 @@ public final class ChaosAnimatedBlockInteraction {
         return new Vec3(transformed.x, transformed.y, transformed.z);
     }
 
-    private static double pickRange(Minecraft minecraft) {
 //#if MC >= 1.21.1
+    //$$ private static double pickRange(Minecraft minecraft) {
         //$$ if (minecraft.player == null) return 0.0;
         //$$ return Math.max(minecraft.player.blockInteractionRange(), minecraft.player.entityInteractionRange());
+    //$$ }
 //#else
+    private static double pickRange(Minecraft minecraft) {
         return minecraft.gameMode == null ? 0.0 : minecraft.gameMode.getPickRange();
-//#endif
     }
+//#endif
 }

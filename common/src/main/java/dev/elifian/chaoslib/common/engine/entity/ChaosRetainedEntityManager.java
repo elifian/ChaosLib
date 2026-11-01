@@ -1,19 +1,14 @@
 package dev.elifian.chaoslib.common.engine.entity;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-//#if MC < 26.3
-import com.mojang.blaze3d.vertex.VertexConsumer;
-//#endif
 import com.mojang.math.Axis;
 import dev.elifian.chaoslib.common.animatable.cache.AnimationRuntimeSide;
 import dev.elifian.chaoslib.common.api.animatable.GeoAnimatable;
 import dev.elifian.chaoslib.common.api.animation.AnimationPlaybackController;
+import dev.elifian.chaoslib.common.api.block.ChaosRetainedAppearance;
 import dev.elifian.chaoslib.common.api.locomotion.GeoFootPlantingEntity;
 import dev.elifian.chaoslib.common.api.locomotion.GeoWalkerEntity;
 import dev.elifian.chaoslib.common.api.multipart.GeoMultipartEntity;
-//#if MC < 26.3
-import dev.elifian.chaoslib.common.api.render.ChaosShaderPackRenderer;
-//#endif
 import dev.elifian.chaoslib.common.api.shader.ChaosShaderEffect;
 import dev.elifian.chaoslib.common.api.tick.ChaosTickSpreading;
 import dev.elifian.chaoslib.common.cache.ChaosLibCacheRegistry;
@@ -23,10 +18,6 @@ import dev.elifian.chaoslib.common.client.animation.GeoAnimationLoader;
 import dev.elifian.chaoslib.common.client.animation.GeoAnimationRuntime;
 import dev.elifian.chaoslib.common.client.multipart.GeoMultipartClientPoseStore;
 import dev.elifian.chaoslib.common.client.multipart.GeoMultipartClientThrottle;
-//#if MC < 26.3
-import dev.elifian.chaoslib.common.compat.iris.IrisCompatInternal;
-import dev.elifian.chaoslib.common.compat.shaderpack.ChaosShaderPackRendering;
-//#endif
 import dev.elifian.chaoslib.common.engine.ChaosEngine;
 import dev.elifian.chaoslib.common.engine.ChaosEngineConfig;
 import dev.elifian.chaoslib.common.engine.ChaosEnginePhase;
@@ -42,11 +33,6 @@ import dev.elifian.chaoslib.common.multipart.runtime.GeoMultipartServerAnimation
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import dev.elifian.chaoslib.common.platform.render.ChaosWorldRenderContext;
 import dev.elifian.chaoslib.common.tick.ChaosTickSpreadEntity;
-//#if MC >= 26.3
-//$$ import dev.elifian.chaoslib.common.util.GeoSubmitRenderer;
-//#else
-import dev.elifian.chaoslib.common.util.GeoImmediateRenderer;
-//#endif
 import dev.elifian.chaoslib.common.util.RenderUtils;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -58,17 +44,8 @@ import java.util.Set;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
-//#if MC >= 26.3
-//$$ import net.minecraft.client.renderer.LightTexture;
-//#endif
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
-//#if MC < 26.3
-import net.minecraft.client.renderer.ShaderInstance;
-//#endif
-//#if MC >= 26.3
-//$$ import net.minecraft.client.renderer.rendertype.RenderTypes;
-//#endif
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
@@ -81,6 +58,20 @@ import org.joml.FrustumIntersection;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
+//#if MC < 26.3
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import dev.elifian.chaoslib.common.api.render.ChaosShaderPackRenderer;
+import dev.elifian.chaoslib.common.compat.iris.IrisCompatInternal;
+import dev.elifian.chaoslib.common.compat.shaderpack.ChaosShaderPackRendering;
+import net.minecraft.client.renderer.ShaderInstance;
+//#endif
+//#if MC >= 26.3
+//$$ import dev.elifian.chaoslib.common.util.GeoSubmitRenderer;
+//$$ import net.minecraft.client.renderer.LightTexture;
+//$$ import net.minecraft.client.renderer.rendertype.RenderTypes;
+//#else
+import dev.elifian.chaoslib.common.util.GeoImmediateRenderer;
+//#endif
 
 @ClientOnly
 public final class ChaosRetainedEntityManager {
@@ -613,42 +604,6 @@ public final class ChaosRetainedEntityManager {
 //#endif
     }
 
-    private static boolean submitWithShaderPack(PoseStack poseStack, RenderType renderType, ChaosRetainedEntityAppearance appearance, BakedGeoModel model, ChaosShaderEffect.@Nullable Applied applied, int opacity, int packedLight, int overlay) {
-//#if MC < 26.3
-        if (applied == null) return false;
-        ChaosShaderPackRenderer packRenderer = ChaosShaderPackRendering.activeRenderer();
-        int packTint = scaleAlpha(appearance.tint(), opacity);
-        if (packRenderer != null && !packRenderer.isRenderingShadow()) {
-            PoseStack.Pose last = poseStack.last();
-            ChaosShaderPackEffectDraw.submitToRenderer(renderType, model, new Matrix4f(last.pose()), new Matrix3f(last.normal()), applied, packedLight, overlay, packTint);
-            return true;
-        }
-        ShaderInstance effectShader = IrisCompatInternal.getEffectShader(renderType, applied.effect(), false);
-        if (effectShader == null) return false;
-        PoseStack.Pose last = poseStack.last();
-        Matrix4f modelMatrix = new Matrix4f(last.pose());
-        Matrix3f normalMatrix = new Matrix3f(last.normal());
-        boolean drawn = ChaosShaderPackEffectDraw.submit(effectShader, renderType, model, modelMatrix, normalMatrix, applied, packedLight, overlay, packTint);
-        if (!drawn) return false;
-        ShaderInstance glowShader = !applied.effect().emissive() ? null : IrisCompatInternal.getEffectShader(renderType, applied.effect(), true);
-        if (glowShader != null) {
-            ChaosShaderPackEffectDraw.submit(glowShader, RenderType.eyes(appearance.texture()), model, modelMatrix, normalMatrix, applied, packedLight, overlay, packTint);
-        }
-        return true;
-//#else
-        //$$ return false;
-//#endif
-    }
-
-    private static void submitModel(MultiBufferSource bufferSource, PoseStack poseStack, RenderType renderType, BakedGeoModel model, int packedLight, int overlay, int tint) {
-//#if MC >= 26.3
-        //$$ GeoSubmitRenderer.submitModel(bufferSource, poseStack, renderType, model, packedLight, overlay, tint);
-//#else
-        VertexConsumer buffer = bufferSource.getBuffer(renderType);
-        GeoImmediateRenderer.renderModel(model, poseStack, buffer, packedLight, overlay, tint);
-//#endif
-    }
-
     private static int scaleAlpha(int tint, int opacityPercent) {
         return opacityPercent >= 100 ? tint : (tint & 0xFFFFFF00) | ((tint & 0xFF) * opacityPercent / 100);
     }
@@ -699,7 +654,7 @@ public final class ChaosRetainedEntityManager {
         if (existing != null) return existing;
 
         GeoAnimationData animationData = appearance.animation() == null ? null : GeoAnimationLoader.load(appearance.animation());
-        int drawSlot = scene.registerDraw(ChaosLibCacheRegistry.getInstance().modelCache().get(appearance.model()), animationData, appearance.clip(), appearance.texture(), new ChaosMaterial(appearance.texture(), appearance.materialMode()).renderType(), effect, appearance.boundingRadius(), appearance.model(), dynamicBones);
+        int drawSlot = scene.registerDraw(ChaosLibCacheRegistry.getInstance().modelCache().get(appearance.model()), animationData, appearance.clip(), appearance.texture(), new ChaosMaterial(appearance.texture(), appearance.materialMode()).renderType(), effect, appearance.boundingRadius(), appearance.model(), dynamicBones, ChaosRetainedAppearance.IDENTITY_ROOT);
 
         GeoAnimationData.AnimationClip clip = animationData == null || appearance.clip() == null ? null : animationData.get(appearance.clip());
         float clipLengthSeconds = clip == null ? 0.0f : Math.max(clip.lengthSeconds(), 0.0f);
@@ -721,4 +676,43 @@ public final class ChaosRetainedEntityManager {
 //#endif
     }
 
+//#if MC < 26.3
+    private static boolean submitWithShaderPack(PoseStack poseStack, RenderType renderType, ChaosRetainedEntityAppearance appearance, BakedGeoModel model, ChaosShaderEffect.@Nullable Applied applied, int opacity, int packedLight, int overlay) {
+        if (applied == null) return false;
+        ChaosShaderPackRenderer packRenderer = ChaosShaderPackRendering.activeRenderer();
+        int packTint = scaleAlpha(appearance.tint(), opacity);
+        if (packRenderer != null && !packRenderer.isRenderingShadow()) {
+            PoseStack.Pose last = poseStack.last();
+            ChaosShaderPackEffectDraw.submitToRenderer(renderType, model, new Matrix4f(last.pose()), new Matrix3f(last.normal()), applied, packedLight, overlay, packTint);
+            return true;
+        }
+        ShaderInstance effectShader = IrisCompatInternal.getEffectShader(renderType, applied.effect(), false);
+        if (effectShader == null) return false;
+        PoseStack.Pose last = poseStack.last();
+        Matrix4f modelMatrix = new Matrix4f(last.pose());
+        Matrix3f normalMatrix = new Matrix3f(last.normal());
+        boolean drawn = ChaosShaderPackEffectDraw.submit(effectShader, renderType, model, modelMatrix, normalMatrix, applied, packedLight, overlay, packTint);
+        if (!drawn) return false;
+        ShaderInstance glowShader = !applied.effect().emissive() ? null : IrisCompatInternal.getEffectShader(renderType, applied.effect(), true);
+        if (glowShader != null) {
+            ChaosShaderPackEffectDraw.submit(glowShader, RenderType.eyes(appearance.texture()), model, modelMatrix, normalMatrix, applied, packedLight, overlay, packTint);
+        }
+        return true;
+    }
+//#else
+    //$$ private static boolean submitWithShaderPack(PoseStack poseStack, RenderType renderType, ChaosRetainedEntityAppearance appearance, BakedGeoModel model, ChaosShaderEffect.@Nullable Applied applied, int opacity, int packedLight, int overlay) {
+        //$$ return false;
+    //$$ }
+//#endif
+
+//#if MC >= 26.3
+    //$$ private static void submitModel(MultiBufferSource bufferSource, PoseStack poseStack, RenderType renderType, BakedGeoModel model, int packedLight, int overlay, int tint) {
+        //$$ GeoSubmitRenderer.submitModel(bufferSource, poseStack, renderType, model, packedLight, overlay, tint);
+    //$$ }
+//#else
+    private static void submitModel(MultiBufferSource bufferSource, PoseStack poseStack, RenderType renderType, BakedGeoModel model, int packedLight, int overlay, int tint) {
+        VertexConsumer buffer = bufferSource.getBuffer(renderType);
+        GeoImmediateRenderer.renderModel(model, poseStack, buffer, packedLight, overlay, tint);
+    }
+//#endif
 }

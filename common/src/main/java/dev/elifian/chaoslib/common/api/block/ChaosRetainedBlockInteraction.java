@@ -1,8 +1,10 @@
 package dev.elifian.chaoslib.common.api.block;
 
 import dev.elifian.chaoslib.common.api.ChaosApi;
+import dev.elifian.chaoslib.common.client.block.ChaosAnimatedBlockInteraction;
 import dev.elifian.chaoslib.common.engine.block.ChaosRetainedBlockCollision;
 import dev.elifian.chaoslib.common.engine.block.ChaosRetainedBlockParts;
+import dev.elifian.chaoslib.common.engine.block.ChaosRetainedPlacement;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
@@ -14,6 +16,8 @@ import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4d;
+import org.joml.Matrix4f;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -39,19 +43,20 @@ public final class ChaosRetainedBlockInteraction {
     }
 
     /**
-     * Union of the interaction parts placed like the rendered instance (offset, yaw, scale), or
-     * {@link Shapes#block()} if the block declares none.
+     * Union of the interaction parts placed like the rendered instance (offset, yaw, scale, appearance root), or
+     * {@link Shapes#block()} if the block declares none. Rotated parts contribute their axis-aligned bounds.
      */
     public static VoxelShape buildShape(ChaosRetainedBlock block, BlockState state) {
         String[] parts = block.getInteractionParts(state);
         ChaosRetainedAppearance appearance = block.getAppearance(state);
         if (parts.length == 0 || appearance == null) return Shapes.block();
 
+        Matrix4d placement = ChaosRetainedPlacement.modelToBlock(block, state, appearance);
         VoxelShape shape = Shapes.empty();
         for (String part : parts) {
             Optional<AABB> local = ChaosRetainedBlockParts.boneBounds(appearance.model(), part);
             if (local.isEmpty()) continue;
-            shape = Shapes.joinUnoptimized(shape, Shapes.create(toWorld(local.get(), block, state)), BooleanOp.OR);
+            shape = Shapes.joinUnoptimized(shape, Shapes.create(ChaosRetainedPlacement.transformBox(local.get(), placement)), BooleanOp.OR);
         }
         return shape.isEmpty() ? Shapes.block() : shape.optimize();
     }
@@ -72,9 +77,10 @@ public final class ChaosRetainedBlockInteraction {
         ChaosRetainedAppearance appearance = block.getAppearance(state);
         if (parts.length == 0 || appearance == null) return Optional.empty();
 
+        Matrix4d placement = ChaosRetainedPlacement.modelToBlock(block, state, appearance);
         for (String part : parts) {
             Optional<AABB> local = ChaosRetainedBlockParts.boneBounds(appearance.model(), part);
-            if (local.isPresent() && toWorld(local.get(), block, state).inflate(1.0E-5).contains(localHit.x, localHit.y, localHit.z)) {
+            if (local.isPresent() && ChaosRetainedPlacement.transformBox(local.get(), placement).inflate(1.0E-5).contains(localHit.x, localHit.y, localHit.z)) {
                 return Optional.of(part);
             }
         }
@@ -119,12 +125,22 @@ public final class ChaosRetainedBlockInteraction {
             boxes = Map.of();
         } else {
             boxes = new LinkedHashMap<>();
+            Matrix4d placement = ChaosRetainedPlacement.modelToBlock(block, state, appearance);
             for (String part : parts) {
-                ChaosRetainedBlockParts.boneBounds(appearance.model(), part).ifPresent(local -> boxes.put(part, toWorld(local, block, state)));
+                ChaosRetainedBlockParts.boneBounds(appearance.model(), part).ifPresent(local -> boxes.put(part, ChaosRetainedPlacement.transformBox(local, placement)));
             }
         }
         PART_BOX_CACHE.put(state, boxes);
         return boxes;
+    }
+
+    /**
+     * For every part with {@link ChaosRetainedBlock#usesAnimatedInteractionPose}, the block-local matrix, in blocks
+     * from the block's minimum corner, that carries the part's rest-pose geometry to its current animated pose,
+     * with offset, yaw, scale and appearance root included. Client side only; empty if nothing animates.
+     */
+    public static Map<String, Matrix4f> animatedBoneDeltas(BlockPos pos, BlockState state, ChaosRetainedBlock block) {
+        return ChaosAnimatedBlockInteraction.boneDeltas(pos, state, block);
     }
 
     /**
@@ -153,38 +169,5 @@ public final class ChaosRetainedBlockInteraction {
             if (candidate.getStepX() == rotatedX && candidate.getStepZ() == rotatedZ) return candidate;
         }
         return face;
-    }
-
-    private static AABB toWorld(AABB local, ChaosRetainedBlock block, BlockState state) {
-        float scale = block.getScale(state);
-        int yawSteps = block.getYawSteps(state) & 3;
-        float offsetX = block.getOffsetX(state);
-        float offsetY = block.getOffsetY(state);
-        float offsetZ = block.getOffsetZ(state);
-
-        Vec3 min = rotateAndPlace(local.minX, local.minY, local.minZ, scale, yawSteps, offsetX, offsetY, offsetZ);
-        Vec3 max = rotateAndPlace(local.maxX, local.maxY, local.maxZ, scale, yawSteps, offsetX, offsetY, offsetZ);
-        Vec3 cornerA = rotateAndPlace(local.minX, local.minY, local.maxZ, scale, yawSteps, offsetX, offsetY, offsetZ);
-        Vec3 cornerB = rotateAndPlace(local.maxX, local.minY, local.minZ, scale, yawSteps, offsetX, offsetY, offsetZ);
-
-        double minX = Math.min(Math.min(min.x, max.x), Math.min(cornerA.x, cornerB.x));
-        double maxX = Math.max(Math.max(min.x, max.x), Math.max(cornerA.x, cornerB.x));
-        double minZ = Math.min(Math.min(min.z, max.z), Math.min(cornerA.z, cornerB.z));
-        double maxZ = Math.max(Math.max(min.z, max.z), Math.max(cornerA.z, cornerB.z));
-        double minY = Math.min(min.y, max.y);
-        double maxY = Math.max(min.y, max.y);
-        return new AABB(minX, minY, minZ, maxX, maxY, maxZ);
-    }
-
-    private static Vec3 rotateAndPlace(double localX, double localY, double localZ, float scale, int yawSteps, float offsetX, float offsetY, float offsetZ) {
-        double x = localX * scale;
-        double y = localY * scale;
-        double z = localZ * scale;
-        double angle = yawSteps * (Math.PI * 0.5);
-        double cosAngle = Math.cos(angle);
-        double sinAngle = Math.sin(angle);
-        double rotatedX = cosAngle * x + sinAngle * z;
-        double rotatedZ = -sinAngle * x + cosAngle * z;
-        return new Vec3(rotatedX + offsetX, y + offsetY, rotatedZ + offsetZ);
     }
 }

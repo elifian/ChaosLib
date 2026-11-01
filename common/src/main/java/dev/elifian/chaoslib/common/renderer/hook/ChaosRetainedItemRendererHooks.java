@@ -5,23 +5,16 @@ import dev.elifian.chaoslib.common.api.block.ChaosRetainedAppearance;
 import dev.elifian.chaoslib.common.api.block.ChaosRetainedBlock;
 import dev.elifian.chaoslib.common.api.renderer.item.ChaosRetainedItemRenderer;
 import dev.elifian.chaoslib.common.engine.block.ChaosRetainedAppearanceRegistry;
-//#if MC >= 26.3
-//$$ import dev.elifian.chaoslib.common.mixin.render.item.ItemStackRenderStateAccessor;
-//#endif
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import net.minecraft.client.renderer.MultiBufferSource;
-//#if MC >= 26.3
-//$$ import net.minecraft.client.renderer.item.ItemStackRenderState;
-//$$ import net.minecraft.client.renderer.special.SpecialModelRenderer;
-//#endif
-import net.minecraft.core.Direction;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 //#if MC >= 26.3
+//$$ import dev.elifian.chaoslib.common.mixin.render.item.ItemStackRenderStateAccessor;
 //$$ import java.util.function.Consumer;
+//$$ import net.minecraft.client.renderer.item.ItemStackRenderState;
+//$$ import net.minecraft.client.renderer.special.SpecialModelRenderer;
 //$$ import org.joml.Vector3f;
 //$$ import org.joml.Vector3fc;
 //$$ import org.jspecify.annotations.Nullable;
@@ -29,10 +22,6 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
 @ClientOnly
 public final class ChaosRetainedItemRendererHooks {
-//#if MC >= 26.3
-    //$$ private static final Vector3fc[] BLOCK_EXTENTS = {new Vector3f(0.0f, 0.0f, 0.0f), new Vector3f(1.0f, 0.0f, 0.0f), new Vector3f(0.0f, 1.0f, 0.0f), new Vector3f(1.0f, 1.0f, 0.0f), new Vector3f(0.0f, 0.0f, 1.0f), new Vector3f(1.0f, 0.0f, 1.0f), new Vector3f(0.0f, 1.0f, 1.0f), new Vector3f(1.0f, 1.0f, 1.0f)};
-//$$
-//#endif
     private ChaosRetainedItemRendererHooks() {
     }
 
@@ -42,7 +31,7 @@ public final class ChaosRetainedItemRendererHooks {
             //$$ return;
         //$$ }
 //$$
-        //$$ BlockState state = itemDisplayState(blockItem.getBlock());
+        //$$ BlockState state = retainedBlock.getItemDisplayState(stack);
         //$$ ChaosRetainedAppearance appearance = ChaosRetainedAppearanceRegistry.resolve(retainedBlock, blockItem.getBlock(), state);
         //$$ if (appearance == null) return;
 //$$
@@ -75,13 +64,15 @@ public final class ChaosRetainedItemRendererHooks {
             //$$ return null;
         //$$ }
     //$$ }
+//$$
+    //$$ private static final Vector3fc[] BLOCK_EXTENTS = {new Vector3f(0.0f, 0.0f, 0.0f), new Vector3f(1.0f, 0.0f, 0.0f), new Vector3f(0.0f, 1.0f, 0.0f), new Vector3f(1.0f, 1.0f, 0.0f), new Vector3f(0.0f, 0.0f, 1.0f), new Vector3f(1.0f, 0.0f, 1.0f), new Vector3f(0.0f, 1.0f, 1.0f), new Vector3f(1.0f, 1.0f, 1.0f)};
 //#else
     public static boolean renderRetainedBlockItem(ItemStack stack, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
         if (!(stack.getItem() instanceof BlockItem blockItem) || !(blockItem.getBlock() instanceof ChaosRetainedBlock retainedBlock)) {
             return false;
         }
 
-        BlockState state = itemDisplayState(blockItem.getBlock());
+        BlockState state = retainedBlock.getItemDisplayState(stack);
         ChaosRetainedAppearance appearance = ChaosRetainedAppearanceRegistry.resolve(retainedBlock, blockItem.getBlock(), state);
         if (appearance == null) return false;
 
@@ -90,9 +81,4 @@ public final class ChaosRetainedItemRendererHooks {
         return true;
     }
 //#endif
-
-    private static BlockState itemDisplayState(Block block) {
-        BlockState state = block.defaultBlockState();
-        return state.hasProperty(BlockStateProperties.HORIZONTAL_FACING) ? state.setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.SOUTH) : state;
-    }
 }

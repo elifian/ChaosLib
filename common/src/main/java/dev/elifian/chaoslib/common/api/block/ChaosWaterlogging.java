@@ -5,17 +5,17 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.material.Fluids;
 //#if MC >= 26.3
 //$$ import net.minecraft.world.level.LevelReader;
 //$$ import net.minecraft.world.level.ScheduledTickAccess;
 //#else
 import net.minecraft.world.level.LevelAccessor;
 //#endif
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.block.state.properties.BooleanProperty;
-import net.minecraft.world.level.material.FluidState;
-import net.minecraft.world.level.material.Fluids;
 
 /**
  * Water sharing a block with a retained model, like a waterlogged chest. Add {@link #WATERLOGGED} to the state
@@ -39,15 +39,6 @@ public final class ChaosWaterlogging {
     }
 
     /** Keeps the held water flowing into changed neighbours; call from updateShape. */
-//#if MC >= 26.3
-    //$$ public static void scheduleFlow(BlockState state, LevelReader level, ScheduledTickAccess ticks, BlockPos pos) {
-        //$$ if (isWaterlogged(state)) ticks.scheduleTick(pos, Fluids.WATER, Fluids.WATER.getTickDelay(level));
-    //$$ }
-//#else
-    public static void scheduleFlow(BlockState state, LevelAccessor level, BlockPos pos) {
-        if (isWaterlogged(state)) level.scheduleTick(pos, Fluids.WATER, Fluids.WATER.getTickDelay(level));
-    }
-//#endif
 
     public static boolean isWaterlogged(BlockState state) {
         return state.hasProperty(WATERLOGGED) && state.getValue(WATERLOGGED);
@@ -63,4 +54,14 @@ public final class ChaosWaterlogging {
         FluidState fluid = level.getFluidState(pos);
         return fluid.is(FluidTags.WATER) ? fluid.getHeight(level, pos) : 0.0f;
     }
+
+//#if MC >= 26.3
+    //$$ public static void scheduleFlow(BlockState state, LevelReader level, ScheduledTickAccess ticks, BlockPos pos) {
+        //$$ if (isWaterlogged(state)) ticks.scheduleTick(pos, Fluids.WATER, Fluids.WATER.getTickDelay(level));
+    //$$ }
+//#else
+    public static void scheduleFlow(BlockState state, LevelAccessor level, BlockPos pos) {
+        if (isWaterlogged(state)) level.scheduleTick(pos, Fluids.WATER, Fluids.WATER.getTickDelay(level));
+    }
+//#endif
 }

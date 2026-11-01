@@ -18,6 +18,7 @@ uniform int chaos_EngineEntityLayout;
 uniform float chaos_EnginePartialTick;
 uniform float chaos_EnginePreviousTime;
 uniform float chaos_EnginePreviousPartialTick;
+uniform mat4 chaos_EngineRoot;
 
 int chaos_engineInstanceId() {
 #ifdef GL_ARB_shader_draw_parameters
@@ -176,7 +177,7 @@ void chaos_engineResolve() {
         chaos_engineCachedCentre = chaos_engineEntityCentre(base, partialTick);
     } else {
         chaos_engineCachedRecord = instanceId * 6;
-        chaos_engineCachedBone = chaos_engineBoneMatrix(instanceId, chaos_EngineTime);
+        chaos_engineCachedBone = chaos_EngineRoot * chaos_engineBoneMatrix(instanceId, chaos_EngineTime);
         chaos_engineCachedRotation = chaos_engineYawMatrix(chaos_engineYawAngle(instanceId))
             * chaos_engineScale(instanceId);
         int space = chaos_engineSpace(instanceId);
@@ -213,7 +214,7 @@ vec4 chaos_skinPreviousPosition(vec4 position) {
         rotation = chaos_engineEntityRotation(base, chaos_EnginePreviousTime, partialTick);
         centre = chaos_engineEntityCentre(base, partialTick);
     } else {
-        bone = chaos_engineBoneMatrix(chaos_engineCachedInstance, chaos_EnginePreviousTime);
+        bone = chaos_EngineRoot * chaos_engineBoneMatrix(chaos_engineCachedInstance, chaos_EnginePreviousTime);
     }
     return vec4(centre + rotation * (bone * position).xyz, 1.0);
 }

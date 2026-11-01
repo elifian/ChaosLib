@@ -32,7 +32,7 @@ public final class ChaosAnimatedCollisionBlocks {
 
     public static void forEachNear(Level level, AABB box, Visitor visitor) {
         Index current = index();
-        if (current.states().isEmpty()) return;
+        if (current.states().isEmpty() || !Double.isFinite(box.minX + box.minY + box.minZ + box.maxX + box.maxY + box.maxZ)) return;
         double radius = current.radius();
         int minX = (int) Math.floor(box.minX - radius);
         int minY = Math.max(level.getMinBuildHeight(), (int) Math.floor(box.minY - radius));

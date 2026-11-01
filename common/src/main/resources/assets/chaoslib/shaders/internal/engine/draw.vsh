@@ -27,6 +27,7 @@ uniform mat4 ModelViewMat;
 uniform ivec3 CameraBlock;
 uniform vec3 CameraFrac;
 uniform float EngineTime;
+uniform mat4 ChaosRoot;
 
 out vec2 vTexCoord;
 flat out vec4 vEffectParams;
@@ -66,7 +67,7 @@ void main() {
 
     mat4 currentPose = poses[boneOffset + bucket * instance.pose.z];
     mat4 nextPose = poses[boneOffset + nextBucket * instance.pose.z];
-    mat4 boneMatrix = mat4(
+    mat4 boneMatrix = ChaosRoot * mat4(
         mix(currentPose[0], nextPose[0], bucketFraction),
         mix(currentPose[1], nextPose[1], bucketFraction),
         mix(currentPose[2], nextPose[2], bucketFraction),

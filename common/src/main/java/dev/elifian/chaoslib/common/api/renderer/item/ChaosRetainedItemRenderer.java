@@ -4,29 +4,29 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import dev.elifian.chaoslib.common.api.ChaosApi;
+import dev.elifian.chaoslib.common.api.block.ChaosRetainedAppearance;
 import dev.elifian.chaoslib.common.cache.object.BakedGeoModel;
 import dev.elifian.chaoslib.common.client.animation.GeoAnimationData;
 import dev.elifian.chaoslib.common.client.animation.GeoAnimationLoader;
 import dev.elifian.chaoslib.common.client.animation.GeoAnimationRuntime;
+import dev.elifian.chaoslib.common.client.texture.AnimatedTextureSupport;
 import dev.elifian.chaoslib.common.engine.ChaosEngineConfig;
-import dev.elifian.chaoslib.common.api.block.ChaosRetainedAppearance;
 import dev.elifian.chaoslib.common.loading.GeoModelLoader;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
-//#if MC >= 26.3
-//$$ import dev.elifian.chaoslib.common.util.GeoSubmitRenderer;
-//#else
-import dev.elifian.chaoslib.common.util.GeoImmediateRenderer;
-//#endif
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
-//#if MC >= 26.3
-//$$ import net.minecraft.client.renderer.rendertype.RenderTypes;
-//#endif
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import org.joml.Matrix4f;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+//#if MC >= 26.3
+//$$ import dev.elifian.chaoslib.common.util.GeoSubmitRenderer;
+//$$ import net.minecraft.client.renderer.rendertype.RenderTypes;
+//#else
+import dev.elifian.chaoslib.common.util.GeoImmediateRenderer;
+//#endif
 
 /**
  * Draws a {@link ChaosRetainedAppearance} as an item (hand, ground, frames, GUI) with CPU immediate geometry; these draws
@@ -48,6 +48,7 @@ public final class ChaosRetainedItemRenderer {
 
     public static void render(ChaosRetainedAppearance appearance, int yawSteps, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
         BakedGeoModel model = MODEL_CACHE.computeIfAbsent(appearance.model(), GeoModelLoader::load);
+        ResourceLocation texture = AnimatedTextureSupport.resolveRenderTexture(appearance.texture());
 
         poseStack.pushPose();
         poseStack.translate(0.5d, 0.0d, 0.5d);
@@ -59,13 +60,17 @@ public final class ChaosRetainedItemRenderer {
             poseStack.mulPose(Axis.YP.rotation(steps * ((float) Math.PI * 0.5f)));
 //#endif
         }
+//#if MC >= 1.21.1
+        //$$ poseStack.mulPose(new Matrix4f(appearance.root()));
+//#else
+        poseStack.mulPoseMatrix(new Matrix4f(appearance.root()));
+//#endif
         model.resetPose();
         applyPose(model, appearance);
 //#if MC >= 26.3
-        //$$ GeoSubmitRenderer.submitModel(bufferSource, poseStack, RenderTypes.entityCutoutCull(appearance.texture()), model, packedLight, packedOverlay, appearance.tint());
+        //$$ GeoSubmitRenderer.submitModel(bufferSource, poseStack, RenderTypes.entityCutoutCull(texture), model, packedLight, packedOverlay, appearance.tint());
 //#else
-        VertexConsumer buffer = bufferSource.getBuffer(RenderType.entityCutout(appearance.texture()));
-        GeoImmediateRenderer.renderModel(model, poseStack, buffer, packedLight, packedOverlay, appearance.tint());
+        GeoImmediateRenderer.renderModel(model, poseStack, bufferSource.getBuffer(RenderType.entityCutout(texture)), packedLight, packedOverlay, appearance.tint());
 //#endif
         poseStack.popPose();
     }
