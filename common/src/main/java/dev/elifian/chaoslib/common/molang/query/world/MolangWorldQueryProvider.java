@@ -3,12 +3,12 @@ package dev.elifian.chaoslib.common.molang.query.world;
 import dev.elifian.chaoslib.common.molang.MolangQueryNames;
 import dev.elifian.chaoslib.common.molang.MolangQueryProvider;
 import dev.elifian.chaoslib.common.molang.MolangRuntime;
-//#if MC >= 26.3
-//$$ import net.minecraft.world.attribute.EnvironmentAttributes;
-//#endif
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
+//#if MC >= 26.3
+//$$ import net.minecraft.world.attribute.EnvironmentAttributes;
+//#endif
 
 public final class MolangWorldQueryProvider implements MolangQueryProvider {
     public interface Access {

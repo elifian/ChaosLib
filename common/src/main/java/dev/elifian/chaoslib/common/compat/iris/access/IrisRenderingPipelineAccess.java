@@ -19,19 +19,13 @@ public interface IrisRenderingPipelineAccess {
 
     void chaoslib$restoreFramebuffer();
 
-    ShaderInstance chaoslib$createShader(String name, ProgramSource source, ProgramId programId, AlphaTest fallbackAlpha, VertexFormat vertexFormat, FogMode fogMode, boolean isIntensity, boolean isFullbright, boolean isGlint,
 //#if MC >= 1.21.1
-            //$$ boolean isText, boolean isIeCompat
+    //$$ ShaderInstance chaoslib$createShader(String name, ProgramSource source, ProgramId programId, AlphaTest fallbackAlpha, VertexFormat vertexFormat, FogMode fogMode, boolean isIntensity, boolean isFullbright, boolean isGlint, boolean isText, boolean isIeCompat) throws IOException;
+//$$
+    //$$ ShaderInstance chaoslib$createShadowShader(String name, ProgramSource source, ProgramId programId, AlphaTest fallbackAlpha, VertexFormat vertexFormat, boolean isIntensity, boolean isFullbright, boolean isText, boolean isIeCompat) throws IOException;
 //#else
-            boolean isText
-//#endif
-    ) throws IOException;
+    ShaderInstance chaoslib$createShader(String name, ProgramSource source, ProgramId programId, AlphaTest fallbackAlpha, VertexFormat vertexFormat, FogMode fogMode, boolean isIntensity, boolean isFullbright, boolean isGlint, boolean isText) throws IOException;
 
-    ShaderInstance chaoslib$createShadowShader(String name, ProgramSource source, ProgramId programId, AlphaTest fallbackAlpha, VertexFormat vertexFormat, boolean isIntensity, boolean isFullbright,
-//#if MC >= 1.21.1
-            //$$ boolean isText, boolean isIeCompat
-//#else
-            boolean isText
+    ShaderInstance chaoslib$createShadowShader(String name, ProgramSource source, ProgramId programId, AlphaTest fallbackAlpha, VertexFormat vertexFormat, boolean isIntensity, boolean isFullbright, boolean isText) throws IOException;
 //#endif
-    ) throws IOException;
 }

@@ -19,13 +19,16 @@ import net.minecraft.world.InteractionHand;
 
 @Mixin(BlockBehaviour.BlockStateBase.class)
 abstract class RetainedBlockUseMixin {
-    //#if MC >= 1.21.1
+//#if MC >= 1.21.1
     //$$ @Inject(method = "useWithoutItem", at = @At("HEAD"), cancellable = true)
-    //$$ private void chaoslib$firePartUse(Level level, Player player, BlockHitResult hit, CallbackInfoReturnable<InteractionResult> result) {
-    //#else
+//#else
     @Inject(method = "use", at = @At("HEAD"), cancellable = true)
+//#endif
+//#if MC >= 1.21.1
+    //$$ private void chaoslib$firePartUse(Level level, Player player, BlockHitResult hit, CallbackInfoReturnable<InteractionResult> result) {
+//#else
     private void chaoslib$firePartUse(Level level, Player player, InteractionHand hand, BlockHitResult hit, CallbackInfoReturnable<InteractionResult> result) {
-    //#endif
+//#endif
         BlockState state = (BlockState) (Object) this;
         if (!ChaosRetainedEvents.hasPartUseListeners() || !(state.getBlock() instanceof ChaosRetainedBlock block)) {
             return;

@@ -1,4 +1,4 @@
-//#if MC < 1.21.1
+//#file-if MC < 1.21.1
 package dev.elifian.chaoslib.fabric.mixin.compat.sodium;
 
 import dev.elifian.chaoslib.fabric.compat.sodium.hook.SodiumOptionsGuiHooks;
@@ -23,4 +23,3 @@ abstract class SodiumOptionsGuiMixin {
         SodiumOptionsGuiHooks.addChaosLibPages(this.pages);
     }
 }
-//#endif

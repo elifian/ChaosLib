@@ -3,10 +3,10 @@ package dev.elifian.chaoslib.common.api.model.render;
 import dev.elifian.chaoslib.common.api.ChaosApi;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.resources.ResourceLocation;
 //#if MC >= 26.3
 //$$ import net.minecraft.client.renderer.rendertype.RenderTypes;
 //#endif
-import net.minecraft.resources.ResourceLocation;
 
 @ClientOnly
 @ChaosApi.Since("2.2.0")

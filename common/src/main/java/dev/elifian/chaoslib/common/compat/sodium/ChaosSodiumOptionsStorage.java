@@ -18,19 +18,21 @@ public final class ChaosSodiumOptionsStorage implements OptionStorage<ChaosLibCl
 
 //#if MC >= 1.21.1
     //$$ ChaosLibClientOptions getData() {
+        //$$ return this.data;
+    //$$ }
+//$$
+    //$$ void save() {
+        //$$ ChaosLibClientConfig.apply(this.data);
+    //$$ }
 //#else
     @Override
     public ChaosLibClientOptions getData() {
-//#endif
         return this.data;
     }
 
-//#if MC >= 1.21.1
-    //$$ void save() {
-//#else
     @Override
     public void save() {
-//#endif
         ChaosLibClientConfig.apply(this.data);
     }
+//#endif
 }

@@ -12,18 +12,16 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-//#if MC >= 26.3
-//$$ import net.minecraft.client.renderer.entity.state.EntityRenderState;
-//$$ import net.minecraft.client.renderer.state.level.CameraRenderState;
-//#endif
-//#if MC < 26.3
-import net.minecraft.resources.ResourceLocation;
-//#endif
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 //#if MC >= 26.3
+//$$ import net.minecraft.client.renderer.entity.state.EntityRenderState;
+//$$ import net.minecraft.client.renderer.state.level.CameraRenderState;
 //$$ import org.joml.FrustumIntersection;
+//#endif
+//#if MC < 26.3
+import net.minecraft.resources.ResourceLocation;
 //#endif
 
 @ClientOnly
@@ -67,17 +65,6 @@ public final class ChaosRetainedEntityDispatcher<T extends Entity & ChaosRetaine
         return isVisible(frustum, minX, minY, minZ, maxX, maxY, maxZ) && (ChaosShaderPackRendering.isRenderingShadow() || ChaosSodiumVisibility.isBoxVisible(minX, minY, minZ, maxX, maxY, maxZ));
     }
 
-//#if MC < 26.3
-    @ChaosApi.Since("2.2.0")
-    public AABB renderBounds(Entity entity) {
-        @SuppressWarnings("unchecked")
-        T retained = (T) entity;
-        double radius = boundingRadius(retained);
-        AABB box = retained.getBoundingBoxForCulling();
-        return new AABB(Math.min(box.minX, retained.getX() - radius), Math.min(box.minY, retained.getY() - radius), Math.min(box.minZ, retained.getZ() - radius), Math.max(box.maxX, retained.getX() + radius), Math.max(box.maxY, retained.getY() + radius), Math.max(box.maxZ, retained.getZ() + radius));
-    }
-//#endif
-
     private double boundingRadius(T entity) {
         ChaosRetainedEntityAppearance appearance = ChaosRetainedEntityManager.currentAppearance(entity);
         if (appearance == null) appearance = ChaosRetainedEntityAppearanceRegistry.resolve(entity);
@@ -99,7 +86,24 @@ public final class ChaosRetainedEntityDispatcher<T extends Entity & ChaosRetaine
 //#endif
     }
 
+    @SuppressWarnings("unchecked")
+    private static <E extends Entity> @Nullable ChaosRetainedEntityRenderer<E, Object> retainedRenderer(E entity) {
+        return ChaosRetainedEntityRenderers.resolve(entity.getType()) instanceof ChaosRetainedEntityRenderer<?, ?> renderer ? (ChaosRetainedEntityRenderer<E, Object>) renderer : null;
+    }
+
+    private static boolean isVisible(Frustum frustum, double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
+        if (frustum.getClass() == Frustum.class) {
+            return isCubeInFrustum((FrustumInvoker) frustum, minX, minY, minZ, maxX, maxY, maxZ);
+        }
+        return frustum.isVisible(new AABB(minX, minY, minZ, maxX, maxY, maxZ));
+    }
+
 //#if MC >= 26.3
+    //$$ private static boolean isCubeInFrustum(FrustumInvoker frustum, double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
+        //$$ int intersection = frustum.invokeCubeInFrustum(minX, minY, minZ, maxX, maxY, maxZ);
+        //$$ return intersection == FrustumIntersection.INSIDE || intersection == FrustumIntersection.INTERSECT;
+    //$$ }
+//$$
     //$$ public static final class RenderState<T extends Entity & ChaosRetainedEntity> extends EntityRenderState {
         //$$ private T entity;
         //$$ private float entityYaw;
@@ -132,7 +136,20 @@ public final class ChaosRetainedEntityDispatcher<T extends Entity & ChaosRetaine
         //$$ }
         //$$ super.submit(state, poseStack, bufferSource, camera);
     //$$ }
+//$$
+    //$$ @ChaosApi.Since("2.2.0")
+    //$$ public AABB renderBounds(Entity entity, float partialTick) {
+        //$$ @SuppressWarnings("unchecked")
+        //$$ T retained = (T) entity;
+        //$$ double radius = boundingRadius(retained);
+        //$$ AABB box = this.getBoundingBoxForCulling(retained, partialTick);
+        //$$ return new AABB(Math.min(box.minX, retained.getX() - radius), Math.min(box.minY, retained.getY() - radius), Math.min(box.minZ, retained.getZ() - radius), Math.max(box.maxX, retained.getX() + radius), Math.max(box.maxY, retained.getY() + radius), Math.max(box.maxZ, retained.getZ() + radius));
+    //$$ }
 //#else
+    private static boolean isCubeInFrustum(FrustumInvoker frustum, double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
+        return frustum.invokeCubeInFrustum(minX, minY, minZ, maxX, maxY, maxZ);
+    }
+
     @Override
     public void render(T entity, float entityYaw, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight) {
         ChaosRetainedEntityManager.ensureRegistered(entity);
@@ -150,6 +167,15 @@ public final class ChaosRetainedEntityDispatcher<T extends Entity & ChaosRetaine
 //#endif
 
 //#if MC < 26.3
+    @ChaosApi.Since("2.2.0")
+    public AABB renderBounds(Entity entity) {
+        @SuppressWarnings("unchecked")
+        T retained = (T) entity;
+        double radius = boundingRadius(retained);
+        AABB box = retained.getBoundingBoxForCulling();
+        return new AABB(Math.min(box.minX, retained.getX() - radius), Math.min(box.minY, retained.getY() - radius), Math.min(box.minZ, retained.getZ() - radius), Math.max(box.maxX, retained.getX() + radius), Math.max(box.maxY, retained.getY() + radius), Math.max(box.maxZ, retained.getZ() + radius));
+    }
+
     @Override
     public ResourceLocation getTextureLocation(T entity) {
         ChaosRetainedEntityAppearance appearance = ChaosRetainedEntityManager.currentAppearance(entity);
@@ -160,21 +186,4 @@ public final class ChaosRetainedEntityDispatcher<T extends Entity & ChaosRetaine
         return appearance.texture();
     }
 //#endif
-
-    @SuppressWarnings("unchecked")
-    private static <E extends Entity> @Nullable ChaosRetainedEntityRenderer<E, Object> retainedRenderer(E entity) {
-        return ChaosRetainedEntityRenderers.resolve(entity.getType()) instanceof ChaosRetainedEntityRenderer<?, ?> renderer ? (ChaosRetainedEntityRenderer<E, Object>) renderer : null;
-    }
-
-    private static boolean isVisible(Frustum frustum, double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
-        if (frustum.getClass() == Frustum.class) {
-//#if MC >= 26.3
-            //$$ int intersection = ((FrustumInvoker) frustum).invokeCubeInFrustum(minX, minY, minZ, maxX, maxY, maxZ);
-            //$$ return intersection == FrustumIntersection.INSIDE || intersection == FrustumIntersection.INTERSECT;
-//#else
-            return ((FrustumInvoker) frustum).invokeCubeInFrustum(minX, minY, minZ, maxX, maxY, maxZ);
-//#endif
-        }
-        return frustum.isVisible(new AABB(minX, minY, minZ, maxX, maxY, maxZ));
-    }
 }

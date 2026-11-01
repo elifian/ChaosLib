@@ -6,15 +6,15 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
+
+import java.util.ArrayList;
+import java.util.List;
 //#if MC >= 26.3
 import net.neoforged.neoforge.transfer.item.WorldlyContainerWrapper;
 //#else
 //$$ import net.neoforged.neoforge.items.wrapper.InvWrapper;
 //$$ import net.neoforged.neoforge.items.wrapper.SidedInvWrapper;
 //#endif
-
-import java.util.ArrayList;
-import java.util.List;
 
 final class NeoForgeBlockDataCapabilities {
     private NeoForgeBlockDataCapabilities() {

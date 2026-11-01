@@ -18,13 +18,6 @@ import net.minecraft.client.renderer.ShaderInstance;
 @ClientOnly
 public final class ChaosGuiShaderManager {
     private static final Logger LOGGER = LoggerFactory.getLogger("ChaosLib/GuiShaders");
-//#if MC >= 26.3
-    //$$ private static final String BLUR_VERTEX_SHADER = "assets/chaoslib/shaders/internal/gui/gui_blur.vsh";
-    //$$ private static final String BLUR_FRAGMENT_SHADER = "assets/chaoslib/shaders/internal/gui/gui_blur.fsh";
-    //$$ private static ChaosGpuPipeline guiBlurPipeline;
-//#else
-    private static ShaderInstance guiBlurShader;
-//#endif
 
     private ChaosGuiShaderManager() {
     }
@@ -55,10 +48,16 @@ public final class ChaosGuiShaderManager {
     }
 
 //#if MC >= 26.3
+    //$$ private static final String BLUR_VERTEX_SHADER = "assets/chaoslib/shaders/internal/gui/gui_blur.vsh";
+    //$$ private static final String BLUR_FRAGMENT_SHADER = "assets/chaoslib/shaders/internal/gui/gui_blur.fsh";
+    //$$ private static ChaosGpuPipeline guiBlurPipeline;
+//$$
     //$$ public static @Nullable ChaosGpuPipeline getGuiBlurPipeline() {
         //$$ return guiBlurPipeline;
     //$$ }
 //#else
+    private static ShaderInstance guiBlurShader;
+
     public static @Nullable ShaderInstance getGuiBlurShader() {
         return guiBlurShader;
     }

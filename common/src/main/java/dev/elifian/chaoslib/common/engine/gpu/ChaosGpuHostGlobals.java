@@ -1,11 +1,11 @@
 package dev.elifian.chaoslib.common.engine.gpu;
 
 import dev.elifian.chaoslib.common.platform.ClientOnly;
+import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
 //#if MC < 26.3
 import net.minecraft.client.renderer.ShaderInstance;
 //#endif
-import org.joml.Matrix4f;
-import org.joml.Matrix4fc;
 
 @ClientOnly
 public interface ChaosGpuHostGlobals {

@@ -162,17 +162,21 @@ public final class ChaosGuiBlurRenderer {
         if (snapshot == null) snapshot = new TextureTarget(width, height, false, Minecraft.ON_OSX);
         else if (snapshot.width != width || snapshot.height != height) snapshot.resize(width, height, Minecraft.ON_OSX);
     }
+//#endif
 
-    private static void drawBlurQuad(Matrix4f matrix, int x, int y, int width, int height, float leftU, float rightU, float topV, float bottomV) {
-        Tesselator tessellator = Tesselator.getInstance();
-//#if MC >= 1.21.1
+//#if MC < 26.3 && MC >= 1.21.1
+    //$$ private static void drawBlurQuad(Matrix4f matrix, int x, int y, int width, int height, float leftU, float rightU, float topV, float bottomV) {
+        //$$ Tesselator tessellator = Tesselator.getInstance();
         //$$ BufferBuilder buffer = tessellator.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
         //$$ buffer.addVertex(matrix, x, y, 0.0f).setUv(leftU, topV);
         //$$ buffer.addVertex(matrix, x, y + height, 0.0f).setUv(leftU, bottomV);
         //$$ buffer.addVertex(matrix, x + width, y + height, 0.0f).setUv(rightU, bottomV);
         //$$ buffer.addVertex(matrix, x + width, y, 0.0f).setUv(rightU, topV);
         //$$ BufferUploader.drawWithShader(buffer.buildOrThrow());
-//#else
+    //$$ }
+//#elseif MC < 26.3
+    private static void drawBlurQuad(Matrix4f matrix, int x, int y, int width, int height, float leftU, float rightU, float topV, float bottomV) {
+        Tesselator tessellator = Tesselator.getInstance();
         BufferBuilder buffer = tessellator.getBuilder();
         buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
         buffer.vertex(matrix, x, y, 0.0f).uv(leftU, topV).endVertex();
@@ -180,7 +184,6 @@ public final class ChaosGuiBlurRenderer {
         buffer.vertex(matrix, x + width, y + height, 0.0f).uv(rightU, bottomV).endVertex();
         buffer.vertex(matrix, x + width, y, 0.0f).uv(rightU, topV).endVertex();
         BufferUploader.drawWithShader(buffer.end());
-//#endif
     }
 //#endif
 }

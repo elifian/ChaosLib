@@ -1,4 +1,4 @@
-//#if MC >= 1.21.1
+//#file-if MC >= 1.21.1
 //$$ package dev.elifian.chaoslib.core.mixin.sodium;
 //$$
 //$$ import net.caffeinemc.mods.sodium.client.gui.options.control.AbstractScrollable;
@@ -11,4 +11,3 @@
     //$$ @Accessor("scrollbar")
     //$$ ScrollbarWidget chaoslib$scrollbar();
 //$$ }
-//#endif

@@ -37,7 +37,7 @@ public final class ChaosGpuRuntimePolicy {
         initialized = true;
         ChaosGpuExecutor gpu = ChaosGpu.executor();
         if (!gpu.isAvailable()) {
-            LOGGER.warn("The {} graphics backend of ChaosLib has no device because Minecraft runs on another graphics API; " + "GPU features are disabled", gpu.name());
+            LOGGER.warn("The {} graphics backend of ChaosLib has no device because Minecraft runs on another graphics API; GPU features are disabled", gpu.name());
             return;
         }
         boolean textureBuffers = gpu.supports(ChaosGpuFeature.TEXTURE_BUFFER);
@@ -45,7 +45,7 @@ public final class ChaosGpuRuntimePolicy {
         animationTransformFeedbackCapable = textureBuffers && gpu.supports(ChaosGpuFeature.TRANSFORM_FEEDBACK);
         resolvedTransformFeedbackCapable = textureBuffers && gpu.supports(ChaosGpuFeature.GLSL_150);
 
-        LOGGER.info("vendor='{}' renderer='{}' version='{}' amdAtiRadeon={} computeCapable={} -> " + "animationBackend={} resolvedBackend={}", gpu.vendor(), gpu.renderer(), gpu.version(), ChaosGpuDriverInfo.isAmdAtiRadeon(), computeCapable, getAnimationBackendMode(), getResolvedBackendMode());
+        LOGGER.info("vendor='{}' renderer='{}' version='{}' amdAtiRadeon={} computeCapable={} -> animationBackend={} resolvedBackend={}", gpu.vendor(), gpu.renderer(), gpu.version(), ChaosGpuDriverInfo.isAmdAtiRadeon(), computeCapable, getAnimationBackendMode(), getResolvedBackendMode());
     }
 
     public static AnimationBackendMode getAnimationBackendMode() {

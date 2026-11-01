@@ -72,23 +72,21 @@ public abstract class IrisRenderingPipelineAccessor implements IrisRenderingPipe
         ChaosGlInterop.bindFramebuffers(bindings[0], bindings[1]);
     }
 
+//#if MC >= 1.21.1
+    //$$ @Invoker("createShader")
+    //$$ @Override
+    //$$ public abstract ShaderInstance chaoslib$createShader(String name, ProgramSource source, ProgramId programId, AlphaTest fallbackAlpha, VertexFormat vertexFormat, FogMode fogMode, boolean isIntensity, boolean isFullbright, boolean isGlint, boolean isText, boolean isIeCompat) throws IOException;
+//$$
+    //$$ @Invoker("createShadowShader")
+    //$$ @Override
+    //$$ public abstract ShaderInstance chaoslib$createShadowShader(String name, ProgramSource source, ProgramId programId, AlphaTest fallbackAlpha, VertexFormat vertexFormat, boolean isIntensity, boolean isFullbright, boolean isText, boolean isIeCompat) throws IOException;
+//#else
     @Invoker("createShader")
     @Override
-    public abstract ShaderInstance chaoslib$createShader(String name, ProgramSource source, ProgramId programId, AlphaTest fallbackAlpha, VertexFormat vertexFormat, FogMode fogMode, boolean isIntensity, boolean isFullbright, boolean isGlint,
-//#if MC >= 1.21.1
-            //$$ boolean isText, boolean isIeCompat
-//#else
-            boolean isText
-//#endif
-    ) throws IOException;
+    public abstract ShaderInstance chaoslib$createShader(String name, ProgramSource source, ProgramId programId, AlphaTest fallbackAlpha, VertexFormat vertexFormat, FogMode fogMode, boolean isIntensity, boolean isFullbright, boolean isGlint, boolean isText) throws IOException;
 
     @Invoker("createShadowShader")
     @Override
-    public abstract ShaderInstance chaoslib$createShadowShader(String name, ProgramSource source, ProgramId programId, AlphaTest fallbackAlpha, VertexFormat vertexFormat, boolean isIntensity, boolean isFullbright,
-//#if MC >= 1.21.1
-            //$$ boolean isText, boolean isIeCompat
-//#else
-            boolean isText
+    public abstract ShaderInstance chaoslib$createShadowShader(String name, ProgramSource source, ProgramId programId, AlphaTest fallbackAlpha, VertexFormat vertexFormat, boolean isIntensity, boolean isFullbright, boolean isText) throws IOException;
 //#endif
-    ) throws IOException;
 }

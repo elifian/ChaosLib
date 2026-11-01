@@ -1,11 +1,12 @@
 package dev.elifian.chaoslib.common.engine.gpu;
 
+
+import dev.elifian.chaoslib.common.platform.ClientOnly;
 //#if MC >= 26.3
 //$$ import dev.elifian.chaoslib.common.engine.gpu.vk.ChaosVkExecutor;
 //#else
 import dev.elifian.chaoslib.common.engine.gpu.gl.ChaosGlExecutor;
 //#endif
-import dev.elifian.chaoslib.common.platform.ClientOnly;
 
 @ClientOnly
 public final class ChaosGpu {

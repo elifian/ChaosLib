@@ -100,9 +100,7 @@ public final class ChaosClientTickSpreader {
         float phase = ((entity.getId() * 0x9E3779B9) >>> 8) * PHASE_SCALE;
         float compressed = dueFrameStep + phase * (1.0f - 2.0f * dueFrameStep);
         float lastTick = ((ChaosTickSpreadEntity) entity).chaoslib$tickPhase();
-        if (lastTick < 0.0f || lastTick == tickPartialTick) {
-            return compressed;
-        }
+        if (lastTick < 0.0f || lastTick == tickPartialTick) return compressed;
         return Math.min(compressed, lastTick + dueFrameStep);
     }
 

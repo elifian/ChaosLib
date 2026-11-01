@@ -2,11 +2,14 @@ package dev.elifian.chaoslib.common.network.s2c;
 
 import dev.elifian.chaoslib.common.ChaosLib;
 import dev.elifian.chaoslib.common.api.multipart.GeoTrackedBonePose;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.util.Mth;
+
+import java.util.ArrayList;
+import java.util.List;
 //#if MC < 1.21.1
 import dev.elifian.chaoslib.common.network.ChaosPacket;
 //#endif
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.util.Mth;
 //#if MC >= 1.21.1
 //$$ import net.minecraft.network.codec.StreamCodec;
 //$$ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -14,16 +17,12 @@ import net.minecraft.util.Mth;
 import net.minecraft.resources.ResourceLocation;
 //#endif
 
-import java.util.ArrayList;
-import java.util.List;
-
-public record GeoMultipartPoseSnapshotS2CPacket(int entityId, long rigHash, int partCount, long serverTick, boolean full, boolean stopped, List<Entry> entries
 //#if MC >= 1.21.1
-//$$ ) implements CustomPacketPayload {
+//$$ public record GeoMultipartPoseSnapshotS2CPacket(int entityId, long rigHash, int partCount, long serverTick, boolean full, boolean stopped, List<Entry> entries) implements CustomPacketPayload {
     //$$ public static final Type<GeoMultipartPoseSnapshotS2CPacket> TYPE = new Type<>(ChaosLib.id("multipart_pose_snapshot"));
     //$$ public static final StreamCodec<FriendlyByteBuf, GeoMultipartPoseSnapshotS2CPacket> STREAM_CODEC = CustomPacketPayload.codec(GeoMultipartPoseSnapshotS2CPacket::encode, GeoMultipartPoseSnapshotS2CPacket::decode);
 //#else
-) implements ChaosPacket {
+public record GeoMultipartPoseSnapshotS2CPacket(int entityId, long rigHash, int partCount, long serverTick, boolean full, boolean stopped, List<Entry> entries) implements ChaosPacket {
     public static final ResourceLocation ID = ChaosLib.id("multipart_pose_snapshot");
 //#endif
 
@@ -41,10 +40,12 @@ public record GeoMultipartPoseSnapshotS2CPacket(int entityId, long rigHash, int 
         entries = List.copyOf(entries);
     }
 
+//#if MC < 1.21.1
+    @Override
+//#endif
 //#if MC >= 1.21.1
     //$$ private void encode(FriendlyByteBuf buffer) {
 //#else
-    @Override
     public void encode(FriendlyByteBuf buffer) {
 //#endif
         buffer.writeVarInt(this.entityId);
@@ -108,6 +109,9 @@ public record GeoMultipartPoseSnapshotS2CPacket(int entityId, long rigHash, int 
         return (encoded >>> 1) ^ -(encoded & 1L);
     }
 
+    public record Entry(int partId, GeoTrackedBonePose pose) {
+    }
+
 //#if MC >= 1.21.1
     //$$ @Override
     //$$ public Type<? extends CustomPacketPayload> type() {
@@ -119,7 +123,4 @@ public record GeoMultipartPoseSnapshotS2CPacket(int entityId, long rigHash, int 
         return ID;
     }
 //#endif
-
-    public record Entry(int partId, GeoTrackedBonePose pose) {
-    }
 }

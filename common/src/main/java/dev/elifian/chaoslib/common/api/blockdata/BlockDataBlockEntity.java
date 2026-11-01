@@ -1,8 +1,5 @@
 package dev.elifian.chaoslib.common.api.blockdata;
 
-//#if MC >= 26.3
-//$$ import com.mojang.serialization.MapCodec;
-//#endif
 import dev.elifian.chaoslib.common.api.tick.ChaosTicks;
 import dev.elifian.chaoslib.common.api.ChaosApi;
 import net.minecraft.core.BlockPos;
@@ -10,19 +7,12 @@ import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.WorldlyContainer;
-//#if MC >= 26.3
-//$$ import net.minecraft.world.entity.ContainerUser;
-//#endif
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-//#if MC >= 26.3
-//$$ import net.minecraft.world.level.storage.ValueInput;
-//$$ import net.minecraft.world.level.storage.ValueOutput;
-//#endif
 
 import org.jetbrains.annotations.Nullable;
 
@@ -31,6 +21,12 @@ import java.util.Map;
 
 //#if MC >= 1.21.1
 //$$ import net.minecraft.core.HolderLookup;
+//#endif
+//#if MC >= 26.3
+//$$ import com.mojang.serialization.MapCodec;
+//$$ import net.minecraft.world.entity.ContainerUser;
+//$$ import net.minecraft.world.level.storage.ValueInput;
+//$$ import net.minecraft.world.level.storage.ValueOutput;
 //#endif
 
 /**
@@ -42,9 +38,6 @@ import java.util.Map;
 @ChaosApi.Since("2.2.0")
 public final class BlockDataBlockEntity extends BlockEntity implements WorldlyContainer {
     private static final Map<Block, BlockEntityType<BlockDataBlockEntity>> TYPES = new IdentityHashMap<>();
-//#if MC >= 26.3
-    //$$ private static final MapCodec<CompoundTag> CONTENTS = MapCodec.assumeMapUnsafe(CompoundTag.CODEC);
-//#endif
 
     private final BlockDataContainerBlock owner;
 
@@ -80,48 +73,6 @@ public final class BlockDataBlockEntity extends BlockEntity implements WorldlyCo
         return current;
     }
 
-//#if MC >= 26.3
-    //$$ @Override
-    //$$ protected void saveAdditional(ValueOutput output) {
-        //$$ super.saveAdditional(output);
-        //$$ if (level instanceof ServerLevel serverLevel) {
-            //$$ output.store(CONTENTS, BlockData.get(serverLevel, worldPosition).get(owner.containerKey()));
-        //$$ }
-    //$$ }
-//#elseif MC >= 1.21.1
-    //$$ @Override
-    //$$ protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        //$$ super.saveAdditional(tag, registries);
-        //$$ writeContents(tag);
-    //$$ }
-//#else
-    @Override
-    protected void saveAdditional(CompoundTag tag) {
-        super.saveAdditional(tag);
-        writeContents(tag);
-    }
-//#endif
-
-//#if MC >= 26.3
-    //$$ @Override
-    //$$ protected void loadAdditional(ValueInput input) {
-        //$$ super.loadAdditional(input);
-        //$$ input.read(CONTENTS).ifPresent(this::readContents);
-    //$$ }
-//#elseif MC >= 1.21.1
-    //$$ @Override
-    //$$ protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        //$$ super.loadAdditional(tag, registries);
-        //$$ readContents(tag);
-    //$$ }
-//#else
-    @Override
-    public void load(CompoundTag tag) {
-        super.load(tag);
-        readContents(tag);
-    }
-//#endif
-
     private void readContents(CompoundTag tag) {
         if (!(level instanceof ServerLevel serverLevel)) return;
         CompoundTag contents = tag.copy();
@@ -133,14 +84,6 @@ public final class BlockDataBlockEntity extends BlockEntity implements WorldlyCo
         BlockData.get(serverLevel, worldPosition).set(owner.containerKey(), contents);
         container = null;
     }
-
-//#if MC < 26.3
-    private void writeContents(CompoundTag tag) {
-        if (level instanceof ServerLevel serverLevel) {
-            tag.merge(BlockData.get(serverLevel, worldPosition).get(owner.containerKey()));
-        }
-    }
-//#endif
 
     @Override
     public int getContainerSize() {
@@ -195,34 +138,6 @@ public final class BlockDataBlockEntity extends BlockEntity implements WorldlyCo
         if (view != null) view.clearContent();
     }
 
-//#if MC >= 26.3
-    //$$ @Override
-    //$$ public void startOpen(ContainerUser user) {
-        //$$ BlockDataContainer view = container();
-        //$$ if (view != null) view.startOpen(user);
-    //$$ }
-//#else
-    @Override
-    public void startOpen(Player player) {
-        BlockDataContainer view = container();
-        if (view != null) view.startOpen(player);
-    }
-//#endif
-
-//#if MC >= 26.3
-    //$$ @Override
-    //$$ public void stopOpen(ContainerUser user) {
-        //$$ BlockDataContainer view = container();
-        //$$ if (view != null) view.stopOpen(user);
-    //$$ }
-//#else
-    @Override
-    public void stopOpen(Player player) {
-        BlockDataContainer view = container();
-        if (view != null) view.stopOpen(player);
-    }
-//#endif
-
     @Override
     public int[] getSlotsForFace(Direction side) {
         BlockDataContainer view = container();
@@ -240,4 +155,80 @@ public final class BlockDataBlockEntity extends BlockEntity implements WorldlyCo
         BlockDataContainer view = container();
         return view != null && view.canTakeItemThroughFace(slot, stack, side);
     }
+
+//#if MC >= 26.3
+    //$$ @Override
+    //$$ protected void saveAdditional(ValueOutput output) {
+        //$$ super.saveAdditional(output);
+        //$$ if (level instanceof ServerLevel serverLevel) {
+            //$$ output.store(CONTENTS, BlockData.get(serverLevel, worldPosition).get(owner.containerKey()));
+        //$$ }
+    //$$ }
+//$$
+    //$$ @Override
+    //$$ protected void loadAdditional(ValueInput input) {
+        //$$ super.loadAdditional(input);
+        //$$ input.read(CONTENTS).ifPresent(this::readContents);
+    //$$ }
+//$$
+    //$$ private static final MapCodec<CompoundTag> CONTENTS = MapCodec.assumeMapUnsafe(CompoundTag.CODEC);
+//#elseif MC >= 1.21.1
+    //$$ @Override
+    //$$ protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        //$$ super.saveAdditional(tag, registries);
+        //$$ writeContents(tag);
+    //$$ }
+//$$
+    //$$ @Override
+    //$$ protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        //$$ super.loadAdditional(tag, registries);
+        //$$ readContents(tag);
+    //$$ }
+//#else
+    @Override
+    protected void saveAdditional(CompoundTag tag) {
+        super.saveAdditional(tag);
+        writeContents(tag);
+    }
+
+    @Override
+    public void load(CompoundTag tag) {
+        super.load(tag);
+        readContents(tag);
+    }
+//#endif
+
+//#if MC < 26.3
+    private void writeContents(CompoundTag tag) {
+        if (level instanceof ServerLevel serverLevel) {
+            tag.merge(BlockData.get(serverLevel, worldPosition).get(owner.containerKey()));
+        }
+    }
+//#endif
+
+//#if MC >= 26.3
+    //$$ @Override
+    //$$ public void startOpen(ContainerUser user) {
+        //$$ BlockDataContainer view = container();
+        //$$ if (view != null) view.startOpen(user);
+    //$$ }
+//$$
+    //$$ @Override
+    //$$ public void stopOpen(ContainerUser user) {
+        //$$ BlockDataContainer view = container();
+        //$$ if (view != null) view.stopOpen(user);
+    //$$ }
+//#else
+    @Override
+    public void startOpen(Player player) {
+        BlockDataContainer view = container();
+        if (view != null) view.startOpen(player);
+    }
+
+    @Override
+    public void stopOpen(Player player) {
+        BlockDataContainer view = container();
+        if (view != null) view.stopOpen(player);
+    }
+//#endif
 }

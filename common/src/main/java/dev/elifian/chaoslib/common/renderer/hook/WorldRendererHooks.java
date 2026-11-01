@@ -1,20 +1,14 @@
 package dev.elifian.chaoslib.common.renderer.hook;
 
-//#if MC >= 26.3
-//$$ import com.mojang.blaze3d.vertex.PoseStack;
-//#endif
 import dev.elifian.chaoslib.common.engine.ChaosEngineConfig;
-//#if MC >= 26.3
-//$$ import dev.elifian.chaoslib.common.engine.gpu.ChaosGpu;
-//#endif
 import dev.elifian.chaoslib.common.gpu.render.ChaosGpuWorldRenderDispatcher;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
-//#if MC >= 26.3
-//$$ import dev.elifian.chaoslib.common.platform.render.ChaosWorldRenderStage;
-//$$ import dev.elifian.chaoslib.common.platform.render.ChaosWorldRenderStageDispatcher;
-//#endif
 import dev.elifian.chaoslib.common.renderer.block.ChaosBlockEntityRenderFrameClock;
 //#if MC >= 26.3
+//$$ import com.mojang.blaze3d.vertex.PoseStack;
+//$$ import dev.elifian.chaoslib.common.engine.gpu.ChaosGpu;
+//$$ import dev.elifian.chaoslib.common.platform.render.ChaosWorldRenderStage;
+//$$ import dev.elifian.chaoslib.common.platform.render.ChaosWorldRenderStageDispatcher;
 //$$ import net.minecraft.client.Camera;
 //$$ import net.minecraft.client.Minecraft;
 //$$ import net.minecraft.client.renderer.state.level.CameraRenderState;
@@ -23,11 +17,6 @@ import dev.elifian.chaoslib.common.renderer.block.ChaosBlockEntityRenderFrameClo
 
 @ClientOnly
 public final class WorldRendererHooks {
-//#if MC >= 26.3
-    //$$ private static final Matrix4f PROJECTION = new Matrix4f();
-    //$$ private static final PoseStack POSE_STACK = new PoseStack();
-//$$
-//#endif
     private WorldRendererHooks() {
     }
 
@@ -40,7 +29,10 @@ public final class WorldRendererHooks {
     public static void endRenderFrame() {
         ChaosGpuWorldRenderDispatcher.endWorldRender();
     }
+
 //#if MC >= 26.3
+    //$$ private static final Matrix4f PROJECTION = new Matrix4f();
+    //$$ private static final PoseStack POSE_STACK = new PoseStack();
 //$$
     //$$ public static void renderOpaqueStages(CameraRenderState camera) {
         //$$ dispatch(ChaosWorldRenderStage.AFTER_SKY, camera);

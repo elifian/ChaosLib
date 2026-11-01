@@ -3,10 +3,10 @@ package dev.elifian.chaoslib.common.gpu.render;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import dev.elifian.chaoslib.common.util.RenderUtils;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.phys.Vec3;
 //#if MC >= 26.3
 //$$ import net.minecraft.world.attribute.EnvironmentAttributes;
 //#endif
-import net.minecraft.world.phys.Vec3;
 
 @ClientOnly
 public final class ChaosSunDirection {

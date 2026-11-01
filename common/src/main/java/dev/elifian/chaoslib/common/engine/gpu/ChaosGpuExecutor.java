@@ -1,16 +1,17 @@
 package dev.elifian.chaoslib.common.engine.gpu;
 
-//#if MC >= 26.3
-//$$ import com.mojang.renderpearl.api.buffers.GpuBuffer;
-//$$ import com.mojang.renderpearl.api.textures.GpuSampler;
-//$$ import com.mojang.renderpearl.api.textures.GpuTextureView;
-//#endif
+
 import dev.elifian.chaoslib.common.api.ChaosApi;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
 import net.minecraft.resources.ResourceLocation;
+//#if MC >= 26.3
+//$$ import com.mojang.renderpearl.api.buffers.GpuBuffer;
+//$$ import com.mojang.renderpearl.api.textures.GpuSampler;
+//$$ import com.mojang.renderpearl.api.textures.GpuTextureView;
+//#endif
 
 @ClientOnly
 public interface ChaosGpuExecutor {
@@ -110,21 +111,6 @@ public interface ChaosGpuExecutor {
 
     ChaosGpuTexture lightmapTexture();
 
-//#if MC >= 26.3
-    //$$ ChaosGpuBuffer foreignBuffer(GpuBuffer buffer);
-//$$
-    //$$ ChaosGpuTexture foreignTexture(GpuTextureView view);
-//$$
-    //$$ ChaosGpuTexture foreignTexture(GpuTextureView view, GpuSampler sampler);
-//$$
-    //$$ ChaosGpuTexture createHostTexture2D(String label, ChaosGpuTextureFormat format, int width, int height);
-//$$
-    //$$ GpuTextureView hostView(ChaosGpuTexture texture);
-//$$
-    //$$ GpuBuffer hostView(ChaosGpuBuffer buffer);
-//$$
-//#endif
-
     ChaosGpuHostGlobals hostGlobals();
 
     ChaosGpuDepthTarget currentDepthTarget();
@@ -164,4 +150,18 @@ public interface ChaosGpuExecutor {
     void checkErrors(String stage);
 
     boolean failIfErrored(String stage);
+
+//#if MC >= 26.3
+    //$$ ChaosGpuBuffer foreignBuffer(GpuBuffer buffer);
+//$$
+    //$$ ChaosGpuTexture foreignTexture(GpuTextureView view);
+//$$
+    //$$ ChaosGpuTexture foreignTexture(GpuTextureView view, GpuSampler sampler);
+//$$
+    //$$ ChaosGpuTexture createHostTexture2D(String label, ChaosGpuTextureFormat format, int width, int height);
+//$$
+    //$$ GpuTextureView hostView(ChaosGpuTexture texture);
+//$$
+    //$$ GpuBuffer hostView(ChaosGpuBuffer buffer);
+//#endif
 }

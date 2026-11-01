@@ -27,16 +27,6 @@ public interface ChaosGpuRenderPass extends ChaosGpuPass {
 
     void drawInstanced(ChaosGpuPrimitive primitive, int first, int count, int instances);
 
-//#if MC >= 26.3
-    //$$ void drawIndexed(ChaosGpuPrimitive primitive, ChaosGpuBuffer indices, boolean wideIndices, int indexCount, int instanceCount, int firstIndex, int baseVertex);
-//$$
-    //$$ void multiDrawIndexed(ChaosGpuPrimitive primitive, ChaosGpuBuffer indices, boolean wideIndices, long commands, int drawCount);
-//$$
-    //$$ void multiDrawIndexedIndirect(ChaosGpuPrimitive primitive, ChaosGpuBuffer indices, boolean wideIndices, long commands, int drawCount);
-//$$
-    //$$ void drawIndexedIndirect(ChaosGpuPrimitive primitive, ChaosGpuBuffer indices, boolean wideIndices, ChaosGpuBuffer commands, long byteOffset, int drawCount);
-//$$
-//#endif
     void drawIndexedIndirect(long byteOffset);
 
     void multiDrawIndexedIndirect(long byteOffset, int drawCount, int stride);
@@ -46,4 +36,14 @@ public interface ChaosGpuRenderPass extends ChaosGpuPass {
     void beginFeedback(ChaosGpuPrimitive primitive);
 
     void endFeedback();
+
+//#if MC >= 26.3
+    //$$ void drawIndexed(ChaosGpuPrimitive primitive, ChaosGpuBuffer indices, boolean wideIndices, int indexCount, int instanceCount, int firstIndex, int baseVertex);
+//$$
+    //$$ void multiDrawIndexed(ChaosGpuPrimitive primitive, ChaosGpuBuffer indices, boolean wideIndices, long commands, int drawCount);
+//$$
+    //$$ void multiDrawIndexedIndirect(ChaosGpuPrimitive primitive, ChaosGpuBuffer indices, boolean wideIndices, long commands, int drawCount);
+//$$
+    //$$ void drawIndexedIndirect(ChaosGpuPrimitive primitive, ChaosGpuBuffer indices, boolean wideIndices, ChaosGpuBuffer commands, long byteOffset, int drawCount);
+//#endif
 }

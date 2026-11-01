@@ -1,4 +1,4 @@
-//#if MC >= 1.21.1
+//#file-if MC >= 1.21.1
 //$$ package dev.elifian.chaoslib.core.sodium;
 //$$
 //$$ import dev.elifian.chaoslib.common.platform.ClientOnly;
@@ -33,4 +33,3 @@
         //$$ graphics.fill(row.getX(), row.getY(), row.getX() + ACCENT_WIDTH, row.getLimitY(), theme.theme | OPAQUE);
     //$$ }
 //$$ }
-//#endif

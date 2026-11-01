@@ -1,4 +1,4 @@
-//#if MC < 1.21.1
+//#file-if MC < 1.21.1
 package dev.elifian.chaoslib.fabric;
 
 import dev.elifian.chaoslib.common.compat.iris.ChaosShaderPackPrograms;
@@ -17,4 +17,3 @@ public final class FabricShaderPackCompatHelper implements ShaderPackCompatHelpe
         ChaosShaderPackPrograms.setProvider(provider);
     }
 }
-//#endif

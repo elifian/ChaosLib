@@ -1,13 +1,7 @@
 package dev.elifian.chaoslib.common.multipart.runtime;
 
-//#if MC >= 26.3
-//$$ import dev.elifian.chaoslib.common.ChaosLib;
-//#endif
 import dev.elifian.chaoslib.common.api.multipart.GeoMultipartEntity;
 import dev.elifian.chaoslib.common.api.tick.ChaosTicks;
-//#if MC >= 26.3
-//$$ import dev.elifian.chaoslib.common.platform.Services;
-//#endif
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerChunkCache;
@@ -20,11 +14,13 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Map;
+import java.util.WeakHashMap;
 //#if MC < 26.3
 import java.util.UUID;
 //#endif
-import java.util.WeakHashMap;
 //#if MC >= 26.3
+//$$ import dev.elifian.chaoslib.common.ChaosLib;
+//$$ import dev.elifian.chaoslib.common.platform.Services;
 //$$ import java.util.function.Supplier;
 //#endif
 
@@ -35,21 +31,10 @@ public final class GeoMultipartChunkTickets {
     private static final double MAX_LOOKAHEAD_BLOCKS = 20.0d;
     private static final double MARGIN_BLOCKS = 1.0d;
     private static final int MAX_CHUNK_SPAN = 4;
-//#if MC >= 26.3
-    //$$ private static Supplier<TicketType> ticket;
-//#else
-    private static final TicketType<UUID> TICKET = TicketType.create("chaoslib_multipart", UUID::compareTo, LIFESPAN_TICKS);
-//#endif
     private static final Map<Entity, State> STATES = new WeakHashMap<>();
 
     private GeoMultipartChunkTickets() {
     }
-//#if MC >= 26.3
-//$$
-    //$$ public static void bootstrap() {
-        //$$ ticket = Services.REGISTRATION.registerTicketType(ChaosLib.id("multipart"), new TicketType(LIFESPAN_TICKS, TicketType.FLAG_LOADING));
-    //$$ }
-//#endif
 
     public static void tick(Entity entity, GeoMultipartEntity multipart) {
         if (!(entity.level() instanceof ServerLevel level) || entity.isRemoved() || !multipart.keepsMultipartChunksLoaded()) {
@@ -92,4 +77,14 @@ public final class GeoMultipartChunkTickets {
         private final LongOpenHashSet chunks = new LongOpenHashSet();
         private long refreshedTick = Long.MIN_VALUE / 2;
     }
+
+//#if MC >= 26.3
+    //$$ private static Supplier<TicketType> ticket;
+//$$
+    //$$ public static void bootstrap() {
+        //$$ ticket = Services.REGISTRATION.registerTicketType(ChaosLib.id("multipart"), new TicketType(LIFESPAN_TICKS, TicketType.FLAG_LOADING));
+    //$$ }
+//#else
+    private static final TicketType<UUID> TICKET = TicketType.create("chaoslib_multipart", UUID::compareTo, LIFESPAN_TICKS);
+//#endif
 }

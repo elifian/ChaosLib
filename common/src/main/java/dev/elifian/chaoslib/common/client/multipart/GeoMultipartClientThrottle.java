@@ -4,12 +4,12 @@ import dev.elifian.chaoslib.common.api.multipart.GeoMultipartEntity;
 import dev.elifian.chaoslib.common.multipart.runtime.GeoMultipartRuntimeCoordinator;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import net.minecraft.client.Minecraft;
-//#if MC >= 26.3
-//$$ import net.minecraft.client.gui.components.debug.DebugScreenEntries;
-//#endif
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
+//#if MC >= 26.3
+//$$ import net.minecraft.client.gui.components.debug.DebugScreenEntries;
+//#endif
 
 @ClientOnly
 public final class GeoMultipartClientThrottle {

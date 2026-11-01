@@ -1,4 +1,4 @@
-//#if MC >= 1.21.1
+//#file-if MC >= 1.21.1
 //$$ package dev.elifian.chaoslib.core.mixin.sodium;
 //$$
 //$$ import dev.elifian.chaoslib.core.sodium.ChaosSodiumDefaults;
@@ -18,4 +18,3 @@
         //$$ }
     //$$ }
 //$$ }
-//#endif

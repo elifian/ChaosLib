@@ -17,11 +17,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(EntityRenderDispatcher.class)
 abstract class EntityRenderDispatcherMixin {
     @Inject(method = "renderHitbox", at = @At("HEAD"), cancellable = true)
-    private static void skipVanillaRootDebugHitbox(PoseStack matrices, VertexConsumer vertices, Entity entity, float tickDelta,
 //#if MC >= 1.21.1
-            //$$ float red, float green, float blue,
+    //$$ private static void skipVanillaRootDebugHitbox(PoseStack matrices, VertexConsumer vertices, Entity entity, float tickDelta, float red, float green, float blue, CallbackInfo ci) {
+//#else
+    private static void skipVanillaRootDebugHitbox(PoseStack matrices, VertexConsumer vertices, Entity entity, float tickDelta, CallbackInfo ci) {
 //#endif
-            CallbackInfo ci) {
         if (GeoMultipartClientHooks.shouldHideRootDebugHitbox(entity)) ci.cancel();
     }
 

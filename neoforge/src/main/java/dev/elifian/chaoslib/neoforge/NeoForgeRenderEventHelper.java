@@ -1,22 +1,16 @@
 package dev.elifian.chaoslib.neoforge;
 
-//#if MC < 26.3
-//$$ import dev.elifian.chaoslib.common.platform.render.ChaosWorldRenderStage;
-//#endif
 import dev.elifian.chaoslib.common.platform.render.ChaosWorldRenderStageDispatcher;
 import dev.elifian.chaoslib.common.platform.render.ChaosWorldRenderStageListener;
 import dev.elifian.chaoslib.common.platform.services.RenderEventHelper;
 //#if MC < 26.3
+//$$ import dev.elifian.chaoslib.common.platform.render.ChaosWorldRenderStage;
 //$$ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 //$$ import net.neoforged.neoforge.common.NeoForge;
 //$$ import org.jetbrains.annotations.Nullable;
 //#endif
 
 public final class NeoForgeRenderEventHelper implements RenderEventHelper {
-//#if MC < 26.3
-    //$$ private static boolean hooked;
-//$$
-//#endif
     @Override
     public void registerWorldRenderStageListener(ChaosWorldRenderStageListener listener) {
         ChaosWorldRenderStageDispatcher.addListener(listener);
@@ -24,7 +18,9 @@ public final class NeoForgeRenderEventHelper implements RenderEventHelper {
         //$$ hook();
 //#endif
     }
+
 //#if MC < 26.3
+    //$$ private static boolean hooked;
 //$$
     //$$ private static void hook() {
         //$$ if (hooked) return;

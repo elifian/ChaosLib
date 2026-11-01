@@ -12,6 +12,8 @@ import dev.elifian.chaoslib.common.platform.ClientOnly;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
 import org.joml.Matrix4f;
+
+import java.util.Arrays;
 //#if MC >= 26.3
 //$$ import dev.elifian.chaoslib.common.gpu.shader.ChaosGpuGeoPipeline;
 //$$ import dev.elifian.chaoslib.common.gpu.shader.ChaosGpuRenderTypeState;
@@ -24,8 +26,6 @@ import dev.elifian.chaoslib.common.engine.gpu.gl.ChaosGlInterop;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ShaderInstance;
 //#endif
-
-import java.util.Arrays;
 //#if MC < 26.3
 import java.util.IdentityHashMap;
 import java.util.Map;
@@ -34,12 +34,6 @@ import java.util.Map;
 @ClientOnly
 public final class ChaosGpuInstancedBatchRenderer {
     private static final int MAX_INSTANCES_PER_BATCH = 4096;
-//#if MC < 26.3
-    private static final String[] SHADER_SAMPLER_NAMES = {"Sampler0", "Sampler1", "Sampler2", "Sampler3", "Sampler4", "Sampler5", "Sampler6", "Sampler7", "Sampler8", "Sampler9", "Sampler10", "Sampler11"};
-    private static final Map<ShaderInstance, InstancedShaderBindings> SHADER_BINDINGS = new IdentityHashMap<>();
-    private static final ChaosGpuHostState DRAW_HOST_STATE = new ChaosGpuHostState();
-    private static final Matrix4f TEXTURE_MATRIX_SCRATCH = new Matrix4f();
-//#endif
     private static final DrawScratch SCRATCH = new DrawScratch();
 
     private ChaosGpuInstancedBatchRenderer() {
@@ -56,72 +50,6 @@ public final class ChaosGpuInstancedBatchRenderer {
         return ChaosGpuShaderManager.getGeoInstancedShader() != null;
 //#endif
     }
-
-//#if MC >= 26.3
-    //$$ public static boolean draw(Batch batch, Matrix4f projectionMatrix, Matrix4fc textureMatrix) {
-        //$$ return draw(batch.renderLayer(), batch.mesh(), batch.texture(), batch.emissiveTexture(), batch.modelViewMatrixChunks(), batch.packedLightChunks(), batch.boneLightChunks(), batch.emissiveStrengthChunks(), batch.shaderColorChunks(), batch.bonePoseDataChunks(), batch.emissiveMaskDataChunks(), batch.instanceCount(), projectionMatrix, textureMatrix);
-    //$$ }
-//#else
-    public static boolean draw(Batch batch, Matrix4f projectionMatrix) {
-        return draw(batch.renderLayer(), batch.mesh(), batch.texture(), batch.emissiveTexture(), batch.modelViewMatrixChunks(), batch.packedLightChunks(), batch.boneLightChunks(), batch.emissiveStrengthChunks(), batch.shaderColorChunks(), batch.bonePoseDataChunks(), batch.emissiveMaskDataChunks(), batch.instanceCount(), projectionMatrix);
-    }
-//#endif
-
-//#if MC >= 26.3
-    //$$ public static boolean draw(RenderType renderLayer, ChaosGpuGeoMesh mesh, ResourceLocation texture, ResourceLocation emissiveTexture, float[][] modelViewMatrixChunks, int[][] packedLightChunks, int[][][] boneLightChunks, float[][] emissiveStrengthChunks, float[][] instanceColorChunks, Object[][] bonePoseDataChunks, float[][][] emissiveMaskDataChunks, int instanceCount, Matrix4f projectionMatrix, Matrix4fc textureMatrix) {
-        //$$ ChaosGpuGeoPipeline pipeline = ChaosGpuShaderManager.getGeoInstancedPipeline();
-        //$$ if (!isDrawable(mesh, instanceCount)) return false;
-        //$$ boolean useEmissiveLayer = emissiveTexture != null;
-        //$$ boolean useBoneLightSampler = hasCompleteBoneLightData(boneLightChunks, instanceCount);
-        //$$ return drawBatches(pipeline, renderLayer, mesh, texture, emissiveTexture, projectionMatrix, textureMatrix, modelViewMatrixChunks, packedLightChunks, boneLightChunks, emissiveStrengthChunks, instanceColorChunks, bonePoseDataChunks, emissiveMaskDataChunks, instanceCount, useBoneLightSampler, useEmissiveLayer);
-    //$$ }
-//#else
-    public static boolean draw(RenderType renderLayer, ChaosGpuGeoMesh mesh, ResourceLocation texture, ResourceLocation emissiveTexture, float[][] modelViewMatrixChunks, int[][] packedLightChunks, int[][][] boneLightChunks, float[][] emissiveStrengthChunks, float[][] instanceColorChunks, Object[][] bonePoseDataChunks, float[][][] emissiveMaskDataChunks, int instanceCount, Matrix4f projectionMatrix) {
-        ShaderInstance shader = ChaosGpuShaderManager.getGeoInstancedShader();
-
-        if (shader == null) {
-            logFailure("shader-null", mesh, "instanced shader is null");
-            return false;
-        }
-        if (!isDrawable(mesh, instanceCount)) return false;
-
-        InstancedShaderBindings bindings = shaderBindings(shader);
-        if (!bindings.complete()) {
-            logMissingCoreUniforms(mesh, bindings);
-            return false;
-        }
-
-        if (!ChaosGpuGeoRenderer.prepareRenderState(shader)) {
-            ChaosGpuGeoRenderer.finishRenderState();
-            return false;
-        }
-        ChaosGpu.executor().captureHostState(DRAW_HOST_STATE, ChaosGpuHostState.VERTEX_INPUT);
-
-        try {
-            renderLayer.setupRenderState();
-            shader.apply();
-            bindings.boneCount().set(mesh.getIndexedBones().size());
-            bindings.boneDataResolved().set(0);
-            ChaosGpuGeoRenderer.bindTextures(texture, emissiveTexture);
-            boolean useEmissiveLayer = emissiveTexture != null;
-            bindings.useEmissiveLayer().set(useEmissiveLayer ? 1 : 0);
-            setupCommonShaderUniforms(shader, projectionMatrix);
-            boolean useWorldLightVolume = false;
-            boolean useBoneLightSampler = hasCompleteBoneLightData(boneLightChunks, instanceCount);
-            bindings.useWorldLightVolume().set(0);
-            bindings.useBoneLightSampler().set(useBoneLightSampler ? 1 : 0);
-            shader.apply();
-            if (ChaosGpu.executor().failIfErrored("ChaosGpuInstancedBatchRenderer.draw.setup")) return false;
-            return drawBatches(mesh, bindings.instanceBase(), modelViewMatrixChunks, packedLightChunks, boneLightChunks, emissiveStrengthChunks, instanceColorChunks, bonePoseDataChunks, emissiveMaskDataChunks, instanceCount, useBoneLightSampler && !useWorldLightVolume, useEmissiveLayer);
-        } finally {
-            renderLayer.clearRenderState();
-            shader.clear();
-            ChaosGpu.executor().checkErrors("ChaosGpuInstancedBatchRenderer.draw.shader.unbind");
-            ChaosGpu.executor().restoreHostState(DRAW_HOST_STATE);
-            ChaosGpuGeoRenderer.finishRenderState();
-        }
-    }
-//#endif
 
     private static boolean isDrawable(ChaosGpuGeoMesh mesh, int instanceCount) {
         if (!mesh.hasInstancedGeometry()) {
@@ -142,76 +70,6 @@ public final class ChaosGpuInstancedBatchRenderer {
         }
         return true;
     }
-
-//#if MC < 26.3
-    private static void setupCommonShaderUniforms(ShaderInstance shader, Matrix4f projectionMatrix) {
-        ChaosGpuHostGlobals host = ChaosGpu.executor().hostGlobals();
-        for (int i = 0; i < SHADER_SAMPLER_NAMES.length; i++) {
-            shader.setSampler(SHADER_SAMPLER_NAMES[i], ChaosGlInterop.id(host.shaderTexture(i)));
-        }
-
-        if (shader.PROJECTION_MATRIX != null) shader.PROJECTION_MATRIX.set(projectionMatrix);
-        ChaosViewRotation.apply(shader);
-        if (shader.TEXTURE_MATRIX != null) shader.TEXTURE_MATRIX.set(TEXTURE_MATRIX_SCRATCH.set(host.textureMatrix()));
-        if (shader.COLOR_MODULATOR != null) shader.COLOR_MODULATOR.set(1.0f, 1.0f, 1.0f, 1.0f);
-        if (shader.FOG_START != null) shader.FOG_START.set(host.fogStart());
-        if (shader.FOG_END != null) shader.FOG_END.set(host.fogEnd());
-        if (shader.FOG_COLOR != null) shader.FOG_COLOR.set(host.fogColor());
-        if (shader.FOG_SHAPE != null) shader.FOG_SHAPE.set(host.fogShape());
-        if (shader.SCREEN_SIZE != null) {
-            Minecraft client = Minecraft.getInstance();
-            shader.SCREEN_SIZE.set(client.getWindow().getWidth(), client.getWindow().getHeight());
-        }
-        ChaosGpuGeoRenderer.setupVanillaShaderLights(shader);
-        ChaosGpuGeoRenderer.setupSunDirection(shader);
-    }
-//#endif
-
-//#if MC >= 26.3
-    //$$ private static boolean drawBatches(ChaosGpuGeoPipeline pipeline, RenderType renderLayer, ChaosGpuGeoMesh mesh, ResourceLocation texture, ResourceLocation emissiveTexture, Matrix4f projectionMatrix, Matrix4fc textureMatrix, float[][] modelViewMatrixChunks, int[][] packedLightChunks, int[][][] boneLightChunks, float[][] emissiveStrengthChunks, float[][] instanceColorChunks, Object[][] bonePoseDataChunks, float[][][] emissiveMaskDataChunks, int instanceCount, boolean useBoneLights, boolean useEmissiveLayer) {
-        //$$ int instanceBase = uploadInstanceData(mesh, modelViewMatrixChunks, packedLightChunks, boneLightChunks, emissiveStrengthChunks, instanceColorChunks, bonePoseDataChunks, emissiveMaskDataChunks, instanceCount, useBoneLights, useEmissiveLayer);
-        //$$ if (instanceBase < 0) return false;
-//$$
-        //$$ try (ChaosGpuRenderPass pass = pipeline.begin("ChaosGpuInstancedBatchRenderer.drawBatches", ChaosGpuRenderTypeState.of(renderLayer), projectionMatrix, textureMatrix)) {
-            //$$ pipeline.bindTextures(pass, texture, emissiveTexture);
-            //$$ pipeline.setColor(pass, 1.0f, 1.0f, 1.0f, 1.0f);
-            //$$ pipeline.setLight(pass, 0, useBoneLights);
-            //$$ pipeline.setSkeleton(pass, mesh.getIndexedBones().size(), false, 0);
-            //$$ pipeline.setEmissive(pass, useEmissiveLayer, 1.0f);
-            //$$ mesh.bindInstancedGeometry(pass);
-            //$$ ChaosGpuInstanceDataStorage.bindForInstancedShaders(pass, ChaosGpuInstancedPoseBatchStorage.getPoseTextureId());
-            //$$ for (int offset = 0; offset < instanceCount; offset += MAX_INSTANCES_PER_BATCH) {
-                //$$ pipeline.setInstanceBase(pass, instanceBase + offset);
-                //$$ pass.drawInstanced(ChaosGpuPrimitive.TRIANGLES, 0, mesh.getInstancedVertexCount(), Math.min(MAX_INSTANCES_PER_BATCH, instanceCount - offset));
-                //$$ if (ChaosGpu.executor().failIfErrored("ChaosGpuInstancedBatchRenderer.drawBatches.drawArraysInstanced")) {
-                    //$$ return false;
-                //$$ }
-            //$$ }
-        //$$ }
-//$$
-        //$$ return true;
-    //$$ }
-//#else
-    private static boolean drawBatches(ChaosGpuGeoMesh mesh, Uniform instanceBaseUniform, float[][] modelViewMatrixChunks, int[][] packedLightChunks, int[][][] boneLightChunks, float[][] emissiveStrengthChunks, float[][] instanceColorChunks, Object[][] bonePoseDataChunks, float[][][] emissiveMaskDataChunks, int instanceCount, boolean useBoneLights, boolean useEmissiveLayer) {
-        int instanceBase = uploadInstanceData(mesh, modelViewMatrixChunks, packedLightChunks, boneLightChunks, emissiveStrengthChunks, instanceColorChunks, bonePoseDataChunks, emissiveMaskDataChunks, instanceCount, useBoneLights, useEmissiveLayer);
-        if (instanceBase < 0) return false;
-
-        try (ChaosGpuRenderPass pass = ChaosGpu.executor().beginRenderPass("ChaosGpuInstancedBatchRenderer.drawBatches")) {
-            mesh.bindInstancedGeometry(pass);
-            ChaosGpuInstanceDataStorage.bindForInstancedShaders(pass, ChaosGpuInstancedPoseBatchStorage.getPoseTextureId());
-            for (int offset = 0; offset < instanceCount; offset += MAX_INSTANCES_PER_BATCH) {
-                instanceBaseUniform.set(instanceBase + offset);
-                instanceBaseUniform.upload();
-                pass.drawInstanced(ChaosGpuPrimitive.TRIANGLES, 0, mesh.getInstancedVertexCount(), Math.min(MAX_INSTANCES_PER_BATCH, instanceCount - offset));
-                if (ChaosGpu.executor().failIfErrored("ChaosGpuInstancedBatchRenderer.drawBatches.drawArraysInstanced")) {
-                    return false;
-                }
-            }
-        }
-
-        return true;
-    }
-//#endif
 
     private static int uploadInstanceData(ChaosGpuGeoMesh mesh, float[][] modelViewMatrixChunks, int[][] packedLightChunks, int[][][] boneLightChunks, float[][] emissiveStrengthChunks, float[][] instanceColorChunks, Object[][] bonePoseDataChunks, float[][][] emissiveMaskDataChunks, int instanceCount, boolean useBoneLights, boolean useEmissiveLayer) {
         DrawScratch scratch = SCRATCH;
@@ -304,21 +162,6 @@ public final class ChaosGpuInstancedBatchRenderer {
     private static void logFailure(String key, ChaosGpuGeoMesh mesh, String message) {
     }
 
-//#if MC < 26.3
-    private static InstancedShaderBindings shaderBindings(ShaderInstance shader) {
-        InstancedShaderBindings bindings = SHADER_BINDINGS.get(shader);
-        if (bindings != null) return bindings;
-
-        bindings = new InstancedShaderBindings(shader.getUniform("BoneCount"), shader.getUniform("BoneDataResolved"), shader.getUniform("UseBoneLightSampler"), shader.getUniform("UseWorldLightVolume"), shader.getUniform("UseEmissiveLayer"), shader.getUniform("ChaosInstanceBase"));
-        SHADER_BINDINGS.put(shader, bindings);
-        return bindings;
-    }
-
-    private static void logMissingCoreUniforms(ChaosGpuGeoMesh mesh, InstancedShaderBindings bindings) {
-        logFailure("missing-core-uniforms", mesh, "missing core uniforms boneCount=%s boneDataResolved=%s useBoneLightSampler=%s " + "useWorldLightVolume=%s useEmissiveLayer=%s instanceBase=%s".formatted(bindings.boneCount() != null, bindings.boneDataResolved() != null, bindings.useBoneLightSampler() != null, bindings.useWorldLightVolume() != null, bindings.useEmissiveLayer() != null, bindings.instanceBase() != null));
-    }
-//#endif
-
     public record Batch(RenderType renderLayer, ChaosGpuGeoMesh mesh, ResourceLocation texture, ResourceLocation emissiveTexture, float[][] modelViewMatrixChunks, int[][] packedLightChunks, int[][][] boneLightChunks, float[][] emissiveStrengthChunks, float[][] shaderColorChunks, Object[][] bonePoseDataChunks, float[][][] emissiveMaskDataChunks, int instanceCount) {
     }
 
@@ -349,10 +192,158 @@ public final class ChaosGpuInstancedBatchRenderer {
     }
 
 //#if MC < 26.3
+    private static final String[] SHADER_SAMPLER_NAMES = {"Sampler0", "Sampler1", "Sampler2", "Sampler3", "Sampler4", "Sampler5", "Sampler6", "Sampler7", "Sampler8", "Sampler9", "Sampler10", "Sampler11"};
+    private static final Map<ShaderInstance, InstancedShaderBindings> SHADER_BINDINGS = new IdentityHashMap<>();
+    private static final ChaosGpuHostState DRAW_HOST_STATE = new ChaosGpuHostState();
+    private static final Matrix4f TEXTURE_MATRIX_SCRATCH = new Matrix4f();
+
+    private static void setupCommonShaderUniforms(ShaderInstance shader, Matrix4f projectionMatrix) {
+        ChaosGpuHostGlobals host = ChaosGpu.executor().hostGlobals();
+        for (int i = 0; i < SHADER_SAMPLER_NAMES.length; i++) {
+            shader.setSampler(SHADER_SAMPLER_NAMES[i], ChaosGlInterop.id(host.shaderTexture(i)));
+        }
+
+        if (shader.PROJECTION_MATRIX != null) shader.PROJECTION_MATRIX.set(projectionMatrix);
+        ChaosViewRotation.apply(shader);
+        if (shader.TEXTURE_MATRIX != null) shader.TEXTURE_MATRIX.set(TEXTURE_MATRIX_SCRATCH.set(host.textureMatrix()));
+        if (shader.COLOR_MODULATOR != null) shader.COLOR_MODULATOR.set(1.0f, 1.0f, 1.0f, 1.0f);
+        if (shader.FOG_START != null) shader.FOG_START.set(host.fogStart());
+        if (shader.FOG_END != null) shader.FOG_END.set(host.fogEnd());
+        if (shader.FOG_COLOR != null) shader.FOG_COLOR.set(host.fogColor());
+        if (shader.FOG_SHAPE != null) shader.FOG_SHAPE.set(host.fogShape());
+        if (shader.SCREEN_SIZE != null) {
+            Minecraft client = Minecraft.getInstance();
+            shader.SCREEN_SIZE.set(client.getWindow().getWidth(), client.getWindow().getHeight());
+        }
+        ChaosGpuGeoRenderer.setupVanillaShaderLights(shader);
+        ChaosGpuGeoRenderer.setupSunDirection(shader);
+    }
+
+    private static InstancedShaderBindings shaderBindings(ShaderInstance shader) {
+        InstancedShaderBindings bindings = SHADER_BINDINGS.get(shader);
+        if (bindings != null) return bindings;
+
+        bindings = new InstancedShaderBindings(shader.getUniform("BoneCount"), shader.getUniform("BoneDataResolved"), shader.getUniform("UseBoneLightSampler"), shader.getUniform("UseWorldLightVolume"), shader.getUniform("UseEmissiveLayer"), shader.getUniform("ChaosInstanceBase"));
+        SHADER_BINDINGS.put(shader, bindings);
+        return bindings;
+    }
+
+    private static void logMissingCoreUniforms(ChaosGpuGeoMesh mesh, InstancedShaderBindings bindings) {
+        logFailure("missing-core-uniforms", mesh, "missing core uniforms boneCount=%s boneDataResolved=%s useBoneLightSampler=%s useWorldLightVolume=%s useEmissiveLayer=%s instanceBase=%s".formatted(bindings.boneCount() != null, bindings.boneDataResolved() != null, bindings.useBoneLightSampler() != null, bindings.useWorldLightVolume() != null, bindings.useEmissiveLayer() != null, bindings.instanceBase() != null));
+    }
+
     private record InstancedShaderBindings(Uniform boneCount, Uniform boneDataResolved, Uniform useBoneLightSampler, Uniform useWorldLightVolume, Uniform useEmissiveLayer, Uniform instanceBase) {
         private boolean complete() {
             return this.boneCount != null && this.boneDataResolved != null && this.useBoneLightSampler != null && this.useWorldLightVolume != null && this.useEmissiveLayer != null && this.instanceBase != null;
         }
+    }
+//#endif
+
+//#if MC >= 26.3
+    //$$ public static boolean draw(Batch batch, Matrix4f projectionMatrix, Matrix4fc textureMatrix) {
+        //$$ return draw(batch.renderLayer(), batch.mesh(), batch.texture(), batch.emissiveTexture(), batch.modelViewMatrixChunks(), batch.packedLightChunks(), batch.boneLightChunks(), batch.emissiveStrengthChunks(), batch.shaderColorChunks(), batch.bonePoseDataChunks(), batch.emissiveMaskDataChunks(), batch.instanceCount(), projectionMatrix, textureMatrix);
+    //$$ }
+//$$
+    //$$ public static boolean draw(RenderType renderLayer, ChaosGpuGeoMesh mesh, ResourceLocation texture, ResourceLocation emissiveTexture, float[][] modelViewMatrixChunks, int[][] packedLightChunks, int[][][] boneLightChunks, float[][] emissiveStrengthChunks, float[][] instanceColorChunks, Object[][] bonePoseDataChunks, float[][][] emissiveMaskDataChunks, int instanceCount, Matrix4f projectionMatrix, Matrix4fc textureMatrix) {
+        //$$ ChaosGpuGeoPipeline pipeline = ChaosGpuShaderManager.getGeoInstancedPipeline();
+        //$$ if (!isDrawable(mesh, instanceCount)) return false;
+        //$$ boolean useEmissiveLayer = emissiveTexture != null;
+        //$$ boolean useBoneLightSampler = hasCompleteBoneLightData(boneLightChunks, instanceCount);
+        //$$ return drawBatches(pipeline, renderLayer, mesh, texture, emissiveTexture, projectionMatrix, textureMatrix, modelViewMatrixChunks, packedLightChunks, boneLightChunks, emissiveStrengthChunks, instanceColorChunks, bonePoseDataChunks, emissiveMaskDataChunks, instanceCount, useBoneLightSampler, useEmissiveLayer);
+    //$$ }
+//$$
+    //$$ private static boolean drawBatches(ChaosGpuGeoPipeline pipeline, RenderType renderLayer, ChaosGpuGeoMesh mesh, ResourceLocation texture, ResourceLocation emissiveTexture, Matrix4f projectionMatrix, Matrix4fc textureMatrix, float[][] modelViewMatrixChunks, int[][] packedLightChunks, int[][][] boneLightChunks, float[][] emissiveStrengthChunks, float[][] instanceColorChunks, Object[][] bonePoseDataChunks, float[][][] emissiveMaskDataChunks, int instanceCount, boolean useBoneLights, boolean useEmissiveLayer) {
+        //$$ int instanceBase = uploadInstanceData(mesh, modelViewMatrixChunks, packedLightChunks, boneLightChunks, emissiveStrengthChunks, instanceColorChunks, bonePoseDataChunks, emissiveMaskDataChunks, instanceCount, useBoneLights, useEmissiveLayer);
+        //$$ if (instanceBase < 0) return false;
+//$$
+        //$$ try (ChaosGpuRenderPass pass = pipeline.begin("ChaosGpuInstancedBatchRenderer.drawBatches", ChaosGpuRenderTypeState.of(renderLayer), projectionMatrix, textureMatrix)) {
+            //$$ pipeline.bindTextures(pass, texture, emissiveTexture);
+            //$$ pipeline.setColor(pass, 1.0f, 1.0f, 1.0f, 1.0f);
+            //$$ pipeline.setLight(pass, 0, useBoneLights);
+            //$$ pipeline.setSkeleton(pass, mesh.getIndexedBones().size(), false, 0);
+            //$$ pipeline.setEmissive(pass, useEmissiveLayer, 1.0f);
+            //$$ mesh.bindInstancedGeometry(pass);
+            //$$ ChaosGpuInstanceDataStorage.bindForInstancedShaders(pass, ChaosGpuInstancedPoseBatchStorage.getPoseTextureId());
+            //$$ for (int offset = 0; offset < instanceCount; offset += MAX_INSTANCES_PER_BATCH) {
+                //$$ pipeline.setInstanceBase(pass, instanceBase + offset);
+                //$$ pass.drawInstanced(ChaosGpuPrimitive.TRIANGLES, 0, mesh.getInstancedVertexCount(), Math.min(MAX_INSTANCES_PER_BATCH, instanceCount - offset));
+                //$$ if (ChaosGpu.executor().failIfErrored("ChaosGpuInstancedBatchRenderer.drawBatches.drawArraysInstanced")) {
+                    //$$ return false;
+                //$$ }
+            //$$ }
+        //$$ }
+//$$
+        //$$ return true;
+    //$$ }
+//#else
+    public static boolean draw(Batch batch, Matrix4f projectionMatrix) {
+        return draw(batch.renderLayer(), batch.mesh(), batch.texture(), batch.emissiveTexture(), batch.modelViewMatrixChunks(), batch.packedLightChunks(), batch.boneLightChunks(), batch.emissiveStrengthChunks(), batch.shaderColorChunks(), batch.bonePoseDataChunks(), batch.emissiveMaskDataChunks(), batch.instanceCount(), projectionMatrix);
+    }
+
+    public static boolean draw(RenderType renderLayer, ChaosGpuGeoMesh mesh, ResourceLocation texture, ResourceLocation emissiveTexture, float[][] modelViewMatrixChunks, int[][] packedLightChunks, int[][][] boneLightChunks, float[][] emissiveStrengthChunks, float[][] instanceColorChunks, Object[][] bonePoseDataChunks, float[][][] emissiveMaskDataChunks, int instanceCount, Matrix4f projectionMatrix) {
+        ShaderInstance shader = ChaosGpuShaderManager.getGeoInstancedShader();
+
+        if (shader == null) {
+            logFailure("shader-null", mesh, "instanced shader is null");
+            return false;
+        }
+        if (!isDrawable(mesh, instanceCount)) return false;
+
+        InstancedShaderBindings bindings = shaderBindings(shader);
+        if (!bindings.complete()) {
+            logMissingCoreUniforms(mesh, bindings);
+            return false;
+        }
+
+        if (!ChaosGpuGeoRenderer.prepareRenderState(shader)) {
+            ChaosGpuGeoRenderer.finishRenderState();
+            return false;
+        }
+        ChaosGpu.executor().captureHostState(DRAW_HOST_STATE, ChaosGpuHostState.VERTEX_INPUT);
+
+        try {
+            renderLayer.setupRenderState();
+            shader.apply();
+            bindings.boneCount().set(mesh.getIndexedBones().size());
+            bindings.boneDataResolved().set(0);
+            ChaosGpuGeoRenderer.bindTextures(texture, emissiveTexture);
+            boolean useEmissiveLayer = emissiveTexture != null;
+            bindings.useEmissiveLayer().set(useEmissiveLayer ? 1 : 0);
+            setupCommonShaderUniforms(shader, projectionMatrix);
+            boolean useWorldLightVolume = false;
+            boolean useBoneLightSampler = hasCompleteBoneLightData(boneLightChunks, instanceCount);
+            bindings.useWorldLightVolume().set(0);
+            bindings.useBoneLightSampler().set(useBoneLightSampler ? 1 : 0);
+            shader.apply();
+            if (ChaosGpu.executor().failIfErrored("ChaosGpuInstancedBatchRenderer.draw.setup")) return false;
+            return drawBatches(mesh, bindings.instanceBase(), modelViewMatrixChunks, packedLightChunks, boneLightChunks, emissiveStrengthChunks, instanceColorChunks, bonePoseDataChunks, emissiveMaskDataChunks, instanceCount, useBoneLightSampler && !useWorldLightVolume, useEmissiveLayer);
+        } finally {
+            renderLayer.clearRenderState();
+            shader.clear();
+            ChaosGpu.executor().checkErrors("ChaosGpuInstancedBatchRenderer.draw.shader.unbind");
+            ChaosGpu.executor().restoreHostState(DRAW_HOST_STATE);
+            ChaosGpuGeoRenderer.finishRenderState();
+        }
+    }
+
+    private static boolean drawBatches(ChaosGpuGeoMesh mesh, Uniform instanceBaseUniform, float[][] modelViewMatrixChunks, int[][] packedLightChunks, int[][][] boneLightChunks, float[][] emissiveStrengthChunks, float[][] instanceColorChunks, Object[][] bonePoseDataChunks, float[][][] emissiveMaskDataChunks, int instanceCount, boolean useBoneLights, boolean useEmissiveLayer) {
+        int instanceBase = uploadInstanceData(mesh, modelViewMatrixChunks, packedLightChunks, boneLightChunks, emissiveStrengthChunks, instanceColorChunks, bonePoseDataChunks, emissiveMaskDataChunks, instanceCount, useBoneLights, useEmissiveLayer);
+        if (instanceBase < 0) return false;
+
+        try (ChaosGpuRenderPass pass = ChaosGpu.executor().beginRenderPass("ChaosGpuInstancedBatchRenderer.drawBatches")) {
+            mesh.bindInstancedGeometry(pass);
+            ChaosGpuInstanceDataStorage.bindForInstancedShaders(pass, ChaosGpuInstancedPoseBatchStorage.getPoseTextureId());
+            for (int offset = 0; offset < instanceCount; offset += MAX_INSTANCES_PER_BATCH) {
+                instanceBaseUniform.set(instanceBase + offset);
+                instanceBaseUniform.upload();
+                pass.drawInstanced(ChaosGpuPrimitive.TRIANGLES, 0, mesh.getInstancedVertexCount(), Math.min(MAX_INSTANCES_PER_BATCH, instanceCount - offset));
+                if (ChaosGpu.executor().failIfErrored("ChaosGpuInstancedBatchRenderer.drawBatches.drawArraysInstanced")) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 //#endif
 }

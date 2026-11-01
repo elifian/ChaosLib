@@ -7,14 +7,14 @@ import dev.elifian.chaoslib.common.model.AnimatedBoneSelection;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.RenderType;
-//#if MC >= 26.3
-//$$ import net.minecraft.client.renderer.rendertype.RenderTypes;
-//#endif
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Objects;
 import java.util.function.*;
+//#if MC >= 26.3
+//$$ import net.minecraft.client.renderer.rendertype.RenderTypes;
+//#endif
 
 @ClientOnly
 @ChaosApi.Since("2.2.0")

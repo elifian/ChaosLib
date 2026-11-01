@@ -6,9 +6,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.IEventBus;
-//#if MC >= 26.3
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
-//#endif
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.server.level.ServerLevel;
@@ -22,6 +19,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+//#if MC >= 26.3
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+//#endif
 
 public final class NeoForgeNetworkHelper implements NetworkHelper {
     private static final String PROTOCOL_VERSION = "3";

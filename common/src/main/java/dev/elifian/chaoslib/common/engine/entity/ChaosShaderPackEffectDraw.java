@@ -4,10 +4,6 @@ package dev.elifian.chaoslib.common.engine.entity;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
-//#if MC >= 1.21.1
-//$$ import com.mojang.blaze3d.vertex.ByteBufferBuilder;
-//$$ import com.mojang.blaze3d.vertex.MeshData;
-//#endif
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexFormat;
@@ -46,6 +42,10 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.lwjgl.system.MemoryUtil;
+//#if MC >= 1.21.1
+//$$ import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+//$$ import com.mojang.blaze3d.vertex.MeshData;
+//#endif
 
 @ClientOnly
 public final class ChaosShaderPackEffectDraw {
@@ -272,16 +272,6 @@ public final class ChaosShaderPackEffectDraw {
         maskUnit = units - 2;
     }
 
-    private static void setModelView(Matrix4f matrix) {
-//#if MC >= 1.21.1
-        //$$ RenderSystem.getModelViewStack().set(matrix);
-        //$$ RenderSystem.applyModelViewMatrix();
-//#else
-        RenderSystem.getModelViewStack().last().pose().set(matrix);
-        RenderSystem.applyModelViewMatrix();
-//#endif
-    }
-
     private static Batch acquireBatch(BatchKey key) {
         Batch batch = FREE.poll();
         if (batch == null) batch = new Batch();
@@ -310,18 +300,6 @@ public final class ChaosShaderPackEffectDraw {
         //$$ private final ByteBufferBuilder bytes = new ByteBufferBuilder(INITIAL_BUILDER_BYTES);
 //#endif
         private BufferBuilder builder;
-
-        void beginGeometry() {
-            this.vertices = 0;
-//#if MC >= 1.21.1
-            //$$ this.builder = new BufferBuilder(this.bytes, VertexFormat.Mode.QUADS, DefaultVertexFormat.NEW_ENTITY);
-//#else
-            if (this.builder == null) {
-                this.builder = new BufferBuilder(INITIAL_BUILDER_BYTES);
-            }
-            this.builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.NEW_ENTITY);
-//#endif
-        }
 
         void addInstance(Matrix4f modelMatrix, Matrix3f normalMatrix, ChaosShaderEffect.Applied applied, int bone) {
             int index = this.instances++;
@@ -352,32 +330,45 @@ public final class ChaosShaderPackEffectDraw {
             floats[normalBase + 15] = applied.w();
         }
 
-        void drawGeometry() {
 //#if MC >= 1.21.1
+        //$$ void beginGeometry() {
+            //$$ this.vertices = 0;
+            //$$ this.builder = new BufferBuilder(this.bytes, VertexFormat.Mode.QUADS, DefaultVertexFormat.NEW_ENTITY);
+        //$$ }
+//$$
+        //$$ void drawGeometry() {
             //$$ MeshData mesh = this.builder.build();
             //$$ if (mesh != null) BufferUploader.drawWithShader(mesh);
+        //$$ }
+//$$
+        //$$ void drawGeometryWithoutShader() {
+            //$$ MeshData mesh = this.builder.build();
+            //$$ if (mesh != null) BufferUploader.draw(mesh);
+        //$$ }
+//$$
+        //$$ void discardGeometry() {
+            //$$ MeshData mesh = this.builder.build();
+            //$$ if (mesh != null) mesh.close();
+        //$$ }
 //#else
+        void beginGeometry() {
+            this.vertices = 0;
+            if (this.builder == null) this.builder = new BufferBuilder(INITIAL_BUILDER_BYTES);
+            this.builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.NEW_ENTITY);
+        }
+
+        void drawGeometry() {
             BufferUploader.drawWithShader(this.builder.end());
-//#endif
         }
 
         void drawGeometryWithoutShader() {
-//#if MC >= 1.21.1
-            //$$ MeshData mesh = this.builder.build();
-            //$$ if (mesh != null) BufferUploader.draw(mesh);
-//#else
             BufferUploader.draw(this.builder.end());
-//#endif
         }
 
         void discardGeometry() {
-//#if MC >= 1.21.1
-            //$$ MeshData mesh = this.builder.build();
-            //$$ if (mesh != null) mesh.close();
-//#else
             this.builder.end().release();
-//#endif
         }
+//#endif
     }
 
     private record Locations(ChaosGpuPipeline pipeline, int instances, int instanceCount, int time, int bone, int mask, int hasMask) {
@@ -393,4 +384,16 @@ public final class ChaosShaderPackEffectDraw {
             return this.instances >= 0 && this.instanceCount >= 0;
         }
     }
+
+//#if MC >= 1.21.1
+    //$$ private static void setModelView(Matrix4f matrix) {
+        //$$ RenderSystem.getModelViewStack().set(matrix);
+        //$$ RenderSystem.applyModelViewMatrix();
+    //$$ }
+//#else
+    private static void setModelView(Matrix4f matrix) {
+        RenderSystem.getModelViewStack().last().pose().set(matrix);
+        RenderSystem.applyModelViewMatrix();
+    }
+//#endif
 }

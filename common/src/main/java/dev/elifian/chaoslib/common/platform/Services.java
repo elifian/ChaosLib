@@ -6,11 +6,11 @@ import dev.elifian.chaoslib.common.platform.services.NetworkHelper;
 import dev.elifian.chaoslib.common.platform.services.PlatformHelper;
 import dev.elifian.chaoslib.common.platform.services.RegistrationHelper;
 import dev.elifian.chaoslib.common.platform.services.RenderEventHelper;
+
+import java.util.ServiceLoader;
 //#if MC < 1.21.1
 import dev.elifian.chaoslib.common.platform.services.ShaderPackCompatHelper;
 //#endif
-
-import java.util.ServiceLoader;
 
 public final class Services {
     public static final PlatformHelper PLATFORM = load(PlatformHelper.class);

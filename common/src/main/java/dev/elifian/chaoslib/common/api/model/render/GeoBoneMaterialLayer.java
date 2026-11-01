@@ -5,15 +5,15 @@ import dev.elifian.chaoslib.common.api.animatable.GeoAnimatable;
 import dev.elifian.chaoslib.common.model.AnimatedBoneSelection;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import net.minecraft.client.renderer.RenderType;
-//#if MC >= 26.3
-//$$ import net.minecraft.client.renderer.rendertype.RenderTypes;
-//#endif
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Objects;
 import java.util.function.ToDoubleFunction;
 import java.util.function.ToIntFunction;
+//#if MC >= 26.3
+//$$ import net.minecraft.client.renderer.rendertype.RenderTypes;
+//#endif
 
 @ClientOnly
 @ChaosApi.Since("2.2.0")
@@ -77,15 +77,12 @@ public final class GeoBoneMaterialLayer {
         return this.liveTexture;
     }
 
-
     public RenderType getLiveRenderLayer(ResourceLocation texture) {
-        return this.liveRequiresTranslucentLayer
 //#if MC >= 26.3
-                //$$ ? RenderTypes.entityTranslucent(texture)
+        //$$ return this.liveRequiresTranslucentLayer ? RenderTypes.entityTranslucent(texture) : this.material.getLiveRenderLayer(texture);
 //#else
-                ? RenderType.entityTranslucent(texture)
+        return this.liveRequiresTranslucentLayer ? RenderType.entityTranslucent(texture) : this.material.getLiveRenderLayer(texture);
 //#endif
-                : this.material.getLiveRenderLayer(texture);
     }
 
     public int getLiveColor(GeoAnimatable animatable) {

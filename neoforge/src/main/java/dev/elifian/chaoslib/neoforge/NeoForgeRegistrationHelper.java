@@ -4,16 +4,10 @@ import dev.elifian.chaoslib.common.ChaosLib;
 import dev.elifian.chaoslib.common.platform.registry.ChaosBlockEntityFactory;
 import dev.elifian.chaoslib.common.platform.services.RegistrationHelper;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
-//#if MC >= 26.3
-import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
-//#endif
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
-//#if MC >= 26.3
-import net.minecraft.server.level.TicketType;
-//#endif
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -32,21 +26,20 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 
 import java.util.ArrayList;
 import java.util.List;
-//#if MC >= 26.3
-import java.util.Set;
-//#endif
 import java.util.function.BiConsumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+//#if MC >= 26.3
+import java.util.Set;
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+import net.minecraft.server.level.TicketType;
+//#endif
 
 public final class NeoForgeRegistrationHelper implements RegistrationHelper {
     private static final DeferredRegister<EntityType<?>> ENTITY_TYPES = DeferredRegister.create(Registries.ENTITY_TYPE, ChaosLib.MOD_ID);
     private static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(Registries.BLOCK, ChaosLib.MOD_ID);
     private static final DeferredRegister<Item> ITEMS = DeferredRegister.create(Registries.ITEM, ChaosLib.MOD_ID);
     private static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, ChaosLib.MOD_ID);
-//#if MC >= 26.3
-    private static final DeferredRegister<TicketType> TICKET_TYPES = DeferredRegister.create(Registries.TICKET_TYPE, ChaosLib.MOD_ID);
-//#endif
 
     private static final List<Runnable> ATTRIBUTE_REGISTRATIONS = new ArrayList<>();
     private static final List<Runnable> RENDERER_REGISTRATIONS = new ArrayList<>();
@@ -129,25 +122,28 @@ public final class NeoForgeRegistrationHelper implements RegistrationHelper {
         RENDERER_REGISTRATIONS.add(() -> rendererEvent.registerEntityRenderer(type.get(), renderer));
     }
 
-//#if MC >= 26.3
-    @Override
-    public <T extends BlockEntity, S extends BlockEntityRenderState> void registerBlockEntityRenderer(Supplier<BlockEntityType<T>> type, BlockEntityRendererProvider<T, S> renderer) {
-//#else
-    //$$ @Override
-    //$$ public <T extends BlockEntity> void registerBlockEntityRenderer(Supplier<BlockEntityType<T>> type, BlockEntityRendererProvider<T> renderer) {
-//#endif
-        RENDERER_REGISTRATIONS.add(() -> rendererEvent.registerBlockEntityRenderer(type.get(), renderer));
-    }
-
     @Override
     public void onRegisterRenderers(Runnable task) {
         RENDERER_REGISTRATIONS.add(task);
     }
+
 //#if MC >= 26.3
+    private static final DeferredRegister<TicketType> TICKET_TYPES = DeferredRegister.create(Registries.TICKET_TYPE, ChaosLib.MOD_ID);
 
     @Override
     public Supplier<TicketType> registerTicketType(Identifier id, TicketType type) {
         return TICKET_TYPES.register(id.getPath(), () -> type)::get;
     }
+
+    @Override
+    public <T extends BlockEntity, S extends BlockEntityRenderState> void registerBlockEntityRenderer(Supplier<BlockEntityType<T>> type, BlockEntityRendererProvider<T, S> renderer) {
+        RENDERER_REGISTRATIONS.add(() -> rendererEvent.registerBlockEntityRenderer(type.get(), renderer));
+    }
+//#else
+    @Override
+    public <T extends BlockEntity> void registerBlockEntityRenderer(Supplier<BlockEntityType<T>> type, BlockEntityRendererProvider<T> renderer) {
+        RENDERER_REGISTRATIONS.add(() -> rendererEvent.registerBlockEntityRenderer(type.get(), renderer));
+    }
 //#endif
+
 }

@@ -11,9 +11,6 @@ import net.minecraft.client.renderer.ShaderInstance;
 
 @ClientOnly
 public final class ChaosViewRotation {
-//#if MC < 26.3
-    private static final String UNIFORM_NAME = "IViewRotMat";
-//#endif
 
     private ChaosViewRotation() {
     }
@@ -24,6 +21,8 @@ public final class ChaosViewRotation {
     }
 
 //#if MC < 26.3
+    private static final String UNIFORM_NAME = "IViewRotMat";
+
     public static void apply(ShaderInstance shader) {
         Uniform uniform = shader.getUniform(UNIFORM_NAME);
         if (uniform != null) uniform.set(inverseViewRotationMatrix());

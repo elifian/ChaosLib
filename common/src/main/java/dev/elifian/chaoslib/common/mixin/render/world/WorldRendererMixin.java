@@ -1,26 +1,28 @@
 package dev.elifian.chaoslib.common.mixin.render.world;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-//#if MC < 26.3
-import com.mojang.blaze3d.vertex.VertexConsumer;
-//#endif
 import dev.elifian.chaoslib.common.client.block.ChaosRetainedBlockZoneDebugRenderer;
 import dev.elifian.chaoslib.common.renderer.hook.WorldRendererHooks;
+import net.minecraft.client.renderer.LevelRenderer;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 //#if MC < 26.3
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Camera;
+import net.minecraft.client.renderer.GameRenderer;
 //#endif
 //#if MC >= 1.21.1 && MC < 26.3
 //$$ import net.minecraft.client.DeltaTracker;
 //#endif
-//#if MC < 26.3
-import net.minecraft.client.renderer.GameRenderer;
-//#endif
-import net.minecraft.client.renderer.LevelRenderer;
 //#if MC >= 26.3
 //$$ import net.minecraft.client.renderer.MultiBufferSource;
 //$$ import net.minecraft.client.renderer.RenderType;
 //$$ import net.minecraft.client.renderer.state.level.BlockOutlineRenderState;
 //$$ import net.minecraft.client.renderer.state.level.LevelRenderState;
+//$$ import org.spongepowered.asm.mixin.Final;
+//$$ import org.spongepowered.asm.mixin.Shadow;
 //#else
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.core.BlockPos;
@@ -28,16 +30,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.joml.Matrix4f;
 //#endif
-//#if MC >= 26.3
-//$$ import org.spongepowered.asm.mixin.Final;
-//#endif
-import org.spongepowered.asm.mixin.Mixin;
-//#if MC >= 26.3
-//$$ import org.spongepowered.asm.mixin.Shadow;
-//#endif
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(LevelRenderer.class)
 abstract class WorldRendererMixin {
@@ -79,8 +71,9 @@ abstract class WorldRendererMixin {
             info.cancel();
         }
     }
+//#endif
 
-//#if MC >= 1.21.1
+//#if MC >= 1.21.1 && MC < 26.3
     //$$ @Inject(method = "renderLevel", at = @At("HEAD"))
     //$$ private void beginRenderFrame(DeltaTracker deltaTracker, boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f frustumMatrix, Matrix4f projectionMatrix, CallbackInfo info) {
         //$$ WorldRendererHooks.beginRenderFrame();
@@ -90,7 +83,7 @@ abstract class WorldRendererMixin {
     //$$ private void endRenderFrame(DeltaTracker deltaTracker, boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f frustumMatrix, Matrix4f projectionMatrix, CallbackInfo info) {
         //$$ WorldRendererHooks.endRenderFrame();
     //$$ }
-//#else
+//#elseif MC < 1.21.1
     @Inject(method = "renderLevel", at = @At("HEAD"))
     private void beginRenderFrame(PoseStack poseStack, float partialTick, long finishNanoTime, boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f projectionMatrix, CallbackInfo info) {
         WorldRendererHooks.beginRenderFrame();
@@ -100,6 +93,5 @@ abstract class WorldRendererMixin {
     private void endRenderFrame(PoseStack poseStack, float partialTick, long finishNanoTime, boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f projectionMatrix, CallbackInfo info) {
         WorldRendererHooks.endRenderFrame();
     }
-//#endif
 //#endif
 }

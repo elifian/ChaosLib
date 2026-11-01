@@ -3,30 +3,28 @@ package dev.elifian.chaoslib.common.renderer.hook;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.elifian.chaoslib.common.api.animatable.GeoBlockEntity;
 import dev.elifian.chaoslib.common.api.renderer.GeoBlockRenderer;
-//#if MC < 26.3
-import dev.elifian.chaoslib.common.compat.iris.IrisCompatInternal;
-//#endif
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import dev.elifian.chaoslib.common.renderer.block.ChaosBlockEntityRenderBackend;
 import dev.elifian.chaoslib.common.renderer.block.ChaosBlockEntityRenderDispatch;
 import net.minecraft.CrashReport;
 import net.minecraft.CrashReportCategory;
 import net.minecraft.ReportedException;
-//#if MC < 26.3
-import net.minecraft.client.Camera;
-import net.minecraft.client.renderer.LevelRenderer;
-//#endif
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
 //#if MC >= 26.3
 //$$ import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 //#else
 import net.minecraft.client.renderer.texture.OverlayTexture;
 //#endif
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.BlockEntityType;
-import net.minecraft.world.level.block.state.BlockState;
+//#if MC < 26.3
+import dev.elifian.chaoslib.common.compat.iris.IrisCompatInternal;
+import net.minecraft.client.Camera;
+import net.minecraft.client.renderer.LevelRenderer;
+//#endif
 
 @ClientOnly
 public final class BlockEntityRenderDispatcherHooks {
@@ -35,6 +33,18 @@ public final class BlockEntityRenderDispatcherHooks {
     private static boolean lastSupportsState;
 
     private BlockEntityRenderDispatcherHooks() {
+    }
+
+    public static boolean supportsCachedState(BlockEntity blockEntity) {
+        BlockEntityType<?> type = blockEntity.getType();
+        BlockState state = blockEntity.getBlockState();
+        if (type == lastSupportedType && state == lastSupportedState) return lastSupportsState;
+
+        boolean supports = type.isValid(state);
+        lastSupportedType = type;
+        lastSupportedState = state;
+        lastSupportsState = supports;
+        return supports;
     }
 
 //#if MC >= 26.3
@@ -186,16 +196,4 @@ public final class BlockEntityRenderDispatcherHooks {
         }
     }
 //#endif
-
-    public static boolean supportsCachedState(BlockEntity blockEntity) {
-        BlockEntityType<?> type = blockEntity.getType();
-        BlockState state = blockEntity.getBlockState();
-        if (type == lastSupportedType && state == lastSupportedState) return lastSupportsState;
-
-        boolean supports = type.isValid(state);
-        lastSupportedType = type;
-        lastSupportedState = state;
-        lastSupportsState = supports;
-        return supports;
-    }
 }

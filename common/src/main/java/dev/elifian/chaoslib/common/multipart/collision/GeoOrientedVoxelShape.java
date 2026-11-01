@@ -5,17 +5,15 @@ import dev.elifian.chaoslib.common.api.multipart.GeoMultipartSweepResult;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.ArrayVoxelShape;
+import net.minecraft.world.phys.shapes.BitSetDiscreteVoxelShape;
+
+import java.util.Optional;
 //#if MC >= 26.3
 //$$ import it.unimi.dsi.fastutil.doubles.DoubleArrayList;
 //$$ import it.unimi.dsi.fastutil.doubles.DoubleList;
-//#endif
-import net.minecraft.world.phys.shapes.ArrayVoxelShape;
-import net.minecraft.world.phys.shapes.BitSetDiscreteVoxelShape;
-//#if MC >= 26.3
 //$$ import net.minecraft.world.phys.shapes.VoxelShape;
 //#endif
-
-import java.util.Optional;
 
 //#if MC >= 26.3
 //$$ public final class GeoOrientedVoxelShape extends VoxelShape {
@@ -27,39 +25,10 @@ public final class GeoOrientedVoxelShape extends ArrayVoxelShape {
 
     private final GeoMultipartPartState state;
     private final AABB envelope;
-//#if MC >= 26.3
-    //$$ private final DoubleList xs;
-    //$$ private final DoubleList ys;
-    //$$ private final DoubleList zs;
-//#endif
 
     public GeoOrientedVoxelShape(GeoMultipartPartState state) {
         this(state, state.enclosingBox());
     }
-
-    private GeoOrientedVoxelShape(GeoMultipartPartState state, AABB envelope) {
-//#if MC >= 26.3
-        //$$ super(fullCell());
-        //$$ this.xs = DoubleArrayList.wrap(new double[]{envelope.minX, envelope.maxX});
-        //$$ this.ys = DoubleArrayList.wrap(new double[]{envelope.minY, envelope.maxY});
-        //$$ this.zs = DoubleArrayList.wrap(new double[]{envelope.minZ, envelope.maxZ});
-//#else
-        super(fullCell(), new double[]{envelope.minX, envelope.maxX}, new double[]{envelope.minY, envelope.maxY}, new double[]{envelope.minZ, envelope.maxZ});
-//#endif
-        this.state = state;
-        this.envelope = envelope;
-    }
-//#if MC >= 26.3
-//$$
-    //$$ @Override
-    //$$ public DoubleList getCoords(Direction.Axis axis) {
-        //$$ return switch (axis) {
-            //$$ case X -> this.xs;
-            //$$ case Y -> this.ys;
-            //$$ case Z -> this.zs;
-        //$$ };
-    //$$ }
-//#endif
 
     public GeoMultipartPartState state() {
         return this.state;
@@ -120,4 +89,35 @@ public final class GeoOrientedVoxelShape extends ArrayVoxelShape {
         cell.fill(0, 0, 0);
         return cell;
     }
+
+//#if MC >= 26.3
+    //$$ private final DoubleList xs;
+    //$$ private final DoubleList ys;
+    //$$ private final DoubleList zs;
+//$$
+    //$$ @Override
+    //$$ public DoubleList getCoords(Direction.Axis axis) {
+        //$$ return switch (axis) {
+            //$$ case X -> this.xs;
+            //$$ case Y -> this.ys;
+            //$$ case Z -> this.zs;
+        //$$ };
+    //$$ }
+//$$
+    //$$ private GeoOrientedVoxelShape(GeoMultipartPartState state, AABB envelope) {
+        //$$ super(fullCell());
+        //$$ this.xs = DoubleArrayList.wrap(new double[]{envelope.minX, envelope.maxX});
+        //$$ this.ys = DoubleArrayList.wrap(new double[]{envelope.minY, envelope.maxY});
+        //$$ this.zs = DoubleArrayList.wrap(new double[]{envelope.minZ, envelope.maxZ});
+        //$$ this.state = state;
+        //$$ this.envelope = envelope;
+    //$$ }
+//#else
+    private GeoOrientedVoxelShape(GeoMultipartPartState state, AABB envelope) {
+        super(fullCell(), new double[]{envelope.minX, envelope.maxX}, new double[]{envelope.minY, envelope.maxY}, new double[]{envelope.minZ, envelope.maxZ});
+        this.state = state;
+        this.envelope = envelope;
+    }
+//#endif
+
 }

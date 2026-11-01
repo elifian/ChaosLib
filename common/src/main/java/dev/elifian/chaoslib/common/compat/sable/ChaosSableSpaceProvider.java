@@ -82,7 +82,7 @@ public final class ChaosSableSpaceProvider implements ChaosRenderSpaceProvider {
                     scale = lookup.unreflect(pose.getMethod("scale"));
                     companion = companionType.getField("INSTANCE").get(null);
                 } catch (ReflectiveOperationException | LinkageError | RuntimeException failure) {
-                    ChaosLib.LOGGER.warn("Sable is loaded but its companion API did not match; " + "sub-levels fall back to transforms detected from their section draws", failure);
+                    ChaosLib.LOGGER.warn("Sable is loaded but its companion API did not match; sub-levels fall back to transforms detected from their section draws", failure);
                     companion = null;
                 }
             }

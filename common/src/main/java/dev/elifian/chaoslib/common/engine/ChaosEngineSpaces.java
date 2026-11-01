@@ -48,16 +48,12 @@ public final class ChaosEngineSpaces {
             Object key = provider.spaceAt(level, sectionX, sectionY, sectionZ);
             if (key != null) return provider.storageToWorld(key, partialTick, dest);
         }
-//#if MC < 26.3
-        if (level.isClientSide()) {
-            Object key = ChaosSectionTransforms.INSTANCE.spaceAt(level, sectionX, sectionY, sectionZ);
-            if (key != null) {
-                ChaosSectionTransforms.INSTANCE.storageToWorld(key, partialTick, dest);
-                return true;
-            }
-        }
-//#endif
-        return false;
+        ChaosRenderSpaceProvider fallback = sectionFallback();
+        if (fallback == null || !level.isClientSide()) return false;
+        Object key = fallback.spaceAt(level, sectionX, sectionY, sectionZ);
+        if (key == null) return false;
+        fallback.storageToWorld(key, partialTick, dest);
+        return true;
     }
 
     public int acquire(@Nullable Level level, int blockX, int blockY, int blockZ) {
@@ -75,13 +71,10 @@ public final class ChaosEngineSpaces {
             }
         }
         if (key == null) {
-//#if MC >= 26.3
-            //$$ return WORLD;
-//#else
-            provider = ChaosSectionTransforms.INSTANCE;
+            provider = sectionFallback();
+            if (provider == null) return WORLD;
             key = provider.spaceAt(level, sectionX, sectionY, sectionZ);
             if (key == null) return WORLD;
-//#endif
         }
         Space space = this.byKey.get(key);
         if (space == null) {
@@ -184,4 +177,14 @@ public final class ChaosEngineSpaces {
             this.anchorZ = anchorZ;
         }
     }
+
+//#if MC >= 26.3
+    //$$ private static @Nullable ChaosRenderSpaceProvider sectionFallback() {
+        //$$ return null;
+    //$$ }
+//#else
+    private static @Nullable ChaosRenderSpaceProvider sectionFallback() {
+        return ChaosSectionTransforms.INSTANCE;
+    }
+//#endif
 }

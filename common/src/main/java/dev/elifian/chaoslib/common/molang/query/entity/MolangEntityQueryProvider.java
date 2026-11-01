@@ -5,9 +5,6 @@ import dev.elifian.chaoslib.common.molang.MolangQueryNames;
 import dev.elifian.chaoslib.common.molang.MolangQueryProvider;
 import dev.elifian.chaoslib.common.molang.MolangRuntime;
 import net.minecraft.client.player.LocalPlayer;
-//#if MC >= 1.21.1
-//$$ import net.minecraft.core.component.DataComponents;
-//#endif
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffects;
@@ -16,9 +13,6 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.NeutralMob;
-//#if MC < 26.3
-import net.minecraft.world.entity.Saddleable;
-//#endif
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.TraceableEntity;
 import net.minecraft.world.entity.animal.Animal;
@@ -27,6 +21,17 @@ import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+
+import java.lang.reflect.Method;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+//#if MC >= 1.21.1
+//$$ import net.minecraft.core.component.DataComponents;
+//#endif
+//#if MC < 26.3
+import net.minecraft.world.entity.Saddleable;
+//#endif
 //#if MC >= 26.3
 //$$ import net.minecraft.world.entity.animal.sheep.Sheep;
 //$$ import net.minecraft.world.entity.monster.zombie.ZombieVillager;
@@ -38,11 +43,6 @@ import net.minecraft.world.entity.monster.ZombieVillager;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 //#endif
-
-import java.lang.reflect.Method;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 
 public final class MolangEntityQueryProvider<T extends Entity> implements MolangQueryProvider {
     public interface Access {

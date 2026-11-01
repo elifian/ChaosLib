@@ -6,15 +6,15 @@ import dev.elifian.chaoslib.common.molang.MolangRuntime;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.Scoreboard;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
 //#if MC >= 1.21.1
 //$$ import net.minecraft.world.scores.ReadOnlyScoreInfo;
 //$$ import net.minecraft.world.scores.ScoreHolder;
 //#else
 import net.minecraft.world.scores.Score;
 //#endif
-import org.jetbrains.annotations.Nullable;
-
-import java.util.List;
 
 public final class MolangScoreboardQueryProvider implements MolangQueryProvider {
     public interface Access {
@@ -41,13 +41,7 @@ public final class MolangScoreboardQueryProvider implements MolangQueryProvider 
                     return null;
                 }
 
-//#if MC >= 1.21.1
-                //$$ ReadOnlyScoreInfo score = scoreboard.getPlayerScoreInfo(ScoreHolder.forNameOnly(scoreHolder), objective);
-                //$$ return score == null ? null : score.value();
-//#else
-                Score score = scoreboard.getOrCreatePlayerScore(scoreHolder, objective);
-                return score.getScore();
-//#endif
+                return scoreValue(scoreboard, objective, scoreHolder);
             }
 
             @Override
@@ -73,4 +67,15 @@ public final class MolangScoreboardQueryProvider implements MolangQueryProvider 
         if (score == null) return MolangRuntime.MolangValue.ZERO;
         return MolangRuntime.MolangValue.number(score);
     }
+
+//#if MC >= 1.21.1
+    //$$ private static @Nullable Integer scoreValue(Scoreboard scoreboard, Objective objective, String scoreHolder) {
+        //$$ ReadOnlyScoreInfo score = scoreboard.getPlayerScoreInfo(ScoreHolder.forNameOnly(scoreHolder), objective);
+        //$$ return score == null ? null : score.value();
+    //$$ }
+//#else
+    private static @Nullable Integer scoreValue(Scoreboard scoreboard, Objective objective, String scoreHolder) {
+        return scoreboard.getOrCreatePlayerScore(scoreHolder, objective).getScore();
+    }
+//#endif
 }

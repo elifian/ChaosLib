@@ -1,4 +1,4 @@
-//#if MC < 1.21.1
+//#file-if MC < 1.21.1
 package dev.elifian.chaoslib.fabric.compat.sodium;
 
 import com.google.common.collect.ImmutableList;
@@ -25,7 +25,6 @@ import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 
-/** Sodium 0.5 adapter; this version predates Sodium's public config entry-point API. */
 public final class FabricSodiumOptions {
     private FabricSodiumOptions() {}
 
@@ -140,4 +139,3 @@ public final class FabricSodiumOptions {
         return names;
     }
 }
-//#endif

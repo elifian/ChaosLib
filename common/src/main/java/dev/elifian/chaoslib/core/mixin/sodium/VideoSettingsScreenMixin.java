@@ -1,4 +1,4 @@
-//#if MC >= 1.21.1
+//#file-if MC >= 1.21.1
 //$$ package dev.elifian.chaoslib.core.mixin.sodium;
 //$$
 //$$ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
@@ -73,4 +73,3 @@
         //$$ }
     //$$ }
 //$$ }
-//#endif

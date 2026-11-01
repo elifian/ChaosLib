@@ -39,36 +39,6 @@ public final class GeoMultipartDebugRenderer {
         void accept(GeoTrackedBonePose pose, double width, double height, double depth, int color);
     }
 
-//#if MC >= 26.3
-    //$$ public static void emitGizmos(Vec3 cameraPos, Frustum frustum, float partialTick) {
-        //$$ collect(cameraPos, frustum, partialTick, GeoMultipartDebugRenderer::emitBox);
-    //$$ }
-//$$
-//#else
-    public static void onWorldRenderStage(ChaosWorldRenderContext context) {
-        if (context.stage() != ChaosWorldRenderStage.AFTER_ENTITIES || context.camera() == null || context.frustum() == null || context.poseStack() == null) {
-            return;
-        }
-
-        Minecraft client = Minecraft.getInstance();
-        if (client.level == null || !client.getEntityRenderDispatcher().shouldRenderHitBoxes()) return;
-
-        Vec3 cameraPos = context.camera().getPosition();
-        MultiBufferSource.BufferSource buffers = client.renderBuffers().bufferSource();
-        VertexConsumer lines = buffers.getBuffer(RenderType.lines());
-        PoseStack poseStack = context.poseStack();
-
-        poseStack.pushPose();
-        poseStack.translate(-cameraPos.x, -cameraPos.y, -cameraPos.z);
-        RenderSystem.disableCull();
-        collect(cameraPos, context.frustum(), context.partialTick(),
-                (pose, width, height, depth, color) -> drawOrientedBox(poseStack, lines, pose, width, height, depth, color));
-        poseStack.popPose();
-        RenderSystem.enableCull();
-        buffers.endBatch(RenderType.lines());
-    }
-//#endif
-
     private static void collect(Vec3 cameraPos, Frustum frustum, float partialTickBase, BoxSink sink) {
         Minecraft client = Minecraft.getInstance();
         if (client.level == null) return;
@@ -136,57 +106,6 @@ public final class GeoMultipartDebugRenderer {
         return color;
     }
 
-//#if MC >= 26.3
-    //$$ private static void emitBox(GeoTrackedBonePose pose, double width, double height, double depth, int color) {
-        //$$ fillCorners(pose, width, height, depth);
-        //$$ for (int[] edge : EDGES) {
-            //$$ int fromIndex = edge[0] * 3;
-            //$$ int toIndex = edge[1] * 3;
-            //$$ Gizmos.line(new Vec3(CORNER_BUFFER[fromIndex], CORNER_BUFFER[fromIndex + 1], CORNER_BUFFER[fromIndex + 2]), new Vec3(CORNER_BUFFER[toIndex], CORNER_BUFFER[toIndex + 1], CORNER_BUFFER[toIndex + 2]), color);
-        //$$ }
-    //$$ }
-//$$
-//#else
-    private static void drawOrientedBox(PoseStack poseStack, VertexConsumer buffer, GeoTrackedBonePose pose, double width, double height, double depth, int color) {
-        fillCorners(pose, width, height, depth);
-        PoseStack.Pose entry = poseStack.last();
-        float alpha = ((color >>> 24) & 0xFF) / 255.0f;
-        float red = ((color >>> 16) & 0xFF) / 255.0f;
-        float green = ((color >>> 8) & 0xFF) / 255.0f;
-        float blue = (color & 0xFF) / 255.0f;
-        for (int[] edge : EDGES) {
-            int fromIndex = edge[0] * 3;
-            int toIndex = edge[1] * 3;
-            float fromX = CORNER_BUFFER[fromIndex];
-            float fromY = CORNER_BUFFER[fromIndex + 1];
-            float fromZ = CORNER_BUFFER[fromIndex + 2];
-            float toX = CORNER_BUFFER[toIndex];
-            float toY = CORNER_BUFFER[toIndex + 1];
-            float toZ = CORNER_BUFFER[toIndex + 2];
-            float dx = toX - fromX;
-            float dy = toY - fromY;
-            float dz = toZ - fromZ;
-            float length = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
-            float nx = length == 0.0f ? 0.0f : dx / length;
-            float ny = length == 0.0f ? 1.0f : dy / length;
-            float nz = length == 0.0f ? 0.0f : dz / length;
-//#if MC >= 1.21.1
-            //$$ buffer.addVertex(entry.pose(), fromX, fromY, fromZ).setColor(red, green, blue, alpha).setNormal(entry, nx, ny, nz);
-            //$$ buffer.addVertex(entry.pose(), toX, toY, toZ).setColor(red, green, blue, alpha).setNormal(entry, nx, ny, nz);
-//#else
-            buffer.vertex(entry.pose(), fromX, fromY, fromZ)
-                    .color(red, green, blue, alpha)
-                    .normal(entry.normal(), nx, ny, nz)
-                    .endVertex();
-            buffer.vertex(entry.pose(), toX, toY, toZ)
-                    .color(red, green, blue, alpha)
-                    .normal(entry.normal(), nx, ny, nz)
-                    .endVertex();
-//#endif
-        }
-    }
-//#endif
-
     private static void fillCorners(GeoTrackedBonePose pose, double width, double height, double depth) {
         double qx = pose.qx();
         double qy = pose.qy();
@@ -227,4 +146,106 @@ public final class GeoMultipartDebugRenderer {
             }
         }
     }
+
+//#if MC >= 26.3
+    //$$ private static void emitBox(GeoTrackedBonePose pose, double width, double height, double depth, int color) {
+        //$$ fillCorners(pose, width, height, depth);
+        //$$ for (int[] edge : EDGES) {
+            //$$ int fromIndex = edge[0] * 3;
+            //$$ int toIndex = edge[1] * 3;
+            //$$ Gizmos.line(new Vec3(CORNER_BUFFER[fromIndex], CORNER_BUFFER[fromIndex + 1], CORNER_BUFFER[fromIndex + 2]), new Vec3(CORNER_BUFFER[toIndex], CORNER_BUFFER[toIndex + 1], CORNER_BUFFER[toIndex + 2]), color);
+        //$$ }
+    //$$ }
+//$$
+    //$$ public static void emitGizmos(Vec3 cameraPos, Frustum frustum, float partialTick) {
+        //$$ collect(cameraPos, frustum, partialTick, GeoMultipartDebugRenderer::emitBox);
+    //$$ }
+//#else
+    public static void onWorldRenderStage(ChaosWorldRenderContext context) {
+        if (context.stage() != ChaosWorldRenderStage.AFTER_ENTITIES || context.camera() == null || context.frustum() == null || context.poseStack() == null) {
+            return;
+        }
+
+        Minecraft client = Minecraft.getInstance();
+        if (client.level == null || !client.getEntityRenderDispatcher().shouldRenderHitBoxes()) return;
+
+        Vec3 cameraPos = context.camera().getPosition();
+        MultiBufferSource.BufferSource buffers = client.renderBuffers().bufferSource();
+        VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+        PoseStack poseStack = context.poseStack();
+
+        poseStack.pushPose();
+        poseStack.translate(-cameraPos.x, -cameraPos.y, -cameraPos.z);
+        RenderSystem.disableCull();
+        collect(cameraPos, context.frustum(), context.partialTick(),
+                (pose, width, height, depth, color) -> drawOrientedBox(poseStack, lines, pose, width, height, depth, color));
+        poseStack.popPose();
+        RenderSystem.enableCull();
+        buffers.endBatch(RenderType.lines());
+    }
+//#endif
+
+//#if MC < 26.3 && MC >= 1.21.1
+    //$$ private static void drawOrientedBox(PoseStack poseStack, VertexConsumer buffer, GeoTrackedBonePose pose, double width, double height, double depth, int color) {
+        //$$ fillCorners(pose, width, height, depth);
+        //$$ PoseStack.Pose entry = poseStack.last();
+        //$$ float alpha = ((color >>> 24) & 0xFF) / 255.0f;
+        //$$ float red = ((color >>> 16) & 0xFF) / 255.0f;
+        //$$ float green = ((color >>> 8) & 0xFF) / 255.0f;
+        //$$ float blue = (color & 0xFF) / 255.0f;
+        //$$ for (int[] edge : EDGES) {
+            //$$ int fromIndex = edge[0] * 3;
+            //$$ int toIndex = edge[1] * 3;
+            //$$ float fromX = CORNER_BUFFER[fromIndex];
+            //$$ float fromY = CORNER_BUFFER[fromIndex + 1];
+            //$$ float fromZ = CORNER_BUFFER[fromIndex + 2];
+            //$$ float toX = CORNER_BUFFER[toIndex];
+            //$$ float toY = CORNER_BUFFER[toIndex + 1];
+            //$$ float toZ = CORNER_BUFFER[toIndex + 2];
+            //$$ float dx = toX - fromX;
+            //$$ float dy = toY - fromY;
+            //$$ float dz = toZ - fromZ;
+            //$$ float length = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+            //$$ float nx = length == 0.0f ? 0.0f : dx / length;
+            //$$ float ny = length == 0.0f ? 1.0f : dy / length;
+            //$$ float nz = length == 0.0f ? 0.0f : dz / length;
+            //$$ buffer.addVertex(entry.pose(), fromX, fromY, fromZ).setColor(red, green, blue, alpha).setNormal(entry, nx, ny, nz);
+            //$$ buffer.addVertex(entry.pose(), toX, toY, toZ).setColor(red, green, blue, alpha).setNormal(entry, nx, ny, nz);
+        //$$ }
+    //$$ }
+//#elseif MC < 26.3
+    private static void drawOrientedBox(PoseStack poseStack, VertexConsumer buffer, GeoTrackedBonePose pose, double width, double height, double depth, int color) {
+        fillCorners(pose, width, height, depth);
+        PoseStack.Pose entry = poseStack.last();
+        float alpha = ((color >>> 24) & 0xFF) / 255.0f;
+        float red = ((color >>> 16) & 0xFF) / 255.0f;
+        float green = ((color >>> 8) & 0xFF) / 255.0f;
+        float blue = (color & 0xFF) / 255.0f;
+        for (int[] edge : EDGES) {
+            int fromIndex = edge[0] * 3;
+            int toIndex = edge[1] * 3;
+            float fromX = CORNER_BUFFER[fromIndex];
+            float fromY = CORNER_BUFFER[fromIndex + 1];
+            float fromZ = CORNER_BUFFER[fromIndex + 2];
+            float toX = CORNER_BUFFER[toIndex];
+            float toY = CORNER_BUFFER[toIndex + 1];
+            float toZ = CORNER_BUFFER[toIndex + 2];
+            float dx = toX - fromX;
+            float dy = toY - fromY;
+            float dz = toZ - fromZ;
+            float length = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+            float nx = length == 0.0f ? 0.0f : dx / length;
+            float ny = length == 0.0f ? 1.0f : dy / length;
+            float nz = length == 0.0f ? 0.0f : dz / length;
+            buffer.vertex(entry.pose(), fromX, fromY, fromZ)
+                    .color(red, green, blue, alpha)
+                    .normal(entry.normal(), nx, ny, nz)
+                    .endVertex();
+            buffer.vertex(entry.pose(), toX, toY, toZ)
+                    .color(red, green, blue, alpha)
+                    .normal(entry.normal(), nx, ny, nz)
+                    .endVertex();
+        }
+    }
+//#endif
 }

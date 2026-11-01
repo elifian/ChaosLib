@@ -1,4 +1,4 @@
-//#if MC >= 1.21.1
+//#file-if MC >= 1.21.1
 //$$ package dev.elifian.chaoslib.core.config;
 //$$
 //$$ import dev.elifian.chaoslib.common.platform.ClientOnly;
@@ -11,4 +11,3 @@
     //$$ @ChaosConfigComment("Reopen Sodium video settings at the scroll position it was left at.")
     //$$ public boolean rememberSodiumScrollPosition = true;
 //$$ }
-//#endif

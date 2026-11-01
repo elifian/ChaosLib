@@ -1,4 +1,4 @@
-//#if MC < 1.21.1
+//#file-if MC < 1.21.1
 package dev.elifian.chaoslib.common.compat.sodium;
 
 import dev.elifian.chaoslib.common.api.animatable.GeoAnimatable;
@@ -110,9 +110,7 @@ public final class ChaosGpuSkinningDebugLog {
     }
 
     private static BlockEntity resolveTargetedBlockEntity(Minecraft client) {
-        if (!(client.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) {
-            return null;
-        }
+        if (!(client.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) return null;
         return client.level == null ? null : client.level.getBlockEntity(hit.getBlockPos());
     }
 
@@ -255,4 +253,3 @@ public final class ChaosGpuSkinningDebugLog {
     private record Snapshot(ChaosSodiumGpuSkinningMode mode, String path, boolean gpuPathSupported, boolean gpuLiveCapable, String reasonKey) {
     }
 }
-//#endif

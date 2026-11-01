@@ -38,49 +38,16 @@ abstract class EntityMixin implements GeoMultipartManagerStore.ManagedEntity {
         this.chaoslib$multipartManager = manager;
     }
 
-    //#if MC < 1.21.1
-    @WrapOperation(method = "canEnterPose", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;noCollision(Lnet/minecraft/world/entity/Entity" + ";Lnet/minecraft/world/phys/AABB;)Z"))
-    private boolean ignoreDefaultMultipartCollisionForPlayerPose(Level level, Entity entity, AABB box, Operation<Boolean> original) {
-        Boolean result = GeoMultipartEntityHooks.noCollisionForPose((Entity) (Object) this, level, entity, box);
-        return result != null ? result : original.call(level, entity, box);
-    }
-    //#endif
-
-    @WrapOperation(method = "collide(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;getEntityCollisions(Lnet/minecraft/world/entity/Entity" + ";Lnet/minecraft/world/phys/AABB;)Ljava/util/List;"))
+    @WrapOperation(method = "collide(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;getEntityCollisions(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/AABB;)Ljava/util/List;"))
     private List<VoxelShape> appendMultipartCollisionShapes(Level world, Entity entity, AABB searchBox, Operation<List<VoxelShape>> original) {
         List<VoxelShape> vanillaShapes = original.call(world, entity, searchBox);
         return GeoMultipartEntityHooks.collectCollisionShapes(entity, searchBox, vanillaShapes);
     }
 
-    //#if MC >= 1.21.1
-    //$$ @WrapOperation(method = "collide(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;collectCandidateStepUpHeights(Lnet/minecraft/world" + "/phys/AABB;Ljava/util/List;FF)[F"))
-    //$$ private float[] excludeOrientedEnvelopesFromVanillaStepHeights(AABB box, List<VoxelShape> shapes, float maxStepHeight, float stepHeightToSkip, Operation<float[]> original) {
-        //$$ return original.call(box, GeoMultipartEntityHooks.filterVanillaStepHeightShapes(shapes), maxStepHeight, stepHeightToSkip);
-    //$$ }
-    //#endif
-
     @ModifyReturnValue(method = "collide(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;", at = @At("RETURN"))
     private Vec3 walkUpMultipartSlope(Vec3 resolvedMovement, Vec3 desiredMovement) {
         return GeoMultipartEntityHooks.resolveSlopeAscent((Entity) (Object) this, desiredMovement, resolvedMovement);
     }
-
-//#if MC >= 26.3
-    //$$ @Inject(method = "interact", at = @At("HEAD"), cancellable = true)
-    //$$ private void dispatchVirtualMultipartUse(Player player, InteractionHand hand, Vec3 location, CallbackInfoReturnable<InteractionResult> cir) {
-        //$$ Entity self = (Entity) (Object) this;
-        //$$ GeoMultipartEntityHooks.interactAt(self, player, location, hand).or(() -> GeoMultipartEntityHooks.interact(self, player, hand)).ifPresent(cir::setReturnValue);
-    //$$ }
-//#else
-    @Inject(method = "interact", at = @At("HEAD"), cancellable = true)
-    private void dispatchVirtualMultipartInteract(Player player, InteractionHand hand, CallbackInfoReturnable<InteractionResult> cir) {
-        GeoMultipartEntityHooks.interact((Entity) (Object) this, player, hand).ifPresent(cir::setReturnValue);
-    }
-
-    @Inject(method = "interactAt", at = @At("HEAD"), cancellable = true)
-    private void dispatchVirtualMultipartUse(Player player, Vec3 hitPos, InteractionHand hand, CallbackInfoReturnable<InteractionResult> cir) {
-        GeoMultipartEntityHooks.interactAt((Entity) (Object) this, player, hitPos, hand).ifPresent(cir::setReturnValue);
-    }
-//#endif
 
     @Inject(method = "push(Lnet/minecraft/world/entity/Entity;)V", at = @At("HEAD"), cancellable = true)
     private void skipMultipartRootPush(Entity target, CallbackInfo ci) {
@@ -111,4 +78,37 @@ abstract class EntityMixin implements GeoMultipartManagerStore.ManagedEntity {
     private void trackMultipartSection(double x, double y, double z, CallbackInfo ci) {
         GeoMultipartEntityHooks.onMoved((Entity) (Object) this, x, y, z);
     }
+
+    //#if MC < 1.21.1
+    @WrapOperation(method = "canEnterPose", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;noCollision(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/AABB;)Z"))
+    private boolean ignoreDefaultMultipartCollisionForPlayerPose(Level level, Entity entity, AABB box, Operation<Boolean> original) {
+        Boolean result = GeoMultipartEntityHooks.noCollisionForPose((Entity) (Object) this, level, entity, box);
+        return result != null ? result : original.call(level, entity, box);
+    }
+    //#endif
+
+    //#if MC >= 1.21.1
+    //$$ @WrapOperation(method = "collide(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;collectCandidateStepUpHeights(Lnet/minecraft/world/phys/AABB;Ljava/util/List;FF)[F"))
+    //$$ private float[] excludeOrientedEnvelopesFromVanillaStepHeights(AABB box, List<VoxelShape> shapes, float maxStepHeight, float stepHeightToSkip, Operation<float[]> original) {
+        //$$ return original.call(box, GeoMultipartEntityHooks.filterVanillaStepHeightShapes(shapes), maxStepHeight, stepHeightToSkip);
+    //$$ }
+    //#endif
+
+//#if MC >= 26.3
+    //$$ @Inject(method = "interact", at = @At("HEAD"), cancellable = true)
+    //$$ private void dispatchVirtualMultipartUse(Player player, InteractionHand hand, Vec3 location, CallbackInfoReturnable<InteractionResult> cir) {
+        //$$ Entity self = (Entity) (Object) this;
+        //$$ GeoMultipartEntityHooks.interactAt(self, player, location, hand).or(() -> GeoMultipartEntityHooks.interact(self, player, hand)).ifPresent(cir::setReturnValue);
+    //$$ }
+//#else
+    @Inject(method = "interact", at = @At("HEAD"), cancellable = true)
+    private void dispatchVirtualMultipartInteract(Player player, InteractionHand hand, CallbackInfoReturnable<InteractionResult> cir) {
+        GeoMultipartEntityHooks.interact((Entity) (Object) this, player, hand).ifPresent(cir::setReturnValue);
+    }
+
+    @Inject(method = "interactAt", at = @At("HEAD"), cancellable = true)
+    private void dispatchVirtualMultipartUse(Player player, Vec3 hitPos, InteractionHand hand, CallbackInfoReturnable<InteractionResult> cir) {
+        GeoMultipartEntityHooks.interactAt((Entity) (Object) this, player, hitPos, hand).ifPresent(cir::setReturnValue);
+    }
+//#endif
 }

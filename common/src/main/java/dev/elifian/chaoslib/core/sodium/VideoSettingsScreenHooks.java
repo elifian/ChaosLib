@@ -1,4 +1,4 @@
-//#if MC >= 1.21.1
+//#file-if MC >= 1.21.1
 //$$ package dev.elifian.chaoslib.core.sodium;
 //$$
 //$$ import dev.elifian.chaoslib.common.platform.ClientOnly;
@@ -53,4 +53,3 @@
         //$$ return ChaosCoreConfig.get().additional.wideSodiumVideoSettings;
     //$$ }
 //$$ }
-//#endif

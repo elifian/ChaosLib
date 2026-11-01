@@ -28,34 +28,17 @@ import net.minecraft.nbt.NumericTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.commands.data.DataAccessor;
+import net.minecraft.server.level.ServerLevel;
 //#if MC >= 26.3
 //$$ import net.minecraft.server.commands.ArgProvider;
 //#else
 import net.minecraft.server.commands.data.DataCommands;
 //#endif
-import net.minecraft.server.commands.data.DataAccessor;
-import net.minecraft.server.level.ServerLevel;
 
 public final class RetainedDataAccessor implements DataAccessor {
     private static final DynamicCommandExceptionType UNKNOWN_KEY = new DynamicCommandExceptionType(key -> Component.translatable("commands.chaoslib.retained.unknown_key", key));
     private static final Dynamic2CommandExceptionType INVALID_VALUE = new Dynamic2CommandExceptionType((key, error) -> Component.translatable("commands.chaoslib.retained.invalid", key, error));
-
-//#if MC >= 26.3
-    //$$ public static final ArgProvider.Factory<DataAccessor> PROVIDER = name -> ArgProvider.create("retained", () -> Commands.argument(name, BlockPosArgument.blockPos()), context -> new RetainedDataAccessor(context.getSource().getLevel(), BlockPosArgument.getLoadedBlockPos(context, name)));
-//#else
-    public static final Function<String, DataCommands.DataProvider> PROVIDER = name -> new DataCommands.DataProvider() {
-        @Override
-        public DataAccessor access(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-            ServerLevel level = context.getSource().getLevel();
-            return new RetainedDataAccessor(level, BlockPosArgument.getLoadedBlockPos(context, name));
-        }
-
-        @Override
-        public ArgumentBuilder<CommandSourceStack, ?> wrap(ArgumentBuilder<CommandSourceStack, ?> builder, Function<ArgumentBuilder<CommandSourceStack, ?>, ArgumentBuilder<CommandSourceStack, ?>> action) {
-            return builder.then(Commands.literal("retained").then(action.apply(Commands.argument(name, BlockPosArgument.blockPos()))));
-        }
-    };
-//#endif
 
     private final ServerLevel level;
     private final BlockPos pos;
@@ -175,4 +158,21 @@ public final class RetainedDataAccessor implements DataAccessor {
         return number.getAsByte();
 //#endif
     }
+
+//#if MC >= 26.3
+    //$$ public static final ArgProvider.Factory<DataAccessor> PROVIDER = name -> ArgProvider.create("retained", () -> Commands.argument(name, BlockPosArgument.blockPos()), context -> new RetainedDataAccessor(context.getSource().getLevel(), BlockPosArgument.getLoadedBlockPos(context, name)));
+//#else
+    public static final Function<String, DataCommands.DataProvider> PROVIDER = name -> new DataCommands.DataProvider() {
+        @Override
+        public DataAccessor access(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+            ServerLevel level = context.getSource().getLevel();
+            return new RetainedDataAccessor(level, BlockPosArgument.getLoadedBlockPos(context, name));
+        }
+
+        @Override
+        public ArgumentBuilder<CommandSourceStack, ?> wrap(ArgumentBuilder<CommandSourceStack, ?> builder, Function<ArgumentBuilder<CommandSourceStack, ?>, ArgumentBuilder<CommandSourceStack, ?>> action) {
+            return builder.then(Commands.literal("retained").then(action.apply(Commands.argument(name, BlockPosArgument.blockPos()))));
+        }
+    };
+//#endif
 }

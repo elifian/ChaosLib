@@ -31,9 +31,6 @@ import dev.elifian.chaoslib.common.renderer.block.ChaosBlockEntityRenderFrameClo
 import dev.elifian.chaoslib.common.util.IdentifierUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderType;
-//#if MC >= 26.3
-//$$ import net.minecraft.client.renderer.rendertype.RenderTypes;
-//#endif
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -48,6 +45,9 @@ import java.io.InputStream;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.IntToDoubleFunction;
+//#if MC >= 26.3
+//$$ import net.minecraft.client.renderer.rendertype.RenderTypes;
+//#endif
 
 @ClientOnly
 /**
@@ -422,7 +422,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
         GpuProceduralPoseLayer proceduralLayer = createGpuProceduralPoseLayer(animatable, animationState);
         if (animationData == null && proceduralLayer == null) return prepareRestPoseData(mesh);
         if (!canUseCustomPoseOnGpu()) {
-            logGpuFallbackWarning(animatable, "model overrides applyCpuPose(...) without applyGpuPose(...) and cannot use GPU live animation " + "sampling");
+            logGpuFallbackWarning(animatable, "model overrides applyCpuPose(...) without applyGpuPose(...) and cannot use GPU live animation sampling");
             return prepareCpuSampledPoseData(animatable, mesh, animationState);
         }
 
@@ -453,7 +453,7 @@ public abstract class GeoModel<T extends GeoAnimatable> {
     public void prepareLiveRenderAnimations(T animatable, long instanceId, AnimationState<T> animationState) {
         if (requiresCpuCustomPoseFallback()) {
             if (getAnimationData(animatable) != null) {
-                logGpuFallbackWarning(animatable, "model overrides applyCpuPose(...) without applyGpuPose(...) and cannot use GPU live " + "animation sampling");
+                logGpuFallbackWarning(animatable, "model overrides applyCpuPose(...) without applyGpuPose(...) and cannot use GPU live animation sampling");
             }
             handleAnimations(animatable, instanceId, animationState);
             return;

@@ -127,23 +127,7 @@ public final class ChaosIrisShaderPackProgramCompiler {
         }
 
         try {
-            if (key.shaderKey().isShadow()) {
-                return pipelineAccess.chaoslib$createShadowShader(source.getName(), source, key.shaderKey().getProgram(), key.shaderKey().getAlphaTest(), key.shaderKey().getVertexFormat(), key.shaderKey().isIntensity(), key.shaderKey().shouldIgnoreLightmap(),
-//#if MC >= 1.21.1
-                        //$$ key.shaderKey().isText(), false
-//#else
-                        key.shaderKey().isText()
-//#endif
-                );
-            }
-
-            return pipelineAccess.chaoslib$createShader(source.getName(), source, key.shaderKey().getProgram(), key.shaderKey().getAlphaTest(), key.shaderKey().getVertexFormat(), key.shaderKey().getFogMode(), key.shaderKey().isIntensity(), key.shaderKey().shouldIgnoreLightmap(), key.shaderKey().isGlint(),
-//#if MC >= 1.21.1
-                    //$$ key.shaderKey().isText(), false
-//#else
-                    key.shaderKey().isText()
-//#endif
-            );
+            return compile(pipelineAccess, source, key.shaderKey());
         } catch (IOException | RuntimeException exception) {
             if (LOGGED_FAILURES.add("compile-" + key.shaderKey() + "-" + key.effect())) {
                 ChaosLib.LOGGER.warn("ChaosLib: Failed to compile Iris shader pack program for {}{}", key.shaderKey(), key.effect() == null ? "" : " with " + key.effect().id(), exception);
@@ -204,4 +188,20 @@ public final class ChaosIrisShaderPackProgramCompiler {
 
     private record CacheKey(ShaderKey shaderKey, ChaosShaderRenderPhase phase, Injection injection, @Nullable ChaosShaderEffect effect) {
     }
+
+//#if MC >= 1.21.1
+    //$$ private static ShaderInstance compile(IrisRenderingPipelineAccess pipelineAccess, ProgramSource source, ShaderKey shaderKey) throws IOException {
+        //$$ if (shaderKey.isShadow()) {
+            //$$ return pipelineAccess.chaoslib$createShadowShader(source.getName(), source, shaderKey.getProgram(), shaderKey.getAlphaTest(), shaderKey.getVertexFormat(), shaderKey.isIntensity(), shaderKey.shouldIgnoreLightmap(), shaderKey.isText(), false);
+        //$$ }
+        //$$ return pipelineAccess.chaoslib$createShader(source.getName(), source, shaderKey.getProgram(), shaderKey.getAlphaTest(), shaderKey.getVertexFormat(), shaderKey.getFogMode(), shaderKey.isIntensity(), shaderKey.shouldIgnoreLightmap(), shaderKey.isGlint(), shaderKey.isText(), false);
+    //$$ }
+//#else
+    private static ShaderInstance compile(IrisRenderingPipelineAccess pipelineAccess, ProgramSource source, ShaderKey shaderKey) throws IOException {
+        if (shaderKey.isShadow()) {
+            return pipelineAccess.chaoslib$createShadowShader(source.getName(), source, shaderKey.getProgram(), shaderKey.getAlphaTest(), shaderKey.getVertexFormat(), shaderKey.isIntensity(), shaderKey.shouldIgnoreLightmap(), shaderKey.isText());
+        }
+        return pipelineAccess.chaoslib$createShader(source.getName(), source, shaderKey.getProgram(), shaderKey.getAlphaTest(), shaderKey.getVertexFormat(), shaderKey.getFogMode(), shaderKey.isIntensity(), shaderKey.shouldIgnoreLightmap(), shaderKey.isGlint(), shaderKey.isText());
+    }
+//#endif
 }

@@ -1,17 +1,17 @@
 package dev.elifian.chaoslib.common.client.particle;
 
 import dev.elifian.chaoslib.common.platform.ClientOnly;
-//#if MC >= 26.3
-//$$ import net.minecraft.client.Minecraft;
-//#endif
 import net.minecraft.client.multiplayer.ClientLevel;
-//#if MC < 26.3
-import net.minecraft.client.particle.ParticleRenderType;
-//#endif
 import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.state.BlockState;
+//#if MC >= 26.3
+//$$ import net.minecraft.client.Minecraft;
+//#endif
+//#if MC < 26.3
+import net.minecraft.client.particle.ParticleRenderType;
+//#endif
 
 @ClientOnly
 public class ChaosBreakParticle extends SingleQuadParticle {
@@ -21,8 +21,7 @@ public class ChaosBreakParticle extends SingleQuadParticle {
 
     public ChaosBreakParticle(ClientLevel level, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed, BlockState state, BlockPos pos, ResourceLocation texture) {
 //#if MC >= 26.3
-        //$$ super(level, x, y, z, xSpeed, ySpeed, zSpeed,
-                //$$ Minecraft.getInstance().getModelManager().getBlockStateModelSet().getParticleMaterial(state).sprite());
+        //$$ super(level, x, y, z, xSpeed, ySpeed, zSpeed, Minecraft.getInstance().getModelManager().getBlockStateModelSet().getParticleMaterial(state).sprite());
 //#else
         super(level, x, y, z, xSpeed, ySpeed, zSpeed);
 //#endif
@@ -34,16 +33,6 @@ public class ChaosBreakParticle extends SingleQuadParticle {
         this.quadSize /= 2.0f;
         this.uo = this.random.nextFloat() * 3.0f;
         this.vo = this.random.nextFloat() * 3.0f;
-    }
-
-    @Override
-//#if MC >= 26.3
-    //$$ protected SingleQuadParticle.Layer getLayer() {
-        //$$ return ChaosBreakParticles.layerFor(this.texture);
-//#else
-    public ParticleRenderType getRenderType() {
-        return ChaosBreakParticles.renderTypeFor(this.texture);
-//#endif
     }
 
     @Override
@@ -65,4 +54,16 @@ public class ChaosBreakParticle extends SingleQuadParticle {
     protected float getV1() {
         return (this.vo + 1.0f) / 4.0f;
     }
+
+//#if MC >= 26.3
+    //$$ @Override
+    //$$ protected SingleQuadParticle.Layer getLayer() {
+        //$$ return ChaosBreakParticles.layerFor(this.texture);
+    //$$ }
+//#else
+    @Override
+    public ParticleRenderType getRenderType() {
+        return ChaosBreakParticles.renderTypeFor(this.texture);
+    }
+//#endif
 }

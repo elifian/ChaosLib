@@ -2,23 +2,22 @@ package dev.elifian.chaoslib.common.network.c2s;
 
 import dev.elifian.chaoslib.common.ChaosLib;
 import dev.elifian.chaoslib.common.multipart.registry.GeoMultipartDefinitionLimits;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
 //#if MC < 1.21.1
 import dev.elifian.chaoslib.common.network.ChaosPacket;
 //#endif
-import net.minecraft.network.FriendlyByteBuf;
 //#if MC >= 1.21.1
 //$$ import net.minecraft.network.codec.StreamCodec;
 //$$ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 //#endif
-import net.minecraft.resources.ResourceLocation;
 
-public record GeoMultipartDefinitionRequestC2SPacket(ResourceLocation definitionId, byte[] hash)
 //#if MC >= 1.21.1
-        //$$ implements CustomPacketPayload {
+//$$ public record GeoMultipartDefinitionRequestC2SPacket(ResourceLocation definitionId, byte[] hash) implements CustomPacketPayload {
     //$$ public static final Type<GeoMultipartDefinitionRequestC2SPacket> TYPE = new Type<>(ChaosLib.id("multipart_definition_request"));
     //$$ public static final StreamCodec<FriendlyByteBuf, GeoMultipartDefinitionRequestC2SPacket> STREAM_CODEC = CustomPacketPayload.codec(GeoMultipartDefinitionRequestC2SPacket::encode, GeoMultipartDefinitionRequestC2SPacket::decode);
 //#else
-        implements ChaosPacket {
+public record GeoMultipartDefinitionRequestC2SPacket(ResourceLocation definitionId, byte[] hash) implements ChaosPacket {
     public static final ResourceLocation ID = ChaosLib.id("multipart_definition_request");
 //#endif
 
@@ -35,16 +34,6 @@ public record GeoMultipartDefinitionRequestC2SPacket(ResourceLocation definition
     }
 
 //#if MC >= 1.21.1
-    //$$ private void encode(FriendlyByteBuf buffer) {
-//#else
-    @Override
-    public void encode(FriendlyByteBuf buffer) {
-//#endif
-        buffer.writeResourceLocation(this.definitionId);
-        buffer.writeBytes(this.hash);
-    }
-
-//#if MC >= 1.21.1
     //$$ private static GeoMultipartDefinitionRequestC2SPacket decode(FriendlyByteBuf buffer) {
 //#else
     public static GeoMultipartDefinitionRequestC2SPacket decode(FriendlyByteBuf buffer) {
@@ -56,11 +45,22 @@ public record GeoMultipartDefinitionRequestC2SPacket(ResourceLocation definition
     }
 
 //#if MC >= 1.21.1
+    //$$ private void encode(FriendlyByteBuf buffer) {
+        //$$ buffer.writeResourceLocation(this.definitionId);
+        //$$ buffer.writeBytes(this.hash);
+    //$$ }
+//$$
     //$$ @Override
     //$$ public Type<? extends CustomPacketPayload> type() {
         //$$ return TYPE;
     //$$ }
 //#else
+    @Override
+    public void encode(FriendlyByteBuf buffer) {
+        buffer.writeResourceLocation(this.definitionId);
+        buffer.writeBytes(this.hash);
+    }
+
     @Override
     public ResourceLocation id() {
         return ID;

@@ -2,23 +2,22 @@ package dev.elifian.chaoslib.common.network.s2c;
 
 import dev.elifian.chaoslib.common.ChaosLib;
 import dev.elifian.chaoslib.common.multipart.registry.GeoMultipartDefinitionLimits;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
 //#if MC < 1.21.1
 import dev.elifian.chaoslib.common.network.ChaosPacket;
 //#endif
-import net.minecraft.network.FriendlyByteBuf;
 //#if MC >= 1.21.1
 //$$ import net.minecraft.network.codec.StreamCodec;
 //$$ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 //#endif
-import net.minecraft.resources.ResourceLocation;
 
-public record GeoMultipartDefinitionChunkS2CPacket(ResourceLocation definitionId, byte[] hash, int chunkIndex, int chunkCount, byte[] data
 //#if MC >= 1.21.1
-//$$ ) implements CustomPacketPayload {
+//$$ public record GeoMultipartDefinitionChunkS2CPacket(ResourceLocation definitionId, byte[] hash, int chunkIndex, int chunkCount, byte[] data) implements CustomPacketPayload {
     //$$ public static final Type<GeoMultipartDefinitionChunkS2CPacket> TYPE = new Type<>(ChaosLib.id("multipart_definition_chunk"));
     //$$ public static final StreamCodec<FriendlyByteBuf, GeoMultipartDefinitionChunkS2CPacket> STREAM_CODEC = CustomPacketPayload.codec(GeoMultipartDefinitionChunkS2CPacket::encode, GeoMultipartDefinitionChunkS2CPacket::decode);
 //#else
-) implements ChaosPacket {
+public record GeoMultipartDefinitionChunkS2CPacket(ResourceLocation definitionId, byte[] hash, int chunkIndex, int chunkCount, byte[] data) implements ChaosPacket {
     public static final ResourceLocation ID = ChaosLib.id("multipart_definition_chunk");
 //#endif
 
@@ -40,10 +39,12 @@ public record GeoMultipartDefinitionChunkS2CPacket(ResourceLocation definitionId
         return this.data.clone();
     }
 
+//#if MC < 1.21.1
+    @Override
+//#endif
 //#if MC >= 1.21.1
     //$$ private void encode(FriendlyByteBuf buffer) {
 //#else
-    @Override
     public void encode(FriendlyByteBuf buffer) {
 //#endif
         buffer.writeResourceLocation(this.definitionId);

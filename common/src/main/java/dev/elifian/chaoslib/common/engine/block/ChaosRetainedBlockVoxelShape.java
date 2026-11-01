@@ -3,10 +3,6 @@ package dev.elifian.chaoslib.common.engine.block;
 import dev.elifian.chaoslib.common.api.block.ChaosRetainedCollisionSettings;
 import dev.elifian.chaoslib.common.api.multipart.GeoMultipartSweepResult;
 import dev.elifian.chaoslib.common.multipart.interaction.GeoMultipartHitboxMath;
-//#if MC >= 26.3
-//$$ import it.unimi.dsi.fastutil.doubles.DoubleArrayList;
-//$$ import it.unimi.dsi.fastutil.doubles.DoubleList;
-//#endif
 import java.util.Optional;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.AABB;
@@ -14,6 +10,8 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.ArrayVoxelShape;
 import net.minecraft.world.phys.shapes.BitSetDiscreteVoxelShape;
 //#if MC >= 26.3
+//$$ import it.unimi.dsi.fastutil.doubles.DoubleArrayList;
+//$$ import it.unimi.dsi.fastutil.doubles.DoubleList;
 //$$ import net.minecraft.world.phys.shapes.VoxelShape;
 //#endif
 
@@ -25,36 +23,6 @@ public final class ChaosRetainedBlockVoxelShape extends ArrayVoxelShape {
     private static final double CONTACT_BACKOFF = 1.0E-7d;
     private final ChaosRetainedBlockCollision.Part part;
     private final AABB envelope;
-//#if MC >= 26.3
-    //$$ private final DoubleList xs;
-    //$$ private final DoubleList ys;
-    //$$ private final DoubleList zs;
-//#endif
-
-    public ChaosRetainedBlockVoxelShape(ChaosRetainedBlockCollision.Part part) {
-//#if MC >= 26.3
-        //$$ super(fullCell());
-        //$$ AABB box = part.enclosingBox();
-        //$$ this.xs = DoubleArrayList.wrap(new double[]{box.minX, box.maxX});
-        //$$ this.ys = DoubleArrayList.wrap(new double[]{box.minY, box.maxY});
-        //$$ this.zs = DoubleArrayList.wrap(new double[]{box.minZ, box.maxZ});
-//#else
-        super(fullCell(), new double[]{part.enclosingBox().minX, part.enclosingBox().maxX}, new double[]{part.enclosingBox().minY, part.enclosingBox().maxY}, new double[]{part.enclosingBox().minZ, part.enclosingBox().maxZ});
-//#endif
-        this.part = part;
-        this.envelope = part.enclosingBox();
-    }
-//#if MC >= 26.3
-//$$
-    //$$ @Override
-    //$$ public DoubleList getCoords(Direction.Axis axis) {
-        //$$ return switch (axis) {
-            //$$ case X -> this.xs;
-            //$$ case Y -> this.ys;
-            //$$ case Z -> this.zs;
-        //$$ };
-    //$$ }
-//#endif
 
     public ChaosRetainedBlockCollision.Part part() {
         return this.part;
@@ -115,4 +83,36 @@ public final class ChaosRetainedBlockVoxelShape extends ArrayVoxelShape {
         cell.fill(0, 0, 0);
         return cell;
     }
+
+//#if MC >= 26.3
+    //$$ private final DoubleList xs;
+    //$$ private final DoubleList ys;
+    //$$ private final DoubleList zs;
+//$$
+    //$$ @Override
+    //$$ public DoubleList getCoords(Direction.Axis axis) {
+        //$$ return switch (axis) {
+            //$$ case X -> this.xs;
+            //$$ case Y -> this.ys;
+            //$$ case Z -> this.zs;
+        //$$ };
+    //$$ }
+//$$
+    //$$ public ChaosRetainedBlockVoxelShape(ChaosRetainedBlockCollision.Part part) {
+        //$$ super(fullCell());
+        //$$ AABB box = part.enclosingBox();
+        //$$ this.xs = DoubleArrayList.wrap(new double[]{box.minX, box.maxX});
+        //$$ this.ys = DoubleArrayList.wrap(new double[]{box.minY, box.maxY});
+        //$$ this.zs = DoubleArrayList.wrap(new double[]{box.minZ, box.maxZ});
+        //$$ this.part = part;
+        //$$ this.envelope = part.enclosingBox();
+    //$$ }
+//#else
+    public ChaosRetainedBlockVoxelShape(ChaosRetainedBlockCollision.Part part) {
+        super(fullCell(), new double[]{part.enclosingBox().minX, part.enclosingBox().maxX}, new double[]{part.enclosingBox().minY, part.enclosingBox().maxY}, new double[]{part.enclosingBox().minZ, part.enclosingBox().maxZ});
+        this.part = part;
+        this.envelope = part.enclosingBox();
+    }
+//#endif
+
 }

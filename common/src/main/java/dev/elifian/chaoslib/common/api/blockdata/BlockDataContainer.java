@@ -8,23 +8,19 @@ import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-//#if MC >= 26.3
-//$$ import net.minecraft.util.ProblemReporter;
-//#endif
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.WorldlyContainer;
-//#if MC >= 26.3
-//$$ import net.minecraft.world.entity.ContainerUser;
-//#endif
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+
+import org.jetbrains.annotations.Nullable;
 //#if MC >= 26.3
+//$$ import net.minecraft.util.ProblemReporter;
+//$$ import net.minecraft.world.entity.ContainerUser;
 //$$ import net.minecraft.world.level.storage.TagValueInput;
 //$$ import net.minecraft.world.level.storage.TagValueOutput;
 //#endif
-
-import org.jetbrains.annotations.Nullable;
 
 /**
  * Vanilla container view over one position's {@link BlockData}, for hoppers, comparators, drops and menus of blocks
@@ -81,30 +77,6 @@ public final class BlockDataContainer implements WorldlyContainer {
         return new BlockDataContainer(level, pos, key, size, viewers);
     }
 
-//#if MC >= 26.3
-    //$$ @Override
-    //$$ public void startOpen(ContainerUser user) {
-        //$$ if (viewers != null && user instanceof Player player) viewers.opened(level, pos, player);
-    //$$ }
-//#else
-    @Override
-    public void startOpen(Player player) {
-        if (viewers != null) viewers.opened(level, pos, player);
-    }
-//#endif
-
-//#if MC >= 26.3
-    //$$ @Override
-    //$$ public void stopOpen(ContainerUser user) {
-        //$$ if (viewers != null && user instanceof Player player) viewers.closed(level, pos, player);
-    //$$ }
-//#else
-    @Override
-    public void stopOpen(Player player) {
-        if (viewers != null) viewers.closed(level, pos, player);
-    }
-//#endif
-
     private NonNullList<ItemStack> items() {
         NonNullList<ItemStack> loaded = items;
         CompoundTag tag = BlockData.get(level, pos).get(key);
@@ -131,18 +103,7 @@ public final class BlockDataContainer implements WorldlyContainer {
         if (isEmpty()) {
             data.remove(key);
         } else {
-            //#if MC >= 26.3
-            //$$ TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
-            //$$ ContainerHelper.saveAllItems(output, loaded);
-            //$$ CompoundTag tag = output.buildResult();
-            //#elseif MC >= 1.21.1
-            //$$ CompoundTag tag = new CompoundTag();
-            //$$ ContainerHelper.saveAllItems(tag, loaded, level.registryAccess());
-            //#else
-            CompoundTag tag = new CompoundTag();
-            ContainerHelper.saveAllItems(tag, loaded);
-            //#endif
-            data.set(key, tag);
+            data.set(key, savedItems(loaded));
         }
         loadedFrom = data.get(key);
         level.updateNeighbourForOutputSignal(pos, owner);
@@ -228,4 +189,46 @@ public final class BlockDataContainer implements WorldlyContainer {
     public boolean canTakeItemThroughFace(int index, ItemStack stack, Direction direction) {
         return true;
     }
+
+//#if MC >= 26.3
+    //$$ @Override
+    //$$ public void startOpen(ContainerUser user) {
+        //$$ if (viewers != null && user instanceof Player player) viewers.opened(level, pos, player);
+    //$$ }
+//$$
+    //$$ @Override
+    //$$ public void stopOpen(ContainerUser user) {
+        //$$ if (viewers != null && user instanceof Player player) viewers.closed(level, pos, player);
+    //$$ }
+//#else
+    @Override
+    public void startOpen(Player player) {
+        if (viewers != null) viewers.opened(level, pos, player);
+    }
+
+    @Override
+    public void stopOpen(Player player) {
+        if (viewers != null) viewers.closed(level, pos, player);
+    }
+//#endif
+
+//#if MC >= 26.3
+    //$$ private CompoundTag savedItems(NonNullList<ItemStack> loaded) {
+        //$$ TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
+        //$$ ContainerHelper.saveAllItems(output, loaded);
+        //$$ return output.buildResult();
+    //$$ }
+//#elseif MC >= 1.21.1
+    //$$ private CompoundTag savedItems(NonNullList<ItemStack> loaded) {
+        //$$ CompoundTag tag = new CompoundTag();
+        //$$ ContainerHelper.saveAllItems(tag, loaded, level.registryAccess());
+        //$$ return tag;
+    //$$ }
+//#else
+    private CompoundTag savedItems(NonNullList<ItemStack> loaded) {
+        CompoundTag tag = new CompoundTag();
+        ContainerHelper.saveAllItems(tag, loaded);
+        return tag;
+    }
+//#endif
 }

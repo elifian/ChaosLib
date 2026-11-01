@@ -20,6 +20,3 @@ public final class GeoAnimationClientHandler {
         }
     }
 }
-//#if MC < 1.21.1
-
-//#endif

@@ -1,10 +1,10 @@
 package dev.elifian.chaoslib.common.engine.render;
 
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.resources.ResourceLocation;
 //#if MC >= 26.3
 //$$ import net.minecraft.client.renderer.rendertype.RenderTypes;
 //#endif
-import net.minecraft.resources.ResourceLocation;
 
 public record ChaosMaterial(ResourceLocation texture, Mode mode) {
     public enum Mode {

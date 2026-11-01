@@ -8,11 +8,6 @@ import dev.elifian.chaoslib.common.api.animation.AnimationState;
 import dev.elifian.chaoslib.common.api.model.GeoModel;
 import dev.elifian.chaoslib.common.cache.object.BakedGeoModel;
 import dev.elifian.chaoslib.common.client.texture.AnimatedTextureSupport;
-//#if MC >= 1.21.1
-//$$ import dev.elifian.chaoslib.common.compat.iris.ChaosIrisShaderPackProgramCompiler;
-//#else
-import dev.elifian.chaoslib.common.compat.iris.ChaosShaderPackPrograms;
-//#endif
 import dev.elifian.chaoslib.common.compat.iris.IrisCompatInternal;
 import dev.elifian.chaoslib.common.config.ChaosAmdRenderingSafetyMode;
 import dev.elifian.chaoslib.common.config.ChaosLibClientConfig;
@@ -61,6 +56,11 @@ import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
+//#if MC >= 1.21.1
+//$$ import dev.elifian.chaoslib.common.compat.iris.ChaosIrisShaderPackProgramCompiler;
+//#else
+import dev.elifian.chaoslib.common.compat.iris.ChaosShaderPackPrograms;
+//#endif
 
 @ClientOnly
 public final class ChaosGpuShaderPackRenderer {

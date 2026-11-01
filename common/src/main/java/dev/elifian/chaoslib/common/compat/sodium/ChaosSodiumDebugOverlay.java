@@ -9,9 +9,6 @@ import dev.elifian.chaoslib.common.api.renderer.GeoEntityRenderer;
 import dev.elifian.chaoslib.common.cache.object.BakedGeoModel;
 import dev.elifian.chaoslib.common.client.block.ChaosRetainedBlockZoneDebugRenderer;
 import dev.elifian.chaoslib.common.client.render.ChaosGuiBlurRenderer;
-//#if MC < 26.3
-//$$ import dev.elifian.chaoslib.common.compat.chloride.ChlorideCompat;
-//#endif
 import dev.elifian.chaoslib.common.config.ChaosLibClientConfig;
 import dev.elifian.chaoslib.common.gpu.mesh.ChaosGpuGeoMesh;
 import dev.elifian.chaoslib.common.gpu.render.ChaosGpuRenderRuntime;
@@ -36,6 +33,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+//#if MC < 26.3
+//$$ import dev.elifian.chaoslib.common.compat.chloride.ChlorideCompat;
+//#endif
 
 @ClientOnly
 public final class ChaosSodiumDebugOverlay {
@@ -285,12 +285,6 @@ public final class ChaosSodiumDebugOverlay {
 //#endif
     }
 
-//#if MC < 26.3
-    //$$ private static int resolveChlorideFpsOffset(Minecraft client) {
-        //$$ return ChlorideCompat.resolveTopLeftFpsHudOffset(client);
-    //$$ }
-//#endif
-
     private static Component yesNo(boolean value) {
         return Component.translatable(value ? "chaoslib.sodium.debug.yes" : "chaoslib.sodium.debug.no");
     }
@@ -326,4 +320,10 @@ public final class ChaosSodiumDebugOverlay {
 
     private record Snapshot(ChaosSodiumGpuSkinningMode mode, String path, boolean gpuPathSupported, boolean gpuLiveCapable, String reasonKey) {
     }
+
+//#if MC < 26.3
+    //$$ private static int resolveChlorideFpsOffset(Minecraft client) {
+        //$$ return ChlorideCompat.resolveTopLeftFpsHudOffset(client);
+    //$$ }
+//#endif
 }

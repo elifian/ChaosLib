@@ -3,9 +3,6 @@ package dev.elifian.chaoslib.common.config;
 import dev.elifian.chaoslib.common.compat.sodium.ChaosSodiumBlockEntitySettings;
 import dev.elifian.chaoslib.common.compat.sodium.ChaosSodiumGpuSkinningMode;
 import dev.elifian.chaoslib.common.gpu.backend.ChaosGpuBoneResolveDispatcher;
-//#if MC < 26.3
-import dev.elifian.chaoslib.common.gpu.render.ChaosGpuShaderPackRenderer;
-//#endif
 import dev.elifian.chaoslib.common.renderer.block.ChaosBlockEntityRenderDispatch;
 import dev.elifian.chaoslib.core.config.ChaosJson5Config;
 import net.minecraft.client.Minecraft;
@@ -15,6 +12,9 @@ import dev.elifian.chaoslib.common.platform.ClientOnly;
 import dev.elifian.chaoslib.common.platform.Services;
 import java.util.LinkedHashMap;
 import java.util.Objects;
+//#if MC < 26.3
+import dev.elifian.chaoslib.common.gpu.render.ChaosGpuShaderPackRenderer;
+//#endif
 
 @ClientOnly
 public final class ChaosLibClientConfig {
@@ -81,9 +81,7 @@ public final class ChaosLibClientConfig {
         } else {
             value.objectOverrides.values().removeIf(Objects::isNull);
             value.objectOverrides.values().forEach(override -> {
-                if (override.gpuSkinningMode == null) {
-                    override.gpuSkinningMode = ChaosSodiumGpuSkinningMode.AUTO;
-                }
+                if (override.gpuSkinningMode == null) override.gpuSkinningMode = ChaosSodiumGpuSkinningMode.AUTO;
             });
         }
     }

@@ -49,14 +49,17 @@ final class GeoMultipartPoseSnapshotTest {
         return roundTrip(new GeoMultipartPoseSnapshotS2CPacket(1, 0L, 1, 0L, true, false, List.of(new GeoMultipartPoseSnapshotS2CPacket.Entry(3, pose)))).entries().get(0);
     }
 
-    private static GeoMultipartPoseSnapshotS2CPacket roundTrip(GeoMultipartPoseSnapshotS2CPacket packet) {
-        FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
 //#if MC >= 1.21.1
+    //$$ private static GeoMultipartPoseSnapshotS2CPacket roundTrip(GeoMultipartPoseSnapshotS2CPacket packet) {
+        //$$ FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
         //$$ GeoMultipartPoseSnapshotS2CPacket.STREAM_CODEC.encode(buffer, packet);
         //$$ return GeoMultipartPoseSnapshotS2CPacket.STREAM_CODEC.decode(buffer);
+    //$$ }
 //#else
+    private static GeoMultipartPoseSnapshotS2CPacket roundTrip(GeoMultipartPoseSnapshotS2CPacket packet) {
+        FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
         packet.encode(buffer);
         return GeoMultipartPoseSnapshotS2CPacket.decode(buffer);
-//#endif
     }
+//#endif
 }

@@ -20,6 +20,10 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
 import org.joml.Matrix4f;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Set;
 //#if MC >= 26.3
 //$$ import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuRenderState;
 //$$ import dev.elifian.chaoslib.common.gpu.shader.ChaosGpuGeoPipeline;
@@ -37,10 +41,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.world.phys.Vec3;
 //#endif
-
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Set;
 //#if MC < 26.3
 import java.util.IdentityHashMap;
 //#endif

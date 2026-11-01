@@ -5,17 +5,15 @@ import dev.elifian.chaoslib.common.platform.ClientOnly;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntity;
 //#if MC >= 26.3
 //$$ import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 //$$ import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 //$$ import net.minecraft.client.renderer.item.ItemStackRenderState;
 //$$ import net.minecraft.client.renderer.state.level.CameraRenderState;
 //$$ import net.minecraft.client.renderer.texture.OverlayTexture;
-//#endif
-import net.minecraft.world.item.ItemDisplayContext;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.entity.BlockEntity;
-//#if MC >= 26.3
 //$$ import net.minecraft.world.phys.Vec3;
 //$$ import org.jetbrains.annotations.Nullable;
 //#endif
@@ -33,17 +31,6 @@ public abstract class ChaosRetainedBlockEntityRenderer<B extends BlockEntity, S>
     protected void renderImmediateAdditions(PoseStack poseStack, B blockEntity, S state, MultiBufferSource bufferSource, float partialTick, int packedLight, int packedOverlay) {
     }
 
-    protected final void renderFixedItem(PoseStack poseStack, MultiBufferSource bufferSource, B blockEntity, ItemStack stack, int packedLight, int packedOverlay) {
-        if (stack.isEmpty()) return;
-//#if MC >= 26.3
-        //$$ ItemStackRenderState itemState = new ItemStackRenderState();
-        //$$ Minecraft.getInstance().getItemModelResolver().updateForTopItem(itemState, stack, ItemDisplayContext.FIXED, blockEntity.getLevel(), null, 0);
-        //$$ itemState.submit(poseStack, bufferSource, packedLight, packedOverlay, 0);
-//#else
-        Minecraft.getInstance().getItemRenderer().renderStatic(stack, ItemDisplayContext.FIXED, packedLight, packedOverlay, poseStack, bufferSource, blockEntity.getLevel(), 0);
-//#endif
-    }
-
     protected final void renderFixedItem(PoseStack poseStack, MultiBufferSource bufferSource, B blockEntity, ItemStack stack, float x, float y, float z, float scale, int packedLight, int packedOverlay) {
         if (stack.isEmpty()) return;
         poseStack.pushPose();
@@ -54,6 +41,13 @@ public abstract class ChaosRetainedBlockEntityRenderer<B extends BlockEntity, S>
     }
 
 //#if MC >= 26.3
+    //$$ protected final void renderFixedItem(PoseStack poseStack, MultiBufferSource bufferSource, B blockEntity, ItemStack stack, int packedLight, int packedOverlay) {
+        //$$ if (stack.isEmpty()) return;
+        //$$ ItemStackRenderState itemState = new ItemStackRenderState();
+        //$$ Minecraft.getInstance().getItemModelResolver().updateForTopItem(itemState, stack, ItemDisplayContext.FIXED, blockEntity.getLevel(), null, 0);
+        //$$ itemState.submit(poseStack, bufferSource, packedLight, packedOverlay, 0);
+    //$$ }
+//$$
     //$$ public static final class RenderState<B extends BlockEntity> extends BlockEntityRenderState {
         //$$ private B blockEntity;
         //$$ private float partialTick;
@@ -80,6 +74,11 @@ public abstract class ChaosRetainedBlockEntityRenderer<B extends BlockEntity, S>
         //$$ }
     //$$ }
 //#else
+    protected final void renderFixedItem(PoseStack poseStack, MultiBufferSource bufferSource, B blockEntity, ItemStack stack, int packedLight, int packedOverlay) {
+        if (stack.isEmpty()) return;
+        Minecraft.getInstance().getItemRenderer().renderStatic(stack, ItemDisplayContext.FIXED, packedLight, packedOverlay, poseStack, bufferSource, blockEntity.getLevel(), 0);
+    }
+
     @Override
     public final void render(B blockEntity, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
         if (hasImmediateAdditions(blockEntity)) {

@@ -8,11 +8,11 @@ import dev.elifian.chaoslib.common.platform.ClientOnly;
 import dev.elifian.chaoslib.common.util.RenderUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
+
+import java.util.Optional;
 //#if MC < 26.3
 import net.minecraft.world.phys.AABB;
 //#endif
-
-import java.util.Optional;
 
 @ClientOnly
 public final class GeoMultipartClientHooks {
@@ -57,18 +57,18 @@ public final class GeoMultipartClientHooks {
         return entity instanceof GeoMultipartEntity multipart && !multipart.shouldRenderRootDebugHitbox();
     }
 
-//#if MC < 26.3
-    public static AABB resolveRootDebugHitbox(Entity entity, AABB vanillaBox) {
-        if (!shouldHideRootDebugHitbox(entity)) return vanillaBox;
-
-        return new AABB(entity.getX(), entity.getY(), entity.getZ(), entity.getX(), entity.getY(), entity.getZ());
-    }
-
-//#endif
     public static Optional<GeoMultipartHitResult> findTargetedPart(Minecraft client) {
         Entity cameraEntity = client.getCameraEntity();
         if (cameraEntity == null) return Optional.empty();
 
         return GeoMultipartRaycastHelper.findMultipartPartHit(client, cameraEntity, RenderUtils.partialTick(client));
     }
+
+//#if MC < 26.3
+    public static AABB resolveRootDebugHitbox(Entity entity, AABB vanillaBox) {
+        if (!shouldHideRootDebugHitbox(entity)) return vanillaBox;
+
+        return new AABB(entity.getX(), entity.getY(), entity.getZ(), entity.getX(), entity.getY(), entity.getZ());
+    }
+//#endif
 }

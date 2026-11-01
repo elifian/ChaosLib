@@ -19,18 +19,7 @@ import dev.elifian.chaoslib.common.cache.object.BakedGeoModel;
 import dev.elifian.chaoslib.common.client.animation.GeoBoneTrackingHelper;
 import dev.elifian.chaoslib.common.client.multipart.GeoMultipartSyncHelper;
 import dev.elifian.chaoslib.common.client.texture.AnimatedTextureSupport;
-//#if MC < 26.3
-import dev.elifian.chaoslib.common.compat.iris.IrisCompatInternal;
-//#endif
 import dev.elifian.chaoslib.common.engine.ChaosEngineConfig;
-//#if MC >= 26.3
-//$$ import dev.elifian.chaoslib.common.engine.gpu.host.ChaosShaderColor;
-//#endif
-//#if MC >= 1.21.1
-//$$ import dev.elifian.chaoslib.common.compat.sodium.ChaosSodiumDebugOverlay;
-//#else
-import dev.elifian.chaoslib.common.compat.sodium.ChaosGpuSkinningDebugLog;
-//#endif
 import dev.elifian.chaoslib.common.gpu.backend.ChaosGpuBoneResolveDispatcher;
 import dev.elifian.chaoslib.common.gpu.mesh.ChaosGpuGeoMesh;
 import dev.elifian.chaoslib.common.gpu.render.*;
@@ -39,20 +28,11 @@ import dev.elifian.chaoslib.common.model.AnimatedBoneSelection;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import dev.elifian.chaoslib.common.renderer.entity.GeoEntityRenderPipeline;
 import net.minecraft.client.Minecraft;
-//#if MC >= 26.3
-//$$ import net.minecraft.client.gui.components.debug.DebugScreenEntries;
-//#endif
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-//#if MC < 26.3
-import net.minecraft.client.renderer.entity.LivingEntityRenderer;
-//#endif
-//#if MC >= 26.3
-//$$ import net.minecraft.client.renderer.state.level.CameraRenderState;
-//#endif
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
@@ -64,6 +44,20 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 
 import java.util.*;
+//#if MC < 26.3
+import dev.elifian.chaoslib.common.compat.iris.IrisCompatInternal;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+//#endif
+//#if MC >= 26.3
+//$$ import dev.elifian.chaoslib.common.engine.gpu.host.ChaosShaderColor;
+//$$ import net.minecraft.client.gui.components.debug.DebugScreenEntries;
+//$$ import net.minecraft.client.renderer.state.level.CameraRenderState;
+//#endif
+//#if MC >= 1.21.1
+//$$ import dev.elifian.chaoslib.common.compat.sodium.ChaosSodiumDebugOverlay;
+//#else
+import dev.elifian.chaoslib.common.compat.sodium.ChaosGpuSkinningDebugLog;
+//#endif
 
 @ClientOnly
 /**
@@ -122,75 +116,11 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
 //#endif
     }
 
-//#if MC >= 26.3
-    //$$ @Override
-    //$$ public GeoEntityRenderState<T> createRenderState() {
-        //$$ return new GeoEntityRenderState<>();
-    //$$ }
-//$$
-    //$$ @Override
-    //$$ public void extractRenderState(T entity, GeoEntityRenderState<T> state, float partialTick) {
-        //$$ super.extractRenderState(entity, state, partialTick);
-        //$$ state.entity = entity;
-        //$$ state.partialTick = partialTick;
-        //$$ state.entityYaw = Mth.lerp(partialTick, entity.yRotO, entity.getYRot());
-    //$$ }
-//$$
-    //$$ @Override
-    //$$ public void submit(GeoEntityRenderState<T> state, PoseStack poseStack, MultiBufferSource bufferSource, CameraRenderState camera) {
-        //$$ try {
-            //$$ this.renderPipeline.render(this, state.entity, state.entityYaw, state.partialTick, poseStack, bufferSource, state.lightCoords);
-        //$$ } finally {
-            //$$ if (this.footPlanted) {
-                //$$ this.footPlanted = false;
-                //$$ GeoFootPlanting.restoreLive();
-            //$$ }
-        //$$ }
-//$$
-        //$$ this.dynamicRenderBones = null;
-        //$$ this.emissiveRenderBones = null;
-        //$$ this.dynamicSelectionAll = false;
-        //$$ super.submit(state, poseStack, bufferSource, camera);
-    //$$ }
-//#else
-    @Override
-    public void render(T entity, float entityYaw, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight) {
-        try {
-            this.renderPipeline.render(this, entity, entityYaw, partialTick, poseStack, bufferSource, packedLight);
-        } finally {
-            if (this.footPlanted) {
-                this.footPlanted = false;
-                GeoFootPlanting.restoreLive();
-            }
-        }
-
-        this.dynamicRenderBones = null;
-        this.emissiveRenderBones = null;
-        this.dynamicSelectionAll = false;
-        super.render(entity, entityYaw, partialTick, poseStack, bufferSource, packedLight);
-    }
-//#endif
-
     public void preRender(PoseStack poseStack, T animatable, BakedGeoModel model, MultiBufferSource bufferSource, VertexConsumer buffer, boolean isReRender, float partialTick, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
         this.entityRenderTranslations.set(poseStack.last().pose());
     }
 
     public void postRender(PoseStack poseStack, T animatable, BakedGeoModel model, MultiBufferSource bufferSource, VertexConsumer buffer, boolean isReRender, float partialTick, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
-    }
-
-    public int getPackedOverlay(T animatable, float whiteOverlayProgress) {
-//#if MC >= 26.3
-        //$$ if (animatable instanceof LivingEntity livingEntity) {
-            //$$ boolean hurt = livingEntity.hurtTime > 0 || livingEntity.deathTime > 0;
-            //$$ return OverlayTexture.pack(OverlayTexture.u(whiteOverlayProgress), OverlayTexture.v(hurt));
-        //$$ }
-//#else
-        if (animatable instanceof LivingEntity livingEntity) {
-            return LivingEntityRenderer.getOverlayCoords(livingEntity, whiteOverlayProgress);
-        }
-//#endif
-
-        return OverlayTexture.NO_OVERLAY;
     }
 
     public float getRenderAlpha(T animatable, float partialTick) {
@@ -579,9 +509,7 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
     private ChaosGpuRenderCapture renderWorldLitPass(BakedGeoModel model, PoseStack poseStack, PoseStack lightPoseStack, T animatable, @Nullable AnimationState<T> animationState, @Nullable Object poseCacheKey, boolean useGpuLiveAnimation, MultiBufferSource bufferSource, RenderType renderLayer, ResourceLocation texture, @Nullable ResourceLocation emissiveTexture, float emissiveStrength, @Nullable Set<String> emissiveBones, Vec3 worldOrigin, int packedLight, int packedOverlay, Set<String> includedBones, float red, float green, float blue, float alpha) {
         if (useGpuLiveAnimation && animationState != null && poseCacheKey != null) {
 //#if MC < 26.3
-            if (ChaosGpuRenderRuntime.isShaderPackPipelineActive()) {
-                return ChaosGpuShaderPackRenderer.renderCapture(poseStack, animatable, this.model, animationState, texture, emissiveTexture, model, packedLight, null, includedBones, emissiveTexture != null && emissiveStrength > 0.0f ? emissiveBones : Set.of(), emissiveStrength, packedOverlay, renderLayer, emissiveTexture != null && emissiveStrength > 0.0f ? renderLayer : null, ChaosShaderRenderPhase.ENTITIES, poseCacheKey);
-            }
+            if (ChaosGpuRenderRuntime.isShaderPackPipelineActive()) return ChaosGpuShaderPackRenderer.renderCapture(poseStack, animatable, this.model, animationState, texture, emissiveTexture, model, packedLight, null, includedBones, emissiveTexture != null && emissiveStrength > 0.0f ? emissiveBones : Set.of(), emissiveStrength, packedOverlay, renderLayer, emissiveTexture != null && emissiveStrength > 0.0f ? renderLayer : null, ChaosShaderRenderPhase.ENTITIES, poseCacheKey);
 //#endif
 
             return ChaosGpuGeoRenderer.renderCapture(poseStack, animatable, this.model, animationState, bufferSource, renderLayer, texture, emissiveTexture, model, packedLight, null, includedBones, emissiveTexture != null && emissiveStrength > 0.0f ? emissiveBones : Set.of(), emissiveStrength, poseCacheKey);
@@ -659,4 +587,70 @@ public class GeoEntityRenderer<T extends Entity & GeoAnimatable> extends EntityR
 
     private record EntityAnimationPreparationDecision(EntityAnimationPreparationPath path) {
     }
+
+//#if MC >= 26.3
+    //$$ public int getPackedOverlay(T animatable, float whiteOverlayProgress) {
+        //$$ if (animatable instanceof LivingEntity livingEntity) {
+            //$$ boolean hurt = livingEntity.hurtTime > 0 || livingEntity.deathTime > 0;
+            //$$ return OverlayTexture.pack(OverlayTexture.u(whiteOverlayProgress), OverlayTexture.v(hurt));
+        //$$ }
+//$$
+        //$$ return OverlayTexture.NO_OVERLAY;
+    //$$ }
+//$$
+    //$$ @Override
+    //$$ public GeoEntityRenderState<T> createRenderState() {
+        //$$ return new GeoEntityRenderState<>();
+    //$$ }
+//$$
+    //$$ @Override
+    //$$ public void extractRenderState(T entity, GeoEntityRenderState<T> state, float partialTick) {
+        //$$ super.extractRenderState(entity, state, partialTick);
+        //$$ state.entity = entity;
+        //$$ state.partialTick = partialTick;
+        //$$ state.entityYaw = Mth.lerp(partialTick, entity.yRotO, entity.getYRot());
+    //$$ }
+//$$
+    //$$ @Override
+    //$$ public void submit(GeoEntityRenderState<T> state, PoseStack poseStack, MultiBufferSource bufferSource, CameraRenderState camera) {
+        //$$ try {
+            //$$ this.renderPipeline.render(this, state.entity, state.entityYaw, state.partialTick, poseStack, bufferSource, state.lightCoords);
+        //$$ } finally {
+            //$$ if (this.footPlanted) {
+                //$$ this.footPlanted = false;
+                //$$ GeoFootPlanting.restoreLive();
+            //$$ }
+        //$$ }
+//$$
+        //$$ this.dynamicRenderBones = null;
+        //$$ this.emissiveRenderBones = null;
+        //$$ this.dynamicSelectionAll = false;
+        //$$ super.submit(state, poseStack, bufferSource, camera);
+    //$$ }
+//#else
+    public int getPackedOverlay(T animatable, float whiteOverlayProgress) {
+        if (animatable instanceof LivingEntity livingEntity) {
+            return LivingEntityRenderer.getOverlayCoords(livingEntity, whiteOverlayProgress);
+        }
+
+        return OverlayTexture.NO_OVERLAY;
+    }
+
+    @Override
+    public void render(T entity, float entityYaw, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight) {
+        try {
+            this.renderPipeline.render(this, entity, entityYaw, partialTick, poseStack, bufferSource, packedLight);
+        } finally {
+            if (this.footPlanted) {
+                this.footPlanted = false;
+                GeoFootPlanting.restoreLive();
+            }
+        }
+
+        this.dynamicRenderBones = null;
+        this.emissiveRenderBones = null;
+        this.dynamicSelectionAll = false;
+        super.render(entity, entityYaw, partialTick, poseStack, bufferSource, packedLight);
+    }
+//#endif
 }

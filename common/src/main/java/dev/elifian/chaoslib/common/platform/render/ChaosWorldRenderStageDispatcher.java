@@ -34,15 +34,19 @@ public final class ChaosWorldRenderStageDispatcher {
         dispatch(stage, projectionMatrix, viewMatrix, poseStack, camera, currentFrustum(), partialTick);
     }
 
-    @Nullable
-    private static Frustum currentFrustum() {
-        Minecraft client = Minecraft.getInstance();
 //#if MC >= 26.3
+    //$$ @Nullable
+    //$$ private static Frustum currentFrustum() {
+        //$$ Minecraft client = Minecraft.getInstance();
         //$$ if (client.levelRenderer == null) return null;
         //$$ WorldRendererAccessor accessor = (WorldRendererAccessor) client.levelRenderer;
         //$$ return accessor.getLevelRenderState().cameraRenderState.cullFrustum;
+    //$$ }
 //#else
+    @Nullable
+    private static Frustum currentFrustum() {
+        Minecraft client = Minecraft.getInstance();
         return client.levelRenderer == null ? null : ((WorldRendererAccessor) client.levelRenderer).getFrustum();
-//#endif
     }
+//#endif
 }

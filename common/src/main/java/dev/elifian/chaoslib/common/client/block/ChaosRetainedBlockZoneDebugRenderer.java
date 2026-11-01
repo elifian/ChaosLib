@@ -19,6 +19,10 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 //#if MC >= 1.21.1
 //$$ import net.minecraft.client.DeltaTracker;
 //#endif
@@ -39,10 +43,6 @@ import dev.elifian.chaoslib.common.platform.render.ChaosWorldRenderStage;
 import net.minecraft.client.renderer.GameRenderer;
 //#endif
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-
 @ClientOnly
 public final class ChaosRetainedBlockZoneDebugRenderer {
     private static final int[][] BOX_EDGES = {{0, 1}, {0, 2}, {0, 4}, {1, 3}, {1, 5}, {2, 3}, {2, 6}, {3, 7}, {4, 5}, {4, 6}, {5, 7}, {6, 7}};
@@ -56,158 +56,11 @@ public final class ChaosRetainedBlockZoneDebugRenderer {
     private ChaosRetainedBlockZoneDebugRenderer() {
     }
 
-//#if MC >= 26.3
-    //$$ public static void emitGizmos() {
-        //$$ Minecraft client = Minecraft.getInstance();
-        //$$ if (client.level == null || !ChaosLibClientConfig.get().sodium.showBlockZones) return;
-//$$
-        //$$ if (!(client.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) return;
-//$$
-        //$$ BlockPos pos = hit.getBlockPos();
-        //$$ BlockState state = client.level.getBlockState(pos);
-        //$$ if (!(state.getBlock() instanceof ChaosRetainedBlock block) || block.getInteractionParts(state).length == 0) {
-            //$$ return;
-        //$$ }
-//$$
-        //$$ for (Zone zone : zonesFor(pos, state, block)) {
-            //$$ if (zone.usesFaces()) {
-                //$$ for (Direction face : FACES) {
-                    //$$ float[] faceColor = FACE_COLORS.get(face);
-                    //$$ Vec3[] corners = faceCorners(zone.corners(), face);
-                    //$$ Gizmos.rect(corners[0], corners[1], corners[2], corners[3], GizmoStyle.fill(argb(faceColor[0], faceColor[1], faceColor[2], FACE_FILL_ALPHA)));
-                //$$ }
-            //$$ }
-            //$$ int edgeColor = argb(zone.red(), zone.green(), zone.blue(), 1.0f);
-            //$$ for (int[] edge : BOX_EDGES) Gizmos.line(zone.corners()[edge[0]], zone.corners()[edge[1]], edgeColor);
-        //$$ }
-    //$$ }
-//$$
-    //$$ private static int argb(float red, float green, float blue, float alpha) {
-        //$$ return ((int) (alpha * 255.0f) << 24) | ((int) (red * 255.0f) << 16) | ((int) (green * 255.0f) << 8) | (int) (blue * 255.0f);
-    //$$ }
-//$$
-//#endif
-//#if MC < 26.3
-    public static void onWorldRenderStage(ChaosWorldRenderContext context) {
-        if (context.stage() != ChaosWorldRenderStage.AFTER_BLOCK_ENTITIES || context.camera() == null || context.poseStack() == null) {
-            return;
-        }
-
-        Minecraft client = Minecraft.getInstance();
-        if (client.level == null || !client.getEntityRenderDispatcher().shouldRenderHitBoxes() || !ChaosLibClientConfig.get().sodium.showBlockZones) {
-            return;
-        }
-
-        if (!(client.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) return;
-
-        BlockPos pos = hit.getBlockPos();
-        BlockState state = client.level.getBlockState(pos);
-        if (!(state.getBlock() instanceof ChaosRetainedBlock block) || block.getInteractionParts(state).length == 0) {
-            return;
-        }
-
-        List<Zone> zones = zonesFor(pos, state, block);
-        if (zones.isEmpty()) return;
-
-        Vec3 cameraPos = context.camera().getPosition();
-        PoseStack poseStack = context.poseStack();
-        poseStack.pushPose();
-        poseStack.translate(-cameraPos.x, -cameraPos.y, -cameraPos.z);
-        PoseStack.Pose pose = poseStack.last();
-        RenderSystem.depthMask(false);
-
-        drawZoneFaces(zones, pose);
-
-        RenderSystem.depthMask(true);
-
-        drawZoneEdges(client, zones, pose);
-        poseStack.popPose();
-
-        RenderSystem.disableBlend();
-        RenderSystem.enableCull();
-        RenderSystem.enableDepthTest();
-    }
-
-    private static void drawZoneFaces(List<Zone> zones, PoseStack.Pose pose) {
-        RenderSystem.enableDepthTest();
-        RenderSystem.enableCull();
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.polygonOffset(-3.0f, -3.0f);
-        RenderSystem.enablePolygonOffset();
-
-        BufferBuilder fill = beginFill();
-        for (Zone zone : zones) {
-            if (!zone.usesFaces()) continue;
-            for (Direction face : FACES) {
-                float[] faceColor = FACE_COLORS.get(face);
-                Vec3[] corners = faceCorners(zone.corners(), face);
-                emitFillVertex(fill, pose, corners[0], faceColor[0], faceColor[1], faceColor[2]);
-                emitFillVertex(fill, pose, corners[1], faceColor[0], faceColor[1], faceColor[2]);
-                emitFillVertex(fill, pose, corners[2], faceColor[0], faceColor[1], faceColor[2]);
-                emitFillVertex(fill, pose, corners[0], faceColor[0], faceColor[1], faceColor[2]);
-                emitFillVertex(fill, pose, corners[2], faceColor[0], faceColor[1], faceColor[2]);
-                emitFillVertex(fill, pose, corners[3], faceColor[0], faceColor[1], faceColor[2]);
-            }
-        }
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
-        drawFill(fill);
-        RenderSystem.polygonOffset(0.0f, 0.0f);
-        RenderSystem.disablePolygonOffset();
-    }
-
-    private static void drawZoneEdges(Minecraft client, List<Zone> zones, PoseStack.Pose pose) {
-        MultiBufferSource.BufferSource buffers = client.renderBuffers().bufferSource();
-        VertexConsumer lines = buffers.getBuffer(RenderType.lines());
-        for (Zone zone : zones) drawBoxEdges(lines, pose, zone.corners(), zone.red(), zone.green(), zone.blue());
-        buffers.endBatch(RenderType.lines());
-    }
-
-    public static boolean renderRetainedOutline(PoseStack poseStack, VertexConsumer consumer, double cameraX, double cameraY, double cameraZ, BlockPos pos, BlockState state, ChaosRetainedBlock block) {
-        Minecraft client = Minecraft.getInstance();
-        if (!(client.hitResult instanceof BlockHitResult hit) || !hit.getBlockPos().equals(pos)) return false;
-        List<Zone> zones = zonesFor(pos, state, block);
-        if (zones.isEmpty()) return false;
-        PoseStack.Pose pose = poseStack.last();
-        for (Zone zone : zones) {
-            Vec3[] corners = zone.corners();
-            for (int[] edge : BOX_EDGES) {
-                Vec3 from = corners[edge[0]];
-                Vec3 to = corners[edge[1]];
-                float nx = (float) (to.x - from.x);
-                float ny = (float) (to.y - from.y);
-                float nz = (float) (to.z - from.z);
-                float inverseLength = (float) (1.0d / Math.max(1.0e-8d, Math.sqrt(nx * nx + ny * ny + nz * nz)));
-                nx *= inverseLength;
-                ny *= inverseLength;
-                nz *= inverseLength;
-                emitOutlineVertex(consumer, pose, from.subtract(cameraX, cameraY, cameraZ), nx, ny, nz);
-                emitOutlineVertex(consumer, pose, to.subtract(cameraX, cameraY, cameraZ), nx, ny, nz);
-            }
-        }
-        return true;
-    }
-
-    private static void emitOutlineVertex(VertexConsumer consumer, PoseStack.Pose pose, Vec3 point, float nx, float ny, float nz) {
 //#if MC >= 1.21.1
-        //$$ consumer.addVertex(pose.pose(), (float) point.x, (float) point.y, (float) point.z).setColor(0, 0, 0, 102).setNormal(pose, nx, ny, nz);
+    //$$ public static void renderOverlay(GuiGraphics graphics, DeltaTracker ignored) {
 //#else
-        consumer.vertex(pose.pose(), (float) point.x, (float) point.y, (float) point.z)
-                .color(0.0f, 0.0f, 0.0f, 0.4f)
-                .normal(pose.normal(), nx, ny, nz)
-                .endVertex();
+    public static void renderOverlay(GuiGraphics graphics, float ignored) {
 //#endif
-    }
-//#endif
-
-    public static void renderOverlay(
-            GuiGraphics graphics,
-//#if MC >= 1.21.1
-            //$$ DeltaTracker ignored
-//#else
-            float ignored
-//#endif
-    ) {
         Minecraft client = Minecraft.getInstance();
         if (client.level == null || isHudHidden(client) || !hitboxesShown(client) || !ChaosLibClientConfig.get().sodium.showBlockZones || !(client.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) {
             return;
@@ -327,38 +180,6 @@ public final class ChaosRetainedBlockZoneDebugRenderer {
         };
     }
 
-//#if MC < 26.3
-    private static BufferBuilder beginFill() {
-//#if MC >= 1.21.1
-        //$$ return Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
-//#else
-        BufferBuilder fill = Tesselator.getInstance().getBuilder();
-        fill.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
-        return fill;
-//#endif
-    }
-
-    private static void drawFill(BufferBuilder fill) {
-//#if MC >= 1.21.1
-        //$$ BufferUploader.drawWithShader(fill.buildOrThrow());
-//#else
-        BufferUploader.drawWithShader(fill.end());
-//#endif
-    }
-
-    private static void emitFillVertex(BufferBuilder fill, PoseStack.Pose pose, Vec3 point, float red, float green, float blue) {
-        emitVertex(fill, pose, point, red, green, blue, FACE_FILL_ALPHA);
-    }
-
-    private static void emitVertex(BufferBuilder fill, PoseStack.Pose pose, Vec3 point, float red, float green, float blue, float alpha) {
-//#if MC >= 1.21.1
-        //$$ fill.addVertex(pose.pose(), (float) point.x, (float) point.y, (float) point.z).setColor(red, green, blue, alpha);
-//#else
-        fill.vertex(pose.pose(), (float) point.x, (float) point.y, (float) point.z).color(red, green, blue, alpha).endVertex();
-//#endif
-    }
-//#endif
-
     private static Vec3[] faceCorners(Vec3[] corners, Direction face) {
         int[] indices = switch (face) {
             case DOWN -> new int[]{0, 1, 3, 2};
@@ -370,29 +191,6 @@ public final class ChaosRetainedBlockZoneDebugRenderer {
         };
         return new Vec3[]{corners[indices[0]], corners[indices[1]], corners[indices[2]], corners[indices[3]]};
     }
-
-//#if MC < 26.3
-    private static void drawBoxEdges(VertexConsumer lines, PoseStack.Pose pose, Vec3[] corners, float red, float green, float blue) {
-        for (int[] edge : BOX_EDGES) {
-            Vec3 from = corners[edge[0]];
-            Vec3 to = corners[edge[1]];
-            Vec3 normal = to.subtract(from).normalize();
-            emitLineVertex(lines, pose, from, normal, red, green, blue);
-            emitLineVertex(lines, pose, to, normal, red, green, blue);
-        }
-    }
-
-    private static void emitLineVertex(VertexConsumer lines, PoseStack.Pose pose, Vec3 point, Vec3 normal, float red, float green, float blue) {
-//#if MC >= 1.21.1
-        //$$ lines.addVertex(pose.pose(), (float) point.x, (float) point.y, (float) point.z).setColor(red, green, blue, 1.0f).setNormal(pose, (float) normal.x, (float) normal.y, (float) normal.z);
-//#else
-        lines.vertex(pose.pose(), (float) point.x, (float) point.y, (float) point.z)
-                .color(red, green, blue, 1.0f)
-                .normal(pose.normal(), (float) normal.x, (float) normal.y, (float) normal.z)
-                .endVertex();
-//#endif
-    }
-//#endif
 
     private static Vec3[] boxCorners(AABB box) {
         float[] xs = {(float) box.minX, (float) box.maxX};
@@ -420,6 +218,172 @@ public final class ChaosRetainedBlockZoneDebugRenderer {
             this(part, box, corners, rgb[0], rgb[1], rgb[2], usesFaces);
         }
     }
+
+//#if MC < 26.3
+    private static void drawBoxEdges(VertexConsumer lines, PoseStack.Pose pose, Vec3[] corners, float red, float green, float blue) {
+        for (int[] edge : BOX_EDGES) {
+            Vec3 from = corners[edge[0]];
+            Vec3 to = corners[edge[1]];
+            Vec3 normal = to.subtract(from).normalize();
+            emitLineVertex(lines, pose, from, normal, red, green, blue);
+            emitLineVertex(lines, pose, to, normal, red, green, blue);
+        }
+    }
+
+    private static void emitFillVertex(BufferBuilder fill, PoseStack.Pose pose, Vec3 point, float red, float green, float blue) {
+        emitVertex(fill, pose, point, red, green, blue, FACE_FILL_ALPHA);
+    }
+
+    public static void onWorldRenderStage(ChaosWorldRenderContext context) {
+        if (context.stage() != ChaosWorldRenderStage.AFTER_BLOCK_ENTITIES || context.camera() == null || context.poseStack() == null) {
+            return;
+        }
+
+        Minecraft client = Minecraft.getInstance();
+        if (client.level == null || !client.getEntityRenderDispatcher().shouldRenderHitBoxes() || !ChaosLibClientConfig.get().sodium.showBlockZones) {
+            return;
+        }
+
+        if (!(client.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) return;
+
+        BlockPos pos = hit.getBlockPos();
+        BlockState state = client.level.getBlockState(pos);
+        if (!(state.getBlock() instanceof ChaosRetainedBlock block) || block.getInteractionParts(state).length == 0) {
+            return;
+        }
+
+        List<Zone> zones = zonesFor(pos, state, block);
+        if (zones.isEmpty()) return;
+
+        Vec3 cameraPos = context.camera().getPosition();
+        PoseStack poseStack = context.poseStack();
+        poseStack.pushPose();
+        poseStack.translate(-cameraPos.x, -cameraPos.y, -cameraPos.z);
+        PoseStack.Pose pose = poseStack.last();
+        RenderSystem.depthMask(false);
+
+        drawZoneFaces(zones, pose);
+
+        RenderSystem.depthMask(true);
+
+        drawZoneEdges(client, zones, pose);
+        poseStack.popPose();
+
+        RenderSystem.disableBlend();
+        RenderSystem.enableCull();
+        RenderSystem.enableDepthTest();
+    }
+
+    private static void drawZoneFaces(List<Zone> zones, PoseStack.Pose pose) {
+        RenderSystem.enableDepthTest();
+        RenderSystem.enableCull();
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.polygonOffset(-3.0f, -3.0f);
+        RenderSystem.enablePolygonOffset();
+
+        BufferBuilder fill = beginFill();
+        for (Zone zone : zones) {
+            if (!zone.usesFaces()) continue;
+            for (Direction face : FACES) {
+                float[] faceColor = FACE_COLORS.get(face);
+                Vec3[] corners = faceCorners(zone.corners(), face);
+                emitFillVertex(fill, pose, corners[0], faceColor[0], faceColor[1], faceColor[2]);
+                emitFillVertex(fill, pose, corners[1], faceColor[0], faceColor[1], faceColor[2]);
+                emitFillVertex(fill, pose, corners[2], faceColor[0], faceColor[1], faceColor[2]);
+                emitFillVertex(fill, pose, corners[0], faceColor[0], faceColor[1], faceColor[2]);
+                emitFillVertex(fill, pose, corners[2], faceColor[0], faceColor[1], faceColor[2]);
+                emitFillVertex(fill, pose, corners[3], faceColor[0], faceColor[1], faceColor[2]);
+            }
+        }
+        RenderSystem.setShader(GameRenderer::getPositionColorShader);
+        drawFill(fill);
+        RenderSystem.polygonOffset(0.0f, 0.0f);
+        RenderSystem.disablePolygonOffset();
+    }
+
+    private static void drawZoneEdges(Minecraft client, List<Zone> zones, PoseStack.Pose pose) {
+        MultiBufferSource.BufferSource buffers = client.renderBuffers().bufferSource();
+        VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+        for (Zone zone : zones) drawBoxEdges(lines, pose, zone.corners(), zone.red(), zone.green(), zone.blue());
+        buffers.endBatch(RenderType.lines());
+    }
+
+    public static boolean renderRetainedOutline(PoseStack poseStack, VertexConsumer consumer, double cameraX, double cameraY, double cameraZ, BlockPos pos, BlockState state, ChaosRetainedBlock block) {
+        Minecraft client = Minecraft.getInstance();
+        if (!(client.hitResult instanceof BlockHitResult hit) || !hit.getBlockPos().equals(pos)) return false;
+        List<Zone> zones = zonesFor(pos, state, block);
+        if (zones.isEmpty()) return false;
+        PoseStack.Pose pose = poseStack.last();
+        for (Zone zone : zones) {
+            Vec3[] corners = zone.corners();
+            for (int[] edge : BOX_EDGES) {
+                Vec3 from = corners[edge[0]];
+                Vec3 to = corners[edge[1]];
+                float nx = (float) (to.x - from.x);
+                float ny = (float) (to.y - from.y);
+                float nz = (float) (to.z - from.z);
+                float inverseLength = (float) (1.0d / Math.max(1.0e-8d, Math.sqrt(nx * nx + ny * ny + nz * nz)));
+                nx *= inverseLength;
+                ny *= inverseLength;
+                nz *= inverseLength;
+                emitOutlineVertex(consumer, pose, from.subtract(cameraX, cameraY, cameraZ), nx, ny, nz);
+                emitOutlineVertex(consumer, pose, to.subtract(cameraX, cameraY, cameraZ), nx, ny, nz);
+            }
+        }
+        return true;
+    }
+//#endif
+
+//#if MC < 26.3 && MC >= 1.21.1
+    //$$ private static void emitLineVertex(VertexConsumer lines, PoseStack.Pose pose, Vec3 point, Vec3 normal, float red, float green, float blue) {
+        //$$ lines.addVertex(pose.pose(), (float) point.x, (float) point.y, (float) point.z).setColor(red, green, blue, 1.0f).setNormal(pose, (float) normal.x, (float) normal.y, (float) normal.z);
+    //$$ }
+//$$
+    //$$ private static BufferBuilder beginFill() {
+        //$$ return Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+    //$$ }
+//$$
+    //$$ private static void drawFill(BufferBuilder fill) {
+        //$$ BufferUploader.drawWithShader(fill.buildOrThrow());
+    //$$ }
+//$$
+    //$$ private static void emitVertex(BufferBuilder fill, PoseStack.Pose pose, Vec3 point, float red, float green, float blue, float alpha) {
+        //$$ fill.addVertex(pose.pose(), (float) point.x, (float) point.y, (float) point.z).setColor(red, green, blue, alpha);
+    //$$ }
+//$$
+    //$$ private static void emitOutlineVertex(VertexConsumer consumer, PoseStack.Pose pose, Vec3 point, float nx, float ny, float nz) {
+        //$$ consumer.addVertex(pose.pose(), (float) point.x, (float) point.y, (float) point.z).setColor(0, 0, 0, 102).setNormal(pose, nx, ny, nz);
+    //$$ }
+//#elseif MC < 26.3
+    private static void emitLineVertex(VertexConsumer lines, PoseStack.Pose pose, Vec3 point, Vec3 normal, float red, float green, float blue) {
+        lines.vertex(pose.pose(), (float) point.x, (float) point.y, (float) point.z)
+                .color(red, green, blue, 1.0f)
+                .normal(pose.normal(), (float) normal.x, (float) normal.y, (float) normal.z)
+                .endVertex();
+    }
+
+    private static BufferBuilder beginFill() {
+        BufferBuilder fill = Tesselator.getInstance().getBuilder();
+        fill.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        return fill;
+    }
+
+    private static void drawFill(BufferBuilder fill) {
+        BufferUploader.drawWithShader(fill.end());
+    }
+
+    private static void emitVertex(BufferBuilder fill, PoseStack.Pose pose, Vec3 point, float red, float green, float blue, float alpha) {
+        fill.vertex(pose.pose(), (float) point.x, (float) point.y, (float) point.z).color(red, green, blue, alpha).endVertex();
+    }
+
+    private static void emitOutlineVertex(VertexConsumer consumer, PoseStack.Pose pose, Vec3 point, float nx, float ny, float nz) {
+        consumer.vertex(pose.pose(), (float) point.x, (float) point.y, (float) point.z)
+                .color(0.0f, 0.0f, 0.0f, 0.4f)
+                .normal(pose.normal(), nx, ny, nz)
+                .endVertex();
+    }
+//#endif
 
 //#if MC >= 26.3
     //$$ public static boolean replacesHitOutline(PoseStack poseStack, MultiBufferSource collector, RenderType renderType, BlockOutlineRenderState outline, int color, float width) {
@@ -459,6 +423,35 @@ public final class ChaosRetainedBlockZoneDebugRenderer {
                 //$$ .setColor(color)
                 //$$ .setNormal(pose, nx, ny, nz)
                 //$$ .setLineWidth(width);
+    //$$ }
+//$$
+    //$$ public static void emitGizmos() {
+        //$$ Minecraft client = Minecraft.getInstance();
+        //$$ if (client.level == null || !ChaosLibClientConfig.get().sodium.showBlockZones) return;
+//$$
+        //$$ if (!(client.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) return;
+//$$
+        //$$ BlockPos pos = hit.getBlockPos();
+        //$$ BlockState state = client.level.getBlockState(pos);
+        //$$ if (!(state.getBlock() instanceof ChaosRetainedBlock block) || block.getInteractionParts(state).length == 0) {
+            //$$ return;
+        //$$ }
+//$$
+        //$$ for (Zone zone : zonesFor(pos, state, block)) {
+            //$$ if (zone.usesFaces()) {
+                //$$ for (Direction face : FACES) {
+                    //$$ float[] faceColor = FACE_COLORS.get(face);
+                    //$$ Vec3[] corners = faceCorners(zone.corners(), face);
+                    //$$ Gizmos.rect(corners[0], corners[1], corners[2], corners[3], GizmoStyle.fill(argb(faceColor[0], faceColor[1], faceColor[2], FACE_FILL_ALPHA)));
+                //$$ }
+            //$$ }
+            //$$ int edgeColor = argb(zone.red(), zone.green(), zone.blue(), 1.0f);
+            //$$ for (int[] edge : BOX_EDGES) Gizmos.line(zone.corners()[edge[0]], zone.corners()[edge[1]], edgeColor);
+        //$$ }
+    //$$ }
+//$$
+    //$$ private static int argb(float red, float green, float blue, float alpha) {
+        //$$ return ((int) (alpha * 255.0f) << 24) | ((int) (red * 255.0f) << 16) | ((int) (green * 255.0f) << 8) | (int) (blue * 255.0f);
     //$$ }
 //#else
     public static boolean replacesHitOutline(PoseStack poseStack, VertexConsumer consumer, double camX, double camY, double camZ, BlockPos pos, BlockState state) {

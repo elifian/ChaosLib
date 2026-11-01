@@ -1,40 +1,28 @@
 package dev.elifian.chaoslib.common.engine.block;
 
+import dev.elifian.chaoslib.common.engine.ChaosEngineConfig;
+import dev.elifian.chaoslib.common.engine.ChaosEngineInstanceStorage;
+import dev.elifian.chaoslib.common.engine.ChaosEngineRetainedScene;
+import dev.elifian.chaoslib.common.engine.ChaosEngineSpaces;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuLayout;
+import dev.elifian.chaoslib.common.platform.ClientOnly;
+import java.util.Arrays;
+import net.minecraft.client.Minecraft;
 //#if MC < 26.3
 import dev.elifian.chaoslib.common.compat.iris.IrisCompatInternal;
 import dev.elifian.chaoslib.common.compat.shaderpack.ChaosShaderPackRendering;
-//#endif
-import dev.elifian.chaoslib.common.engine.ChaosEngineConfig;
-import dev.elifian.chaoslib.common.engine.ChaosEngineInstanceStorage;
-//#if MC < 26.3
 import dev.elifian.chaoslib.common.engine.ChaosEngineMeshArena;
-//#endif
-import dev.elifian.chaoslib.common.engine.ChaosEngineRetainedScene;
-import dev.elifian.chaoslib.common.engine.ChaosEngineSpaces;
-//#if MC < 26.3
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpu;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuBindings;
-//#endif
-import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuLayout;
-//#if MC < 26.3
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuPipeline;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuRenderPass;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuRenderState;
 import dev.elifian.chaoslib.common.engine.gpu.gl.ChaosGlInterop;
-//#endif
-import dev.elifian.chaoslib.common.platform.ClientOnly;
-//#if MC < 26.3
 import dev.elifian.chaoslib.common.platform.render.ChaosWorldRenderContext;
-//#endif
-import java.util.Arrays;
-//#if MC < 26.3
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-//#endif
-import net.minecraft.client.Minecraft;
-//#if MC < 26.3
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
@@ -49,19 +37,9 @@ public final class ChaosEngineBlockScene extends ChaosEngineRetainedScene implem
     private static final int INITIAL_ARENA_VERTICES = 65536;
     private static final int INITIAL_POSE_BANK_CAPACITY = 4096;
 
-//#if MC < 26.3
-    private static final ChaosGpuRenderState CULL_STATE = ChaosGpuRenderState.create().cull();
-    private static final ChaosGpuRenderState DEPTH_EQUAL_STATE = ChaosGpuRenderState.create().depthWrite(false).depthTestLessEqual();
-
-    private final Map<Integer, ChaosGpuPipeline> irisPipelines = new HashMap<>();
-
-//#endif
     private final ChaosEngineBlockTable instances;
     private final ChaosEngineSpaces spaces = new ChaosEngineSpaces();
     private int[] instanceSpaces = new int[256];
-//#if MC < 26.3
-    private final ChaosGpuBindings bindings = new ChaosGpuBindings();
-//#endif
 
     public ChaosEngineBlockScene(int initialInstanceCapacity) {
         super(initialInstanceCapacity, INITIAL_ARENA_VERTICES, INITIAL_POSE_BANK_CAPACITY, CULL_SHADER, DRAW_VERTEX_SHADER, DRAW_FRAGMENT_SHADER);
@@ -143,7 +121,20 @@ public final class ChaosEngineBlockScene extends ChaosEngineRetainedScene implem
         return ChaosEngineConfig.getBlockRenderDistanceBlocks();
     }
 
+    @Override
+    protected void onCleared() {
+        this.spaces.clear();
+        Arrays.fill(this.instanceSpaces, ChaosEngineSpaces.WORLD);
+    }
+
 //#if MC < 26.3
+    private static final ChaosGpuRenderState CULL_STATE = ChaosGpuRenderState.create().cull();
+    private static final ChaosGpuRenderState DEPTH_EQUAL_STATE = ChaosGpuRenderState.create().depthWrite(false).depthTestLessEqual();
+
+    private final Map<Integer, ChaosGpuPipeline> irisPipelines = new HashMap<>();
+
+    private final ChaosGpuBindings bindings = new ChaosGpuBindings();
+
     @Override
     protected boolean tryDrawShaderPack(ChaosGpuRenderPass pass, ChaosWorldRenderContext context, Matrix4f modelView, ChaosEngineMeshArena boundArena, int cameraBlockX, int cameraBlockY, int cameraBlockZ, float cameraFracX, float cameraFracY, float cameraFracZ) {
         if (super.tryDrawShaderPack(pass, context, modelView, boundArena, cameraBlockX, cameraBlockY, cameraBlockZ, cameraFracX, cameraFracY, cameraFracZ)) {
@@ -224,14 +215,6 @@ public final class ChaosEngineBlockScene extends ChaosEngineRetainedScene implem
         return true;
     }
 
-//#endif
-    @Override
-    protected void onCleared() {
-        this.spaces.clear();
-        Arrays.fill(this.instanceSpaces, ChaosEngineSpaces.WORLD);
-    }
-
-//#if MC < 26.3
     @Override
     public void close() {
         super.close();

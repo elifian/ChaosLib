@@ -18,6 +18,23 @@ public final class ChunkBlockDataHooks {
     private ChunkBlockDataHooks() {
     }
 
+    public static void promote(ProtoChunk from, LevelChunk to) {
+        holder(to).chaoslib$setBlockData(holder(from).chaoslib$blockData());
+    }
+
+    public static void loaded(LevelChunk chunk) {
+        if (!(chunk.getLevel() instanceof ServerLevel level)) return;
+        BlockDataChunk data = holder(chunk).chaoslib$blockData();
+        if (data != null) {
+            BlockNetworks networks = BlockNetworks.of(level);
+            data.forEachTrue(chunk.getPos(), BlockNetworks.NODE, networks::onNodeLoaded);
+        }
+    }
+
+    private static BlockDataChunkHolder holder(ChunkAccess chunk) {
+        return (BlockDataChunkHolder) (chunk instanceof ImposterProtoChunk imposter ? imposter.getWrapped() : chunk);
+    }
+
 //#if MC >= 26.3
     //$$ @Nullable
     //$$ public static CompoundTag snapshot(ChunkAccess chunk) {
@@ -51,21 +68,4 @@ public final class ChunkBlockDataHooks {
         }
     }
 //#endif
-
-    public static void promote(ProtoChunk from, LevelChunk to) {
-        holder(to).chaoslib$setBlockData(holder(from).chaoslib$blockData());
-    }
-
-    public static void loaded(LevelChunk chunk) {
-        if (!(chunk.getLevel() instanceof ServerLevel level)) return;
-        BlockDataChunk data = holder(chunk).chaoslib$blockData();
-        if (data != null) {
-            BlockNetworks networks = BlockNetworks.of(level);
-            data.forEachTrue(chunk.getPos(), BlockNetworks.NODE, networks::onNodeLoaded);
-        }
-    }
-
-    private static BlockDataChunkHolder holder(ChunkAccess chunk) {
-        return (BlockDataChunkHolder) (chunk instanceof ImposterProtoChunk imposter ? imposter.getWrapped() : chunk);
-    }
 }

@@ -1,11 +1,11 @@
 package dev.elifian.chaoslib.common.engine.hook;
 
 import dev.elifian.chaoslib.common.engine.ChaosEngine;
+import net.minecraft.world.level.chunk.LevelChunk;
+import org.jetbrains.annotations.Nullable;
 //#if MC < 26.3
 import dev.elifian.chaoslib.common.engine.ChaosSectionTransforms;
 //#endif
-import net.minecraft.world.level.chunk.LevelChunk;
-import org.jetbrains.annotations.Nullable;
 
 public final class ClientChunkCacheHooks {
     private ClientChunkCacheHooks() {

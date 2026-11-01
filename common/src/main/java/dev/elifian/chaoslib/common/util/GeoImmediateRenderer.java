@@ -107,27 +107,31 @@ public final class GeoImmediateRenderer {
             if (quad == null) continue;
             vertices += quad.vertices().length;
 
-            for (GeoVertex vertex : quad.vertices()) {
-//#if MC >= 1.21.1
-                //$$ buffer.addVertex(pose, vertex.x(), vertex.y(), vertex.z())
-                        //$$ .setColor(red, green, blue, alpha)
-                        //$$ .setUv(vertex.texU(), vertex.texV())
-                        //$$ .setOverlay(packedOverlay)
-                        //$$ .setLight(packedLight)
-                        //$$ .setNormal(pose, quad.normalX(), quad.normalY(), quad.normalZ());
-//#else
-                buffer.vertex(pose.pose(), vertex.x(), vertex.y(), vertex.z())
-                        .color(red, green, blue, alpha)
-                        .uv(vertex.texU(), vertex.texV())
-                        .overlayCoords(packedOverlay)
-                        .uv2(packedLight)
-                        .normal(pose.normal(), quad.normalX(), quad.normalY(), quad.normalZ())
-                        .endVertex();
-//#endif
-            }
+            for (GeoVertex vertex : quad.vertices()) addVertex(buffer, pose, quad, vertex, packedLight, packedOverlay, red, green, blue, alpha);
         }
 
         poseStack.popPose();
         return vertices;
     }
+
+//#if MC >= 1.21.1
+    //$$ private static void addVertex(VertexConsumer buffer, PoseStack.Pose pose, GeoQuad quad, GeoVertex vertex, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
+        //$$ buffer.addVertex(pose, vertex.x(), vertex.y(), vertex.z())
+                //$$ .setColor(red, green, blue, alpha)
+                //$$ .setUv(vertex.texU(), vertex.texV())
+                //$$ .setOverlay(packedOverlay)
+                //$$ .setLight(packedLight)
+                //$$ .setNormal(pose, quad.normalX(), quad.normalY(), quad.normalZ());
+    //$$ }
+//#else
+    private static void addVertex(VertexConsumer buffer, PoseStack.Pose pose, GeoQuad quad, GeoVertex vertex, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
+        buffer.vertex(pose.pose(), vertex.x(), vertex.y(), vertex.z())
+                .color(red, green, blue, alpha)
+                .uv(vertex.texU(), vertex.texV())
+                .overlayCoords(packedOverlay)
+                .uv2(packedLight)
+                .normal(pose.normal(), quad.normalX(), quad.normalY(), quad.normalZ())
+                .endVertex();
+    }
+//#endif
 }

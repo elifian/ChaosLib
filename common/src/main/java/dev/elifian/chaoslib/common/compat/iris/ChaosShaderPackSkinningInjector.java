@@ -90,7 +90,7 @@ public final class ChaosShaderPackSkinningInjector {
     private static void logRewriteOnce(String flavourName, AttributeNames names, int positionCount, int ftransformCount) {
         if (!LOGGED_FLAVOURS.add(flavourName)) return;
 
-        ChaosLib.LOGGER.info("ChaosLib: {} injected into shader pack vertex stage ({} profile, {} position reads, {} ftransform " + "calls)", flavourName, names.compatibilityProfile() ? "compatibility" : "core", positionCount, ftransformCount);
+        ChaosLib.LOGGER.info("ChaosLib: {} injected into shader pack vertex stage ({} profile, {} position reads, {} ftransform calls)", flavourName, names.compatibilityProfile() ? "compatibility" : "core", positionCount, ftransformCount);
     }
 
     private static @Nullable AttributeNames resolveAttributeNames(String vertexSource) {

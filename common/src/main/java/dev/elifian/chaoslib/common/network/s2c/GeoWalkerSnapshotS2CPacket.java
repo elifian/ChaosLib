@@ -1,10 +1,10 @@
 package dev.elifian.chaoslib.common.network.s2c;
 
 import dev.elifian.chaoslib.common.ChaosLib;
+import net.minecraft.network.FriendlyByteBuf;
 //#if MC < 1.21.1
 import dev.elifian.chaoslib.common.network.ChaosPacket;
 //#endif
-import net.minecraft.network.FriendlyByteBuf;
 //#if MC >= 1.21.1
 //$$ import net.minecraft.network.codec.StreamCodec;
 //$$ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -12,20 +12,21 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 //#endif
 
-public record GeoWalkerSnapshotS2CPacket(int entityId, long tick, double x, double y, double z, float qx, float qy, float qz, float qw, float[] feet)
 //#if MC >= 1.21.1
-        //$$ implements CustomPacketPayload {
+//$$ public record GeoWalkerSnapshotS2CPacket(int entityId, long tick, double x, double y, double z, float qx, float qy, float qz, float qw, float[] feet) implements CustomPacketPayload {
     //$$ public static final Type<GeoWalkerSnapshotS2CPacket> TYPE = new Type<>(ChaosLib.id("walker_snapshot"));
     //$$ public static final StreamCodec<FriendlyByteBuf, GeoWalkerSnapshotS2CPacket> STREAM_CODEC = CustomPacketPayload.codec(GeoWalkerSnapshotS2CPacket::encode, GeoWalkerSnapshotS2CPacket::decode);
 //#else
-        implements ChaosPacket {
+public record GeoWalkerSnapshotS2CPacket(int entityId, long tick, double x, double y, double z, float qx, float qy, float qz, float qw, float[] feet) implements ChaosPacket {
     public static final ResourceLocation ID = ChaosLib.id("walker_snapshot");
 //#endif
 
+//#if MC < 1.21.1
+    @Override
+//#endif
 //#if MC >= 1.21.1
     //$$ private void encode(FriendlyByteBuf buffer) {
 //#else
-    @Override
     public void encode(FriendlyByteBuf buffer) {
 //#endif
         buffer.writeVarInt(this.entityId);

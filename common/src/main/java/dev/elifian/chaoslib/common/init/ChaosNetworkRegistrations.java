@@ -30,8 +30,14 @@ public final class ChaosNetworkRegistrations {
 //#endif
     }
 
-    public static void registerClientbound() {
+    private static void syncTick(MinecraftServer server, long tick) {
+        if (tick % TICK_SYNC_INTERVAL != 0) return;
+        ChaosTickSyncS2CPacket packet = new ChaosTickSyncS2CPacket(tick);
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) Services.NETWORK.sendToPlayer(player, packet);
+    }
+
 //#if MC >= 1.21.1
+    //$$ public static void registerClientbound() {
         //$$ Services.NETWORK.registerClientbound(GeoMultipartDefinitionManifestS2CPacket.TYPE, GeoMultipartDefinitionManifestS2CPacket.STREAM_CODEC, GeoClientPacketDispatcher::handleManifest);
         //$$ Services.NETWORK.registerClientbound(GeoMultipartDefinitionChunkS2CPacket.TYPE, GeoMultipartDefinitionChunkS2CPacket.STREAM_CODEC, GeoClientPacketDispatcher::handleChunk);
         //$$ Services.NETWORK.registerClientbound(GeoMultipartPoseSnapshotS2CPacket.TYPE, GeoMultipartPoseSnapshotS2CPacket.STREAM_CODEC, GeoClientPacketDispatcher::handlePose);
@@ -39,19 +45,15 @@ public final class ChaosNetworkRegistrations {
         //$$ Services.NETWORK.registerClientbound(GeoWalkerSnapshotS2CPacket.TYPE, GeoWalkerSnapshotS2CPacket.STREAM_CODEC, GeoClientPacketDispatcher::handleWalker);
         //$$ Services.NETWORK.registerClientbound(ChaosTickSyncS2CPacket.TYPE, ChaosTickSyncS2CPacket.STREAM_CODEC,
                 //$$ packet -> ChaosClientTicks.receive(packet.serverTick()));
+    //$$ }
 //#else
+    public static void registerClientbound() {
         Services.NETWORK.registerClientbound(GeoMultipartDefinitionManifestS2CPacket.ID, GeoMultipartDefinitionManifestS2CPacket::decode, GeoClientPacketDispatcher::handleManifest);
         Services.NETWORK.registerClientbound(GeoMultipartDefinitionChunkS2CPacket.ID, GeoMultipartDefinitionChunkS2CPacket::decode, GeoClientPacketDispatcher::handleChunk);
         Services.NETWORK.registerClientbound(GeoMultipartPoseSnapshotS2CPacket.ID, GeoMultipartPoseSnapshotS2CPacket::decode, GeoClientPacketDispatcher::handlePose);
         Services.NETWORK.registerClientbound(GeoAnimationTriggerS2CPacket.ID, GeoAnimationTriggerS2CPacket::decode, GeoClientPacketDispatcher::handleAnimation);
         Services.NETWORK.registerClientbound(GeoWalkerSnapshotS2CPacket.ID, GeoWalkerSnapshotS2CPacket::decode, GeoClientPacketDispatcher::handleWalker);
         Services.NETWORK.registerClientbound(ChaosTickSyncS2CPacket.ID, ChaosTickSyncS2CPacket::decode, packet -> ChaosClientTicks.receive(packet.serverTick()));
+    }
 //#endif
-    }
-
-    private static void syncTick(MinecraftServer server, long tick) {
-        if (tick % TICK_SYNC_INTERVAL != 0) return;
-        ChaosTickSyncS2CPacket packet = new ChaosTickSyncS2CPacket(tick);
-        for (ServerPlayer player : server.getPlayerList().getPlayers()) Services.NETWORK.sendToPlayer(player, packet);
-    }
 }

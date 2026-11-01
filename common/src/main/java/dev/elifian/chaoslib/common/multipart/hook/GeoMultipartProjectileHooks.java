@@ -8,11 +8,6 @@ import dev.elifian.chaoslib.common.multipart.interaction.GeoMultipartProjectileH
 import dev.elifian.chaoslib.common.multipart.interaction.GeoMultipartServerHitHelper;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import net.minecraft.world.entity.Entity;
-//#if MC >= 26.3
-//$$ import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
-//#else
-import net.minecraft.world.entity.projectile.AbstractArrow;
-//#endif
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
@@ -21,6 +16,11 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.Optional;
 import java.util.function.Predicate;
+//#if MC >= 26.3
+//$$ import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+//#else
+import net.minecraft.world.entity.projectile.AbstractArrow;
+//#endif
 
 public final class GeoMultipartProjectileHooks {
     private GeoMultipartProjectileHooks() {

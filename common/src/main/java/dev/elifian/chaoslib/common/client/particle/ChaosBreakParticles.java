@@ -1,23 +1,9 @@
 package dev.elifian.chaoslib.common.client.particle;
 
-//#if MC < 26.3
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
-//#endif
+
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-//#if MC >= 26.3
-//$$ import net.minecraft.client.particle.SingleQuadParticle;
-//$$ import net.minecraft.client.renderer.RenderPipelines;
-//#else
-import net.minecraft.client.particle.ParticleRenderType;
-import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.client.renderer.texture.TextureManager;
-//#endif
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
@@ -26,6 +12,21 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+//#if MC < 26.3
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
+//#endif
+//#if MC >= 26.3
+//$$ import net.minecraft.client.particle.SingleQuadParticle;
+//$$ import net.minecraft.client.renderer.RenderPipelines;
+//#else
+import net.minecraft.client.particle.ParticleRenderType;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.texture.TextureManager;
+//#endif
 
 @ClientOnly
 public final class ChaosBreakParticles {
@@ -68,30 +69,33 @@ public final class ChaosBreakParticles {
     //$$ static SingleQuadParticle.Layer layerFor(ResourceLocation texture) {
         //$$ return LAYERS.computeIfAbsent(texture, id -> new SingleQuadParticle.Layer(true, id, RenderPipelines.TRANSLUCENT_PARTICLE, RenderPipelines.OIT_PARTICLE));
     //$$ }
+//#elseif MC >= 1.21.1
+    //$$ static ParticleRenderType renderTypeFor(ResourceLocation texture) {
+        //$$ return RENDER_TYPES.computeIfAbsent(texture, id -> new ParticleRenderType() {
+            //$$ @Override
+            //$$ public BufferBuilder begin(Tesselator tesselator, TextureManager textureManager) {
+                //$$ setUpParticleState(id);
+                //$$ return tesselator.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.PARTICLE);
+            //$$ }
+//$$
+            //$$ @Override
+            //$$ public String toString() {
+                //$$ return "CHAOS_BREAK[" + id + "]";
+            //$$ }
+        //$$ });
+    //$$ }
 //#else
     static ParticleRenderType renderTypeFor(ResourceLocation texture) {
         return RENDER_TYPES.computeIfAbsent(texture, id -> new ParticleRenderType() {
             @Override
-//#if MC >= 1.21.1
-            //$$ public BufferBuilder begin(Tesselator tesselator, TextureManager textureManager) {
-//#else
             public void begin(BufferBuilder builder, TextureManager textureManager) {
-//#endif
-                RenderSystem.enableBlend();
-                RenderSystem.defaultBlendFunc();
-                RenderSystem.depthMask(true);
-                RenderSystem.setShader(GameRenderer::getParticleShader);
-                RenderSystem.setShaderTexture(0, id);
-//#if MC >= 1.21.1
-                //$$ return tesselator.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.PARTICLE);
-//#else
+                setUpParticleState(id);
                 builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.PARTICLE);
             }
 
             @Override
             public void end(Tesselator tesselator) {
                 tesselator.end();
-//#endif
             }
 
             @Override
@@ -99,6 +103,16 @@ public final class ChaosBreakParticles {
                 return "CHAOS_BREAK[" + id + "]";
             }
         });
+    }
+//#endif
+
+//#if MC < 26.3
+    private static void setUpParticleState(ResourceLocation texture) {
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.depthMask(true);
+        RenderSystem.setShader(GameRenderer::getParticleShader);
+        RenderSystem.setShaderTexture(0, texture);
     }
 //#endif
 }

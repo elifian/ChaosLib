@@ -1,16 +1,17 @@
 package dev.elifian.chaoslib.common.mixin.multipart.server;
 
+
+import dev.elifian.chaoslib.common.multipart.hook.GeoMultipartEntityHooks;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.CollisionGetter;
+import net.minecraft.world.phys.AABB;
+import org.spongepowered.asm.mixin.Mixin;
 //#if MC >= 1.21.1
 //$$ import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 //$$ import org.spongepowered.asm.mixin.injection.At;
 //#else
 import org.spongepowered.asm.mixin.Overwrite;
 //#endif
-import dev.elifian.chaoslib.common.multipart.hook.GeoMultipartEntityHooks;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.CollisionGetter;
-import net.minecraft.world.phys.AABB;
-import org.spongepowered.asm.mixin.Mixin;
 
 @Mixin(CollisionGetter.class)
 public interface EntityViewMixin {

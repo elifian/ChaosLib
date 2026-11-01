@@ -22,16 +22,6 @@ import net.minecraft.client.renderer.ShaderInstance;
 
 @ClientOnly
 public final class ChaosGpuShaderManager {
-//#if MC >= 26.3
-    //$$ private static final String GEO_VERTEX_SHADER = "assets/chaoslib/shaders/internal/geo/geo_dynamic.vsh";
-    //$$ private static final String GEO_INSTANCED_VERTEX_SHADER = "assets/chaoslib/shaders/internal/geo/geo_dynamic_instanced.vsh";
-    //$$ private static final String GEO_FRAGMENT_SHADER = "assets/chaoslib/shaders/internal/geo/geo_dynamic.fsh";
-    //$$ private static ChaosGpuGeoPipeline geoPipeline;
-    //$$ private static ChaosGpuGeoPipeline geoInstancedPipeline;
-//#else
-    private static ShaderInstance geoShader;
-    private static ShaderInstance geoInstancedShader;
-//#endif
 
     private ChaosGpuShaderManager() {
     }
@@ -56,6 +46,12 @@ public final class ChaosGpuShaderManager {
     }
 
 //#if MC >= 26.3
+    //$$ private static final String GEO_VERTEX_SHADER = "assets/chaoslib/shaders/internal/geo/geo_dynamic.vsh";
+    //$$ private static final String GEO_INSTANCED_VERTEX_SHADER = "assets/chaoslib/shaders/internal/geo/geo_dynamic_instanced.vsh";
+    //$$ private static final String GEO_FRAGMENT_SHADER = "assets/chaoslib/shaders/internal/geo/geo_dynamic.fsh";
+    //$$ private static ChaosGpuGeoPipeline geoPipeline;
+    //$$ private static ChaosGpuGeoPipeline geoInstancedPipeline;
+//$$
     //$$ public static ChaosGpuGeoPipeline getGeoPipeline() {
         //$$ if (geoPipeline == null) {
             //$$ geoPipeline = ChaosGpuGeoPipeline.create("chaoslib_geo_dynamic", GEO_VERTEX_SHADER, GEO_FRAGMENT_SHADER);
@@ -81,6 +77,9 @@ public final class ChaosGpuShaderManager {
         //$$ }
     //$$ }
 //#else
+    private static ShaderInstance geoShader;
+    private static ShaderInstance geoInstancedShader;
+
     public static void registerShaders(ChaosShaderRegistry registry) {
         invalidateRuntimeCaches();
 

@@ -14,14 +14,14 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
 //#if MC >= 26.3
 //$$ import net.minecraft.core.component.DataComponents;
 //$$ import net.minecraft.world.item.equipment.Equippable;
 //#else
 import net.minecraft.world.item.ArmorItem;
 //#endif
-
-import java.util.List;
 
 public final class MolangItemQueryProvider implements MolangQueryProvider {
     public interface StackAccess {
@@ -105,14 +105,17 @@ public final class MolangItemQueryProvider implements MolangQueryProvider {
 
             @Override
             public boolean isCoolingDown(StackAccess stack) {
-                return living instanceof Player player && stack != null && !stack.isEmpty()
-//#if MC >= 26.3
-                        //$$ && living.getMainHandItem() != null && player.getCooldowns().isOnCooldown(living.getMainHandItem());
-//#else
-                        && living.getMainHandItem() != null && player.getCooldowns().isOnCooldown(living.getMainHandItem().getItem());
-//#endif
+                return living instanceof Player player && stack != null && !stack.isEmpty() && living.getMainHandItem() != null && isOnCooldown(player, living.getMainHandItem());
             }
         };
+    }
+
+    private static boolean isOnCooldown(Player player, ItemStack item) {
+//#if MC >= 26.3
+        //$$ return player.getCooldowns().isOnCooldown(item);
+//#else
+        return player.getCooldowns().isOnCooldown(item.getItem());
+//#endif
     }
 
     public MolangItemQueryProvider(@Nullable Access access) {
@@ -357,14 +360,7 @@ public final class MolangItemQueryProvider implements MolangQueryProvider {
 
             @Override
             public @Nullable String getArmorMaterialName() {
-//#if MC >= 26.3
-                //$$ Equippable equippable = stack.get(DataComponents.EQUIPPABLE);
-                //$$ return equippable == null ? null : equippable.assetId().map(asset -> asset.identifier().toString()).orElse(null);
-//#elseif MC >= 1.21.1
-                //$$ return stack.getItem() instanceof ArmorItem armorItem ? armorItem.getMaterial().getRegisteredName() : null;
-//#else
-                return stack.getItem() instanceof ArmorItem armorItem ? armorItem.getMaterial().getName() : null;
-//#endif
+                return armorMaterialName(stack);
             }
         };
     }
@@ -425,4 +421,19 @@ public final class MolangItemQueryProvider implements MolangQueryProvider {
     private static MolangRuntime.MolangValue bool(boolean value) {
         return value ? MolangRuntime.MolangValue.TRUE : MolangRuntime.MolangValue.FALSE;
     }
+
+//#if MC >= 26.3
+    //$$ private static @Nullable String armorMaterialName(ItemStack stack) {
+        //$$ Equippable equippable = stack.get(DataComponents.EQUIPPABLE);
+        //$$ return equippable == null ? null : equippable.assetId().map(asset -> asset.identifier().toString()).orElse(null);
+    //$$ }
+//#elseif MC >= 1.21.1
+    //$$ private static @Nullable String armorMaterialName(ItemStack stack) {
+        //$$ return stack.getItem() instanceof ArmorItem armorItem ? armorItem.getMaterial().getRegisteredName() : null;
+    //$$ }
+//#else
+    private static @Nullable String armorMaterialName(ItemStack stack) {
+        return stack.getItem() instanceof ArmorItem armorItem ? armorItem.getMaterial().getName() : null;
+    }
+//#endif
 }

@@ -1,4 +1,4 @@
-//#if MC < 1.21.1
+//#file-if MC < 1.21.1
 package dev.elifian.chaoslib.fabric.mixin.compat.sodium;
 
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -17,7 +17,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.SortedSet;
 
-/** Sodium 0.5 fast path for ChaosLib block entities. */
 @Mixin(value = SodiumWorldRenderer.class, remap = false)
 abstract class SodiumWorldRendererMixin {
     @Inject(method = "renderBlockEntity", at = @At("HEAD"), cancellable = true, remap = false)
@@ -27,4 +26,3 @@ abstract class SodiumWorldRendererMixin {
         }
     }
 }
-//#endif
