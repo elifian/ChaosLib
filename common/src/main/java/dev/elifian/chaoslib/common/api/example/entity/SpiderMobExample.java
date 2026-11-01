@@ -6,8 +6,9 @@ import dev.elifian.chaoslib.common.api.example.model.SpiderMobModelExample;
 import dev.elifian.chaoslib.common.api.locomotion.GeoFootRig;
 import dev.elifian.chaoslib.common.api.locomotion.GeoGait;
 import dev.elifian.chaoslib.common.api.locomotion.GeoLeg;
+import dev.elifian.chaoslib.common.api.locomotion.GeoWalkerController;
 import dev.elifian.chaoslib.common.api.locomotion.GeoWalkerEntity;
-import dev.elifian.chaoslib.common.api.locomotion.GeoWalkerSteering;
+import dev.elifian.chaoslib.common.api.locomotion.SurfaceReactiveController;
 import dev.elifian.chaoslib.common.api.multipart.GeoEntityPart;
 import dev.elifian.chaoslib.common.api.multipart.GeoMultipartEntity;
 import dev.elifian.chaoslib.common.api.multipart.GeoMultipartPartRegistrar;
@@ -23,12 +24,9 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import org.jetbrains.annotations.Nullable;
-import org.joml.Vector3d;
 
 /** Spider whose legs are simulated instead of animated, so it walks over anything and up walls. /summon chaoslib:example_spider */
 public class SpiderMobExample extends PathfinderMob
@@ -39,7 +37,6 @@ public class SpiderMobExample extends PathfinderMob
 
     private static final double MOVE_THRESHOLD_SQ = 0.0004d;
     private static final double FOLLOW_RANGE = 12.0d;
-    private static final double FOLLOW_STOP_DISTANCE = 2.5d;
     private static final int POSE_TRANSITION_TICKS = 5;
     private static final ChaosRetainedEntityPose WALK = new SimpleChaosRetainedEntityPose(RawAnimation.begin().thenLoop("animation.example_spider.walk"), "animation.example_spider.walk", POSE_TRANSITION_TICKS);
     private static final ChaosRetainedEntityPose IDLE = new SimpleChaosRetainedEntityPose(RawAnimation.begin().thenLoop("animation.example_spider.idle"), "animation.example_spider.idle", POSE_TRANSITION_TICKS);
@@ -49,10 +46,7 @@ public class SpiderMobExample extends PathfinderMob
             .withGrip(true)
             .withLegMoveSpeed(0.3d);
 
-    private Vec3 wanderDirection = Vec3.ZERO;
-    private @Nullable Player followed;
-    private boolean resting = true;
-    private int decisionTicks;
+    private SurfaceReactiveController controller;
 
     public SpiderMobExample(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -63,6 +57,13 @@ public class SpiderMobExample extends PathfinderMob
 
     public static AttributeSupplier.Builder createAttributes() {
         return Mob.createMobAttributes().add(Attributes.MAX_HEALTH, 24.0d).add(Attributes.FOLLOW_RANGE, FOLLOW_RANGE);
+    }
+
+    @Override
+    protected void registerGoals() {
+        this.controller = new SurfaceReactiveController(this);
+        this.goalSelector.addGoal(0, new WalkerChaseTargetGoal(this, this.controller::setTarget));
+        this.targetSelector.addGoal(0, new NearestPlayerTargetGoal(this, FOLLOW_RANGE));
     }
 
     public static String upperLegBone(int leg) {
@@ -79,7 +80,7 @@ public class SpiderMobExample extends PathfinderMob
             int pair = i / 2;
             float side = i % 2 == 0 ? 1.0f : -1.0f;
             float reach = pair == 3 ? 38.0f : 36.0f;
-            legs[i] = GeoLeg.of(upperLegBone(i), lowerLegBone(i), side * reach, 10.0f, pair * 2.0f - 3.0f).withPole(0, 1, 0);
+            legs[i] = GeoLeg.of(upperLegBone(i), lowerLegBone(i), side * reach, 10.0f, pair * 2.0f - 3.0f).withPole(0, 1, 0).withStepRange(1.5f, 0.75f);
         }
         return GeoFootRig.of(BONE_BODY, legs);
     }
@@ -95,49 +96,8 @@ public class SpiderMobExample extends PathfinderMob
     }
 
     @Override
-    public void steer(GeoWalkerSteering steering) {
-        if (--this.decisionTicks <= 0) this.decide(steering);
-        Vec3 desired = this.wanderDirection;
-        if (this.followed != null) {
-            Vec3 offset = this.followed.position().subtract(steering.position());
-            if (!this.followed.isAlive() || offset.length() > FOLLOW_RANGE * 1.5d) {
-                this.followed = null;
-            } else {
-                desired = offset;
-                this.resting = offset.length() < FOLLOW_STOP_DISTANCE;
-            }
-        }
-        Vec3 up = steering.up();
-        Vec3 along = desired.subtract(up.scale(desired.dot(up)));
-        if (along.lengthSqr() < 1.0e-4d) {
-            Vec3 forward = steering.forward();
-            along = forward.subtract(up.scale(forward.dot(up)));
-            this.wanderDirection = along;
-        }
-        steering.face(along);
-        if (!this.resting) steering.walk(along.normalize().scale(GAIT.maxSpeed()));
-    }
-
-    private void decide(GeoWalkerSteering steering) {
-        this.followed = null;
-        float roll = this.random.nextFloat();
-        if (roll < 0.3f) {
-            this.resting = true;
-            this.decisionTicks = 40 + this.random.nextInt(60);
-            return;
-        }
-        this.resting = false;
-        this.decisionTicks = 60 + this.random.nextInt(100);
-        Player player = this.level().getNearestPlayer(this, FOLLOW_RANGE);
-        if (player != null && !player.isSpectator() && roll < 0.5f) {
-            this.followed = player;
-            return;
-        }
-        Vec3 up = steering.up();
-        Vec3 forward = steering.forward();
-        double turnAngle = (this.random.nextDouble() - 0.5d) * Math.PI * 1.5d;
-        Vector3d turned = new Vector3d(forward.x, forward.y, forward.z).rotateAxis(turnAngle, up.x, up.y, up.z);
-        this.wanderDirection = new Vec3(turned.x, turned.y, turned.z);
+    public GeoWalkerController getWalkerController() {
+        return this.controller;
     }
 
     @Override

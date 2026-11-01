@@ -143,6 +143,8 @@ public final class GeoWalkerRuntime {
         Vector3d[] hips = new Vector3d[legs];
         double[] reach = new double[legs];
         double[] fold = new double[legs];
+        double[] stepUp = new double[legs];
+        double[] stepDown = new double[legs];
         Vector3f hip = new Vector3f();
         for (int i = 0; i < legs; i++) {
             Vector3f sole = solver.worldSole(i);
@@ -151,8 +153,10 @@ public final class GeoWalkerRuntime {
             hips[i] = new Vector3d(pelvis.x - hip.x, hip.y - pelvis.y, pelvis.z - hip.z);
             reach[i] = solver.reach(i);
             fold[i] = solver.fold(i);
+            stepUp[i] = rig.legs().get(i).maxStepUp();
+            stepDown[i] = rig.legs().get(i).maxStepDown();
         }
-        simulation.bind(restPositions, hips, reach, fold);
+        simulation.bind(restPositions, hips, reach, fold, stepUp, stepDown);
         return true;
     }
 

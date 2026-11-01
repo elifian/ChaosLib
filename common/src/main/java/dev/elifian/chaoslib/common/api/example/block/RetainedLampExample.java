@@ -11,18 +11,9 @@ import dev.elifian.chaoslib.common.api.shader.ChaosShaderEffects;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
-//#if MC >= 26.3
-//$$ import net.minecraft.util.RandomSource;
-//#endif
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.LevelAccessor;
-//#if MC >= 26.3
-//$$ import net.minecraft.world.level.LevelReader;
-//#endif
-//#if MC >= 26.3
-//$$ import net.minecraft.world.level.ScheduledTickAccess;
-//#endif
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.SimpleWaterloggedBlock;
@@ -30,6 +21,11 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.material.FluidState;
 import org.jetbrains.annotations.Nullable;
+//#if MC >= 26.3
+//$$ import net.minecraft.util.RandomSource;
+//$$ import net.minecraft.world.level.LevelReader;
+//$$ import net.minecraft.world.level.ScheduledTickAccess;
+//#endif
 
 /**
  * Always-lit retained cube: chaoslib:example_retained_lamp gives blue light, chaoslib:example_retained_white_lamp
@@ -77,19 +73,6 @@ public class RetainedLampExample extends Block
         return ChaosWaterlogging.fluidState(state);
     }
 
-//#if MC >= 26.3
-    //$$ @Override
-    //$$ protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks, BlockPos pos, Direction direction, BlockPos neighborPos, BlockState neighborState, RandomSource random) {
-        //$$ ChaosWaterlogging.scheduleFlow(state, level, ticks, pos);
-        //$$ return super.updateShape(state, level, ticks, pos, direction, neighborPos, neighborState, random);
-//#else
-    @Override
-    public BlockState updateShape(BlockState state, Direction direction, BlockState neighborState, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
-        ChaosWaterlogging.scheduleFlow(state, level, pos);
-        return super.updateShape(state, direction, neighborState, level, pos, neighborPos);
-//#endif
-    }
-
     @Override
     public @Nullable ResourceLocation getBreakParticleTexture(BlockState state, BlockGetter level, BlockPos pos) {
         return ChaosBlockParticles.breakTexture(this.texture);
@@ -118,4 +101,18 @@ public class RetainedLampExample extends Block
     public ChaosShaderEffect.@Nullable Applied getShaderEffect(BlockState state) {
         return GLOW;
     }
+
+//#if MC >= 26.3
+    //$$ @Override
+    //$$ protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks, BlockPos pos, Direction direction, BlockPos neighborPos, BlockState neighborState, RandomSource random) {
+        //$$ ChaosWaterlogging.scheduleFlow(state, level, ticks, pos);
+        //$$ return super.updateShape(state, level, ticks, pos, direction, neighborPos, neighborState, random);
+    //$$ }
+//#else
+    @Override
+    public BlockState updateShape(BlockState state, Direction direction, BlockState neighborState, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+        ChaosWaterlogging.scheduleFlow(state, level, pos);
+        return super.updateShape(state, direction, neighborState, level, pos, neighborPos);
+    }
+//#endif
 }

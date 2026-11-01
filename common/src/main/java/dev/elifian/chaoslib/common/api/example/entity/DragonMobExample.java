@@ -9,9 +9,6 @@ import dev.elifian.chaoslib.common.engine.entity.ChaosPosedRetainedEntity;
 import dev.elifian.chaoslib.common.engine.entity.ChaosRetainedEntityPose;
 import dev.elifian.chaoslib.common.engine.entity.SimpleChaosRetainedEntityPose;
 import dev.elifian.chaoslib.common.multipart.collision.GeoMultipartCollisionView;
-//#if MC < 26.3
-import net.minecraft.nbt.CompoundTag;
-//#endif
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -33,15 +30,16 @@ import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
-//#if MC >= 26.3
-//$$ import net.minecraft.world.level.storage.ValueInput;
-//#endif
-//#if MC >= 26.3
-//$$ import net.minecraft.world.level.storage.ValueOutput;
-//#endif
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
+//#if MC < 26.3
+import net.minecraft.nbt.CompoundTag;
+//#endif
+//#if MC >= 26.3
+//$$ import net.minecraft.world.level.storage.ValueInput;
+//$$ import net.minecraft.world.level.storage.ValueOutput;
+//#endif
 
 /** Flying multipart mob: /summon chaoslib:example_dragon, with {Rainbow:1b} for the rainbow shader effect. */
 public class DragonMobExample extends PathfinderMob implements GeoLivingEntity, GeoMultipartEntity, ChaosPosedRetainedEntity {
@@ -158,20 +156,6 @@ public class DragonMobExample extends PathfinderMob implements GeoLivingEntity, 
         if (!this.level().isClientSide()) this.updateFlightPitch();
     }
 
-    @Override
-//#if MC >= 1.21.1
-    //$$ protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        //$$ super.defineSynchedData(builder);
-        //$$ builder.define(ROOT_PITCH, 0.0f);
-        //$$ builder.define(RAINBOW, false);
-//#else
-        protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(ROOT_PITCH, 0.0f);
-        this.entityData.define(RAINBOW, false);
-//#endif
-    }
-
     /** Saved as Rainbow. */
     public boolean isRainbow() {
         return this.entityData.get(RAINBOW);
@@ -180,32 +164,6 @@ public class DragonMobExample extends PathfinderMob implements GeoLivingEntity, 
     public void setRainbow(boolean rainbow) {
         this.entityData.set(RAINBOW, rainbow);
     }
-
-//#if MC >= 26.3
-    //$$ @Override
-    //$$ public void addAdditionalSaveData(ValueOutput output) {
-        //$$ super.addAdditionalSaveData(output);
-        //$$ output.putBoolean(RAINBOW_TAG, this.isRainbow());
-    //$$ }
-//$$
-    //$$ @Override
-    //$$ public void readAdditionalSaveData(ValueInput input) {
-        //$$ super.readAdditionalSaveData(input);
-        //$$ this.setRainbow(input.getBooleanOr(RAINBOW_TAG, false));
-    //$$ }
-//#else
-    @Override
-    public void addAdditionalSaveData(CompoundTag tag) {
-        super.addAdditionalSaveData(tag);
-        tag.putBoolean(RAINBOW_TAG, this.isRainbow());
-    }
-
-    @Override
-    public void readAdditionalSaveData(CompoundTag tag) {
-        super.readAdditionalSaveData(tag);
-        this.setRainbow(tag.getBoolean(RAINBOW_TAG));
-    }
-//#endif
 
     private void updateFlightState() {
         this.applyMovementMode(this.isAirborne());
@@ -301,19 +259,6 @@ public class DragonMobExample extends PathfinderMob implements GeoLivingEntity, 
     @Override
     protected boolean canAddPassenger(Entity passenger) {
         return this.getPassengers().isEmpty();
-    }
-
-    @Override
-    protected void positionRider(Entity passenger, Entity.MoveFunction callback) {
-        if (!this.hasPassenger(passenger)) return;
-
-        Vec3 seat = this.seatPosition();
-//#if MC >= 1.21.1
-        //$$ Vec3 vehicleAttachment = passenger.getVehicleAttachmentPoint(this);
-        //$$ callback.accept(passenger, seat.x - vehicleAttachment.x, seat.y - vehicleAttachment.y, seat.z - vehicleAttachment.z);
-//#else
-        callback.accept(passenger, seat.x, seat.y + passenger.getMyRidingOffset(), seat.z);
-//#endif
     }
 
     private Vec3 seatPosition() {
@@ -452,4 +397,63 @@ public class DragonMobExample extends PathfinderMob implements GeoLivingEntity, 
     public boolean removeWhenFarAway(double distance) {
         return false;
     }
+
+//#if MC >= 1.21.1
+    //$$ @Override
+    //$$ protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        //$$ super.defineSynchedData(builder);
+        //$$ builder.define(ROOT_PITCH, 0.0f);
+        //$$ builder.define(RAINBOW, false);
+    //$$ }
+//$$
+    //$$ @Override
+    //$$ protected void positionRider(Entity passenger, Entity.MoveFunction callback) {
+        //$$ if (!this.hasPassenger(passenger)) return;
+//$$
+        //$$ Vec3 seat = this.seatPosition();
+        //$$ Vec3 vehicleAttachment = passenger.getVehicleAttachmentPoint(this);
+        //$$ callback.accept(passenger, seat.x - vehicleAttachment.x, seat.y - vehicleAttachment.y, seat.z - vehicleAttachment.z);
+    //$$ }
+//#else
+    @Override
+        protected void defineSynchedData() {
+        super.defineSynchedData();
+        this.entityData.define(ROOT_PITCH, 0.0f);
+        this.entityData.define(RAINBOW, false);
+    }
+
+    @Override
+    protected void positionRider(Entity passenger, Entity.MoveFunction callback) {
+        if (!this.hasPassenger(passenger)) return;
+
+        Vec3 seat = this.seatPosition();
+        callback.accept(passenger, seat.x, seat.y + passenger.getMyRidingOffset(), seat.z);
+    }
+//#endif
+
+//#if MC >= 26.3
+    //$$ @Override
+    //$$ public void addAdditionalSaveData(ValueOutput output) {
+        //$$ super.addAdditionalSaveData(output);
+        //$$ output.putBoolean(RAINBOW_TAG, this.isRainbow());
+    //$$ }
+//$$
+    //$$ @Override
+    //$$ public void readAdditionalSaveData(ValueInput input) {
+        //$$ super.readAdditionalSaveData(input);
+        //$$ this.setRainbow(input.getBooleanOr(RAINBOW_TAG, false));
+    //$$ }
+//#else
+    @Override
+    public void addAdditionalSaveData(CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        tag.putBoolean(RAINBOW_TAG, this.isRainbow());
+    }
+
+    @Override
+    public void readAdditionalSaveData(CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        this.setRainbow(tag.getBoolean(RAINBOW_TAG));
+    }
+//#endif
 }

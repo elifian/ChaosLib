@@ -11,9 +11,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-//#if MC >= 26.3
-//$$ import net.minecraft.util.RandomSource;
-//#endif
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionResult;
@@ -26,12 +23,6 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
-//#if MC >= 26.3
-//$$ import net.minecraft.world.level.LevelReader;
-//#endif
-//#if MC >= 26.3
-//$$ import net.minecraft.world.level.ScheduledTickAccess;
-//#endif
 import net.minecraft.world.level.block.SimpleWaterloggedBlock;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.block.Block;
@@ -44,9 +35,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
-//#if MC < 1.21.1
-import net.minecraft.world.InteractionHand;
-//#endif
 
 import org.jetbrains.annotations.Nullable;
 
@@ -64,6 +52,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+//#if MC < 1.21.1
+import net.minecraft.world.InteractionHand;
+//#endif
+//#if MC >= 26.3
+//$$ import net.minecraft.util.RandomSource;
+//$$ import net.minecraft.world.level.LevelReader;
+//$$ import net.minecraft.world.level.ScheduledTickAccess;
+//#endif
 
 /**
  * Item pipe without a block entity: pipes are {@link BlockNetworkNode}s that never tick, and each connected run is one
@@ -148,11 +144,10 @@ public class ItemPipeExample extends Block implements BlockNetworkNode, ChaosBre
         return ChaosWaterlogging.fluidState(state);
     }
 
+    @Override
 //#if MC >= 26.3
-    //$$ @Override
     //$$ protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks, BlockPos pos, Direction direction, BlockPos neighborPos, BlockState neighborState, RandomSource random) {
 //#else
-    @Override
     public BlockState updateShape(BlockState state, Direction direction, BlockState neighborState, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
 //#endif
 //#if MC >= 26.3

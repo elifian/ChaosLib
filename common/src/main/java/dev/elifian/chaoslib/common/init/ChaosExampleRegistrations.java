@@ -8,12 +8,16 @@ import dev.elifian.chaoslib.common.api.example.block.RetainedChestExample;
 import dev.elifian.chaoslib.common.api.example.block.RetainedLampExample;
 import dev.elifian.chaoslib.common.api.example.entity.AnimatedEntityExample;
 import dev.elifian.chaoslib.common.api.example.entity.DragonMobExample;
+import dev.elifian.chaoslib.common.api.example.entity.GroundWalkerExample;
 import dev.elifian.chaoslib.common.api.example.entity.MultipartMobExample;
 import dev.elifian.chaoslib.common.api.example.entity.SpiderMobExample;
 import dev.elifian.chaoslib.common.api.example.entity.TridentProjectileExample;
+import dev.elifian.chaoslib.common.api.example.entity.WallCrawlerExample;
 import dev.elifian.chaoslib.common.api.example.item.TridentItemExample;
 import dev.elifian.chaoslib.common.api.example.renderer.AnimatedEntityRetainedRenderer;
 import dev.elifian.chaoslib.common.api.example.renderer.DragonMobRetainedRenderer;
+import dev.elifian.chaoslib.common.api.example.renderer.CrawlerMobRetainedRenderer;
+import dev.elifian.chaoslib.common.api.example.renderer.GroundWalkerRetainedRenderer;
 import dev.elifian.chaoslib.common.api.example.renderer.MultipartMobRetainedRenderer;
 import dev.elifian.chaoslib.common.api.example.renderer.SpiderMobRetainedRenderer;
 import dev.elifian.chaoslib.common.api.example.renderer.TridentProjectileRetainedRenderer;
@@ -22,10 +26,6 @@ import dev.elifian.chaoslib.common.engine.entity.ChaosRetainedEntityDispatcher;
 import dev.elifian.chaoslib.common.engine.entity.ChaosRetainedEntityRenderers;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import dev.elifian.chaoslib.common.platform.Services;
-//#if MC >= 26.3
-//$$ import net.minecraft.core.registries.Registries;
-//$$ import net.minecraft.resources.ResourceKey;
-//#endif
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.BlockItem;
@@ -36,11 +36,17 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 
 import java.util.function.Supplier;
+//#if MC >= 26.3
+//$$ import net.minecraft.core.registries.Registries;
+//$$ import net.minecraft.resources.ResourceKey;
+//#endif
 
 public final class ChaosExampleRegistrations {
     private static Supplier<EntityType<MultipartMobExample>> multipartEntity;
     private static Supplier<EntityType<DragonMobExample>> dragonEntity;
     private static Supplier<EntityType<SpiderMobExample>> spiderEntity;
+    private static Supplier<EntityType<GroundWalkerExample>> groundWalkerEntity;
+    private static Supplier<EntityType<WallCrawlerExample>> wallCrawlerEntity;
     private static Supplier<EntityType<TridentProjectileExample>> tridentProjectile;
     private static Supplier<TridentItemExample> tridentItem;
     private static Supplier<EntityType<AnimatedEntityExample>> animatedEntity;
@@ -69,6 +75,18 @@ public final class ChaosExampleRegistrations {
                         .sized(1.0f, 0.8f)
                         .clientTrackingRange(10)
                         .build(entityKey(ChaosExampleContent.SPIDER_ENTITY_ID)));
+
+        groundWalkerEntity = Services.REGISTRATION.registerEntityType(ChaosLib.id(ChaosExampleContent.GROUND_WALKER_ENTITY_ID),
+                () -> EntityType.Builder.of(GroundWalkerExample::new, MobCategory.CREATURE)
+                        .sized(1.0f, 0.8f)
+                        .clientTrackingRange(10)
+                        .build(entityKey(ChaosExampleContent.GROUND_WALKER_ENTITY_ID)));
+
+        wallCrawlerEntity = Services.REGISTRATION.registerEntityType(ChaosLib.id(ChaosExampleContent.WALL_CRAWLER_ENTITY_ID),
+                () -> EntityType.Builder.of(WallCrawlerExample::new, MobCategory.CREATURE)
+                        .sized(1.0f, 0.8f)
+                        .clientTrackingRange(10)
+                        .build(entityKey(ChaosExampleContent.WALL_CRAWLER_ENTITY_ID)));
 
         animatedEntity = Services.REGISTRATION.registerEntityType(ChaosLib.id(ChaosExampleContent.ANIMATED_ENTITY_ID),
                 () -> EntityType.Builder.of(AnimatedEntityExample::new, MobCategory.CREATURE)
@@ -119,6 +137,8 @@ public final class ChaosExampleRegistrations {
         Services.REGISTRATION.registerAttributes(multipartEntity, () -> MultipartMobExample.createAttributes().build());
         Services.REGISTRATION.registerAttributes(dragonEntity, () -> DragonMobExample.createAttributes().build());
         Services.REGISTRATION.registerAttributes(spiderEntity, () -> SpiderMobExample.createAttributes().build());
+        Services.REGISTRATION.registerAttributes(groundWalkerEntity, () -> GroundWalkerExample.createAttributes().build());
+        Services.REGISTRATION.registerAttributes(wallCrawlerEntity, () -> WallCrawlerExample.createAttributes().build());
         Services.REGISTRATION.registerAttributes(animatedEntity, () -> AnimatedEntityExample.createAttributes().build());
     }
 
@@ -127,12 +147,34 @@ public final class ChaosExampleRegistrations {
         ChaosExampleContent.setMultipartEntity(multipartEntity.get());
         ChaosExampleContent.setDragonEntity(dragonEntity.get());
         ChaosExampleContent.setSpiderEntity(spiderEntity.get());
+        ChaosExampleContent.setGroundWalkerEntity(groundWalkerEntity.get());
+        ChaosExampleContent.setWallCrawlerEntity(wallCrawlerEntity.get());
         ChaosExampleContent.setAnimatedEntity(animatedEntity.get());
         ChaosExampleContent.setRetainedBlock(retainedBlock.get());
         ChaosExampleContent.setRetainedChest(retainedChest.get());
         ChaosExampleContent.setRetainedLamp(retainedLamp.get());
         ChaosExampleContent.setTridentProjectile(tridentProjectile.get());
         ChaosExampleContent.setTridentItem(tridentItem.get());
+    }
+
+    @ClientOnly
+    public static void registerRenderers() {
+        Services.REGISTRATION.onRegisterRenderers(() -> {
+            ChaosRetainedEntityRenderers.register(multipartEntity.get(), new MultipartMobRetainedRenderer());
+            ChaosRetainedEntityRenderers.register(dragonEntity.get(), new DragonMobRetainedRenderer());
+            ChaosRetainedEntityRenderers.register(spiderEntity.get(), new SpiderMobRetainedRenderer());
+            ChaosRetainedEntityRenderers.register(groundWalkerEntity.get(), new GroundWalkerRetainedRenderer());
+            ChaosRetainedEntityRenderers.register(wallCrawlerEntity.get(), new CrawlerMobRetainedRenderer());
+            ChaosRetainedEntityRenderers.register(animatedEntity.get(), new AnimatedEntityRetainedRenderer());
+            ChaosRetainedEntityRenderers.register(tridentProjectile.get(), new TridentProjectileRetainedRenderer());
+        });
+        Services.REGISTRATION.registerEntityRenderer(multipartEntity, ChaosRetainedEntityDispatcher::new);
+        Services.REGISTRATION.registerEntityRenderer(dragonEntity, ChaosRetainedEntityDispatcher::new);
+        Services.REGISTRATION.registerEntityRenderer(spiderEntity, ChaosRetainedEntityDispatcher::new);
+        Services.REGISTRATION.registerEntityRenderer(groundWalkerEntity, ChaosRetainedEntityDispatcher::new);
+        Services.REGISTRATION.registerEntityRenderer(wallCrawlerEntity, ChaosRetainedEntityDispatcher::new);
+        Services.REGISTRATION.registerEntityRenderer(animatedEntity, ChaosRetainedEntityDispatcher::new);
+        Services.REGISTRATION.registerEntityRenderer(tridentProjectile, ChaosRetainedEntityDispatcher::new);
     }
 
 //#if MC >= 26.3
@@ -168,20 +210,4 @@ public final class ChaosExampleRegistrations {
         return new Item.Properties();
     }
 //#endif
-
-    @ClientOnly
-    public static void registerRenderers() {
-        Services.REGISTRATION.onRegisterRenderers(() -> {
-            ChaosRetainedEntityRenderers.register(multipartEntity.get(), new MultipartMobRetainedRenderer());
-            ChaosRetainedEntityRenderers.register(dragonEntity.get(), new DragonMobRetainedRenderer());
-            ChaosRetainedEntityRenderers.register(spiderEntity.get(), new SpiderMobRetainedRenderer());
-            ChaosRetainedEntityRenderers.register(animatedEntity.get(), new AnimatedEntityRetainedRenderer());
-            ChaosRetainedEntityRenderers.register(tridentProjectile.get(), new TridentProjectileRetainedRenderer());
-        });
-        Services.REGISTRATION.registerEntityRenderer(multipartEntity, ChaosRetainedEntityDispatcher::new);
-        Services.REGISTRATION.registerEntityRenderer(dragonEntity, ChaosRetainedEntityDispatcher::new);
-        Services.REGISTRATION.registerEntityRenderer(spiderEntity, ChaosRetainedEntityDispatcher::new);
-        Services.REGISTRATION.registerEntityRenderer(animatedEntity, ChaosRetainedEntityDispatcher::new);
-        Services.REGISTRATION.registerEntityRenderer(tridentProjectile, ChaosRetainedEntityDispatcher::new);
-    }
 }

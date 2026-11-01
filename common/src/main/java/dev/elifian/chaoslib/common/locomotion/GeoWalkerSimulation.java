@@ -1,6 +1,7 @@
 package dev.elifian.chaoslib.common.locomotion;
 
 import dev.elifian.chaoslib.common.api.locomotion.GeoGait;
+import dev.elifian.chaoslib.common.api.locomotion.GeoGaitPattern;
 import dev.elifian.chaoslib.common.api.locomotion.GeoWalkerSteering;
 import dev.elifian.chaoslib.common.locomotion.GeoWalkerHost.Hit;
 import net.minecraft.util.Mth;
@@ -23,8 +24,6 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
     private static final double SCAN_START = 1.6d;
     private static final double SCAN_LENGTH = 2.5d;
     private static final double ALTERNATIVE_MARGIN = 2.0d / 16.0d;
-    private static final double PREFERRED_MIN_HEIGHT = -0.24d;
-    private static final double PREFERRED_MAX_HEIGHT = 1.5d;
     private static final double BODY_RADIUS = 0.3d;
     private static final double AIRBORNE_RIGHTING = 0.15d;
     private static final double SURFACE_ALIGNMENT = 0.25d;
@@ -63,11 +62,11 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
         this.gait = host.gait();
     }
 
-    void bind(Vector3dc[] restPositions, Vector3dc[] hips, double[] reach, double[] fold) {
+    void bind(Vector3dc[] restPositions, Vector3dc[] hips, double[] reach, double[] fold, double[] stepUp, double[] stepDown) {
         Leg[] bound = new Leg[restPositions.length];
-        for (int i = 0; i < bound.length; i++) bound[i] = new Leg(i, restPositions[i], hips[i], reach[i], fold[i]);
+        for (int i = 0; i < bound.length; i++) bound[i] = new Leg(i, restPositions[i], hips[i], reach[i], fold[i], stepUp[i], stepDown[i]);
         this.legs = bound;
-        this.updateOrder = walkOrder(bound.length);
+        this.updateOrder = this.gait.pattern().stepOrder(bound.length);
         this.placed = false;
     }
 
@@ -539,13 +538,14 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
             return !atTarget && supported && (!this.neighbourStepping(leg.index) || this.groundedExcept(leg) * 2 >= this.legs.length);
         }
         int index = leg.index;
-        for (int neighbour : new int[]{index - 2, index + 2, horizontal(index)}) {
+        GeoGaitPattern pattern = this.gait.pattern();
+        for (int neighbour : new int[]{index - 2, index + 2, pattern.partner(index)}) {
             Leg other = this.leg(neighbour);
             if (other != null && (other.moving && other.target.grounded || other.target.grounded && other.timeSinceStopMove < this.gait.crossPairCooldown() || other.urgent() || other.waitingLonger(leg))) {
                 return false;
             }
         }
-        for (int neighbour : new int[]{diagonalFront(index), diagonalBack(index)}) {
+        for (int neighbour : new int[]{pattern.diagonalFront(index), pattern.diagonalBack(index)}) {
             Leg other = this.leg(neighbour);
             if (other != null && other.target.grounded && other.timeSinceBeginMove < this.gait.samePairCooldown()) {
                 return false;
@@ -559,10 +559,11 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
         if (!this.walking) return this.canWalk(leg);
         if (!leg.target.grounded) return true;
         if (!this.onGround && !this.anyGrounded()) return false;
-        Leg pair = this.leg(horizontal(leg.index));
-        boolean primary = isDiagonal1(leg.index) || pair == null || !pair.target.grounded;
+        GeoGaitPattern pattern = this.gait.pattern();
+        Leg pair = this.leg(pattern.partner(leg.index));
+        boolean primary = pattern.leadsPhase(leg.index) || pair == null || !pair.target.grounded;
         if (primary) {
-            if (this.leg(diagonalFront(leg.index)) != null && leg.timeSinceBeginMove < this.gait.crossPairCooldown()) {
+            if (this.leg(pattern.diagonalFront(leg.index)) != null && leg.timeSinceBeginMove < this.gait.crossPairCooldown()) {
                 return false;
             }
             return leg.isOutsideTriggerZone() || !leg.touchingGround;
@@ -580,7 +581,7 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
     }
 
     private boolean neighbourStepping(int index) {
-        for (int neighbour : new int[]{index - 2, index + 2, horizontal(index)}) {
+        for (int neighbour : new int[]{index - 2, index + 2, this.gait.pattern().partner(index)}) {
             Leg other = this.leg(neighbour);
             if (other != null && other.moving && other.target.grounded) return true;
         }
@@ -589,34 +590,6 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
 
     private @Nullable Leg leg(int index) {
         return index >= 0 && index < this.legs.length ? this.legs[index] : null;
-    }
-
-    private static int[] walkOrder(int legs) {
-        int[] order = new int[legs];
-        int next = 0;
-        for (int pass = 0; pass < 2; pass++) {
-            for (int i = 0; i < legs; i++) {
-                if (isDiagonal1(i) == (pass == 0)) order[next++] = i;
-            }
-        }
-        return order;
-    }
-
-    private static boolean isDiagonal1(int leg) {
-        boolean left = leg % 2 == 0;
-        return (leg / 2) % 2 == 0 ? left : !left;
-    }
-
-    private static int horizontal(int leg) {
-        return leg % 2 == 0 ? leg + 1 : leg - 1;
-    }
-
-    private static int diagonalFront(int leg) {
-        return leg % 2 == 0 ? leg - 1 : leg - 3;
-    }
-
-    private static int diagonalBack(int leg) {
-        return leg % 2 == 0 ? leg + 3 : leg + 1;
     }
 
     private @Nullable Hit raycast(Vector3dc from, Vector3dc direction, double distance) {
@@ -748,6 +721,8 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
         private final Vector3dc hip;
         private final double reach;
         private final double fold;
+        private final double maxStepUp;
+        private final double maxStepDown;
         private final Vector3d restPosition = new Vector3d();
         private final Vector3d lookAheadPosition = new Vector3d();
         private final Vector3d scanStart = new Vector3d();
@@ -766,12 +741,14 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
         private int timeSinceStopMove;
         private double stepProgress;
 
-        private Leg(int index, Vector3dc rest, Vector3dc hip, double reach, double fold) {
+        private Leg(int index, Vector3dc rest, Vector3dc hip, double reach, double fold, double maxStepUp, double maxStepDown) {
             this.index = index;
             this.rest = new Vector3d(rest);
             this.hip = new Vector3d(hip);
             this.reach = reach;
             this.fold = fold;
+            this.maxStepUp = maxStepUp;
+            this.maxStepDown = maxStepDown;
         }
 
         private void place() {
@@ -812,15 +789,9 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
         private boolean isUncomfortable() {
             Vector3dc foot = this.endEffector;
             Vector3dc target = this.target.position;
-            if (this.folded(foot) && !this.folded(target)) {
-                return true;
-            }
-            if (this.inComfortZone(foot)) {
-                return false;
-            }
-            if (!this.withinReach(foot, UNCOMFORTABLE_REACH) || this.swept(foot) && !this.swept(target)) {
-                return true;
-            }
+            if (this.folded(foot) && !this.folded(target)) return true;
+            if (this.inComfortZone(foot)) return false;
+            if (!this.withinReach(foot, UNCOMFORTABLE_REACH) || this.swept(foot) && !this.swept(target)) return true;
             double radius = GeoWalkerSimulation.this.gait.comfortRadius();
             double footDistance = Math.sqrt(segmentDistanceSquared(this.zoneStart, this.zoneEnd, foot));
             double targetDistance = Math.sqrt(segmentDistanceSquared(this.zoneStart, this.zoneEnd, target));
@@ -877,10 +848,10 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
                 this.lookAheadPosition.fma(this.triggerRadius * walker.gait.lookAheadFraction(), direction);
                 rotateAround(this.lookAheadPosition, walker.rotationalVelocity, walker.position);
             }
-            this.scanStart.set(this.lookAheadPosition).fma(bodyHeight * SCAN_START, up);
-            this.scanVector.set(up).mul(-bodyHeight * SCAN_LENGTH);
+            this.scanStart.set(this.lookAheadPosition).fma(this.maxStepUp, up);
+            this.scanVector.set(up).mul(-(this.maxStepUp + this.maxStepDown));
             this.zoneStart.set(this.restPosition).fma(bodyHeight * SCAN_START, up);
-            this.zoneEnd.set(this.zoneStart).add(this.scanVector);
+            this.zoneEnd.set(this.zoneStart).fma(-bodyHeight * SCAN_LENGTH, up);
         }
 
         private void update() {
@@ -965,7 +936,7 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
             if (!walker.gait.scanAlternativeGround()) return main;
             if (main != null) {
                 double height = new Vector3d(main.position).sub(this.lookAheadPosition).dot(up);
-                if (height >= PREFERRED_MIN_HEIGHT && height <= PREFERRED_MAX_HEIGHT) return main;
+                if (height >= -this.maxStepDown && height <= this.maxStepUp) return main;
             }
 
             int axis = Math.abs(up.x) >= Math.abs(up.y) && Math.abs(up.x) >= Math.abs(up.z) ? 0 : Math.abs(up.y) >= Math.abs(up.z) ? 1 : 2;

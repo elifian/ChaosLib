@@ -11,17 +11,17 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-//#if MC >= 26.3
-//$$ import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
-//#else
-import net.minecraft.world.entity.projectile.AbstractArrow;
-//#endif
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
+//#if MC >= 26.3
+//$$ import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+//#else
+import net.minecraft.world.entity.projectile.AbstractArrow;
+//#endif
 
 /** Reference thrown-trident projectile with an oriented multipart hitbox, spawned by {@link TridentItemExample}. */
 public class TridentProjectileExample extends AbstractArrow implements GeoMultipartEntity, ChaosRetainedEntity {
@@ -49,18 +49,6 @@ public class TridentProjectileExample extends AbstractArrow implements GeoMultip
     }
 
     @Override
-//#if MC >= 1.21.1
-    //$$ protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        //$$ super.defineSynchedData(builder);
-        //$$ builder.define(PLANTED, false);
-//#else
-        protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(PLANTED, false);
-//#endif
-    }
-
-    @Override
     public void tick() {
         super.tick();
 //#if MC >= 26.3
@@ -71,18 +59,6 @@ public class TridentProjectileExample extends AbstractArrow implements GeoMultip
             this.entityData.set(PLANTED, true);
         }
     }
-
-    //#if MC >= 1.21.1
-    //$$ @Override
-    //$$ protected ItemStack getDefaultPickupItem() {
-        //$$ return new ItemStack(Items.TRIDENT);
-    //$$ }
-//#else
-    @Override
-    protected ItemStack getPickupItem() {
-        return new ItemStack(Items.TRIDENT);
-    }
-//#endif
 
     @Override
     public void registerMultipartParts(GeoMultipartPartRegistrar registrar) {
@@ -181,4 +157,28 @@ public class TridentProjectileExample extends AbstractArrow implements GeoMultip
     public boolean shouldRenderRootDebugHitbox() {
         return false;
     }
+
+//#if MC >= 1.21.1
+    //$$ @Override
+    //$$ protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        //$$ super.defineSynchedData(builder);
+        //$$ builder.define(PLANTED, false);
+    //$$ }
+//$$
+    //$$ @Override
+    //$$ protected ItemStack getDefaultPickupItem() {
+        //$$ return new ItemStack(Items.TRIDENT);
+    //$$ }
+//#else
+    @Override
+        protected void defineSynchedData() {
+        super.defineSynchedData();
+        this.entityData.define(PLANTED, false);
+    }
+
+    @Override
+    protected ItemStack getPickupItem() {
+        return new ItemStack(Items.TRIDENT);
+    }
+//#endif
 }

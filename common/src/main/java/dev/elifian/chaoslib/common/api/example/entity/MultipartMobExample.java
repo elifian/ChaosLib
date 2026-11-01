@@ -15,9 +15,6 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceLocation;
-//#if MC >= 26.3
-//$$ import net.minecraft.server.level.ServerLevel;
-//#endif
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -29,6 +26,9 @@ import net.minecraft.world.entity.ai.goal.*;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+//#if MC >= 26.3
+//$$ import net.minecraft.server.level.ServerLevel;
+//#endif
 
 /** Multipart mob: /summon chaoslib:example_multipart_entity. */
 public class MultipartMobExample extends PathfinderMob implements GeoLivingEntity, GeoMultipartEntity, ChaosPosedRetainedEntity {
@@ -82,18 +82,6 @@ public class MultipartMobExample extends PathfinderMob implements GeoLivingEntit
     }
 
     @Override
-//#if MC >= 1.21.1
-    //$$ protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        //$$ super.defineSynchedData(builder);
-        //$$ builder.define(ATTACK_TICKS, 0);
-//#else
-        protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(ATTACK_TICKS, 0);
-//#endif
-    }
-
-    @Override
     public void tick() {
         super.tick();
 
@@ -102,21 +90,6 @@ public class MultipartMobExample extends PathfinderMob implements GeoLivingEntit
             if (attackTicks > 0) this.entityData.set(ATTACK_TICKS, attackTicks - 1);
         }
     }
-
-//#if MC >= 26.3
-    //$$ @Override
-    //$$ public boolean doHurtTarget(ServerLevel level, Entity target) {
-        //$$ this.entityData.set(ATTACK_TICKS, ATTACK_ANIMATION_TICKS);
-        //$$ return super.doHurtTarget(level, target);
-    //$$ }
-//#else
-    @Override
-    public boolean doHurtTarget(Entity target) {
-        if (!this.level().isClientSide()) this.entityData.set(ATTACK_TICKS, ATTACK_ANIMATION_TICKS);
-
-        return super.doHurtTarget(target);
-    }
-//#endif
 
     public boolean isAttackAnimationActive() {
         return this.entityData.get(ATTACK_TICKS) > 0;
@@ -250,4 +223,33 @@ public class MultipartMobExample extends PathfinderMob implements GeoLivingEntit
     public boolean removeWhenFarAway(double distance) {
         return false;
     }
+
+//#if MC >= 1.21.1
+    //$$ @Override
+    //$$ protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        //$$ super.defineSynchedData(builder);
+        //$$ builder.define(ATTACK_TICKS, 0);
+    //$$ }
+//#else
+    @Override
+        protected void defineSynchedData() {
+        super.defineSynchedData();
+        this.entityData.define(ATTACK_TICKS, 0);
+    }
+//#endif
+
+//#if MC >= 26.3
+    //$$ @Override
+    //$$ public boolean doHurtTarget(ServerLevel level, Entity target) {
+        //$$ this.entityData.set(ATTACK_TICKS, ATTACK_ANIMATION_TICKS);
+        //$$ return super.doHurtTarget(level, target);
+    //$$ }
+//#else
+    @Override
+    public boolean doHurtTarget(Entity target) {
+        if (!this.level().isClientSide()) this.entityData.set(ATTACK_TICKS, ATTACK_ANIMATION_TICKS);
+
+        return super.doHurtTarget(target);
+    }
+//#endif
 }

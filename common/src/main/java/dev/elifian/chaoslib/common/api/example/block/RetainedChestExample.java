@@ -20,9 +20,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-//#if MC >= 26.3
-//$$ import net.minecraft.util.RandomSource;
-//#endif
 import net.minecraft.world.CompoundContainer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -34,12 +31,6 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
-//#if MC >= 26.3
-//$$ import net.minecraft.world.level.LevelReader;
-//#endif
-//#if MC >= 26.3
-//$$ import net.minecraft.world.level.ScheduledTickAccess;
-//#endif
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.DoubleBlockCombiner;
 import net.minecraft.world.level.block.RenderShape;
@@ -48,11 +39,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.ChestType;
-//#if MC >= 26.3
-//$$ import net.minecraft.world.level.block.state.properties.EnumProperty;
-//#else
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
-//#endif
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.BlockHitResult;
@@ -62,6 +48,14 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
 import java.util.WeakHashMap;
+//#if MC >= 26.3
+//$$ import net.minecraft.util.RandomSource;
+//$$ import net.minecraft.world.level.LevelReader;
+//$$ import net.minecraft.world.level.ScheduledTickAccess;
+//$$ import net.minecraft.world.level.block.state.properties.EnumProperty;
+//#else
+import net.minecraft.world.level.block.state.properties.DirectionProperty;
+//#endif
 
 /**
  * 27-slot chest without a block entity: slots live in block data, so hoppers, droppers and comparators work through
@@ -248,23 +242,6 @@ public class RetainedChestExample extends Block
         return neighborState.is(this) && neighborState.getValue(TYPE) == ChestType.SINGLE ? neighborState.getValue(FACING) : null;
     }
 
-//#if MC >= 26.3
-    //$$ @Override
-    //$$ protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks, BlockPos pos, Direction direction, BlockPos neighborPos, BlockState neighborState, RandomSource random) {
-        //$$ ChaosWaterlogging.scheduleFlow(state, level, ticks, pos);
-        //$$ BlockState connected = connectChestHalves(state, direction, neighborState);
-        //$$ if (connected != null) return connected;
-        //$$ return super.updateShape(state, level, ticks, pos, direction, neighborPos, neighborState, random);
-//#else
-    @Override
-    public BlockState updateShape(BlockState state, Direction direction, BlockState neighborState, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
-        ChaosWaterlogging.scheduleFlow(state, level, pos);
-        BlockState connected = connectChestHalves(state, direction, neighborState);
-        if (connected != null) return connected;
-        return super.updateShape(state, direction, neighborState, level, pos, neighborPos);
-//#endif
-    }
-
     @Nullable
     private BlockState connectChestHalves(BlockState state, Direction direction, BlockState neighborState) {
         if (neighborState.is(this) && direction.getAxis().isHorizontal()) {
@@ -390,24 +367,6 @@ public class RetainedChestExample extends Block
         return InteractionResult.SUCCESS;
     }
 
-//#if MC >= 26.3
-    //$$ @Override
-    //$$ protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
-        //$$ dropContents(level, pos);
-        //$$ super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
-    //$$ }
-//#else
-    @Override
-    //#if MC >= 1.21.1
-    //$$ protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-    //#else
-    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-    //#endif
-        if (!state.is(newState.getBlock())) dropContents(level, pos);
-        super.onRemove(state, level, pos, newState, movedByPiston);
-    }
-//#endif
-
     @Override
     public DataKey<CompoundTag> containerKey() {
         return CONTENTS;
@@ -442,4 +401,42 @@ public class RetainedChestExample extends Block
 //#endif
         return analogOutputSignal(level, pos);
     }
+
+//#if MC >= 26.3
+    //$$ @Override
+    //$$ protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks, BlockPos pos, Direction direction, BlockPos neighborPos, BlockState neighborState, RandomSource random) {
+        //$$ ChaosWaterlogging.scheduleFlow(state, level, ticks, pos);
+        //$$ BlockState connected = connectChestHalves(state, direction, neighborState);
+        //$$ if (connected != null) return connected;
+        //$$ return super.updateShape(state, level, ticks, pos, direction, neighborPos, neighborState, random);
+    //$$ }
+//#else
+    @Override
+    public BlockState updateShape(BlockState state, Direction direction, BlockState neighborState, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+        ChaosWaterlogging.scheduleFlow(state, level, pos);
+        BlockState connected = connectChestHalves(state, direction, neighborState);
+        if (connected != null) return connected;
+        return super.updateShape(state, direction, neighborState, level, pos, neighborPos);
+    }
+//#endif
+
+//#if MC >= 26.3
+    //$$ @Override
+    //$$ protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
+        //$$ dropContents(level, pos);
+        //$$ super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
+    //$$ }
+//#elseif MC >= 1.21.1
+    //$$ @Override
+    //$$ protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        //$$ if (!state.is(newState.getBlock())) dropContents(level, pos);
+        //$$ super.onRemove(state, level, pos, newState, movedByPiston);
+    //$$ }
+//#else
+    @Override
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock())) dropContents(level, pos);
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+//#endif
 }

@@ -1,9 +1,6 @@
 package dev.elifian.chaoslib.common.api.example.entity;
 
 import dev.elifian.chaoslib.common.engine.entity.ChaosRetainedEntity;
-//#if MC < 26.3
-import net.minecraft.nbt.CompoundTag;
-//#endif
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -20,11 +17,12 @@ import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
-//#if MC >= 26.3
-//$$ import net.minecraft.world.level.storage.ValueOutput;
+//#if MC < 26.3
+import net.minecraft.nbt.CompoundTag;
 //#endif
 //#if MC >= 26.3
 //$$ import net.minecraft.world.level.storage.ValueInput;
+//$$ import net.minecraft.world.level.storage.ValueOutput;
 //#endif
 
 /** Entity animated from an animation file: /summon chaoslib:example_animated_entity. */
@@ -53,18 +51,6 @@ public class AnimatedEntityExample extends PathfinderMob implements ChaosRetaine
 
 
     @Override
-//#if MC >= 1.21.1
-    //$$ protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        //$$ super.defineSynchedData(builder);
-        //$$ builder.define(ACTIVE, false);
-//#else
-        protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(ACTIVE, false);
-//#endif
-    }
-
-    @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
         if (!this.level().isClientSide()) this.setActive(!this.isActive());
 
@@ -74,6 +60,28 @@ public class AnimatedEntityExample extends PathfinderMob implements ChaosRetaine
         return InteractionResult.sidedSuccess(this.level().isClientSide());
 //#endif
     }
+
+    public boolean isActive() {
+        return this.entityData.get(ACTIVE);
+    }
+
+    public void setActive(boolean active) {
+        this.entityData.set(ACTIVE, active);
+    }
+
+//#if MC >= 1.21.1
+    //$$ @Override
+    //$$ protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        //$$ super.defineSynchedData(builder);
+        //$$ builder.define(ACTIVE, false);
+    //$$ }
+//#else
+    @Override
+        protected void defineSynchedData() {
+        super.defineSynchedData();
+        this.entityData.define(ACTIVE, false);
+    }
+//#endif
 
 //#if MC >= 26.3
     //$$ @Override
@@ -100,12 +108,4 @@ public class AnimatedEntityExample extends PathfinderMob implements ChaosRetaine
         tag.putBoolean("Active", this.isActive());
     }
 //#endif
-
-    public boolean isActive() {
-        return this.entityData.get(ACTIVE);
-    }
-
-    public void setActive(boolean active) {
-        this.entityData.set(ACTIVE, active);
-    }
 }

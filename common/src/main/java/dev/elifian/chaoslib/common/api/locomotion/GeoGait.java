@@ -18,6 +18,7 @@ public final class GeoGait {
     }
 
     private Type type;
+    private GeoGaitPattern pattern;
     private double maxSpeed;
     private double moveAcceleration;
     private double rotateAcceleration;
@@ -51,6 +52,7 @@ public final class GeoGait {
 
     private GeoGait(Type type, double walkSpeed) {
         this.type = type;
+        this.pattern = GeoGaitPattern.pairs();
         this.maxSpeed = walkSpeed;
         this.moveAcceleration = 0.15d / 4.0d;
         this.rotateAcceleration = 0.15d / 4.0d;
@@ -85,6 +87,7 @@ public final class GeoGait {
 
     private GeoGait(GeoGait other) {
         this.type = other.type;
+        this.pattern = other.pattern;
         this.maxSpeed = other.maxSpeed;
         this.moveAcceleration = other.moveAcceleration;
         this.rotateAcceleration = other.rotateAcceleration;
@@ -149,6 +152,14 @@ public final class GeoGait {
         return gait;
     }
 
+    /** Leg topology; defaults to {@link GeoGaitPattern#pairs()}. */
+    public GeoGait withPattern(GeoGaitPattern pattern) {
+        if (pattern == null) throw new IllegalArgumentException("Gait pattern cannot be null");
+        GeoGait gait = new GeoGait(this);
+        gait.pattern = pattern;
+        return gait;
+    }
+
     /** Lets the walker cling to walls and ceilings: it scans for ground under its own body instead of straight down. */
     public GeoGait withGrip(boolean grip) {
         GeoGait gait = new GeoGait(this);
@@ -199,6 +210,10 @@ public final class GeoGait {
 
     public Type type() {
         return this.type;
+    }
+
+    public GeoGaitPattern pattern() {
+        return this.pattern;
     }
 
     public double maxSpeed() {

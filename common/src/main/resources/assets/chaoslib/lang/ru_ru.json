@@ -17,6 +17,8 @@
   "entity.chaoslib.example_trident_projectile": "Пример: трезубец",
   "entity.chaoslib.example_dragon": "Пример: дракон",
   "entity.chaoslib.example_spider": "Пример: паук",
+  "entity.chaoslib.example_ground_walker": "Пример: наземный ходок",
+  "entity.chaoslib.example_wall_crawler": "Пример: стенолаз",
   "chaoslib.sodium.page.block_entity_rendering": "Основные настройки",
   "chaoslib.sodium.page.block_entity_rendering_individual": "Объекты Block Entity",
   "chaoslib.sodium.option.object_override.tooltip": "Использует настройки ниже для этого объекта. Если выключено, используются значения по умолчанию из мода.",

@@ -13,9 +13,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-//#if MC >= 26.3
-//$$ import net.minecraft.util.RandomSource;
-//#endif
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -23,28 +20,25 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
-//#if MC >= 26.3
-//$$ import net.minecraft.world.level.LevelReader;
-//#endif
-//#if MC >= 26.3
-//$$ import net.minecraft.world.level.ScheduledTickAccess;
-//#endif
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SimpleWaterloggedBlock;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-//#if MC >= 26.3
-//$$ import net.minecraft.world.level.block.state.properties.EnumProperty;
-//#else
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
-//#endif
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
+//#if MC >= 26.3
+//$$ import net.minecraft.util.RandomSource;
+//$$ import net.minecraft.world.level.LevelReader;
+//$$ import net.minecraft.world.level.ScheduledTickAccess;
+//$$ import net.minecraft.world.level.block.state.properties.EnumProperty;
+//#else
+import net.minecraft.world.level.block.state.properties.DirectionProperty;
+//#endif
 
 /** Animated retained block: chaoslib:example_retained_block. */
 public class RetainedBlockExample extends Block implements ChaosRetainedBlock, ChaosBreakParticleProvider, SimpleWaterloggedBlock {
@@ -88,19 +82,6 @@ public class RetainedBlockExample extends Block implements ChaosRetainedBlock, C
     @Override
     public FluidState getFluidState(BlockState state) {
         return ChaosWaterlogging.fluidState(state);
-    }
-
-//#if MC >= 26.3
-    //$$ @Override
-    //$$ protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks, BlockPos pos, Direction direction, BlockPos neighborPos, BlockState neighborState, RandomSource random) {
-        //$$ ChaosWaterlogging.scheduleFlow(state, level, ticks, pos);
-        //$$ return super.updateShape(state, level, ticks, pos, direction, neighborPos, neighborState, random);
-//#else
-    @Override
-    public BlockState updateShape(BlockState state, Direction direction, BlockState neighborState, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
-        ChaosWaterlogging.scheduleFlow(state, level, pos);
-        return super.updateShape(state, direction, neighborState, level, pos, neighborPos);
-//#endif
     }
 
     @Override
@@ -182,4 +163,18 @@ public class RetainedBlockExample extends Block implements ChaosRetainedBlock, C
         return InteractionResult.sidedSuccess(level.isClientSide());
 //#endif
     }
+
+//#if MC >= 26.3
+    //$$ @Override
+    //$$ protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks, BlockPos pos, Direction direction, BlockPos neighborPos, BlockState neighborState, RandomSource random) {
+        //$$ ChaosWaterlogging.scheduleFlow(state, level, ticks, pos);
+        //$$ return super.updateShape(state, level, ticks, pos, direction, neighborPos, neighborState, random);
+    //$$ }
+//#else
+    @Override
+    public BlockState updateShape(BlockState state, Direction direction, BlockState neighborState, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+        ChaosWaterlogging.scheduleFlow(state, level, pos);
+        return super.updateShape(state, direction, neighborState, level, pos, neighborPos);
+    }
+//#endif
 }

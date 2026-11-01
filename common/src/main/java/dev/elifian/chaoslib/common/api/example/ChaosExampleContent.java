@@ -2,9 +2,11 @@ package dev.elifian.chaoslib.common.api.example;
 
 import dev.elifian.chaoslib.common.api.example.entity.AnimatedEntityExample;
 import dev.elifian.chaoslib.common.api.example.entity.DragonMobExample;
+import dev.elifian.chaoslib.common.api.example.entity.GroundWalkerExample;
 import dev.elifian.chaoslib.common.api.example.entity.MultipartMobExample;
 import dev.elifian.chaoslib.common.api.example.entity.SpiderMobExample;
 import dev.elifian.chaoslib.common.api.example.entity.TridentProjectileExample;
+import dev.elifian.chaoslib.common.api.example.entity.WallCrawlerExample;
 
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
@@ -15,6 +17,8 @@ public final class ChaosExampleContent {
     public static final String MULTIPART_ENTITY_ID = "example_multipart_entity";
     public static final String DRAGON_ENTITY_ID = "example_dragon";
     public static final String SPIDER_ENTITY_ID = "example_spider";
+    public static final String GROUND_WALKER_ENTITY_ID = "example_ground_walker";
+    public static final String WALL_CRAWLER_ENTITY_ID = "example_wall_crawler";
     public static final String ANIMATED_ENTITY_ID = "example_animated_entity";
     public static final String RETAINED_BLOCK_ID = "example_retained_block";
     public static final String RETAINED_CHEST_ID = "example_retained_chest";
@@ -29,6 +33,8 @@ public final class ChaosExampleContent {
     private static EntityType<MultipartMobExample> multipartEntity;
     private static EntityType<DragonMobExample> dragonEntity;
     private static EntityType<SpiderMobExample> spiderEntity;
+    private static EntityType<GroundWalkerExample> groundWalkerEntity;
+    private static EntityType<WallCrawlerExample> wallCrawlerEntity;
     private static EntityType<AnimatedEntityExample> animatedEntity;
     private static Block retainedBlock;
     private static Block retainedChest;
@@ -47,6 +53,14 @@ public final class ChaosExampleContent {
 
     public static EntityType<SpiderMobExample> spiderEntity() {
         return spiderEntity;
+    }
+
+    public static EntityType<GroundWalkerExample> groundWalkerEntity() {
+        return groundWalkerEntity;
+    }
+
+    public static EntityType<WallCrawlerExample> wallCrawlerEntity() {
+        return wallCrawlerEntity;
     }
 
     public static EntityType<AnimatedEntityExample> animatedEntity() {
@@ -92,6 +106,14 @@ public final class ChaosExampleContent {
 
     public static void setSpiderEntity(EntityType<SpiderMobExample> type) {
         spiderEntity = type;
+    }
+
+    public static void setGroundWalkerEntity(EntityType<GroundWalkerExample> type) {
+        groundWalkerEntity = type;
+    }
+
+    public static void setWallCrawlerEntity(EntityType<WallCrawlerExample> type) {
+        wallCrawlerEntity = type;
     }
 
     public static void setAnimatedEntity(EntityType<AnimatedEntityExample> type) {
