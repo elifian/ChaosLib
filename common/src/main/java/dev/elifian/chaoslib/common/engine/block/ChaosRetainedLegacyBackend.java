@@ -6,13 +6,11 @@ import dev.elifian.chaoslib.common.api.shader.ChaosShaderEffect;
 import dev.elifian.chaoslib.common.cache.object.BakedGeoModel;
 import dev.elifian.chaoslib.common.client.animation.GeoAnimationData;
 import dev.elifian.chaoslib.common.client.animation.GeoAnimationRuntime;
+import dev.elifian.chaoslib.common.client.texture.MipmappedTexture;
 import dev.elifian.chaoslib.common.engine.ChaosEngineConfig;
 import dev.elifian.chaoslib.common.engine.ChaosEngineSpaces;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpu;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuHostGlobals;
-//#if MC >= 26.3
-//$$ import dev.elifian.chaoslib.common.engine.gpu.host.ChaosShaderColor;
-//#endif
 import dev.elifian.chaoslib.common.engine.render.ChaosTints;
 import dev.elifian.chaoslib.common.gpu.backend.ChaosGpuAnimationPoseStorage;
 import dev.elifian.chaoslib.common.gpu.mesh.ChaosGpuGeoMesh;
@@ -38,7 +36,11 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.FrustumIntersection;
 import org.joml.Matrix4dc;
 import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
 import org.joml.Vector3d;
+//#if MC >= 26.3
+//$$ import dev.elifian.chaoslib.common.engine.gpu.host.ChaosShaderColor;
+//#endif
 
 @ClientOnly
 public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBackend {
@@ -84,11 +86,12 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
     }
 
     @Override
-    public int registerDraw(BakedGeoModel model, @Nullable GeoAnimationData animationData, @Nullable String clipName, ResourceLocation texture, RenderType renderType, @Nullable ChaosShaderEffect effect, float boundingRadius, ResourceLocation modelId) {
-        DrawKey key = new DrawKey(model, clipName, texture, renderType, effect);
+    public int registerDraw(BakedGeoModel model, @Nullable GeoAnimationData animationData, @Nullable String clipName, ResourceLocation texture, RenderType renderType, @Nullable ChaosShaderEffect effect, float boundingRadius, ResourceLocation modelId, Matrix4fc root) {
+        DrawKey key = new DrawKey(model, clipName, texture, renderType, effect, root);
         Integer existing = this.groupByKey.get(key);
         if (existing != null) return existing;
 
+        MipmappedTexture.prepare(texture);
         ChaosGpuGeoMesh mesh = ChaosGpuGeoMesh.getOrCreate(model);
         GeoAnimationData.AnimationClip clip = animationData == null || clipName == null ? null : animationData.get(clipName);
         int bucketCount = clip == null ? 1 : ChaosModelRenderSettings.poseBuckets(modelId);
@@ -111,7 +114,7 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
         }
 
         int slot = this.groups.size();
-        this.groups.add(new DrawGroup(mesh, texture, renderType, effect, boundingRadius, rawPoses, poseKeys, new Object[bucketCount]));
+        this.groups.add(new DrawGroup(mesh, texture, renderType, effect, root, boundingRadius, rawPoses, poseKeys, new Object[bucketCount]));
         this.groupByKey.put(key, slot);
         return slot;
     }
@@ -246,7 +249,7 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
             if (storageToWorld != null) {
                 this.poseMatrix.mul(this.spaceRotation.set(storageToWorld).setTranslation(0.0f, 0.0f, 0.0f));
             }
-            this.poseMatrix.rotateY(this.yawRadians[slot]).scale(this.scale[slot]);
+            this.poseMatrix.rotateY(this.yawRadians[slot]).scale(this.scale[slot]).mul(group.root);
 
             ChaosGpuWorldRenderDispatcher.enqueue(group.renderType, group.mesh, group.texture, null, this.poseMatrix, this.packedLight[slot], null, group.poseTokens[bucket], null, 0.0f, OverlayTexture.NO_OVERLAY, ChaosShaderRenderPhase.BLOCK_ENTITIES, 1.0f);
         }
@@ -260,14 +263,6 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
         //$$ return camera.position();
 //#else
         return camera.getPosition();
-//#endif
-    }
-
-    private static void flushShaderPackMain() {
-//#if MC < 26.3
-        if (ChaosGpuRenderRuntime.isShaderPackPipelineActive()) {
-            ChaosGpuWorldRenderDispatcher.flushShaderPackMain(ChaosShaderRenderPhase.BLOCK_ENTITIES);
-        }
 //#endif
     }
 
@@ -330,12 +325,23 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
         this.targetCycle = Arrays.copyOf(this.targetCycle, capacity);
     }
 
-    private record DrawKey(BakedGeoModel model, @Nullable String clipName, ResourceLocation texture, RenderType renderType, @Nullable ChaosShaderEffect effect) {
+    private record DrawKey(BakedGeoModel model, @Nullable String clipName, ResourceLocation texture, RenderType renderType, @Nullable ChaosShaderEffect effect, Matrix4fc root) {
     }
 
     private record PoseKey(DrawKey drawKey, int bucket) {
     }
 
-    private record DrawGroup(ChaosGpuGeoMesh mesh, ResourceLocation texture, RenderType renderType, @Nullable ChaosShaderEffect effect, float boundingRadius, float[][] rawPoses, PoseKey[] poseKeys, Object[] poseTokens) {
+    private record DrawGroup(ChaosGpuGeoMesh mesh, ResourceLocation texture, RenderType renderType, @Nullable ChaosShaderEffect effect, Matrix4fc root, float boundingRadius, float[][] rawPoses, PoseKey[] poseKeys, Object[] poseTokens) {
     }
+
+//#if MC < 26.3
+    private static void flushShaderPackMain() {
+        if (ChaosGpuRenderRuntime.isShaderPackPipelineActive()) {
+            ChaosGpuWorldRenderDispatcher.flushShaderPackMain(ChaosShaderRenderPhase.BLOCK_ENTITIES);
+        }
+    }
+//#else
+    //$$ private static void flushShaderPackMain() {
+    //$$ }
+//#endif
 }

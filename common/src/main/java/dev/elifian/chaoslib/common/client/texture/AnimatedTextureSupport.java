@@ -15,17 +15,17 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
-//#if MC >= 26.3
-//$$ import dev.elifian.chaoslib.common.engine.gpu.host.ChaosTextureMatrix;
-//#else
-import com.mojang.blaze3d.systems.RenderSystem;
-//#endif
 
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+//#if MC >= 26.3
+//$$ import dev.elifian.chaoslib.common.engine.gpu.host.ChaosTextureMatrix;
+//#else
+import com.mojang.blaze3d.systems.RenderSystem;
+//#endif
 
 @ClientOnly
 public final class AnimatedTextureSupport {
@@ -39,7 +39,10 @@ public final class AnimatedTextureSupport {
         if (texture == null) return null;
 
         AnimationData data = resolveAnimationData(texture);
-        if (!data.animated()) return texture;
+        if (!data.animated()) {
+            MipmappedTexture.prepare(texture);
+            return texture;
+        }
 
         ResourceLocation frameTexture = data.resolveFrameTexture(texture);
         return frameTexture != null ? frameTexture : texture;
@@ -93,7 +96,7 @@ public final class AnimatedTextureSupport {
         return resolveAnimationData(texture).animated();
     }
 
-    private static boolean isGeneratedFrameTexture(ResourceLocation texture) {
+    public static boolean isGeneratedFrameTexture(ResourceLocation texture) {
         return "chaoslib".equals(texture.getNamespace()) && texture.getPath().startsWith("generated/animated_frame/");
     }
 

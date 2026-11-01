@@ -6,6 +6,9 @@ import dev.elifian.chaoslib.common.platform.ClientOnly;
 
 @ClientOnly
 public record GeoQuad(GeoVertex[] vertices, float normalX, float normalY, float normalZ, Direction direction) {
+    /** Pulls face UVs inside their rectangle so edge pixels never sample the neighbouring texture island, as vanilla block quads do. */
+    private static final float UV_INSET_TEXELS = 1.0f / 256.0f;
+
     public static GeoQuad build(GeoVertex[] vertices, double[] uvCoords, double[] uvSize, float texWidth, float texHeight, boolean mirror, Direction direction) {
         return build(vertices, uvCoords, uvSize, texWidth, texHeight, mirror, direction, 0);
     }
@@ -23,10 +26,12 @@ public record GeoQuad(GeoVertex[] vertices, float normalX, float normalY, float 
     }
 
     public static GeoQuad build(GeoVertex[] vertices, float u, float v, float uSize, float vSize, float texWidth, float texHeight, boolean mirror, Direction direction, int uvRotationDegrees) {
-        float uWidth = (u + uSize) / texWidth;
-        float vHeight = (v + vSize) / texHeight;
-        u /= texWidth;
-        v /= texHeight;
+        float uInset = Math.copySign(Math.min(UV_INSET_TEXELS, Math.abs(uSize) / 2.0f), uSize);
+        float vInset = Math.copySign(Math.min(UV_INSET_TEXELS, Math.abs(vSize) / 2.0f), vSize);
+        float uWidth = (u + uSize - uInset) / texWidth;
+        float vHeight = (v + vSize - vInset) / texHeight;
+        u = (u + uInset) / texWidth;
+        v = (v + vInset) / texHeight;
         float normalX = direction.getStepX();
         float normalY = direction.getStepY();
         float normalZ = direction.getStepZ();
