@@ -305,7 +305,7 @@ abstract class ChaosGlPass implements ChaosGpuPass {
     }
 
     @Override
-    public void uniformBlock(String name, int binding, ChaosGpuBuffer buffer) {
+    public void uniformBlock(String name, int binding, ChaosGpuBuffer buffer, long offset, long size) {
         ChaosGlPipeline pipeline = this.boundPipeline;
         if (pipeline != null) {
             pipeline.bindUniformBlock(name, binding);
@@ -314,7 +314,9 @@ abstract class ChaosGlPass implements ChaosGpuPass {
             int index = GL31.glGetUniformBlockIndex(program, name);
             if (index != GL31.GL_INVALID_INDEX) GL31.glUniformBlockBinding(program, index, binding);
         }
-        this.executor.bindUniformBuffer(binding, buffer == null ? 0 : this.executor.use(buffer));
+        int handle = buffer == null ? 0 : this.executor.use(buffer);
+        if (handle != 0 && size > 0) this.executor.bindUniformBuffer(binding, handle, offset, size);
+        else this.executor.bindUniformBuffer(binding, handle);
     }
 
     @Override

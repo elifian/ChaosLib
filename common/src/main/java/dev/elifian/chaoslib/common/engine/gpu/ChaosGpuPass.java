@@ -31,7 +31,11 @@ public interface ChaosGpuPass extends AutoCloseable {
 
     void uniformMatrix4(int slot, FloatBuffer matrix);
 
-    void uniformBlock(String name, int binding, ChaosGpuBuffer buffer);
+    default void uniformBlock(String name, int binding, ChaosGpuBuffer buffer) {
+        uniformBlock(name, binding, buffer, 0L, 0L);
+    }
+
+    void uniformBlock(String name, int binding, ChaosGpuBuffer buffer, long offset, long size);
 
     void barrier(int barriers);
 

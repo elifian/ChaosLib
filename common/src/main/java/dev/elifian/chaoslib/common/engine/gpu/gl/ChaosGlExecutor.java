@@ -141,7 +141,7 @@ public final class ChaosGlExecutor implements ChaosGpuExecutor {
             case TESSELLATION -> caps.OpenGL40 || caps.GL_ARB_tessellation_shader;
             case FLOAT_RENDER_TARGET -> caps.OpenGL30;
             case MEMORY_BARRIER -> caps.OpenGL42;
-            case MULTI_DRAW_INDIRECT -> caps.OpenGL43 && caps.GL_ARB_compute_shader && caps.GL_ARB_shader_storage_buffer_object && caps.GL_ARB_multi_draw_indirect;
+            case MULTI_DRAW_INDIRECT -> caps.OpenGL43 || (caps.GL_ARB_compute_shader && caps.GL_ARB_shader_storage_buffer_object && caps.GL_ARB_multi_draw_indirect);
             case TIMER_QUERY -> (caps.OpenGL33 || caps.GL_ARB_timer_query) && timestampCounterBits() > 0;
         };
     }
@@ -694,7 +694,9 @@ public final class ChaosGlExecutor implements ChaosGpuExecutor {
         boolean isDirect = hasDirectStateAccess();
         int previous = isDirect ? 0 : GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         if (!isDirect) GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, glTarget.id);
-        if (glTarget.replaceDrawBuffers(sequentialAttachments(count))) setSequentialDrawBuffers(glTarget.id, count, isDirect);
+        if (glTarget.replaceDrawBuffers(sequentialAttachments(count))) {
+            setSequentialDrawBuffers(glTarget.id, count, isDirect);
+        }
         for (int attachment = 0; attachment < count; attachment++) {
             System.arraycopy(rgba, attachment * 4, this.clearValues, 0, 4);
             if (isDirect) GL45C.glClearNamedFramebufferfv(glTarget.id, GL11.GL_COLOR, attachment, this.clearValues);
@@ -704,7 +706,9 @@ public final class ChaosGlExecutor implements ChaosGpuExecutor {
     }
 
     private int[] sequentialAttachments(int count) {
-        if (count >= this.sequentialAttachments.length) this.sequentialAttachments = Arrays.copyOf(this.sequentialAttachments, count + 1);
+        if (count >= this.sequentialAttachments.length) {
+            this.sequentialAttachments = Arrays.copyOf(this.sequentialAttachments, count + 1);
+        }
         int[] attachments = this.sequentialAttachments[count];
         if (attachments != null) return attachments;
         attachments = new int[count];
@@ -716,7 +720,9 @@ public final class ChaosGlExecutor implements ChaosGpuExecutor {
     private static void setSequentialDrawBuffers(int framebuffer, int count, boolean isDirect) {
         try (MemoryStack stack = MemoryStack.stackPush()) {
             IntBuffer buffers = stack.mallocInt(count);
-            for (int attachment = 0; attachment < count; attachment++) buffers.put(GL30.GL_COLOR_ATTACHMENT0 + attachment);
+            for (int attachment = 0; attachment < count; attachment++) {
+                buffers.put(GL30.GL_COLOR_ATTACHMENT0 + attachment);
+            }
             buffers.flip();
             if (isDirect) GL45C.glNamedFramebufferDrawBuffers(framebuffer, buffers);
             else GL20.glDrawBuffers(buffers);
@@ -937,7 +943,7 @@ public final class ChaosGlExecutor implements ChaosGpuExecutor {
                 } else if (caps.GL_ARB_instanced_arrays) {
                     ARBInstancedArrays.glVertexAttribDivisorARB(attribute.location(), attribute.divisor());
                 } else {
-                    throw new IllegalStateException("Instanced vertex arrays are not supported by the current OpenGL " + "context");
+                    throw new IllegalStateException("Instanced vertex arrays are not supported by the current OpenGL context");
                 }
             }
         }
@@ -983,6 +989,11 @@ public final class ChaosGlExecutor implements ChaosGpuExecutor {
             this.boundUniformBuffers[slot] = buffer;
         }
         GL30.glBindBufferBase(GL31.GL_UNIFORM_BUFFER, slot, buffer);
+    }
+
+    void bindUniformBuffer(int slot, int buffer, long offset, long size) {
+        if (slot < UNIFORM_BUFFER_SLOTS) this.boundUniformBuffers[slot] = 0;
+        GL30.glBindBufferRange(GL31.GL_UNIFORM_BUFFER, slot, buffer, offset, size);
     }
 
     boolean isRawTextureBound(int unit, int kind, int texture) {

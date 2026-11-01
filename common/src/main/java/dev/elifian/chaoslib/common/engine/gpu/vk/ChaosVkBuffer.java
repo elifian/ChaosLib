@@ -6,6 +6,7 @@ import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.backend.vulkan.VulkanGpuBuffer;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuBuffer;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuBufferUsage;
+import java.lang.ref.WeakReference;
 import java.nio.LongBuffer;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,7 +22,7 @@ final class ChaosVkBuffer extends ChaosVkResource implements ChaosGpuBuffer {
 
     final ChaosGpuBufferUsage usage;
     final List<ChaosVkTexture> views = new ArrayList<>(1);
-    private final GpuBuffer foreign;
+    private final WeakReference<GpuBuffer> foreign;
     private HostView hostView;
     long handle;
     long allocation;
@@ -37,18 +38,19 @@ final class ChaosVkBuffer extends ChaosVkResource implements ChaosGpuBuffer {
     ChaosVkBuffer(ChaosVkExecutor owner, GpuBuffer buffer) {
         super(owner, "minecraft buffer");
         this.usage = ChaosGpuBufferUsage.STATIC;
-        this.foreign = buffer;
+        this.foreign = new WeakReference<>(buffer);
         this.tracked = false;
         refreshForeign();
     }
 
     void refreshForeign() {
-        this.handle = ((VulkanGpuBuffer) this.foreign).vkBuffer();
-        this.size = this.foreign.size();
+        GpuBuffer buffer = this.foreign.get();
+        this.handle = ((VulkanGpuBuffer) buffer).vkBuffer();
+        this.size = buffer.size();
     }
 
     GpuBuffer hostView() {
-        if (this.foreign != null) return this.foreign;
+        if (this.foreign != null) return this.foreign.get();
         if (this.hostView == null || this.hostView.vkBuffer() != this.handle) this.hostView = new HostView(this);
         return this.hostView;
     }

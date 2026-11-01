@@ -915,9 +915,9 @@ final class ChaosVkPass implements ChaosGpuRenderPass, ChaosGpuComputePass {
     }
 
     @Override
-    public void uniformBlock(String name, int binding, ChaosGpuBuffer buffer) {
+    public void uniformBlock(String name, int binding, ChaosGpuBuffer buffer, long offset, long size) {
         if (this.pipeline != null) this.pipeline.bindBlock(name, binding);
-        this.executor.uniformBuffers[binding] = buffer == null ? null : ChaosVkExecutor.vk(buffer);
+        this.executor.bindUniformBuffer(binding, buffer == null ? null : ChaosVkExecutor.vk(buffer), offset, size);
         this.executor.bindingEpoch++;
         this.descriptorsDirty = true;
     }
@@ -1093,11 +1093,15 @@ final class ChaosVkPass implements ChaosGpuRenderPass, ChaosGpuComputePass {
         for (int element = 0; element < binding.count; element++) {
             int slot = binding.slot + element;
             ChaosVkBuffer buffer = slot < 0 ? null : table[slot];
+            boolean isRange = uniform && buffer != null && !buffer.isClosed() && this.executor.uniformSizes[slot] > 0;
             if (buffer == null || buffer.isClosed()) buffer = this.executor.fallbackBuffer();
             else track(buffer, binding.stage, access, write);
             long info = infos + (long) element * VkDescriptorBufferInfo.SIZEOF;
             VkDescriptorBufferInfo.nbuffer(info, buffer.handle);
-            long range = uniform ? Math.clamp(buffer.size, 4L, this.device.maxUniformRange) : VK10.VK_WHOLE_SIZE;
+            long range;
+            if (isRange) range = Math.min(this.executor.uniformSizes[slot], this.device.maxUniformRange);
+            else range = uniform ? Math.clamp(buffer.size, 4L, this.device.maxUniformRange) : VK10.VK_WHOLE_SIZE;
+            if (isRange) VkDescriptorBufferInfo.noffset(info, this.executor.uniformOffsets[slot]);
             VkDescriptorBufferInfo.nrange(info, range);
         }
         return infos;

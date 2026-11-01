@@ -98,6 +98,8 @@ public final class ChaosVkExecutor implements ChaosGpuExecutor {
     final ChaosVkTexture[] images = new ChaosVkTexture[MAX_UNITS];
     final int[] imageLevels = new int[MAX_UNITS];
     final ChaosVkBuffer[] uniformBuffers = new ChaosVkBuffer[MAX_BUFFER_SLOTS];
+    final long[] uniformOffsets = new long[MAX_BUFFER_SLOTS];
+    final long[] uniformSizes = new long[MAX_BUFFER_SLOTS];
     final ChaosVkBuffer[] storageBuffers = new ChaosVkBuffer[MAX_BUFFER_SLOTS];
     ChaosVkDevice device;
     ChaosGpuCommandCounter commandCounter;
@@ -1148,13 +1150,19 @@ public final class ChaosVkExecutor implements ChaosGpuExecutor {
         applyBindings(bindings);
     }
 
+    void bindUniformBuffer(int slot, ChaosVkBuffer buffer, long offset, long size) {
+        this.uniformBuffers[slot] = buffer;
+        this.uniformOffsets[slot] = offset;
+        this.uniformSizes[slot] = size;
+    }
+
     void applyBindings(ChaosGpuBindings bindings) {
         for (int index = 0; index < bindings.size(); index++) {
             int slot = bindings.slot(index);
             ChaosGpuResource resource = bindings.resource(index);
             switch (bindings.kind(index)) {
                 case STORAGE -> this.storageBuffers[slot] = buffer(resource);
-                case UNIFORM -> this.uniformBuffers[slot] = buffer(resource);
+                case UNIFORM -> bindUniformBuffer(slot, buffer(resource), 0L, 0L);
                 case TEXTURE_BUFFER -> this.textures[slot * KINDS + KIND_BUFFER] = texture(resource);
                 case TEXTURE_1D -> this.textures[slot * KINDS + KIND_1D] = texture(resource);
                 case TEXTURE_2D -> this.textures[slot * KINDS + KIND_2D] = texture(resource);
