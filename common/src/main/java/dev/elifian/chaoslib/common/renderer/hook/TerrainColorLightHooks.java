@@ -154,10 +154,16 @@ public final class TerrainColorLightHooks {
             ByteBuffer zeros = MemoryUtil.memCalloc(UNIFORM_BYTES);
             try {
                 disabledBuffer = RenderSystem.getDevice().createBuffer(() -> "ChaosLib disabled colour volume", GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_UNIFORM_TEXEL_BUFFER, zeros);
+                ChaosGpu.onDeviceClose(TerrainColorLightHooks::closeDisabledBuffer);
             } finally {
                 MemoryUtil.memFree(zeros);
             }
         }
         return disabledBuffer;
+    }
+
+    private static void closeDisabledBuffer() {
+        disabledBuffer.close();
+        disabledBuffer = null;
     }
 }

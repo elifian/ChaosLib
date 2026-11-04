@@ -1,9 +1,12 @@
 package dev.elifian.chaoslib.common.mixin.engine.client;
 
 import dev.elifian.chaoslib.common.engine.hook.ClientChunkCacheHooks;
+import dev.elifian.chaoslib.common.engine.hook.ClientLoadedChunks;
+import java.util.concurrent.atomic.AtomicReferenceArray;
 import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.world.level.chunk.LevelChunk;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -21,9 +24,21 @@ import java.util.function.Consumer;
 //$$ import net.minecraft.world.level.ChunkPos;
 //#endif
 
-
 @Mixin(ClientChunkCache.class)
-public abstract class ClientChunkCacheMixin {
+public abstract class ClientChunkCacheMixin implements ClientLoadedChunks {
+    @Unique
+    private AtomicReferenceArray<LevelChunk> chaoslib$loadedChunks;
+
+    @Override
+    public AtomicReferenceArray<LevelChunk> chaoslib$loadedChunks() {
+        return chaoslib$loadedChunks;
+    }
+
+    @Override
+    public void chaoslib$setLoadedChunks(AtomicReferenceArray<LevelChunk> chunks) {
+        chaoslib$loadedChunks = chunks;
+    }
+
     @Inject(method = "replaceWithPacketData", at = @At("RETURN"))
 //#if MC >= 26.3
     //$$ private void chaoslib$registerLoadedChunk(int chunkX, int chunkZ, ClientboundLevelChunkPacketData chunkData, CallbackInfoReturnable<LevelChunk> info) {

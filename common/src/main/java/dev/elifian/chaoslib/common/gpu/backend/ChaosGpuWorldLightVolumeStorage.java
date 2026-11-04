@@ -58,6 +58,10 @@ public final class ChaosGpuWorldLightVolumeStorage {
     private static final int VOXELS_PER_SECTION = ChaosGpuLayout.LIGHT_VOLUME_SECTION_VOXELS;
     private static final String COLOR_SCATTER_SHADER = "assets/chaoslib/shaders/internal/light_volume/color_scatter.comp";
     private static final byte INVALID_LIGHT = (byte) -1;
+    private static final byte MIXED_LIGHT = (byte) -2;
+    // Uploads go through a ring of per-frame regions; a region is rewritten only after the GPU has consumed the frames that copied from it.
+    private static final int STAGING_FRAMES = 3;
+    private static final int STAGING_REGION_BYTES = 4 << 20;
     private static final Matrix4f VIEW_INVERSE = new Matrix4f();
     private static final ThreadLocal<ByteUploadBuffer> BLOCK_UPLOAD_BUFFER = ThreadLocal.withInitial(ByteUploadBuffer::new);
     private static final ThreadLocal<ByteUploadBuffer> SKY_UPLOAD_BUFFER = ThreadLocal.withInitial(ByteUploadBuffer::new);
@@ -85,6 +89,9 @@ public final class ChaosGpuWorldLightVolumeStorage {
     private static int uploadedVoxelCapacity = -1;
     private static byte[] blockLightVolume = new byte[0];
     private static byte[] skyLightVolume = new byte[0];
+    // Per slot: the single value every voxel of the slot holds, or MIXED_LIGHT when unknown or varying.
+    private static byte[] blockLightUniform = new byte[0];
+    private static byte[] skyLightUniform = new byte[0];
     private static Long2IntOpenHashMap syncedColorVoxels;
     private static int blockOriginX;
     private static int blockOriginY;
@@ -93,7 +100,12 @@ public final class ChaosGpuWorldLightVolumeStorage {
     private static int sizeY;
     private static int sizeZ;
     private static int sectionsY;
-    private static final BitSet lightDirtySections = new BitSet();
+    private static final BitSet blockDirtySections = new BitSet();
+    private static final BitSet skyDirtySections = new BitSet();
+    private static ChaosGpuBuffer stagingBuffer;
+    private static int stagingFrameId = NO_PREPARED_FRAME;
+    private static int stagingRegion;
+    private static int stagingHead;
     private static final BitSet slotsWithColorVoxels = new BitSet();
     private static final Object PENDING_SECTION_UPDATES_LOCK = new Object();
     private static final Long2IntOpenHashMap pendingSectionUpdates = new Long2IntOpenHashMap();
@@ -111,7 +123,9 @@ public final class ChaosGpuWorldLightVolumeStorage {
     }
 
     public static boolean shouldUseVolume(int fallbackPackedLight) {
-        if (!isSupported() || fallbackPackedLight == LightTexture.FULL_BRIGHT || ChaosEngine.isSecondary()) return false;
+        if (!isSupported() || fallbackPackedLight == LightTexture.FULL_BRIGHT || ChaosEngine.isSecondary()) {
+            return false;
+        }
 
         Minecraft client = Minecraft.getInstance();
         return client.level != null && client.gameRenderer.getMainCamera() != null;
@@ -135,7 +149,7 @@ public final class ChaosGpuWorldLightVolumeStorage {
 
         lastCameraPos = cameraPosition(client);
         ChaosColoredLightVolume lightVolume = ChaosEngine.getColoredLightVolume();
-        if (lightVolume != null) updateLightVolume(lightVolume, world, client);
+        if (lightVolume != null) lightVolume.update(world);
         ensureCurrentVolume(world, lastCameraPos);
         if (sizeX < 1 || sizeY < 1 || sizeZ < 1) return false;
 
@@ -150,16 +164,6 @@ public final class ChaosGpuWorldLightVolumeStorage {
         //$$ return client.gameRenderer.getMainCamera().position();
 //#else
         return client.gameRenderer.getMainCamera().getPosition();
-//#endif
-    }
-
-    private static void updateLightVolume(ChaosColoredLightVolume lightVolume, ClientLevel world, Minecraft client) {
-//#if MC >= 26.3
-        //$$ lightVolume.update(world, client.getTimer().getGameTimeDeltaPartialTick(false));
-//#elseif MC >= 1.21.1
-        //$$ lightVolume.update(world, client.gameRenderer.getMainCamera().getPartialTickTime());
-//#else
-        lightVolume.update(world, client.getFrameTime());
 //#endif
     }
 
@@ -217,6 +221,7 @@ public final class ChaosGpuWorldLightVolumeStorage {
         closeTextureAndBuffer(skyLightTexture, skyLightBuffer);
         closeTextureAndBuffer(colorLightTexture, colorLightBuffer);
         if (colorChangesBuffer != null) colorChangesBuffer.close();
+        if (stagingBuffer != null) stagingBuffer.close();
         if (colorScatterProgram != null) colorScatterProgram.close();
         COLOR_PROPAGATION.close();
         propagatedOnGpu = false;
@@ -228,6 +233,8 @@ public final class ChaosGpuWorldLightVolumeStorage {
         colorLightTexture = null;
         colorLightBuffer = null;
         colorChangesBuffer = null;
+        stagingBuffer = null;
+        stagingFrameId = NO_PREPARED_FRAME;
         colorScatterProgram = null;
         uploadedVoxelCapacity = -1;
         currentWorld = null;
@@ -236,6 +243,8 @@ public final class ChaosGpuWorldLightVolumeStorage {
         sectionsY = 0;
         blockLightVolume = new byte[0];
         skyLightVolume = new byte[0];
+        blockLightUniform = new byte[0];
+        skyLightUniform = new byte[0];
         colorClears.clear();
         colorWrites.clear();
         colorVolumeReset = false;
@@ -410,8 +419,8 @@ public final class ChaosGpuWorldLightVolumeStorage {
         sizeX = sectionDiameterXZ * BLOCKS_PER_SECTION;
         sizeY = sectionsY * BLOCKS_PER_SECTION;
         sizeZ = sectionDiameterXZ * BLOCKS_PER_SECTION;
-        int voxelCount = sizeX * sizeY * sizeZ;
-        ensureCapacity(voxelCount);
+        int slotCount = sectionsY * sectionDiameterXZ * sectionDiameterXZ;
+        resetVolumeArrays(slotCount);
         colorClears.clear();
         colorWrites.clear();
         colorVolumeReset = true;
@@ -439,7 +448,8 @@ public final class ChaosGpuWorldLightVolumeStorage {
 
         syncedColorVoxels = null;
         syncColorVolumeIfChanged();
-        lightDirtySections.set(0, sectionsY * sectionDiameterXZ * sectionDiameterXZ);
+        blockDirtySections.set(0, slotCount);
+        skyDirtySections.set(0, slotCount);
     }
 
     private static void shiftVolume(ClientLevel world, int cameraSectionX, int cameraSectionZ) {
@@ -479,11 +489,10 @@ public final class ChaosGpuWorldLightVolumeStorage {
         int originSectionY = SectionPos.blockToSectionCoord(blockOriginY);
         for (int sectionY = originSectionY; sectionY < originSectionY + sectionsY; sectionY++) {
             int slot = sectionSlot(sectionX, sectionY, sectionZ);
-            int start = slot * VOXELS_PER_SECTION;
             clearColorSlot(slot);
             if (propagatedOnGpu) COLOR_PROPAGATION.sectionReplaced(sectionX, sectionY, sectionZ);
-            Arrays.fill(blockLightVolume, start, start + VOXELS_PER_SECTION, INVALID_LIGHT);
-            Arrays.fill(skyLightVolume, start, start + VOXELS_PER_SECTION, INVALID_LIGHT);
+            if (fillSection(blockLightVolume, blockLightUniform, slot, INVALID_LIGHT)) blockDirtySections.set(slot);
+            if (fillSection(skyLightVolume, skyLightUniform, slot, INVALID_LIGHT)) skyDirtySections.set(slot);
             long sectionKey = SectionPos.asLong(sectionX, sectionY, sectionZ);
 //#if MC >= 26.3
             //$$ if (lightingProvider.lightOnInColumn(SectionPos.getZeroNode(sectionX, sectionZ))) {
@@ -494,7 +503,6 @@ public final class ChaosGpuWorldLightVolumeStorage {
             } else {
                 sectionBacklog.remove(sectionKey);
             }
-            lightDirtySections.set(slot);
         }
     }
 
@@ -529,40 +537,60 @@ public final class ChaosGpuWorldLightVolumeStorage {
         }
     }
 
-    private static void copyLightSection(LayerLightEventListener lightView, SectionPos sectionPos, int start, byte[] target, BlockPos.MutableBlockPos samplePos) {
-        if (lightView == null) {
-            Arrays.fill(target, start, start + VOXELS_PER_SECTION, (byte) 0);
-            return;
-        }
-
+    // Returns whether the slot's voxels changed; unchanged sections are neither rewritten in full nor uploaded again.
+    private static boolean copyLightSection(LayerLightEventListener lightView, SectionPos sectionPos, int slot, byte[] target, byte[] uniformLight) {
         DataLayer section = lightView.getDataLayerData(sectionPos);
+        if (section != null && section.isEmpty()) return fillSection(target, uniformLight, slot, (byte) section.get(0, 0, 0));
+
+        int start = slot * VOXELS_PER_SECTION;
+        boolean changed = false;
         if (section != null) {
-            if (section.isEmpty()) {
-                Arrays.fill(target, start, start + VOXELS_PER_SECTION, (byte) section.get(0, 0, 0));
-                return;
-            }
             byte[] nibbles = section.getData();
             for (int pair = 0; pair < VOXELS_PER_SECTION / 2; pair++) {
                 int packed = nibbles[pair];
-                target[start + pair * 2] = (byte) (packed & 15);
-                target[start + pair * 2 + 1] = (byte) ((packed >> 4) & 15);
+                int index = start + pair * 2;
+                byte low = (byte) (packed & 15);
+                byte high = (byte) ((packed >> 4) & 15);
+                changed |= target[index] != low || target[index + 1] != high;
+                target[index] = low;
+                target[index + 1] = high;
             }
-            return;
+        } else {
+            int minX = sectionPos.minBlockX();
+            int minY = sectionPos.minBlockY();
+            int minZ = sectionPos.minBlockZ();
+            for (int column = 0; column < BLOCKS_PER_SECTION * BLOCKS_PER_SECTION; column++) {
+                SAMPLE_POS.set(minX + (column & 15), minY, minZ + (column >> 4));
+                byte value = (byte) lightView.getLightValue(SAMPLE_POS);
+                for (int y = 0; y < BLOCKS_PER_SECTION; y++) {
+                    int index = start + (y << 8) + column;
+                    changed |= target[index] != value;
+                    target[index] = value;
+                }
+            }
         }
-
-        int minX = sectionPos.minBlockX();
-        int minY = sectionPos.minBlockY();
-        int minZ = sectionPos.minBlockZ();
-        for (int column = 0; column < BLOCKS_PER_SECTION * BLOCKS_PER_SECTION; column++) {
-            samplePos.set(minX + (column & 15), minY, minZ + (column >> 4));
-            byte value = (byte) lightView.getLightValue(samplePos);
-            for (int y = 0; y < BLOCKS_PER_SECTION; y++) target[start + (y << 8) + column] = value;
-        }
+        if (changed) uniformLight[slot] = MIXED_LIGHT;
+        return changed;
     }
 
-    private static void ensureCapacity(int voxelCount) {
+    private static boolean fillSection(byte[] target, byte[] uniformLight, int slot, byte value) {
+        if (uniformLight[slot] == value) return false;
+
+        int start = slot * VOXELS_PER_SECTION;
+        Arrays.fill(target, start, start + VOXELS_PER_SECTION, value);
+        uniformLight[slot] = value;
+        return true;
+    }
+
+    // The arrays may be reused with stale contents, so every slot starts as MIXED_LIGHT and the first fill always writes.
+    private static void resetVolumeArrays(int slotCount) {
+        int voxelCount = slotCount * VOXELS_PER_SECTION;
         if (blockLightVolume.length < voxelCount) blockLightVolume = new byte[voxelCount];
         if (skyLightVolume.length < voxelCount) skyLightVolume = new byte[voxelCount];
+        if (blockLightUniform.length < slotCount) blockLightUniform = new byte[slotCount];
+        if (skyLightUniform.length < slotCount) skyLightUniform = new byte[slotCount];
+        Arrays.fill(blockLightUniform, MIXED_LIGHT);
+        Arrays.fill(skyLightUniform, MIXED_LIGHT);
     }
 
     private static void applyPendingSectionUpdates() {
@@ -601,14 +629,11 @@ public final class ChaosGpuWorldLightVolumeStorage {
 
             SectionPos sectionPos = SectionPos.of(sectionX, sectionY, sectionZ);
             int slot = sectionSlot(sectionX, sectionY, sectionZ);
-            int start = slot * VOXELS_PER_SECTION;
-            if ((lightMask & LIGHT_MASK_BLOCK) != 0) {
-                copyLightSection(blockView, sectionPos, start, blockLightVolume, SAMPLE_POS);
-                lightDirtySections.set(slot);
+            if ((lightMask & LIGHT_MASK_BLOCK) != 0 && copyLightSection(blockView, sectionPos, slot, blockLightVolume, blockLightUniform)) {
+                blockDirtySections.set(slot);
             }
-            if ((lightMask & LIGHT_MASK_SKY) != 0) {
-                copyLightSection(skyView, sectionPos, start, skyLightVolume, SAMPLE_POS);
-                lightDirtySections.set(slot);
+            if ((lightMask & LIGHT_MASK_SKY) != 0 && copyLightSection(skyView, sectionPos, slot, skyLightVolume, skyLightUniform)) {
+                skyDirtySections.set(slot);
             }
         }
     }
@@ -645,6 +670,9 @@ public final class ChaosGpuWorldLightVolumeStorage {
         if (skyLightBuffer == null) {
             skyLightBuffer = gpu.createBuffer("ChaosGpuWorldLightVolumeStorage.sky", 0L, ChaosGpuBufferUsage.DYNAMIC);
         }
+        if (stagingBuffer == null) {
+            stagingBuffer = gpu.createBuffer("ChaosGpuWorldLightVolumeStorage.staging", (long) STAGING_FRAMES * STAGING_REGION_BYTES, ChaosGpuBufferUsage.STREAM);
+        }
         if (colorLightBuffer != null) return;
 
         colorLightBuffer = gpu.createBuffer("ChaosGpuWorldLightVolumeStorage.color", 0L, ChaosGpuBufferUsage.DYNAMIC);
@@ -667,14 +695,8 @@ public final class ChaosGpuWorldLightVolumeStorage {
             return;
         }
 
-        for (int start = lightDirtySections.nextSetBit(0); start >= 0; start = lightDirtySections.nextSetBit(start)) {
-            int end = lightDirtySections.nextClearBit(start);
-            int offset = start * VOXELS_PER_SECTION;
-            int length = (end - start) * VOXELS_PER_SECTION;
-            uploadRange(blockLightBuffer, BLOCK_UPLOAD_BUFFER.get().prepare(blockLightVolume, offset, length), offset);
-            uploadRange(skyLightBuffer, SKY_UPLOAD_BUFFER.get().prepare(skyLightVolume, offset, length), offset);
-            start = end;
-        }
+        uploadDirtySections(blockLightBuffer, blockLightVolume, blockDirtySections, BLOCK_UPLOAD_BUFFER.get());
+        uploadDirtySections(skyLightBuffer, skyLightVolume, skyDirtySections, SKY_UPLOAD_BUFFER.get());
         clearDirtyRanges();
         flushColorChanges();
     }
@@ -745,7 +767,8 @@ public final class ChaosGpuWorldLightVolumeStorage {
     }
 
     private static void clearDirtyRanges() {
-        lightDirtySections.clear();
+        blockDirtySections.clear();
+        skyDirtySections.clear();
     }
 
     private static ChaosGpuTexture allocateTextureBuffer(ChaosGpuBuffer buffer, ChaosGpuTexture texture, ChaosGpuTextureBufferFormat internalFormat, ByteBuffer data) {
@@ -762,8 +785,41 @@ public final class ChaosGpuWorldLightVolumeStorage {
         return texture;
     }
 
+    private static void uploadDirtySections(ChaosGpuBuffer buffer, byte[] volume, BitSet dirtySections, ByteUploadBuffer uploadBuffer) {
+        for (int start = dirtySections.nextSetBit(0); start >= 0; start = dirtySections.nextSetBit(start)) {
+            int end = dirtySections.nextClearBit(start);
+            int offset = start * VOXELS_PER_SECTION;
+            uploadRange(buffer, uploadBuffer.prepare(volume, offset, (end - start) * VOXELS_PER_SECTION), offset);
+            start = end;
+        }
+    }
+
+    // Writing the volume directly makes the driver wait for draws still sampling it; the staging copy is ordered on the GPU instead.
     private static void uploadRange(ChaosGpuBuffer buffer, ByteBuffer data, long byteOffset) {
-        ChaosGpu.executor().writeBuffer(buffer, byteOffset, data);
+        ChaosGpuExecutor gpu = ChaosGpu.executor();
+        int length = data.remaining();
+        int stagingOffset = reserveStaging(length);
+        if (stagingOffset < 0) {
+            gpu.writeBuffer(buffer, byteOffset, data);
+            return;
+        }
+        gpu.writeBuffer(stagingBuffer, stagingOffset, data);
+        gpu.copyBuffer(stagingBuffer, buffer, stagingOffset, byteOffset, length);
+    }
+
+    // Returns -1 once this frame's region is full; the caller then writes directly.
+    private static int reserveStaging(int bytes) {
+        int frameId = ChaosBlockEntityRenderFrameClock.frameId();
+        if (frameId != stagingFrameId) {
+            stagingFrameId = frameId;
+            stagingRegion = (stagingRegion + 1) % STAGING_FRAMES;
+            stagingHead = 0;
+        }
+        if (bytes > STAGING_REGION_BYTES - stagingHead) return -1;
+
+        int offset = stagingRegion * STAGING_REGION_BYTES + stagingHead;
+        stagingHead += bytes;
+        return offset;
     }
 
     private static void apply(ChaosGpuPass pass, ChaosGpuBindings bindings) {

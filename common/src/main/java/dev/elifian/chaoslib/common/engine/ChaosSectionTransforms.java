@@ -44,16 +44,19 @@ public final class ChaosSectionTransforms implements ChaosRenderSpaceProvider {
     }
 
     public void beginFrame(@Nullable Level level, Matrix4fc view, Vec3 camera) {
-        if (level != this.level) {
-            this.level = level;
-            this.sections.clear();
-        }
+        follow(level);
         this.cameraView.set(view);
         this.inverseCameraView.set(view).invert();
         this.cameraX = camera.x;
         this.cameraY = camera.y;
         this.cameraZ = camera.z;
         this.capturing = level != null;
+    }
+
+    void follow(@Nullable Level level) {
+        if (level == this.level) return;
+        this.level = level;
+        this.sections.clear();
     }
 
     public void endFrame() {

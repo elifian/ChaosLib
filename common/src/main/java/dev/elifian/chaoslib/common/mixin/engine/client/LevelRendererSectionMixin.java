@@ -1,6 +1,8 @@
 package dev.elifian.chaoslib.common.mixin.engine.client;
 
 import dev.elifian.chaoslib.common.engine.hook.LevelRendererHooks;
+import net.minecraft.client.multiplayer.ClientLevel;
+import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -25,5 +27,10 @@ abstract class LevelRendererSectionMixin {
     @Inject(method = "allChanged", at = @At("RETURN"))
     private void chaoslib$invalidateEngine(CallbackInfo info) {
         LevelRendererHooks.invalidateEngine();
+    }
+
+    @Inject(method = "setLevel", at = @At("HEAD"))
+    private void chaoslib$leaveLevel(@Nullable ClientLevel level, CallbackInfo info) {
+        if (level == null) LevelRendererHooks.leaveLevel();
     }
 }

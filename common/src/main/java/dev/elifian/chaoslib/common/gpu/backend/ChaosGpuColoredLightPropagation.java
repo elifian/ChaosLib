@@ -18,6 +18,8 @@ import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuPipelineDescriptor;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuShaderSource;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.ints.IntIterator;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.longs.Long2IntMap;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
@@ -25,15 +27,19 @@ import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
+import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
+import net.minecraft.world.level.block.BeaconBeamBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.phys.Vec3;
 import org.lwjgl.system.MemoryUtil;
 
 import java.nio.IntBuffer;
 import java.util.Arrays;
+import java.util.function.Consumer;
 
 @ClientOnly
 public final class ChaosGpuColoredLightPropagation {
@@ -55,6 +61,12 @@ public final class ChaosGpuColoredLightPropagation {
     private final LongLinkedOpenHashSet mediumQueue = new LongLinkedOpenHashSet();
     private final LongOpenHashSet unloaded = new LongOpenHashSet();
     private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+    private final Reference2IntOpenHashMap<BlockState> ownMediumByState = new Reference2IntOpenHashMap<>();
+    private final Consumer<BlockState> paletteScan = this::scanPaletteState;
+    private BlockState paletteState;
+    private int paletteStates;
+    private final IntOpenHashSet changedPages = new IntOpenHashSet();
+    private int[][] mediumPages = new int[0][];
     private int[] slotPages = new int[0];
     private boolean slotPagesChanged;
     private int pageCount;
@@ -117,7 +129,8 @@ public final class ChaosGpuColoredLightPropagation {
     }
 
     void update(ClientLevel level, ChaosColoredLightVolume volume, ChaosGpuBuffer colors) {
-        volume.drainChanges(this::blockChanged);
+        volume.drainChanges(position -> blockChanged(level, volume, position));
+        uploadChangedPages();
         if (volume.sourcesRevision() != this.appliedSourcesRevision) {
             this.appliedSourcesRevision = volume.sourcesRevision();
             activate(volume.sources());
@@ -131,10 +144,31 @@ public final class ChaosGpuColoredLightPropagation {
         this.cleared.clear();
     }
 
-    private void blockChanged(long position) {
+    private void blockChanged(ClientLevel level, ChaosColoredLightVolume volume, long position) {
         long section = SectionPos.asLong(SectionPos.blockToSectionCoord(BlockPos.getX(position)), SectionPos.blockToSectionCoord(BlockPos.getY(position)), SectionPos.blockToSectionCoord(BlockPos.getZ(position)));
+        int page = this.pages.get(section);
+        if (page == NO_PAGE || this.mediumQueue.contains(section) || this.unloaded.contains(section)) return;
+        this.cursor.set(position);
+        int medium = volume.medium(level, this.cursor, level.getBlockState(this.cursor));
+        int voxel = (BlockPos.getX(position) & 15) | ((BlockPos.getZ(position) & 15) << 4) | ((BlockPos.getY(position) & 15) << 8);
+        int[] voxels = this.mediumPages[page];
+        if (voxels[voxel] == medium) return;
+        voxels[voxel] = medium;
+        this.changedPages.add(page);
         this.dirty.add(section);
-        if (this.pages.containsKey(section)) this.mediumQueue.add(section);
+    }
+
+    private void uploadChangedPages() {
+        if (this.changedPages.isEmpty()) return;
+        ChaosGpuExecutor gpu = ChaosGpu.executor();
+        for (IntIterator iterator = this.changedPages.iterator(); iterator.hasNext(); ) upload(gpu, iterator.nextInt());
+        this.changedPages.clear();
+    }
+
+    private void upload(ChaosGpuExecutor gpu, int page) {
+        this.mediumUpload.clear();
+        this.mediumUpload.put(0, this.mediumPages[page]);
+        gpu.writeBuffer(this.mediumBuffer, page * PAGE_BYTES, this.mediumUpload);
     }
 
     private boolean contains(int sectionX, int sectionY, int sectionZ) {
@@ -217,9 +251,11 @@ public final class ChaosGpuColoredLightPropagation {
             gpu.resizeBuffer(this.mediumBuffer, capacity * PAGE_BYTES, this.pageCapacity * PAGE_BYTES);
             gpu.resizeBuffer(this.levelsBuffer, capacity * PAGE_BYTES, this.pageCapacity * PAGE_BYTES);
             this.pageCapacity = capacity;
+            if (this.mediumPages.length < capacity) this.mediumPages = Arrays.copyOf(this.mediumPages, capacity);
         }
-        fill(ChaosColoredLightVolume.MEDIUM_OPAQUE);
-        gpu.writeBuffer(this.mediumBuffer, page * PAGE_BYTES, this.mediumUpload);
+        if (this.mediumPages[page] == null) this.mediumPages[page] = new int[VOXELS];
+        Arrays.fill(this.mediumPages[page], ChaosColoredLightVolume.MEDIUM_OPAQUE);
+        upload(gpu, page);
         return page;
     }
 
@@ -248,48 +284,94 @@ public final class ChaosGpuColoredLightPropagation {
             long section = this.mediumQueue.removeFirstLong();
             int page = this.pages.get(section);
             if (page == NO_PAGE) continue;
-            fillMedium(level, volume, section);
-            gpu.writeBuffer(this.mediumBuffer, page * PAGE_BYTES, this.mediumUpload);
+            fillMedium(level, volume, section, this.mediumPages[page]);
+            upload(gpu, page);
             this.dirty.add(section);
         }
     }
 
-    private void fillMedium(ClientLevel level, ChaosColoredLightVolume volume, long section) {
+    private void fillMedium(ClientLevel level, ChaosColoredLightVolume volume, long section, int[] voxels) {
         int sectionX = SectionPos.x(section);
         int sectionY = SectionPos.y(section);
         int sectionZ = SectionPos.z(section);
         if (!level.getChunkSource().hasChunk(sectionX, sectionZ)) {
             this.unloaded.add(section);
-            fill(ChaosColoredLightVolume.MEDIUM_OPAQUE);
+            Arrays.fill(voxels, ChaosColoredLightVolume.MEDIUM_OPAQUE);
             return;
         }
         int index = level.getSectionIndexFromSectionY(sectionY);
         if (index < 0 || index >= level.getSectionsCount()) {
-            fill(ChaosColoredLightVolume.MEDIUM_OPAQUE);
+            Arrays.fill(voxels, ChaosColoredLightVolume.MEDIUM_OPAQUE);
             return;
         }
         LevelChunkSection blocks = level.getChunk(sectionX, sectionZ).getSection(index);
-        if (blocks.hasOnlyAir() && !volume.hasMovedMediumIn(sectionX, sectionY, sectionZ)) {
-            fill(ChaosColoredLightVolume.MEDIUM_AIR);
+        boolean moved = volume.hasMovedMediumIn(sectionX, sectionY, sectionZ);
+        if (blocks.hasOnlyAir() && !moved) {
+            Arrays.fill(voxels, ChaosColoredLightVolume.MEDIUM_AIR);
             return;
         }
         int baseX = SectionPos.sectionToBlockCoord(sectionX);
         int baseY = SectionPos.sectionToBlockCoord(sectionY);
         int baseZ = SectionPos.sectionToBlockCoord(sectionZ);
-        this.mediumUpload.clear();
+        if (!moved) {
+            this.paletteStates = 0;
+            blocks.getStates().getAll(this.paletteScan);
+            if (this.paletteStates == 1 && !positionDependent(this.paletteState)) {
+                this.cursor.set(baseX, baseY, baseZ);
+                Arrays.fill(voxels, volume.ownMedium(level, this.cursor, this.paletteState));
+                return;
+            }
+            fillOwnMedium(level, volume, blocks, baseX, baseY, baseZ, voxels);
+            return;
+        }
         for (int y = 0; y < 16; y++) {
             for (int z = 0; z < 16; z++) {
                 for (int x = 0; x < 16; x++) {
                     this.cursor.set(baseX + x, baseY + y, baseZ + z);
-                    this.mediumUpload.put(x | (z << 4) | (y << 8), volume.medium(level, this.cursor, blocks.getBlockState(x, y, z)));
+                    voxels[x | (z << 4) | (y << 8)] = volume.medium(level, this.cursor, blocks.getBlockState(x, y, z));
                 }
             }
         }
     }
 
-    private void fill(int medium) {
-        this.mediumUpload.clear();
-        for (int voxel = 0; voxel < VOXELS; voxel++) this.mediumUpload.put(voxel, medium);
+    private void fillOwnMedium(ClientLevel level, ChaosColoredLightVolume volume, LevelChunkSection blocks, int baseX, int baseY, int baseZ, int[] voxels) {
+        this.ownMediumByState.clear();
+        BlockState previous = null;
+        int previousMedium = 0;
+        for (int y = 0; y < 16; y++) {
+            for (int z = 0; z < 16; z++) {
+                for (int x = 0; x < 16; x++) {
+                    BlockState state = blocks.getBlockState(x, y, z);
+                    int medium;
+                    if (state == previous) {
+                        medium = previousMedium;
+                    } else if (positionDependent(state)) {
+                        this.cursor.set(baseX + x, baseY + y, baseZ + z);
+                        medium = volume.ownMedium(level, this.cursor, state);
+                    } else if (this.ownMediumByState.containsKey(state)) {
+                        medium = this.ownMediumByState.getInt(state);
+                        previous = state;
+                        previousMedium = medium;
+                    } else {
+                        this.cursor.set(baseX + x, baseY + y, baseZ + z);
+                        medium = volume.ownMedium(level, this.cursor, state);
+                        this.ownMediumByState.put(state, medium);
+                        previous = state;
+                        previousMedium = medium;
+                    }
+                    voxels[x | (z << 4) | (y << 8)] = medium;
+                }
+            }
+        }
+    }
+
+    private static boolean positionDependent(BlockState state) {
+        return state.getBlock().hasDynamicShape() || state.getBlock() instanceof BeaconBeamBlock;
+    }
+
+    private void scanPaletteState(BlockState state) {
+        this.paletteStates++;
+        this.paletteState = state;
     }
 
     private void collectLit() {
