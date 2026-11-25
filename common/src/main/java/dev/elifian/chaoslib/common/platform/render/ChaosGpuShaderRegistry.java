@@ -13,6 +13,7 @@ import java.util.function.Consumer;
 @ClientOnly
 public final class ChaosGpuShaderRegistry implements ChaosShaderRegistry {
     private final List<ChaosGpuPipeline> pipelines = new ArrayList<>();
+    private boolean releaseRegistered;
 
     @Override
     public void register(ChaosGpuPipelineDescriptor descriptor, Consumer<ChaosGpuPipeline> onLoaded) {
@@ -22,8 +23,16 @@ public final class ChaosGpuShaderRegistry implements ChaosShaderRegistry {
     }
 
     public void reload(List<Consumer<ChaosShaderRegistry>> callbacks) {
+        if (!this.releaseRegistered) {
+            ChaosGpu.onDeviceClose(this::close);
+            this.releaseRegistered = true;
+        }
+        close();
+        callbacks.forEach(callback -> callback.accept(this));
+    }
+
+    private void close() {
         this.pipelines.forEach(ChaosGpuPipeline::close);
         this.pipelines.clear();
-        callbacks.forEach(callback -> callback.accept(this));
     }
 }

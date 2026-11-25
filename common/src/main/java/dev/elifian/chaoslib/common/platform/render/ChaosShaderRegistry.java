@@ -1,6 +1,5 @@
 package dev.elifian.chaoslib.common.platform.render;
 
-
 import java.util.function.Consumer;
 //#if MC >= 26.3
 //$$ import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuPipeline;

@@ -17,9 +17,9 @@ import net.minecraftforge.fml.loading.FMLEnvironment;
 public final class ChaosLibForge {
     public ChaosLibForge() {
         IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
-        ForgeRegistrationHelper.bind(modEventBus);
-        ForgeNetworkHelper.bind(modEventBus);
-        if (FMLEnvironment.dist == Dist.CLIENT) ForgeClientLifecycleHelper.bind(modEventBus);
+        ForgeRegistration.bind(modEventBus);
+        ForgeNetwork.bind(modEventBus);
+        if (FMLEnvironment.dist == Dist.CLIENT) ForgeClientLifecycle.bind(modEventBus);
 
         ChaosLibBootstrap.init();
         if (FMLEnvironment.dist == Dist.CLIENT) {
