@@ -11,6 +11,7 @@ import net.minecraft.world.entity.Entity;
 import org.joml.Matrix4fc;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -31,7 +32,7 @@ public final class GeoFootPlanting {
     private static final float SETTLED_WEIGHT = 0.01f;
 
     static {
-        for (Channel channel : Channel.values()) STATES.put(channel, new WeakHashMap<>());
+        for (Channel channel : Channel.values()) STATES.put(channel, Collections.synchronizedMap(new WeakHashMap<>()));
     }
 
     private GeoFootPlanting() {

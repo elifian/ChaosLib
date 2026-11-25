@@ -2,7 +2,7 @@ package dev.elifian.chaoslib.common.multipart.collision;
 
 import dev.elifian.chaoslib.common.api.multipart.GeoMultipartEntity;
 import dev.elifian.chaoslib.common.api.multipart.GeoMultipartPartState;
-import dev.elifian.chaoslib.common.engine.block.ChaosRetainedBlockCollision;
+import dev.elifian.chaoslib.common.engine.hitbox.ChaosBlockHitboxes;
 import dev.elifian.chaoslib.common.multipart.interaction.GeoMultipartServerHitHelper;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.CollisionGetter;
@@ -30,6 +30,6 @@ public final class GeoMultipartCollisionShapes {
             }
         }
         List<VoxelShape> combined = shapes == null ? vanillaShapes : shapes;
-        return ChaosRetainedBlockCollision.appendCollisionShapes(entity.level(), entity, searchBox, combined);
+        return ChaosBlockHitboxes.appendCollisionShapes(entity.level(), entity, searchBox, combined);
     }
 }

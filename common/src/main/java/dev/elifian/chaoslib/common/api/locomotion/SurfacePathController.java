@@ -44,9 +44,7 @@ public final class SurfacePathController implements GeoWalkerController {
         if (path == null || path.isDone()) return;
 
         Vec3 position = steering.position();
-        while (!path.isDone() && position.distanceTo(path.current().center()) < this.arriveRadius) {
-            path.advance();
-        }
+        while (!path.isDone() && position.distanceTo(path.current().center()) < this.arriveRadius) path.advance();
         if (path.isDone()) return;
 
         GeoSurfaceNode aimNode = path.lookahead(LOOKAHEAD);

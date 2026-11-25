@@ -18,11 +18,12 @@ import org.joml.Quaterniond;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
 
+import java.util.Collections;
 import java.util.Map;
 import java.util.WeakHashMap;
 
 public final class GeoWalkerRuntime {
-    private static final Map<Entity, GeoWalkerSimulation> SIMULATIONS = new WeakHashMap<>();
+    private static final Map<Entity, GeoWalkerSimulation> SIMULATIONS = Collections.synchronizedMap(new WeakHashMap<>());
     private static final Map<Entity, ClientBody> CLIENT_BODIES = new WeakHashMap<>();
     private static final double TELEPORT_DISTANCE = 0.5d;
     private static final double PLAYBACK_DELAY = 2.0d;
@@ -72,12 +73,7 @@ public final class GeoWalkerRuntime {
     }
 
     private static GeoWalkerSimulation simulation(Entity entity, GeoWalkerEntity walker) {
-        GeoWalkerSimulation simulation = SIMULATIONS.get(entity);
-        if (simulation == null) {
-            simulation = new GeoWalkerSimulation(new GeoWalkerEntityHost(entity, walker));
-            SIMULATIONS.put(entity, simulation);
-        }
-        return simulation;
+        return SIMULATIONS.computeIfAbsent(entity, ignored -> new GeoWalkerSimulation(new GeoWalkerEntityHost(entity, walker)));
     }
 
     static void clearYaw(Entity entity) {

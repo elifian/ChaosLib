@@ -64,7 +64,9 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
 
     void bind(Vector3dc[] restPositions, Vector3dc[] hips, double[] reach, double[] fold, double[] stepUp, double[] stepDown) {
         Leg[] bound = new Leg[restPositions.length];
-        for (int i = 0; i < bound.length; i++) bound[i] = new Leg(i, restPositions[i], hips[i], reach[i], fold[i], stepUp[i], stepDown[i]);
+        for (int i = 0; i < bound.length; i++) {
+            bound[i] = new Leg(i, restPositions[i], hips[i], reach[i], fold[i], stepUp[i], stepDown[i]);
+        }
         this.legs = bound;
         this.updateOrder = this.gait.pattern().stepOrder(bound.length);
         this.placed = false;
@@ -198,46 +200,11 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
             this.orientation.premul(new Quaterniond().rotationAxis(angularSpeed, this.rotationalVelocity.x / angularSpeed, this.rotationalVelocity.y / angularSpeed, this.rotationalVelocity.z / angularSpeed)).normalize();
         }
 
-        if (this.gait.grip() && grounded > 0) {
-            Vector3d bodyUp = UP.rotate(this.orientation, new Vector3d());
-            Quaterniond align = new Quaterniond().rotationTo(bodyUp, upAxis);
-            double angle = bodyUp.angle(upAxis);
-            double fraction = angle < 1.0e-6d ? 1.0d : Math.min(SURFACE_ALIGNMENT, MAX_ALIGNMENT_STEP / angle);
-            this.orientation.premul(new Quaterniond().slerp(align, fraction)).normalize();
-        }
+        if (this.gait.grip() && grounded > 0) this.alignToSurface(upAxis);
 
         Contact contact = this.contact();
-        if (contact != null && !contact.stable) {
-            Vector3d lever = new Vector3d(contact.centreOfMass).sub(contact.centreOfPressure);
-            Vector3d horizontalLever = new Vector3d(lever.x, 0.0d, lever.z);
-            double overhang = horizontalLever.length();
-            if (overhang > 1.0e-6d) {
-                Vector3d axis = horizontalLever.cross(0.0d, -1.0d, 0.0d, new Vector3d()).normalize();
-                this.rotationalVelocity.fma(this.gait.topplingAcceleration() * overhang, axis);
-            }
-        }
-
-        if (contact != null) {
-            Vector3d preferredPosition = this.preferredPosition();
-            Vector3d normal = new Vector3d(contact.supportAxis).normalize();
-            double gripLimit = this.gait.grip() ? this.gait.gripAcceleration() * groundedFraction : 0.0d;
-            Vector3d gravity = new Vector3d(0.0d, -this.gait.gravity(), 0.0d);
-            double gravityIntoSurface = gravity.dot(normal);
-            Vector3d gravityTangent = new Vector3d(gravity).fma(-gravityIntoSurface, normal);
-
-            double heightError = new Vector3d(preferredPosition).sub(this.position).dot(normal);
-            double heightRate = this.velocity.dot(normal);
-            double springLimit = this.gait.bodyHeightCorrectionAcceleration() * groundedFraction;
-            double heightSpring = Mth.clamp(heightError - heightRate, -springLimit, springLimit);
-
-            double support = Math.max(0.0d, -gravityIntoSurface * groundedFraction + heightSpring);
-            double adhesionForce = (gravityIntoSurface < 0.0d ? 0.0d : Math.min(0.0d, heightSpring)) - Math.max(0.0d, gravityIntoSurface);
-            double adhesion = Mth.clamp(adhesionForce, -gripLimit, 0.0d);
-
-            Vector3d traction = gravityTangent.negate();
-            if (traction.lengthSquared() > gripLimit * gripLimit) traction.normalize(gripLimit);
-            acceleration.fma(support + adhesion, normal).add(traction);
-        }
+        if (contact != null && !contact.stable) this.topple(contact);
+        if (contact != null) this.applyContactForces(contact, groundedFraction, acceleration);
 
         this.velocity.add(acceleration);
         if (!this.walking) scaleTangential(this.velocity, upAxis, 1.0d - this.gait.groundDrag() * groundedFraction);
@@ -267,6 +234,46 @@ final class GeoWalkerSimulation implements GeoWalkerSteering {
         for (int index : this.updateOrder) this.legs[index].updateMemo();
         for (int index : this.updateOrder) this.legs[index].update();
         this.updatePreferredAngles();
+    }
+
+    private void alignToSurface(Vector3d upAxis) {
+        Vector3d bodyUp = UP.rotate(this.orientation, new Vector3d());
+        Quaterniond align = new Quaterniond().rotationTo(bodyUp, upAxis);
+        double angle = bodyUp.angle(upAxis);
+        double fraction = angle < 1.0e-6d ? 1.0d : Math.min(SURFACE_ALIGNMENT, MAX_ALIGNMENT_STEP / angle);
+        this.orientation.premul(new Quaterniond().slerp(align, fraction)).normalize();
+    }
+
+    private void topple(Contact contact) {
+        Vector3d lever = new Vector3d(contact.centreOfMass).sub(contact.centreOfPressure);
+        Vector3d horizontalLever = new Vector3d(lever.x, 0.0d, lever.z);
+        double overhang = horizontalLever.length();
+        if (overhang <= 1.0e-6d) return;
+
+        Vector3d axis = horizontalLever.cross(0.0d, -1.0d, 0.0d, new Vector3d()).normalize();
+        this.rotationalVelocity.fma(this.gait.topplingAcceleration() * overhang, axis);
+    }
+
+    private void applyContactForces(Contact contact, double groundedFraction, Vector3d acceleration) {
+        Vector3d preferredPosition = this.preferredPosition();
+        Vector3d normal = new Vector3d(contact.supportAxis).normalize();
+        double gripLimit = this.gait.grip() ? this.gait.gripAcceleration() * groundedFraction : 0.0d;
+        Vector3d gravity = new Vector3d(0.0d, -this.gait.gravity(), 0.0d);
+        double gravityIntoSurface = gravity.dot(normal);
+        Vector3d gravityTangent = new Vector3d(gravity).fma(-gravityIntoSurface, normal);
+
+        double heightError = new Vector3d(preferredPosition).sub(this.position).dot(normal);
+        double heightRate = this.velocity.dot(normal);
+        double springLimit = this.gait.bodyHeightCorrectionAcceleration() * groundedFraction;
+        double heightSpring = Mth.clamp(heightError - heightRate, -springLimit, springLimit);
+
+        double support = Math.max(0.0d, -gravityIntoSurface * groundedFraction + heightSpring);
+        double adhesionForce = (gravityIntoSurface < 0.0d ? 0.0d : Math.min(0.0d, heightSpring)) - Math.max(0.0d, gravityIntoSurface);
+        double adhesion = Mth.clamp(adhesionForce, -gripLimit, 0.0d);
+
+        Vector3d traction = gravityTangent.negate();
+        if (traction.lengthSquared() > gripLimit * gripLimit) traction.normalize(gripLimit);
+        acceleration.fma(support + adhesion, normal).add(traction);
     }
 
     private void blockMotion(Vector3d previous) {

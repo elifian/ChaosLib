@@ -1,8 +1,8 @@
 package dev.elifian.chaoslib.common.mixin.multipart.server;
 
-import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
 import dev.elifian.chaoslib.common.multipart.hook.GeoMultipartEntityHooks;
 import dev.elifian.chaoslib.common.multipart.runtime.GeoMultipartManagerStore;
 import dev.elifian.chaoslib.common.multipart.runtime.GeoMultipartPartManager;
@@ -14,10 +14,12 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -44,9 +46,16 @@ abstract class EntityMixin implements GeoMultipartManagerStore.ManagedEntity {
         return GeoMultipartEntityHooks.collectCollisionShapes(entity, searchBox, vanillaShapes);
     }
 
-    @ModifyReturnValue(method = "collide(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;", at = @At("RETURN"))
-    private Vec3 walkUpMultipartSlope(Vec3 resolvedMovement, Vec3 desiredMovement) {
-        return GeoMultipartEntityHooks.resolveSlopeAscent((Entity) (Object) this, desiredMovement, resolvedMovement);
+    // Alex's Caves cancels collide at HEAD and runs its own body, which skips the wrap above but still calls collideBoundingBox.
+    @ModifyVariable(method = "collideBoundingBox(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/AABB;Lnet/minecraft/world/level/Level;Ljava/util/List;)Lnet/minecraft/world/phys/Vec3;", at = @At("HEAD"), argsOnly = true)
+    private static List<VoxelShape> appendMultipartCollisionShapesForReplacedCollide(List<VoxelShape> shapes, @Local(argsOnly = true) @Nullable Entity entity, @Local(argsOnly = true) Vec3 movement, @Local(argsOnly = true) AABB box) {
+        return GeoMultipartEntityHooks.collectMissingCollisionShapes(entity, box.expandTowards(movement), shapes);
+    }
+
+    // Wraps the call in move instead of collide's return, which a replaced collide never reaches.
+    @WrapOperation(method = "move", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;collide(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;"))
+    private Vec3 walkUpMultipartSlope(Entity entity, Vec3 desiredMovement, Operation<Vec3> original) {
+        return GeoMultipartEntityHooks.resolveSlopeAscent(entity, desiredMovement, original.call(entity, desiredMovement));
     }
 
     @Inject(method = "push(Lnet/minecraft/world/entity/Entity;)V", at = @At("HEAD"), cancellable = true)

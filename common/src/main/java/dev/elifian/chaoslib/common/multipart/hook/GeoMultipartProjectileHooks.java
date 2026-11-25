@@ -2,6 +2,7 @@ package dev.elifian.chaoslib.common.multipart.hook;
 
 import dev.elifian.chaoslib.common.api.multipart.GeoEntityPart;
 import dev.elifian.chaoslib.common.api.tick.ChaosTicks;
+import dev.elifian.chaoslib.common.engine.hitbox.ChaosEntityHitboxes;
 import dev.elifian.chaoslib.common.mixin.multipart.server.ProjectileEntityAccessor;
 import dev.elifian.chaoslib.common.multipart.interaction.GeoMultipartHitResult;
 import dev.elifian.chaoslib.common.multipart.interaction.GeoMultipartProjectileHitHintStore;
@@ -26,7 +27,9 @@ public final class GeoMultipartProjectileHooks {
     private GeoMultipartProjectileHooks() {
     }
 
+    /** {@code source} is null for rays cast without an entity, as the Create Simulated optical sensor does; those keep the vanilla hit. */
     public static EntityHitResult mergeEntityHitResult(Level world, Entity source, Vec3 from, Vec3 to, AABB searchBox, Predicate<Entity> predicate, float margin, EntityHitResult vanillaHit) {
+        if (source == null) return vanillaHit;
         Predicate<Entity> entityFilter = source instanceof Projectile projectile ? candidate -> canProjectileHit(projectile, candidate) : predicate;
 
         return mergeHit(world, source, from, to, searchBox, entityFilter, margin, vanillaHit, part -> part.canBeHitByProjectile(source));
@@ -47,7 +50,8 @@ public final class GeoMultipartProjectileHooks {
         return owner == null || leftOwner || !owner.isPassengerOfSameVehicle(candidate);
     }
 
-    private static EntityHitResult mergeHit(Level world, Entity source, Vec3 from, Vec3 to, AABB searchBox, Predicate<Entity> entityFilter, float margin, EntityHitResult vanillaHit, Predicate<GeoEntityPart<?>> partFilter) {
+    private static EntityHitResult mergeHit(Level world, Entity source, Vec3 from, Vec3 to, AABB searchBox, Predicate<Entity> entityFilter, float margin, EntityHitResult entityHit, Predicate<GeoEntityPart<?>> partFilter) {
+        EntityHitResult vanillaHit = ChaosEntityHitboxes.projectileHit(world, source, from, to, searchBox, entityFilter, entityHit);
         double vanillaDistanceSquared = vanillaHit != null ? from.distanceToSqr(vanillaHit.getLocation()) : Double.POSITIVE_INFINITY;
 
         Optional<GeoMultipartHitResult> multipartHit = GeoMultipartServerHitHelper.findWorldHit(world, source, from, to, searchBox, entityFilter, vanillaDistanceSquared, margin, collisionHalfExtents(source), partFilter);

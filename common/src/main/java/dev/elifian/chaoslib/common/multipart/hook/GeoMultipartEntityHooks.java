@@ -1,7 +1,9 @@
 package dev.elifian.chaoslib.common.multipart.hook;
 
 import dev.elifian.chaoslib.common.api.multipart.GeoMultipartEntity;
-import dev.elifian.chaoslib.common.engine.block.ChaosRetainedBlockCollision;
+import dev.elifian.chaoslib.common.engine.hitbox.ChaosBlockHitboxes;
+import dev.elifian.chaoslib.common.engine.hitbox.ChaosEntityHitboxes;
+import dev.elifian.chaoslib.common.engine.hitbox.ChaosHitboxShape;
 import dev.elifian.chaoslib.common.locomotion.GeoWalkerRuntime;
 import dev.elifian.chaoslib.common.multipart.collision.GeoMultipartCollisionShapes;
 import dev.elifian.chaoslib.common.multipart.collision.GeoMultipartCollisionSolver;
@@ -23,6 +25,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -38,10 +41,21 @@ public final class GeoMultipartEntityHooks {
     }
 
     public static List<VoxelShape> collectCollisionShapes(Entity entity, AABB searchBox, List<VoxelShape> vanillaShapes) {
-        if (isServerDriven(entity)) {
-            return ChaosRetainedBlockCollision.appendCollisionShapes(entity.level(), entity, searchBox, vanillaShapes);
-        }
+        if (isServerDriven(entity)) return ChaosBlockHitboxes.appendCollisionShapes(entity.level(), entity, searchBox, vanillaShapes);
         return GeoMultipartCollisionShapes.appendCollisionShapes(entity.level(), entity, searchBox, vanillaShapes);
+    }
+
+    // For collideBoundingBox callers outside the vanilla collide body (Alex's Caves replaces collide); a list that came through that body already holds the shapes.
+    public static List<VoxelShape> collectMissingCollisionShapes(@Nullable Entity entity, AABB searchBox, List<VoxelShape> shapes) {
+        if (entity == null || containsChaosShape(shapes)) return shapes;
+        return collectCollisionShapes(entity, searchBox, shapes);
+    }
+
+    private static boolean containsChaosShape(List<VoxelShape> shapes) {
+        for (VoxelShape shape : shapes) {
+            if (shape instanceof GeoOrientedVoxelShape || shape instanceof ChaosHitboxShape) return true;
+        }
+        return false;
     }
 
     private static boolean isServerDriven(Entity entity) {
@@ -68,16 +82,16 @@ public final class GeoMultipartEntityHooks {
     }
 
     public static Vec3 resolveSlopeAscent(Entity entity, Vec3 desiredMovement, Vec3 resolvedMovement) {
-        if (isServerDriven(entity)) return resolvedMovement;
+        if (isServerDriven(entity) || GeoMultipartManagerStore.index(entity.level()) == null) return resolvedMovement;
         return GeoMultipartCollisionSolver.resolveSlopeAscent(entity, desiredMovement, resolvedMovement);
     }
 
     public static boolean noCollision(CollisionGetter world, Entity entity, AABB box) {
-        return GeoMultipartServerHitHelper.isSpaceEmptyIncludingMultipart(world, entity, box) && (!(world instanceof Level level) || !ChaosRetainedBlockCollision.isOccupied(level, box));
+        return GeoMultipartServerHitHelper.isSpaceEmptyIncludingMultipart(world, entity, box) && (!(world instanceof Level level) || !ChaosBlockHitboxes.isOccupied(level, box));
     }
 
     public static boolean noCollision(CollisionGetter world, Entity entity, AABB box, boolean vanillaResult) {
-        return vanillaResult && !GeoMultipartServerHitHelper.hasMultipartCollision(world, entity, box) && (!(world instanceof Level level) || !ChaosRetainedBlockCollision.isOccupied(level, box));
+        return vanillaResult && !GeoMultipartServerHitHelper.hasMultipartCollision(world, entity, box) && (!(world instanceof Level level) || !ChaosBlockHitboxes.isOccupied(level, box));
     }
 
     public static boolean noCollisionForPlayerPose(CollisionGetter world, Entity entity, AABB box) {
@@ -96,7 +110,8 @@ public final class GeoMultipartEntityHooks {
 
     public static void tickStart(Entity entity) {
         if (entity instanceof GeoMultipartEntity multipart) multipart.onMultipartTickStart();
-        ChaosRetainedBlockCollision.carryStandingEntity(entity);
+        ChaosBlockHitboxes.carry(entity);
+        ChaosEntityHitboxes.tick(entity);
     }
 
     public static void tickEnd(Entity entity) {

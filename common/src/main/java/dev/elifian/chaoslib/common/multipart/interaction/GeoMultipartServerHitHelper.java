@@ -4,7 +4,8 @@ import dev.elifian.chaoslib.common.api.multipart.GeoEntityPart;
 import dev.elifian.chaoslib.common.api.multipart.GeoMultipartEntity;
 import dev.elifian.chaoslib.common.api.multipart.GeoMultipartPartState;
 import dev.elifian.chaoslib.common.api.multipart.GeoTrackedBonePose;
-import dev.elifian.chaoslib.common.engine.block.ChaosRetainedBlockCollision;
+import dev.elifian.chaoslib.common.api.hitbox.ChaosHitboxRole;
+import dev.elifian.chaoslib.common.engine.hitbox.ChaosBlockHitboxes;
 import dev.elifian.chaoslib.common.multipart.collision.GeoMultipartCollisionSolver;
 import dev.elifian.chaoslib.common.multipart.collision.GeoMultipartCollisionView;
 import dev.elifian.chaoslib.common.multipart.runtime.GeoMultipartManagerStore;
@@ -246,14 +247,14 @@ public final class GeoMultipartServerHitHelper {
         AABB movedBox = box.move(offsetX, 0.0d, offsetZ);
         if (!isVanillaSpaceEmpty(world, entity, movedBox.move(0.0d, -maxDrop, 0.0d))) return false;
 
-        return !hasMultipartSupportBelow(world, entity, movedBox, maxDrop) && !hasRetainedBlockSupportBelow(world, movedBox, maxDrop);
+        return !hasMultipartSupportBelow(world, entity, movedBox, maxDrop) && !hasHitboxSupportBelow(world, movedBox, maxDrop);
     }
 
-    private static boolean hasRetainedBlockSupportBelow(CollisionGetter world, AABB box, double maxDrop) {
+    private static boolean hasHitboxSupportBelow(CollisionGetter world, AABB box, double maxDrop) {
         if (!(world instanceof Level level)) return false;
         AABB searchBox = box.move(0.0d, -maxDrop, 0.0d).inflate(GLOBAL_MULTIPART_COLLISION_SEARCH_MARGIN);
-        for (ChaosRetainedBlockCollision.Part part : ChaosRetainedBlockCollision.collectParts(level, searchBox)) {
-            AABB collisionBox = part.enclosingBox();
+        for (ChaosBlockHitboxes.Located located : ChaosBlockHitboxes.collect(level, searchBox, ChaosHitboxRole.COLLISION)) {
+            AABB collisionBox = located.part().enclosingBox();
             double top = collisionBox.maxY;
             if (top > box.minY + SUPPORT_CONTACT_TOLERANCE) continue;
             if (top < box.minY - maxDrop - SUPPORT_CONTACT_TOLERANCE) continue;

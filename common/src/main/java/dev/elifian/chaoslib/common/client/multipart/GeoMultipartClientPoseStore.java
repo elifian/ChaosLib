@@ -110,7 +110,6 @@ public final class GeoMultipartClientPoseStore {
         PENDING_SNAPSHOTS.clear();
     }
 
-
     public static PoseSnapshot snapshot(Entity entity) {
         EntityPoseFrame frame = PREDICTED_POSES.get(entity);
         if (frame == null || !frame.hasReceivedPoses()) frame = SERVER_POSES.get(entity);

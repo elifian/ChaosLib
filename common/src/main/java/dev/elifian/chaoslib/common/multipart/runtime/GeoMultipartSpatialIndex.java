@@ -18,8 +18,7 @@ public final class GeoMultipartSpatialIndex {
     private final Long2ObjectOpenHashMap<ArrayList<GeoMultipartPartManager<?>>> sections = new Long2ObjectOpenHashMap<>();
     private final ArrayList<GeoMultipartPartManager<?>> managers = new ArrayList<>();
     private final ArrayList<GeoMultipartPartManager<?>> unknownReach = new ArrayList<>();
-    private final ArrayList<ArrayList<GeoMultipartEntity>> nearbyLists = new ArrayList<>();
-    private int nearbyDepth;
+    private final ThreadLocal<NearbyLists> nearbyLists = ThreadLocal.withInitial(NearbyLists::new);
     private double maxReach;
     private List<GeoMultipartEntity> entities = List.of();
     private boolean entitiesDirty;
@@ -32,11 +31,11 @@ public final class GeoMultipartSpatialIndex {
         return this.level;
     }
 
-    boolean isEmpty() {
+    synchronized boolean isEmpty() {
         return this.managers.isEmpty();
     }
 
-    void add(GeoMultipartPartManager<?> manager) {
+    synchronized void add(GeoMultipartPartManager<?> manager) {
         Entity owner = manager.getOwner();
         long section = sectionOf(owner.getX(), owner.getY(), owner.getZ());
         manager.attachSpatialIndex(this, section);
@@ -48,7 +47,7 @@ public final class GeoMultipartSpatialIndex {
         this.entitiesDirty = true;
     }
 
-    void remove(GeoMultipartPartManager<?> manager) {
+    synchronized void remove(GeoMultipartPartManager<?> manager) {
         this.managers.remove(manager);
         this.unknownReach.remove(manager);
         removeFromSection(manager, manager.spatialSection());
@@ -57,7 +56,7 @@ public final class GeoMultipartSpatialIndex {
         this.entitiesDirty = true;
     }
 
-    void move(GeoMultipartPartManager<?> manager, double x, double y, double z) {
+    synchronized void move(GeoMultipartPartManager<?> manager, double x, double y, double z) {
         long section = sectionOf(x, y, z);
         long previous = manager.spatialSection();
         if (section == previous) return;
@@ -66,13 +65,13 @@ public final class GeoMultipartSpatialIndex {
         manager.attachSpatialIndex(this, section);
     }
 
-    void reachChanged(GeoMultipartPartManager<?> manager, double reach) {
+    synchronized void reachChanged(GeoMultipartPartManager<?> manager, double reach) {
         if (reach < 0.0d) return;
         if (!this.unknownReach.isEmpty()) this.unknownReach.remove(manager);
         this.maxReach = Math.max(this.maxReach, reach);
     }
 
-    public List<GeoMultipartEntity> entities() {
+    public synchronized List<GeoMultipartEntity> entities() {
         if (this.entitiesDirty) {
             ArrayList<GeoMultipartEntity> owners = new ArrayList<>(this.managers.size());
             for (GeoMultipartPartManager<?> manager : this.managers) owners.add(manager.getOwner());
@@ -83,9 +82,15 @@ public final class GeoMultipartSpatialIndex {
     }
 
     public ArrayList<GeoMultipartEntity> acquireNearby(AABB searchBox) {
-        if (this.nearbyDepth == this.nearbyLists.size()) this.nearbyLists.add(new ArrayList<>());
-        ArrayList<GeoMultipartEntity> nearby = this.nearbyLists.get(this.nearbyDepth++);
+        NearbyLists lists = this.nearbyLists.get();
+        if (lists.depth == lists.lists.size()) lists.lists.add(new ArrayList<>());
+        ArrayList<GeoMultipartEntity> nearby = lists.lists.get(lists.depth++);
         nearby.clear();
+        this.collectNearby(searchBox, nearby);
+        return nearby;
+    }
+
+    private synchronized void collectNearby(AABB searchBox, ArrayList<GeoMultipartEntity> nearby) {
         for (GeoMultipartPartManager<?> manager : this.unknownReach) nearby.add(manager.getOwner());
 
         double reach = this.maxReach;
@@ -106,7 +111,7 @@ public final class GeoMultipartSpatialIndex {
                     addKnownReach(entry.getValue(), nearby);
                 }
             }
-            return nearby;
+            return;
         }
 
         for (int x = minX; x <= maxX; x++) {
@@ -117,11 +122,10 @@ public final class GeoMultipartSpatialIndex {
                 }
             }
         }
-        return nearby;
     }
 
     public void releaseNearby() {
-        this.nearbyDepth--;
+        this.nearbyLists.get().depth--;
     }
 
     private static void addKnownReach(ArrayList<GeoMultipartPartManager<?>> cell, ArrayList<GeoMultipartEntity> nearby) {
@@ -138,5 +142,10 @@ public final class GeoMultipartSpatialIndex {
 
     static long sectionOf(double x, double y, double z) {
         return SectionPos.asLong(SectionPos.blockToSectionCoord(Mth.floor(x)), SectionPos.blockToSectionCoord(Mth.floor(y)), SectionPos.blockToSectionCoord(Mth.floor(z)));
+    }
+
+    private static final class NearbyLists {
+        private final ArrayList<ArrayList<GeoMultipartEntity>> lists = new ArrayList<>();
+        private int depth;
     }
 }

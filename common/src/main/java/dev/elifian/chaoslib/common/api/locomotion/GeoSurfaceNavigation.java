@@ -71,7 +71,9 @@ public final class GeoSurfaceNavigation {
         GeoSurfaceNode start = this.evaluator.ground(level, this.mob.blockPosition());
         GeoSurfaceNode goal = this.evaluator.ground(level, BlockPos.containing(target));
         if (start == null || goal == null) {
-            if (DEBUG) logDiagnostic("start=" + (start == null ? "null@" + this.mob.blockPosition() : start.normal()) + " goal=" + (goal == null ? "null@" + BlockPos.containing(target) : goal.normal()));
+            if (DEBUG) {
+                logDiagnostic("start=" + (start == null ? "null@" + this.mob.blockPosition() : start.normal()) + " goal=" + (goal == null ? "null@" + BlockPos.containing(target) : goal.normal()));
+            }
             this.path = null;
             return false;
         }

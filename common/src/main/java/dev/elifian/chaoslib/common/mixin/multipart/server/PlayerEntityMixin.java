@@ -2,7 +2,10 @@ package dev.elifian.chaoslib.common.mixin.multipart.server;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import dev.elifian.chaoslib.common.engine.hitbox.ChaosEntityHitboxes;
 import dev.elifian.chaoslib.common.multipart.hook.GeoMultipartEntityHooks;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.player.Player;
@@ -32,6 +35,20 @@ abstract class PlayerEntityMixin {
     private void clipMultipartSneakEdges(Vec3 movement, MoverType type, CallbackInfoReturnable<Vec3> cir) {
         cir.setReturnValue(GeoMultipartEntityHooks.backOffFromEdge((Player) (Object) this, cir.getReturnValue()));
     }
+
+//#if MC >= 26.3
+    //$$ @Inject(method = "interactOn", at = @At("HEAD"), cancellable = true)
+    //$$ private void chaoslib$hitboxUse(Entity target, InteractionHand hand, Vec3 location, CallbackInfoReturnable<InteractionResult> cir) {
+        //$$ InteractionResult outcome = ChaosEntityHitboxes.use((Player) (Object) this, target, hand);
+        //$$ if (outcome != null) cir.setReturnValue(outcome);
+    //$$ }
+//#else
+    @Inject(method = "interactOn", at = @At("HEAD"), cancellable = true)
+    private void chaoslib$hitboxUse(Entity target, InteractionHand hand, CallbackInfoReturnable<InteractionResult> cir) {
+        InteractionResult outcome = ChaosEntityHitboxes.use((Player) (Object) this, target, hand);
+        if (outcome != null) cir.setReturnValue(outcome);
+    }
+//#endif
 
     //#if MC >= 1.21.1
     //$$ @WrapOperation(method = "canPlayerFitWithinBlocksAndEntitiesWhen", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;noCollision(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/AABB;)Z"))

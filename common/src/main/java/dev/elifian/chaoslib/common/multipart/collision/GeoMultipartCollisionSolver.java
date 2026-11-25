@@ -159,42 +159,9 @@ public final class GeoMultipartCollisionSolver {
                 }
             }
 
-            GeoMultipartEntity owner = state.part().getOwner();
-            if (!owner.hasMultipartStepUp()) continue;
-            double maxRise = owner.getMultipartStepUpHeight(state.part(), entity).resolve(entity.maxUpStep(), entity.getBbHeight());
-            if (maxRise <= 0.0d) continue;
+            Vec3 candidate = stepUpCandidate(entity, state, desired, startBox, halfExtents, horizontalMovement);
+            if (candidate == null) continue;
 
-            if (!blocksHorizontalSweep(state, startBox, halfExtents, horizontalMovement)) continue;
-
-            double low = 0.0d;
-            double high = maxRise;
-            if (blocksHorizontalSweep(state, startBox.move(0.0d, high, 0.0d), halfExtents, horizontalMovement)) {
-                continue;
-            }
-            for (int iteration = 0; iteration < SLOPE_ASCENT_STEPS; iteration++) {
-                double middle = (low + high) * 0.5d;
-                AABB raisedProbe = startBox.move(0.0d, middle, 0.0d);
-                if (blocksHorizontalSweep(state, raisedProbe, halfExtents, horizontalMovement)) low = middle;
-                else high = middle;
-            }
-
-            double rise = Math.min(maxRise, high + CONTACT_SKIN);
-            AABB raisedBox = startBox.move(0.0d, rise, 0.0d);
-            Vec3 steppedHorizontal = clipStepHorizontalMovement(entity, raisedBox, desired);
-            AABB raisedCandidateBox = raisedBox.move(steppedHorizontal.x, 0.0d, steppedHorizontal.z);
-            Optional<GeoMultipartHitboxMath.SupportSurface> support = state.part().findSupportSurface(state.pose(), raisedCandidateBox.getCenter(), halfExtents.x, halfExtents.y, halfExtents.z, rise + CONTACT_SKIN, MIN_UPWARD_NORMAL_Y);
-            if (support.isEmpty()) continue;
-
-            GeoMultipartHitboxMath.SupportSurface surface = support.get();
-            double landedRise = rise - Math.max(0.0d, surface.descent());
-            if (landedRise <= CONTACT_SKIN || landedRise > maxRise + CONTACT_SKIN) continue;
-            AABB candidateBox = startBox.move(steppedHorizontal.x, landedRise, steppedHorizontal.z);
-            Vec3 normal = surface.normal();
-            if (!allowsStepDirection(owner.restrictsMultipartStepUpDirection(state.part(), entity), normal, steppedHorizontal) || !isStandableSlope(owner, normal) || !GeoMultipartServerHitHelper.isVanillaSpaceEmpty(entity.level(), entity, candidateBox) || isOccupiedExcept(entity.level(), entity, candidateBox, state)) {
-                continue;
-            }
-
-            Vec3 candidate = new Vec3(steppedHorizontal.x, landedRise, steppedHorizontal.z);
             double horizontal = candidate.x * candidate.x + candidate.z * candidate.z;
             if (horizontal + MIN_MOVEMENT_SQUARED >= bestHorizontal && (horizontal > bestHorizontal + MIN_MOVEMENT_SQUARED || candidate.y > best.y)) {
                 best = candidate;
@@ -203,6 +170,42 @@ public final class GeoMultipartCollisionSolver {
         }
 
         return best;
+    }
+
+    private static Vec3 stepUpCandidate(Entity entity, GeoMultipartPartState state, Vec3 desired, AABB startBox, Vec3 halfExtents, Vec3 horizontalMovement) {
+        GeoMultipartEntity owner = state.part().getOwner();
+        if (!owner.hasMultipartStepUp()) return null;
+        double maxRise = owner.getMultipartStepUpHeight(state.part(), entity).resolve(entity.maxUpStep(), entity.getBbHeight());
+        if (maxRise <= 0.0d) return null;
+
+        if (!blocksHorizontalSweep(state, startBox, halfExtents, horizontalMovement)) return null;
+
+        double low = 0.0d;
+        double high = maxRise;
+        if (blocksHorizontalSweep(state, startBox.move(0.0d, high, 0.0d), halfExtents, horizontalMovement)) return null;
+        for (int iteration = 0; iteration < SLOPE_ASCENT_STEPS; iteration++) {
+            double middle = (low + high) * 0.5d;
+            AABB raisedProbe = startBox.move(0.0d, middle, 0.0d);
+            if (blocksHorizontalSweep(state, raisedProbe, halfExtents, horizontalMovement)) low = middle;
+            else high = middle;
+        }
+
+        double rise = Math.min(maxRise, high + CONTACT_SKIN);
+        AABB raisedBox = startBox.move(0.0d, rise, 0.0d);
+        Vec3 steppedHorizontal = clipStepHorizontalMovement(entity, raisedBox, desired);
+        AABB raisedCandidateBox = raisedBox.move(steppedHorizontal.x, 0.0d, steppedHorizontal.z);
+        Optional<GeoMultipartHitboxMath.SupportSurface> support = state.part().findSupportSurface(state.pose(), raisedCandidateBox.getCenter(), halfExtents.x, halfExtents.y, halfExtents.z, rise + CONTACT_SKIN, MIN_UPWARD_NORMAL_Y);
+        if (support.isEmpty()) return null;
+
+        GeoMultipartHitboxMath.SupportSurface surface = support.get();
+        double landedRise = rise - Math.max(0.0d, surface.descent());
+        if (landedRise <= CONTACT_SKIN || landedRise > maxRise + CONTACT_SKIN) return null;
+        AABB candidateBox = startBox.move(steppedHorizontal.x, landedRise, steppedHorizontal.z);
+        Vec3 normal = surface.normal();
+        if (!allowsStepDirection(owner.restrictsMultipartStepUpDirection(state.part(), entity), normal, steppedHorizontal) || !isStandableSlope(owner, normal) || !GeoMultipartServerHitHelper.isVanillaSpaceEmpty(entity.level(), entity, candidateBox) || isOccupiedExcept(entity.level(), entity, candidateBox, state)) {
+            return null;
+        }
+        return new Vec3(steppedHorizontal.x, landedRise, steppedHorizontal.z);
     }
 
     private static boolean blocksHorizontalSweep(GeoMultipartPartState state, AABB startBox, Vec3 halfExtents, Vec3 horizontalMovement) {

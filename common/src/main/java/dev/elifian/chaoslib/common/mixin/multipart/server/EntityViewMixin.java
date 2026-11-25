@@ -1,6 +1,5 @@
 package dev.elifian.chaoslib.common.mixin.multipart.server;
 
-
 import dev.elifian.chaoslib.common.multipart.hook.GeoMultipartEntityHooks;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.CollisionGetter;

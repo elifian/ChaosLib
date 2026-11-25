@@ -3,6 +3,7 @@ package dev.elifian.chaoslib.common.multipart.registry;
 import dev.elifian.chaoslib.common.api.multipart.ChaosMultipartLimits;
 import dev.elifian.chaoslib.common.api.multipart.GeoMultipartDefinition;
 import dev.elifian.chaoslib.common.api.multipart.GeoMultipartLocalBox;
+import dev.elifian.chaoslib.core.util.ChaosDigests;
 import net.minecraft.resources.ResourceLocation;
 
 import java.io.ByteArrayInputStream;
@@ -13,7 +14,6 @@ import java.io.EOFException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Arrays;
 
@@ -86,11 +86,7 @@ public final class GeoMultipartDefinitionCodec {
     }
 
     public static byte[] hash(byte[] encoded) {
-        try {
-            return MessageDigest.getInstance("SHA-256").digest(encoded);
-        } catch (NoSuchAlgorithmException exception) {
-            throw new IllegalStateException("SHA-256 is unavailable", exception);
-        }
+        return ChaosDigests.sha256().digest(encoded);
     }
 
     public static boolean hashMatches(byte[] encoded, byte[] expected) {
