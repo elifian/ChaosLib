@@ -30,6 +30,10 @@
       "environment": "client"
     },
     {
+      "config": "mixins/chaoslib.flywheel.mixins.json",
+      "environment": "client"
+    },
+    {
       "config": "mixins/chaoslib.iris.mixins.json",
       "environment": "client"
     }

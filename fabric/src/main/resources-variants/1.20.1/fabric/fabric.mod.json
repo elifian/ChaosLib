@@ -30,11 +30,11 @@
       "environment": "client"
     },
     {
-      "config": "mixins/chaoslib.iris.mixins.json",
+      "config": "mixins/chaoslib.fabric.sodium.mixins.json",
       "environment": "client"
     },
     {
-      "config": "mixins/chaoslib.fabric.sodium.mixins.json",
+      "config": "mixins/chaoslib.iris.mixins.json",
       "environment": "client"
     }
   ],

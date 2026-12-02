@@ -6,8 +6,8 @@ def mixinConfigs = [
         'mixins/chaoslib.mixins.json',
         'mixins/chaoslib_core.mixins.json',
         'mixins/chaoslib_core.sodium.mixins.json',
-        'mixins/chaoslib.iris.mixins.json',
         'mixins/chaoslib.embeddium.mixins.json',
+        'mixins/chaoslib.iris.mixins.json',
         'mixins/chaoslib.forge.mixins.json'
 ]
 
@@ -63,10 +63,10 @@ dependencies {
     annotationProcessor "com.google.code.gson:gson:2.10"
     annotationProcessor "com.google.guava:guava:31.1-jre"
 
-    // Forge 1.20.1 has Embeddium and Oculus instead of Sodium and Iris.
+    // Forge 1.20.1 has Embeddium instead of Sodium.
     modCompileOnly "curse.maven:embeddium-908741:${project.embeddium_file}"
-    modCompileOnly "curse.maven:oculus-581495:${project.oculus_file}"
     modCompileOnly "curse.maven:chloride-931925:${project.chloride_file}"
+    modCompileOnly("curse.maven:oculus-581495:${project.oculus_file}") { transitive = false }
 }
 
 tasks.named('jar', Jar) {

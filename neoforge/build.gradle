@@ -1,6 +1,20 @@
 apply plugin: 'net.neoforged.moddev'
 
 def mc = project.minecraft_version
+def gpuCheck = project.hasProperty('gpuCheck')
+
+// Executor self check for dev clients: compiled with every build, loaded only by runClient with -PgpuCheck, never jarred.
+sourceSets {
+    gpucheck {
+        java.srcDir rootProject.file('common/src/gpucheck/java')
+        compileClasspath += files(sourceSets.main.java.classesDirectory) + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    }
+}
+
+tasks.named('classes') {
+    dependsOn 'gpucheckClasses'
+}
 
 neoForge {
     version = project.neoforge_version
@@ -26,6 +40,12 @@ neoForge {
                 environment.put('LD_PRELOAD', '/usr/lib/librenderdoc.so')
                 environment.put('RENDERDOC_CAPFILE', rootProject.file('run/renderdoc/chaoslib').absolutePath)
             }
+            if (gpuCheck) {
+                sourceSet = sourceSets.gpucheck
+                systemProperty 'chaoslib.gpuCheck', 'true'
+                // Names every object, so validation messages, leaks at device teardown included, carry labels.
+                programArguments.add('--renderDebugLabels')
+            }
         }
         server {
             server()
@@ -36,6 +56,7 @@ neoForge {
     mods {
         chaoslib {
             sourceSet sourceSets.main
+            if (gpuCheck) sourceSet sourceSets.gpucheck
         }
     }
 }
@@ -50,10 +71,6 @@ dependencies {
         compileOnly sodiumModJar
         compatMods project.sodium_neoforge
     }
-    if (project.hasProperty('iris_version')) {
-        compileOnly "maven.modrinth:iris:${project.iris_version}"
-        compatMods "maven.modrinth:iris:${project.iris_version}"
-    }
     if (project.hasProperty('chloride_file')) {
         compileOnly "curse.maven:chloride-931925:${project.chloride_file}"
         compatMods "curse.maven:chloride-931925:${project.chloride_file}"
@@ -61,13 +78,13 @@ dependencies {
     if (project.hasProperty('spark_file')) {
         compatMods "curse.maven:spark-361579:${project.spark_file}"
     }
+    if (project.hasProperty('flywheel_jar')) {
+        compatMods files(rootProject.file("libs/${project.flywheel_jar}"))
+    }
 }
 
 tasks.register('installCompatMods', Sync) {
     from configurations.compatMods
-    from(fileTree(rootProject.file('libs'))) {
-        include '*.jar'
-    }
     into rootProject.file("run/neoforge-${mc}/mods")
 }
 

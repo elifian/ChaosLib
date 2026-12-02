@@ -48,17 +48,15 @@ dependencies {
 
     if (legacy) {
         compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:0.3.6"))
-        modCompileOnly "maven.modrinth:iris:${project.iris_fabric_version}"
         modCompileOnly "maven.modrinth:sodium:${project.sodium_fabric_version}"
+        modCompileOnly("maven.modrinth:iris:${project.iris_fabric_version}") { transitive = false }
     } else {
         compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:0.4.1"))
         compileOnly sodiumModJar
-        compileOnly "maven.modrinth:iris:${project.iris_version}"
         compileOnly "curse.maven:chloride-931925:${project.chloride_file}"
     }
 
     compatMods "maven.modrinth:sodium:${project.sodium_fabric_version}"
-    compatMods "maven.modrinth:iris:${project.iris_fabric_version}"
 }
 
 tasks.register('installCompatMods', Sync) {

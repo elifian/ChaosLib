@@ -7,7 +7,8 @@ plugins {
 
 nexa.api {
     id = 'chaoslib'
-    packages 'dev.elifian.chaoslib.common.api'
+    // Every api package but api.example: the examples are sample code nobody links against.
+    packages 'dev.elifian.chaoslib.common.api.animatable', 'dev.elifian.chaoslib.common.api.animation', 'dev.elifian.chaoslib.common.api.block', 'dev.elifian.chaoslib.common.api.blockdata', 'dev.elifian.chaoslib.common.api.event', 'dev.elifian.chaoslib.common.api.gui', 'dev.elifian.chaoslib.common.api.hitbox', 'dev.elifian.chaoslib.common.api.light', 'dev.elifian.chaoslib.common.api.locomotion', 'dev.elifian.chaoslib.common.api.model', 'dev.elifian.chaoslib.common.api.molang', 'dev.elifian.chaoslib.common.api.multipart', 'dev.elifian.chaoslib.common.api.particle', 'dev.elifian.chaoslib.common.api.render', 'dev.elifian.chaoslib.common.api.renderer', 'dev.elifian.chaoslib.common.api.resource', 'dev.elifian.chaoslib.common.api.shader', 'dev.elifian.chaoslib.common.api.tick'
     // Classes of the 2.2.0 jars testers run; bump after each release.
     baseline = 'api-baseline/chaoslib-{loader}-{minecraft}-2.2.0.jar'
 }
@@ -58,6 +59,12 @@ configure(nexa.nodes) {
                 includeGroup 'curse.maven'
             }
         }
+        maven {
+            url = 'https://maven.createmod.net'
+            content {
+                includeGroup 'dev.engine-room.flywheel'
+            }
+        }
         maven { url = 'https://maven.neoforged.net/releases' }
         maven { url = 'https://maven.minecraftforge.net/' }
         maven { url = 'https://maven.fabricmc.net/' }
@@ -79,6 +86,35 @@ configure(nexa.nodes) {
     if (project.hasProperty('fallenlib_artifact')) {
         dependencies {
             compileOnly "studio.thefallen.elifian:${project.fallenlib_artifact}:1.0.0"
+        }
+    }
+
+    // Flywheel's NeoForge jar is Mojang-mapped, so the Fabric node compiles against it too.
+    if (project.hasProperty('flywheel_version')) {
+        dependencies {
+            compileOnly("dev.engine-room.flywheel:flywheel-neoforge-${project.minecraft_version}:${project.flywheel_version}") { transitive = false }
+        }
+    }
+
+    // Iris's NeoForge jar is Mojang-mapped, so the Fabric node compiles against it too.
+    if (project.hasProperty('iris_version')) {
+        dependencies {
+            compileOnly("maven.modrinth:iris:${project.iris_version}") { transitive = false }
+        }
+    }
+
+    // Entity Texture Features: its NeoForge and Forge jars name Minecraft classes as Mojang does, so every node of a
+    // version compiles against that one jar; ChaosLib calls only ETF's own members.
+    if (project.hasProperty('etf_version')) {
+        dependencies {
+            compileOnly("maven.modrinth:entitytexturefeatures:${project.etf_version}") { transitive = false }
+        }
+    }
+
+    // Entity Model Features, read by compat/emf; Mojang-mapped like ETF.
+    if (project.hasProperty('emf_version')) {
+        dependencies {
+            compileOnly("maven.modrinth:entity-model-features:${project.emf_version}") { transitive = false }
         }
     }
 
@@ -165,6 +201,38 @@ configure(nexa.loaderNodes) {
 
     tasks.named('sourcesJar', Jar) {
         destinationDirectory = shippedLibs
+    }
+
+    // A compiled mixin no config of its Minecraft version lists does nothing, and a listed class that does not exist
+    // stops the game at start. Other loaders of the same version count, as compat mixins are listed only where their
+    // mod runs.
+    def versionNodes = rootProject.nexa.loaderNodes.findAll { it.minecraft_version == project.minecraft_version }
+    def checkMixinConfigs = tasks.register('checkMixinConfigs') {
+        dependsOn tasks.named('classes')
+        dependsOn { versionNodes.collect { it.tasks.named('processResources') } }
+        doLast {
+            def listedIn = { File resources ->
+                def names = [] as Set
+                fileTree(resources) { include 'mixins/*.json' }.each { file ->
+                    def config = new groovy.json.JsonSlurper().parse(file)
+                    ['mixins', 'client', 'server'].each { side -> config[side]?.each { names << "${config.package}.${it}".toString() } }
+                }
+                names
+            }
+            def listedHere = listedIn(sourceSets.main.output.resourcesDir)
+            def listedForVersion = versionNodes.collectMany { listedIn(it.sourceSets.main.output.resourcesDir) } as Set
+            def mixins = [] as Set
+            sourceSets.main.output.classesDirs.each { dir ->
+                fileTree(dir) { include '**/*.class' }.visit { entry ->
+                    if (!entry.directory && new String(entry.file.bytes, 'ISO-8859-1').contains('Lorg/spongepowered/asm/mixin/Mixin;')) mixins << entry.relativePath.pathString.replace('/', '.') - '.class'
+                }
+            }
+            def problems = (listedHere - mixins).collect { "listed but missing: ${it}" } + (mixins - listedForVersion).collect { "in no ${project.minecraft_version} mixin config: ${it}" }
+            if (!problems.isEmpty()) throw new GradleException("${project.path} mixin configs:\n  " + problems.sort().join('\n  '))
+        }
+    }
+    tasks.named('check') {
+        dependsOn checkMixinConfigs
     }
 
     publishing {

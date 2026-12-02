@@ -29,9 +29,12 @@ config = "mixins/chaoslib_core.sodium.mixins.json"
 config = "mixins/chaoslib.neoforge.mixins.json"
 
 # Compat configs are gated per-module by ChaosLibCompatMixinPlugin: their mixins only apply when
-# the corresponding mod (sodium / iris) is present.
+# the corresponding mod is present.
 [[mixins]]
 config = "mixins/chaoslib.sodium.mixins.json"
+
+[[mixins]]
+config = "mixins/chaoslib.flywheel.mixins.json"
 
 [[mixins]]
 config = "mixins/chaoslib.iris.mixins.json"
