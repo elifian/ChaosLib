@@ -97,7 +97,7 @@ public record ChaosRetainedDefinition<E, S>(ChaosRetainedModel model, ChaosInsta
         }
 
         public ChaosRetainedDefinition<E, S> build() {
-            return new ChaosRetainedDefinition<>(this.model, this.layout, Objects.requireNonNull(this.state, "state"), Objects.requireNonNull(this.pose, "pose"), this.modelResource, this.animationResource, this.boundingRadius, this.tint, this.phaseByPosition, this.passes);
+            return new ChaosRetainedDefinition<>(this.model, this.layout, this.state, this.pose, this.modelResource, this.animationResource, this.boundingRadius, this.tint, this.phaseByPosition, this.passes);
         }
     }
 }

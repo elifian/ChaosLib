@@ -1,5 +1,6 @@
 package dev.elifian.chaoslib.common.engine;
 
+import com.mojang.blaze3d.platform.Window;
 import dev.elifian.chaoslib.common.ChaosLib;
 import dev.elifian.chaoslib.common.api.block.ChaosRetainedAppearance;
 import dev.elifian.chaoslib.common.api.render.ChaosModelRenderSettings;
@@ -20,10 +21,12 @@ import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuBufferUsage;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuComputePass;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuExecutor;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuHostGlobals;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuCompare;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuLayout;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuPass;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuPipeline;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuPipelineDescriptor;
+import dev.elifian.chaoslib.common.engine.render.ChaosVanillaLooks;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuRenderPass;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuRenderState;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuShaderSource;
@@ -41,6 +44,7 @@ import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
 import java.util.ArrayList;
 import java.util.BitSet;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -52,6 +56,7 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
@@ -62,8 +67,10 @@ import org.lwjgl.system.MemoryUtil;
 //$$ import dev.elifian.chaoslib.common.gpu.shader.ChaosGpuRenderTypeState;
 //#endif
 //#if MC < 26.3
+import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.renderer.ShaderInstance;
+import org.lwjgl.opengl.GL30;
 //#endif
 
 @ClientOnly
@@ -71,13 +78,23 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
     private static final int PHASE_SINGLE = 0;
     private static final int PHASE_FIRST = 1;
     private static final int PHASE_SECOND = 2;
-    private static final int CULL_BARRIERS = ChaosGpuBarrier.SHADER_STORAGE | ChaosGpuBarrier.COMMAND | ChaosGpuBarrier.VERTEX_ATTRIB | ChaosGpuBarrier.TEXTURE_FETCH;
+    private static final int CULL_BARRIERS = ChaosGpuBarrier.SHADER_STORAGE | ChaosGpuBarrier.COMMAND | ChaosGpuBarrier.VERTEX_ATTRIB | ChaosGpuBarrier.TEXTURE_FETCH | ChaosGpuBarrier.BUFFER_UPDATE;
     private static final ChaosGpuRenderState CULL_STATE = ChaosGpuRenderState.create().cull();
-    private static final ChaosGpuRenderState DEPTH_PREPASS_STATE = ChaosGpuRenderState.create().colorWrite(false).depthWrite(true).polygonOffset(1.0f, 1.0f);
-    private static final ChaosGpuRenderState DEPTH_PREPASS_RESTORE_STATE = ChaosGpuRenderState.create().polygonOffset(0.0f, 0.0f).colorWrite(true);
+    // RenderType.outline: no culling, no depth test.
+    private static final ChaosGpuRenderState OUTLINE_STATE = ChaosGpuRenderState.create().cullMode(ChaosGpuRenderState.CullMode.NONE).depthTest(ChaosGpuCompare.ALWAYS);
+    // A translucent run in three draws, as a render type that sorts its quads by depth looks: the nearest depth first,
+    // then the faces behind it blended without writing depth, then the nearest faces blended over them.
+    private static final ChaosGpuRenderState NEAREST_DEPTH_STATE = ChaosGpuRenderState.create().cull().colorWrite(false).depthWrite(true).depthTestLessEqual();
+    private static final ChaosGpuRenderState FAR_LAYERS_STATE = ChaosGpuRenderState.create().cull().colorWrite(true).depthWrite(false).depthTest(ChaosGpuCompare.GREATER);
+    private static final ChaosGpuRenderState NEAREST_LAYER_STATE = ChaosGpuRenderState.create().cull().colorWrite(true).depthWrite(true).depthTestLessEqual();
     private static final String EFFECT_HOOK_MARKER = "// @chaos_effect_hook";
     private static final String VERTEX_HOOK_STUB = "void chaosEffectVertex(inout ChaosEffectVertex v, vec4 params, float time) {}";
     private static final String FRAGMENT_HOOK_STUB = "void chaosEffectFragment(inout ChaosEffectFragment f, vec4 params, float time) {}";
+    private static final String BLOCK_SHADING_DEFINE = "#define CHAOS_BLOCK_SHADING\n";
+    private static final String GLINT_DEFINE = "#define CHAOS_GLINT\n";
+    private static final String OPAQUE_DEFINE = "#define CHAOS_OPAQUE\n";
+    private static final String OUTLINE_DEFINE = "#define CHAOS_OUTLINE\n";
+    private static final Vector4f GLINT_PARAMS = new Vector4f();
 
     private final int initialArenaVertices;
     private final int poseBankInitialCapacity;
@@ -87,6 +104,8 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
     private final List<DrawSlot> slots = new ArrayList<>();
     private final Map<ModelKey, Integer> slotsByModel = new HashMap<>();
     private final List<DrawRun> drawRuns = new ArrayList<>();
+    // Runs with an outline effect, kept out of drawRuns: renderOutlines draws them before the game post-processes its outline target.
+    private final List<DrawRun> outlineRuns = new ArrayList<>();
 
     private final ChaosGpuPipeline cullProgram;
     private final CullUniforms cullUniforms;
@@ -102,6 +121,7 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
     private @Nullable PackViews packViews;
 
     private ChaosGpuBuffer commandBufferId;
+    private ChaosGpuBuffer commandTemplate;
     private ByteBuffer commandMirror;
     private ChaosGpuBuffer visibleBufferId;
     private int visibleCapacity;
@@ -111,6 +131,7 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
     private int liveInstanceCount;
     private int drawFrame;
     private boolean prepared;
+    private boolean outlinesPending;
     private boolean twoPass;
     private boolean cullAtRender;
     private int cameraBlockX;
@@ -141,6 +162,7 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
 
         this.commandMirror = MemoryUtil.memAlloc(16 * ChaosGpuLayout.INDIRECT_COMMAND_BYTES).order(ByteOrder.nativeOrder());
         this.commandBufferId = ChaosGpu.executor().createBuffer("ChaosEngineRetainedScene.commands", (long) 16 * ChaosGpuLayout.INDIRECT_COMMAND_BYTES, ChaosGpuBufferUsage.DYNAMIC);
+        this.commandTemplate = ChaosGpu.executor().createBuffer("ChaosEngineRetainedScene.template", this.commandBufferId.size(), ChaosGpuBufferUsage.STATIC);
 
         this.cullProgram = ChaosGpu.executor().createPipeline(ChaosGpuPipelineDescriptor.compute(cullShader, ChaosGpuShaderSource.resource(cullShader)));
         this.cullUniforms = new CullUniforms(this.cullProgram);
@@ -168,8 +190,9 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         DrawProgram created;
         try {
             String vertex = effect.vertexSource();
-            String fragment = effect.fragmentSource();
-            created = new DrawProgram(createDrawPipeline(spliceEffect(this.drawVertexSource, vertex == null ? VERTEX_HOOK_STUB : vertex), spliceEffect(this.drawFragmentSource, fragment == null ? FRAGMENT_HOOK_STUB : fragment), "shader effect " + effect.id()), effect);
+            String defines = (effect.blockShading() ? BLOCK_SHADING_DEFINE : "") + (effect.glintTexture() != null ? GLINT_DEFINE : "") + (effect.opaque() ? OPAQUE_DEFINE : "") + (effect.outline() ? OUTLINE_DEFINE : "");
+            String fragment = defines + (effect.fragmentSource() == null ? FRAGMENT_HOOK_STUB : effect.fragmentSource());
+            created = new DrawProgram(createDrawPipeline(spliceEffect(this.drawVertexSource, vertex == null ? VERTEX_HOOK_STUB : vertex), spliceEffect(this.drawFragmentSource, fragment), "shader effect " + effect.id()), effect);
         } catch (IllegalStateException exception) {
             ChaosLib.LOGGER.error("ChaosEngine shader effect {} failed to compile; drawing without it", effect.id(), exception);
             created = this.baseProgram;
@@ -200,6 +223,7 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
     private void uploadSpaces(float partialTick) {
         ChaosEngineSpaces spaces = spaces();
         if (spaces == null) return;
+        if (spaces.isEmpty() && this.spacesBuffer != null) return;
         spaces.update(partialTick);
         int floats = Math.max(spaces.tableSize(), 1) * ChaosGpuLayout.SPACE_RECORD_TEXELS * ChaosGpuLayout.VEC4_FLOATS;
         ChaosGpuExecutor gpu = ChaosGpu.executor();
@@ -219,9 +243,6 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         FloatBuffer mirror = this.spacesMirror;
         mirror.clear();
         spaces.write(mirror, this.cameraX, this.cameraY, this.cameraZ);
-        if (mirror.position() == 0) {
-            mirror.put(new float[ChaosGpuLayout.SPACE_RECORD_TEXELS * ChaosGpuLayout.VEC4_FLOATS]);
-        }
         mirror.flip();
         gpu.writeBuffer(this.spacesBuffer, 0L, mirror);
     }
@@ -237,24 +258,43 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         for (DrawRun run : this.drawRuns) {
             ChaosShaderEffect effect = run.program().effect();
             if (!drawsInShaderPack(effect)) continue;
-            if (shadow) effect = null;
+            if (shadow) {
+                if (!castsPackShadow(run)) continue;
+                effect = null;
+            }
             RenderType renderType = run.renderType();
             beginRenderType(pass, renderType);
             bindPackRunState(pass, context, modelView, effect);
-            ChaosGpuPipeline pipeline = renderer.bindRetainedProgram(pass, effect);
+            ChaosGpuPipeline pipeline = renderer.bindRetainedProgram(pass, effect, run.blockEntityBlock());
             if (pipeline != null) {
                 PackUniforms uniforms = packUniforms(pipeline);
                 if (uniforms.supported()) {
                     bindPackResources(pass, uniforms, boundArena, context.partialTick());
                     boundArena.bindPackLayout(pass);
-                    drawPackRun(pass, uniforms, run);
+                    if (effect != null && effect.translucent()) drawSortedPackRun(pass, uniforms, run);
+                    else drawPackRun(pass, uniforms, run);
                     unbindPackResources(pass);
-                }
+                } else warnPackSkip(uniforms, run);
                 renderer.unbindProgram();
-            }
+            } else warnPackPipeline(run);
             endRenderType(renderType);
         }
         return true;
+    }
+
+    private static boolean warnedPackPipeline;
+    private static boolean warnedPackUniforms;
+
+    private static void warnPackPipeline(DrawRun run) {
+        if (warnedPackPipeline) return;
+        warnedPackPipeline = true;
+        ChaosLib.LOGGER.warn("ChaosLib: the shader pack bound no program for retained {}; ChaosLib geometry is not drawn in pack frames", run.renderType());
+    }
+
+    private static void warnPackSkip(PackUniforms uniforms, DrawRun run) {
+        if (warnedPackUniforms) return;
+        warnedPackUniforms = true;
+        ChaosLib.LOGGER.warn("ChaosLib: the shader pack program is missing engine uniforms ({}); retained {} is not drawn in pack frames", uniforms.missing(), run.renderType());
     }
 
     public final boolean drawsWithShaderPack() {
@@ -262,6 +302,10 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
     }
 
     protected boolean drawsInShaderPack(@Nullable ChaosShaderEffect effect) {
+        return true;
+    }
+
+    protected boolean castsPackShadow(DrawRun run) {
         return true;
     }
 
@@ -298,10 +342,21 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         pass.uniformFloat(uniforms.partialTick, partialTick);
         pass.uniformFloat(uniforms.previousEngineTime, ChaosEngineConfig.previousAnimationSeconds());
         pass.uniformFloat(uniforms.previousPartialTick, ChaosEngineConfig.previousPartialTick(partialTick));
+        pass.uniformFloat(uniforms.renderTicks, ChaosEngineConfig.renderTicks(partialTick));
+        pass.uniformFloat(uniforms.previousRenderTicks, ChaosEngineConfig.renderTicks(ChaosEngineConfig.previousPartialTick(partialTick)));
     }
 
     protected final void unbindPackResources(ChaosGpuRenderPass pass) {
         pass.bind(this.bindings.clear().textureBuffer(ChaosGpuLayout.UNIT_PACK_ENGINE_VERTEX_DATA, null).textureBuffer(ChaosGpuLayout.UNIT_PACK_ENGINE_INSTANCES_INT, null).textureBuffer(ChaosGpuLayout.UNIT_PACK_ENGINE_INSTANCES_FLOAT, null).textureBuffer(ChaosGpuLayout.UNIT_PACK_ENGINE_POSES, null).textureBuffer(ChaosGpuLayout.UNIT_PACK_ENGINE_VISIBLE, null).textureBuffer(ChaosGpuLayout.UNIT_PACK_ENGINE_SPACES, null));
+    }
+
+    private void drawSortedPackRun(ChaosGpuRenderPass pass, PackUniforms uniforms, DrawRun run) {
+        pass.setRenderState(NEAREST_DEPTH_STATE);
+        drawPackRun(pass, uniforms, run);
+        pass.setRenderState(FAR_LAYERS_STATE);
+        drawPackRun(pass, uniforms, run);
+        pass.setRenderState(NEAREST_LAYER_STATE);
+        drawPackRun(pass, uniforms, run);
     }
 
     protected final void drawPackRun(ChaosGpuRenderPass pass, PackUniforms uniforms, DrawRun run) {
@@ -345,13 +400,17 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         return (long) (drawSlot * ChaosGpuLayout.MESH_LANES + lane) * ChaosGpuLayout.INDIRECT_COMMAND_BYTES;
     }
 
-    public final int registerDraw(BakedGeoModel model, @Nullable GeoAnimationData animationData, @Nullable String clipName, ResourceLocation texture, RenderType renderType, @Nullable ChaosShaderEffect effect, float boundingRadius, ResourceLocation modelId, Matrix4fc root) {
-        return registerDraw(model, animationData, clipName, texture, renderType, effect, boundingRadius, modelId, Set.of(), root);
+    public final int registerDraw(BakedGeoModel model, @Nullable GeoAnimationData animationData, @Nullable String clipName, ResourceLocation texture, RenderType renderType, @Nullable ChaosShaderEffect effect, float boundingRadius, ResourceLocation modelId, Matrix4fc root, @Nullable Block blockEntityBlock) {
+        return registerDraw(model, animationData, clipName, texture, renderType, effect, boundingRadius, modelId, Set.of(), root, blockEntityBlock);
     }
 
-    public final int registerDraw(BakedGeoModel model, @Nullable GeoAnimationData animationData, @Nullable String clipName, ResourceLocation texture, RenderType renderType, @Nullable ChaosShaderEffect effect, float boundingRadius, ResourceLocation modelId, Set<String> dynamicBones, Matrix4fc root) {
+    /**
+     * @param blockEntityBlock block whose block entity the draw shows, which shader packs read material ids from; null
+     *                         for anything else
+     */
+    public final int registerDraw(BakedGeoModel model, @Nullable GeoAnimationData animationData, @Nullable String clipName, ResourceLocation texture, RenderType renderType, @Nullable ChaosShaderEffect effect, float boundingRadius, ResourceLocation modelId, Set<String> dynamicBones, Matrix4fc root, @Nullable Block blockEntityBlock) {
         int poseBuckets = ChaosModelRenderSettings.poseBuckets(modelId);
-        ModelKey key = new ModelKey(model, clipName, texture, renderType, effect, dynamicBones, root);
+        ModelKey key = new ModelKey(model, clipName, texture, renderType, effect, dynamicBones, root, blockEntityBlock);
         Integer existing = this.slotsByModel.get(key);
         if (existing != null) return existing;
 
@@ -362,7 +421,7 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         int boneCount = mesh.getIndexedBones().size();
         int bucketCount = animationData != null && clipName != null && animationData.get(clipName) != null ? poseBuckets : 1;
 
-        DrawSlot slot = new DrawSlot(texture, renderType, programFor(effect), root, arenaMesh, poseBase, bucketCount, boneCount, boundingRadius, ChaosModelRenderSettings.lodDistances(modelId));
+        DrawSlot slot = new DrawSlot(texture, renderType, programFor(effect), root, blockEntityBlock, arenaMesh, poseBase, bucketCount, boneCount, boundingRadius, ChaosModelRenderSettings.lodDistances(modelId));
         int slotIndex = this.slots.size();
         this.slots.add(slot);
         this.slotsByModel.put(key, slotIndex);
@@ -370,9 +429,16 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         return slotIndex;
     }
 
+    // Every bone is listed as dynamic so the arena keeps its faces out of the fixed-normal cull lanes: every instance turns it its own way.
+    public final int registerPosedDraw(BakedGeoModel model, ResourceLocation texture, RenderType renderType, @Nullable ChaosShaderEffect effect, ResourceLocation modelId, @Nullable Block blockEntityBlock) {
+        return registerDraw(model, null, null, texture, renderType, effect, 0.0f, modelId, model.boneNames(), ChaosRetainedAppearance.IDENTITY_ROOT, blockEntityBlock);
+    }
+
     private static BitSet fixedBones(ChaosGpuGeoMesh mesh, @Nullable GeoAnimationData animationData, @Nullable String clipName, @Nullable ChaosShaderEffect effect, Set<String> dynamicBones, Matrix4fc root) {
         BitSet fixed = new BitSet();
-        if (!ChaosRetainedAppearance.IDENTITY_ROOT.equals(root) || effect != null && effect.vertexSource() != null) return fixed;
+        if (!ChaosRetainedAppearance.IDENTITY_ROOT.equals(root) || effect != null && effect.vertexSource() != null) {
+            return fixed;
+        }
         GeoAnimationData.AnimationClip clip = animationData != null && clipName != null ? animationData.get(clipName) : null;
         List<GeoBone> bones = mesh.getIndexedBones();
         for (int index = 0; index < bones.size(); index++) {
@@ -426,6 +492,7 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         this.slots.clear();
         this.slotsByModel.clear();
         this.drawRuns.clear();
+        this.outlineRuns.clear();
         this.liveInstanceCount = 0;
         this.layoutDirty = true;
     }
@@ -450,21 +517,24 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
 
         if (this.layoutDirty) rebuildLayout();
         storage().flush();
+        this.poseBank.flush();
 
         captureCamera(camera);
         uploadSpaces(context.partialTick());
         this.combinedMatrix.set(context.projectionMatrix()).mul(context.viewMatrix());
 
         boolean occlusion = occlusionCullingActive();
-        this.twoPass = occlusion && this.cullUniforms.cullPhase != -1;
+        // The second pass resubmits every run even when history misses nothing.
+        this.twoPass = occlusion && this.drawRuns.size() == 1 && this.outlineRuns.isEmpty() && this.cullUniforms.cullPhase != -1;
         this.cullAtRender = occlusion && !this.twoPass;
         if (this.twoPass) ensureHistoryCapacity(storage().getScanCount());
         if (!this.cullAtRender) {
             uploadCommandTemplate();
             int phase = this.twoPass ? PHASE_FIRST : PHASE_SINGLE;
-            dispatchCull(phase, usesSectionVisibility(), maxRenderDistanceBlocks());
+            dispatchCull(phase, usesSectionVisibility(), true, maxRenderDistanceBlocks());
         }
         this.prepared = true;
+        this.outlinesPending = !this.outlineRuns.isEmpty();
     }
 
     public final void render(ChaosWorldRenderContext context) {
@@ -472,20 +542,48 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         if (!this.prepared || context.poseStack() == null) return;
         this.prepared = false;
         storage().flush();
+        this.poseBank.flush();
         uploadSpaces(context.partialTick());
 
         Matrix4f viewMatrix = this.viewMatrixScratch.set(ChaosGpu.executor().hostGlobals().modelViewMatrix()).mul(context.poseStack().last().pose());
         this.combinedMatrix.set(context.projectionMatrix()).mul(viewMatrix);
         if (this.cullAtRender) {
             uploadCommandTemplate();
-            dispatchCull(PHASE_SINGLE, usesSectionVisibility(), maxRenderDistanceBlocks());
+            dispatchCull(PHASE_SINGLE, usesSectionVisibility(), true, maxRenderDistanceBlocks());
         }
         drawVisible(context, viewMatrix);
         if (this.twoPass) {
             uploadCommandTemplate();
-            dispatchCull(PHASE_SECOND, usesSectionVisibility(), maxRenderDistanceBlocks());
+            dispatchCull(PHASE_SECOND, usesSectionVisibility(), true, maxRenderDistanceBlocks());
             drawVisible(context, viewMatrix);
         }
+    }
+
+    /**
+     * Draws the outline runs of the frame {@link #prepare} began, once, before or after {@link #render}. They show
+     * through walls, so occlusion culling skips them.
+     */
+    public final void renderOutlines(ChaosWorldRenderContext context) {
+        if (!this.outlinesPending || this.layoutDirty || context.poseStack() == null) return;
+        this.outlinesPending = false;
+        Matrix4f viewMatrix = this.viewMatrixScratch.set(ChaosGpu.executor().hostGlobals().modelViewMatrix()).mul(context.poseStack().last().pose());
+        this.combinedMatrix.set(context.projectionMatrix()).mul(viewMatrix);
+        if (this.cullAtRender) {
+            uploadCommandTemplate();
+            dispatchCull(PHASE_SINGLE, usesSectionVisibility(), false, maxRenderDistanceBlocks());
+        }
+        ChaosEngineMeshArena boundArena = requireArena();
+        try (ChaosGpuRenderPass pass = ChaosGpu.executor().beginRenderPass("ChaosEngineRetainedScene.renderOutlines")) {
+//#if MC >= 26.3
+            //$$ pass.setRenderTarget(ChaosGpu.executor().mainRenderTarget());
+//#endif
+            pass.setIndirectBuffer(this.commandBufferId);
+            drawOutlineRuns(pass, context, viewMatrix, boundArena);
+            pass.setIndirectBuffer(null);
+            boundArena.unbind(pass);
+            pass.setPipeline(null);
+        }
+        ChaosGpu.executor().checkErrors("ChaosEngineRetainedScene.renderOutlines");
     }
 
     public final void renderShadow(Camera camera, Matrix4f projection, Matrix4f modelView, float partialTick, float maxDistance) {
@@ -493,11 +591,12 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         if (this.liveInstanceCount == 0 || this.slots.isEmpty()) return;
         if (this.layoutDirty) rebuildLayout();
         storage().flush();
+        this.poseBank.flush();
         captureCamera(camera);
         uploadSpaces(partialTick);
         this.combinedMatrix.set(projection).mul(modelView);
         uploadCommandTemplate();
-        dispatchCull(PHASE_SINGLE, false, Math.min(maxDistance, maxRenderDistanceBlocks()));
+        dispatchCull(PHASE_SINGLE, false, true, Math.min(maxDistance, maxRenderDistanceBlocks()));
         ChaosWorldRenderContext afterEntities = new ChaosWorldRenderContext(ChaosWorldRenderStage.AFTER_ENTITIES, projection, modelView, null, camera, null, partialTick);
         drawVisible(afterEntities, modelView);
     }
@@ -529,7 +628,7 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         this.historyCapacity = newCapacity;
     }
 
-    private void dispatchCull(int phase, boolean sectionCulling, float cullDistance) {
+    private void dispatchCull(int phase, boolean sectionCulling, boolean occlusion, float cullDistance) {
         Minecraft minecraft = Minecraft.getInstance();
         if (!sectionCulling) {
             this.sectionVisibility.deactivate();
@@ -550,7 +649,7 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
             pass.uniformFloat(this.cullUniforms.lodRange, lodRange);
             pass.uniformFloat3(this.cullUniforms.lodDistances, lodRange * ChaosEngineConfig.getLodDistanceFraction(1), lodRange * ChaosEngineConfig.getLodDistanceFraction(2), lodRange * ChaosEngineConfig.getLodDistanceFraction(3));
             pass.uniformInt(this.cullUniforms.cullPhase, phase);
-            bindHiZ(pass, phase != PHASE_FIRST);
+            bindHiZ(pass, occlusion && phase != PHASE_FIRST);
             if (phase != PHASE_SINGLE) {
                 pass.bind(this.bindings.clear().storage(ChaosGpuLayout.BINDING_ENGINE_HISTORY, this.historyBufferId));
             }
@@ -630,9 +729,7 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
             pass.setIndirectBuffer(this.commandBufferId);
 
             boolean drewWithShaderPack = tryDrawShaderPack(pass, context, modelView, boundArena, this.cameraBlockX, this.cameraBlockY, this.cameraBlockZ, this.cameraFracX, this.cameraFracY, this.cameraFracZ);
-            if (!drewWithShaderPack) {
-                drawVisibleCore(pass, context, modelView, boundArena, ChaosGpu.executor().lightmapTexture(), this.cameraBlockX, this.cameraBlockY, this.cameraBlockZ, this.cameraFracX, this.cameraFracY, this.cameraFracZ);
-            }
+            if (!drewWithShaderPack) drawVisibleCore(pass, context, modelView, boundArena, this.drawRuns);
 
             pass.setIndirectBuffer(null);
             boundArena.unbind(pass);
@@ -642,34 +739,48 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         ChaosGpu.executor().checkErrors("ChaosEngineRetainedScene.drawVisible");
     }
 
-    private void drawVisibleCore(ChaosGpuRenderPass pass, ChaosWorldRenderContext context, Matrix4f modelView, ChaosEngineMeshArena boundArena, ChaosGpuTexture lightmapTexture, int cameraBlockX, int cameraBlockY, int cameraBlockZ, float cameraFracX, float cameraFracY, float cameraFracZ) {
-        pass.bind(bindSpaces(this.bindings.clear().storage(ChaosGpuLayout.BINDING_ENGINE_INSTANCES, storage().getBufferId()).storage(ChaosGpuLayout.BINDING_ENGINE_POSES, this.poseBank.getBufferId()).texture2D(2, lightmapTexture)));
+    private void drawVisibleCore(ChaosGpuRenderPass pass, ChaosWorldRenderContext context, Matrix4f modelView, ChaosEngineMeshArena boundArena, List<DrawRun> runs) {
+        pass.bind(bindSpaces(this.bindings.clear().storage(ChaosGpuLayout.BINDING_ENGINE_INSTANCES, storage().getBufferId()).storage(ChaosGpuLayout.BINDING_ENGINE_POSES, this.poseBank.getBufferId()).texture2D(2, ChaosGpu.executor().lightmapTexture())));
         boundArena.bind(pass);
 
         int frame = ++this.drawFrame;
         DrawProgram boundProgram = null;
-        for (DrawRun run : this.drawRuns) {
+        for (DrawRun run : runs) {
             RenderType renderType = run.renderType();
             beginRenderType(pass, renderType);
-            pass.setRenderState(CULL_STATE);
             DrawProgram program = run.program();
+            pass.setRenderState(runs == this.outlineRuns ? OUTLINE_STATE : CULL_STATE);
             if (program != boundProgram) {
                 boundProgram = program;
                 pass.setPipeline(program.pipeline);
                 if (program.primedFrame != frame) {
                     program.primedFrame = frame;
-                    applyDrawUniforms(pass, program, context, modelView, cameraBlockX, cameraBlockY, cameraBlockZ, cameraFracX, cameraFracY, cameraFracZ);
+                    applyDrawUniforms(pass, program, context, modelView, this.cameraBlockX, this.cameraBlockY, this.cameraBlockZ, this.cameraFracX, this.cameraFracY, this.cameraFracZ);
                 }
             }
             this.bindings.clear();
             if (program.mask != null) {
                 this.bindings.texture2D(ChaosGpuLayout.UNIT_ENGINE_EFFECT_MASK, ChaosGpu.executor().minecraftTexture(program.mask));
             }
+            if (program.glint != null) {
+                this.bindings.texture2D(ChaosGpuLayout.UNIT_ENGINE_GLINT, ChaosGpu.executor().minecraftTexture(ChaosVanillaLooks.GLINT_TEXTURE));
+                this.bindings.texture2D(ChaosGpuLayout.UNIT_ENGINE_GLINT_OVERLAY, ChaosGpu.executor().minecraftTexture(program.glint));
+            }
             pass.bind(this.bindings.texture2D(0, ChaosGpu.executor().minecraftTexture(run.texture())));
             uploadRoot(pass, program.uniforms.root, run);
-            drawRun(pass, run);
+            if (program.effect() != null && program.effect().translucent()) drawSortedRun(pass, run);
+            else drawRun(pass, run);
             endRenderType(renderType);
         }
+    }
+
+    private void drawSortedRun(ChaosGpuRenderPass pass, DrawRun run) {
+        pass.setRenderState(NEAREST_DEPTH_STATE);
+        drawRun(pass, run);
+        pass.setRenderState(FAR_LAYERS_STATE);
+        drawRun(pass, run);
+        pass.setRenderState(NEAREST_LAYER_STATE);
+        drawRun(pass, run);
     }
 
     private void drawRun(ChaosGpuRenderPass pass, DrawRun run) {
@@ -694,50 +805,6 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
 //#endif
     }
 
-    protected final void drawDepthPrepass(ChaosGpuRenderPass pass, ChaosWorldRenderContext context, Matrix4f modelView, ChaosEngineMeshArena boundArena, int firstRun, int endRun, int cameraBlockX, int cameraBlockY, int cameraBlockZ, float cameraFracX, float cameraFracY, float cameraFracZ) {
-        pass.bind(bindSpaces(this.bindings.clear().storage(ChaosGpuLayout.BINDING_ENGINE_INSTANCES, storage().getBufferId()).storage(ChaosGpuLayout.BINDING_ENGINE_POSES, this.poseBank.getBufferId())));
-        boundArena.bind(pass);
-
-        pass.setRenderState(DEPTH_PREPASS_STATE);
-        float alphaCutoff = ChaosRetainedRenderSettings.get().alphaCutoff();
-        DrawProgram boundProgram = null;
-        for (int runIndex = firstRun; runIndex < endRun; runIndex++) {
-            DrawRun run = this.drawRuns.get(runIndex);
-            if (!writesDepth(run)) continue;
-            DrawProgram program = run.program();
-            if (program != boundProgram) {
-                boundProgram = program;
-                pass.setPipeline(program.pipeline);
-                DrawUniforms uniforms = program.uniforms;
-                pass.uniformMatrix4(uniforms.projectionMatrix, context.projectionMatrix());
-                pass.uniformMatrix4(uniforms.modelViewMatrix, modelView);
-                pass.uniformInt3(uniforms.cameraBlock, cameraBlockX, cameraBlockY, cameraBlockZ);
-                pass.uniformFloat3(uniforms.cameraFrac, cameraFracX, cameraFracY, cameraFracZ);
-                pass.uniformFloat(uniforms.engineTime, ChaosEngineConfig.currentAnimationSeconds());
-                pass.uniformFloat(uniforms.partialTick, context.partialTick());
-                pass.uniformInt(uniforms.sampler0, 0);
-                pass.uniformInt(uniforms.sampler2, 0);
-                pass.uniformInt(uniforms.effectMask, 0);
-                pass.uniformInt(uniforms.hasEffectMask, 0);
-                pass.uniformInt3(uniforms.colorVolumeSize, 0, 0, 0);
-                pass.uniformFloat(uniforms.alphaCutoff, alphaCutoff);
-                program.primedFrame = 0;
-            }
-            pass.bind(this.bindings.clear().texture2D(0, ChaosGpu.executor().minecraftTexture(run.texture())));
-            uploadRoot(pass, program.uniforms.root, run);
-            drawRun(pass, run);
-        }
-        pass.setRenderState(DEPTH_PREPASS_RESTORE_STATE);
-    }
-
-    protected static boolean writesDepth(DrawRun run) {
-//#if MC >= 26.3
-        //$$ return !run.renderType().hasBlending();
-//#else
-        return run.renderType() != RenderType.entityTranslucent(run.texture());
-//#endif
-    }
-
     private static void applyDrawUniforms(ChaosGpuPass pass, DrawProgram program, ChaosWorldRenderContext context, Matrix4f modelView, int cameraBlockX, int cameraBlockY, int cameraBlockZ, float cameraFracX, float cameraFracY, float cameraFracZ) {
         DrawUniforms uniforms = program.uniforms;
         pass.uniformMatrix4(uniforms.projectionMatrix, context.projectionMatrix());
@@ -746,10 +813,14 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         pass.uniformFloat3(uniforms.cameraFrac, cameraFracX, cameraFracY, cameraFracZ);
         pass.uniformFloat(uniforms.engineTime, ChaosEngineConfig.currentAnimationSeconds());
         pass.uniformFloat(uniforms.partialTick, context.partialTick());
+        pass.uniformFloat(uniforms.renderTicks, ChaosEngineConfig.renderTicks(context.partialTick()));
         pass.uniformInt(uniforms.sampler0, 0);
         pass.uniformInt(uniforms.sampler2, 2);
         pass.uniformInt(uniforms.effectMask, ChaosGpuLayout.UNIT_ENGINE_EFFECT_MASK);
         pass.uniformInt(uniforms.hasEffectMask, program.mask != null ? 1 : 0);
+        Window window = Minecraft.getInstance().getWindow();
+        pass.uniformFloat2(uniforms.screenSize, window.getWidth(), window.getHeight());
+        if (program.glint != null) applyGlintUniforms(pass, uniforms);
         ChaosRetainedRenderSettings settings = ChaosRetainedRenderSettings.get();
         pass.uniformFloat(uniforms.alphaCutoff, settings.alphaCutoff());
         pass.uniformFloat2(uniforms.shading, settings.ambient(), settings.diffuse());
@@ -769,6 +840,15 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         pass.uniformFloat4(uniforms.fogColor, fogColor[0], fogColor[1], fogColor[2], fogColor[3]);
         pass.uniformFloat(uniforms.fogStart, host.fogStart());
         pass.uniformFloat(uniforms.fogEnd, host.fogEnd());
+        pass.uniformFloat(uniforms.gameTime, host.gameTime());
+    }
+
+    // Render thread only, as GLINT_PARAMS is shared.
+    private static void applyGlintUniforms(ChaosGpuPass pass, DrawUniforms uniforms) {
+        Vector4f params = ChaosVanillaLooks.glintParams(GLINT_PARAMS);
+        pass.uniformInt(uniforms.glint, ChaosGpuLayout.UNIT_ENGINE_GLINT);
+        pass.uniformInt(uniforms.glintOverlay, ChaosGpuLayout.UNIT_ENGINE_GLINT_OVERLAY);
+        pass.uniformFloat4(uniforms.glintParams, params.x, params.y, params.z, params.w);
     }
 
     private void rebuildLayout() {
@@ -779,6 +859,8 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
             this.commandMirror = MemoryUtil.memAlloc(requiredCommandBytes).order(ByteOrder.nativeOrder());
             this.commandBufferId.close();
             this.commandBufferId = ChaosGpu.executor().createBuffer("ChaosEngineRetainedScene.commands", requiredCommandBytes, ChaosGpuBufferUsage.DYNAMIC);
+            this.commandTemplate.close();
+            this.commandTemplate = ChaosGpu.executor().createBuffer("ChaosEngineRetainedScene.template", requiredCommandBytes, ChaosGpuBufferUsage.STATIC);
         }
 
         int baseInstance = 0;
@@ -800,9 +882,11 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
                 this.commandMirror.putFloat(lodOffset + level * Float.BYTES, slot.lodFractions == null ? -1.0f : slot.lodFractions[level]);
             }
         }
-        ByteBuffer lodTable = this.commandMirror.duplicate().order(ByteOrder.nativeOrder());
-        lodTable.position(commandBytes).limit(commandBytes + this.slots.size() * ChaosGpuLayout.LOD_ENTRY_BYTES);
-        ChaosGpu.executor().writeBuffer(this.commandBufferId, commandBytes, lodTable);
+        this.commandMirror.clear().limit(commandBytes);
+        ChaosGpu.executor().writeBuffer(this.commandTemplate, 0L, this.commandMirror);
+        this.commandMirror.limit(commandBytes + this.slots.size() * ChaosGpuLayout.LOD_ENTRY_BYTES).position(commandBytes);
+        ChaosGpu.executor().writeBuffer(this.commandBufferId, commandBytes, this.commandMirror);
+        this.commandMirror.clear();
 
         ensureVisibleCapacity(baseInstance);
         rebuildDrawRuns();
@@ -826,32 +910,41 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
 
     private void rebuildDrawRuns() {
         this.drawRuns.clear();
+        this.outlineRuns.clear();
         int index = 0;
         while (index < this.slots.size()) {
             DrawSlot first = this.slots.get(index);
+            if (first.instanceCount == 0) {
+                index++;
+                continue;
+            }
             int runLength = 1;
             while (index + runLength < this.slots.size()) {
                 DrawSlot candidate = this.slots.get(index + runLength);
-                if (!candidate.texture.equals(first.texture) || candidate.renderType != first.renderType || candidate.program != first.program || !candidate.root.equals(first.root)) {
+                if (!candidate.texture.equals(first.texture) || candidate.renderType != first.renderType || candidate.program != first.program || !candidate.root.equals(first.root) || candidate.blockEntityBlock != first.blockEntityBlock) {
                     break;
                 }
                 runLength++;
             }
 
-            this.drawRuns.add(new DrawRun(first.texture, first.renderType, first.program, first.root, index, runLength));
+            DrawRun run = new DrawRun(first.texture, first.renderType, first.program, first.root, first.blockEntityBlock, index, runLength);
+            ChaosShaderEffect effect = first.program.effect();
+            if (effect != null && effect.outline()) this.outlineRuns.add(run);
+            else this.drawRuns.add(run);
             index += runLength;
         }
+        this.drawRuns.sort(Comparator.comparing(ChaosEngineRetainedScene::blends));
+    }
+
+    // Blended runs draw last, over the opaque engine geometry already in the depth buffer; the sort is stable.
+    private static boolean blends(DrawRun run) {
+        ChaosShaderEffect effect = run.program().effect();
+        return effect != null && effect.translucent();
     }
 
     private void uploadCommandTemplate() {
-        int commandCount = this.slots.size() * ChaosGpuLayout.MESH_LANES;
-        for (int index = 0; index < commandCount; index++) {
-            this.commandMirror.putInt(index * ChaosGpuLayout.INDIRECT_COMMAND_BYTES + 4, 0);
-        }
-
-        ByteBuffer slice = this.commandMirror.duplicate().order(ByteOrder.nativeOrder());
-        slice.position(0).limit(commandCount * ChaosGpuLayout.INDIRECT_COMMAND_BYTES);
-        ChaosGpu.executor().writeBuffer(this.commandBufferId, 0L, slice);
+        long bytes = (long) this.slots.size() * ChaosGpuLayout.MESH_LANES * ChaosGpuLayout.INDIRECT_COMMAND_BYTES;
+        ChaosGpu.executor().copyBuffer(this.commandTemplate, this.commandBufferId, 0L, 0L, bytes);
     }
 
     @Override
@@ -860,6 +953,7 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         this.poseBank.close();
         if (this.arena != null) this.arena.close();
         this.commandBufferId.close();
+        this.commandTemplate.close();
         this.visibleBufferId.close();
         if (this.historyBufferId != null) this.historyBufferId.close();
         this.cullProgram.close();
@@ -881,6 +975,7 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         this.slots.clear();
         this.slotsByModel.clear();
         this.drawRuns.clear();
+        this.outlineRuns.clear();
         this.packUniforms.clear();
         if (this.packViews != null) {
             this.packViews.close();
@@ -903,10 +998,11 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
     protected record DrawSlotInfo(int poseBase, int bucketCount, int boneCount, float boundingRadius) {
     }
 
-    private record ModelKey(BakedGeoModel model, @Nullable String clipName, ResourceLocation texture, RenderType renderType, @Nullable ChaosShaderEffect effect, Set<String> dynamicBones, Matrix4fc root) {
+    private record ModelKey(BakedGeoModel model, @Nullable String clipName, ResourceLocation texture, RenderType renderType, @Nullable ChaosShaderEffect effect, Set<String> dynamicBones, Matrix4fc root, @Nullable Block blockEntityBlock) {
     }
 
-    protected record DrawRun(ResourceLocation texture, RenderType renderType, DrawProgram program, Matrix4fc root, int firstSlot, int slotCount) {
+    // One run per block entity block, as the pack reads one set of material ids per bind.
+    protected record DrawRun(ResourceLocation texture, RenderType renderType, DrawProgram program, Matrix4fc root, @Nullable Block blockEntityBlock, int firstSlot, int slotCount) {
     }
 
     protected static final class DrawProgram {
@@ -915,12 +1011,14 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
 
         private final @Nullable ChaosShaderEffect effect;
         private final @Nullable ResourceLocation mask;
+        private final @Nullable ResourceLocation glint;
         private int primedFrame;
 
         private DrawProgram(ChaosGpuPipeline pipeline, @Nullable ChaosShaderEffect effect) {
             this.pipeline = pipeline;
             this.effect = effect;
             this.mask = effect == null ? null : effect.maskTexture();
+            this.glint = effect == null ? null : effect.glintTexture();
             this.uniforms = new DrawUniforms(pipeline);
         }
 
@@ -934,6 +1032,7 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         private final RenderType renderType;
         private final DrawProgram program;
         private final Matrix4fc root;
+        private final @Nullable Block blockEntityBlock;
         private final ChaosEngineMeshArena.ArenaMesh mesh;
         private final int poseBase;
         private final int bucketCount;
@@ -943,11 +1042,12 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         private int instanceCount;
         private int baseInstance;
 
-        private DrawSlot(ResourceLocation texture, RenderType renderType, DrawProgram program, Matrix4fc root, ChaosEngineMeshArena.ArenaMesh mesh, int poseBase, int bucketCount, int boneCount, float boundingRadius, float @Nullable [] lodFractions) {
+        private DrawSlot(ResourceLocation texture, RenderType renderType, DrawProgram program, Matrix4fc root, @Nullable Block blockEntityBlock, ChaosEngineMeshArena.ArenaMesh mesh, int poseBase, int bucketCount, int boneCount, float boundingRadius, float @Nullable [] lodFractions) {
             this.texture = texture;
             this.renderType = renderType;
             this.program = program;
             this.root = root;
+            this.blockEntityBlock = blockEntityBlock;
             this.mesh = mesh;
             this.poseBase = poseBase;
             this.bucketCount = bucketCount;
@@ -1015,6 +1115,8 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         private final int previousPartialTick;
         private final int spacesSampler;
         private final int root;
+        private final int renderTicks;
+        private final int previousRenderTicks;
 
         private PackUniforms(ChaosGpuPipeline pipeline) {
             this.vertexDataSampler = pipeline.uniform("chaos_EngineVertexData");
@@ -1034,10 +1136,33 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
             this.previousPartialTick = pipeline.uniform("chaos_EnginePreviousPartialTick");
             this.spacesSampler = pipeline.uniform("chaos_EngineSpaces");
             this.root = pipeline.uniform("chaos_EngineRoot");
+            this.renderTicks = pipeline.uniform("chaos_EngineRenderTicks");
+            this.previousRenderTicks = pipeline.uniform("chaos_EnginePreviousRenderTicks");
         }
 
         public boolean supported() {
             return this.vertexDataSampler >= 0 && this.instancesIntSampler >= 0 && this.instancesFloatSampler >= 0 && this.posesSampler >= 0 && this.visibleSampler >= 0 && this.vertexStrideInts >= 0 && this.boneOffsetInts >= 0 && this.cameraBlock >= 0 && this.cameraFrac >= 0 && this.engineTime >= 0;
+        }
+
+        private String missing() {
+            StringBuilder names = new StringBuilder();
+            appendMissing(names, this.vertexDataSampler, "chaos_EngineVertexData");
+            appendMissing(names, this.instancesIntSampler, "chaos_EngineInstancesI");
+            appendMissing(names, this.instancesFloatSampler, "chaos_EngineInstancesF");
+            appendMissing(names, this.posesSampler, "chaos_EnginePoses");
+            appendMissing(names, this.visibleSampler, "chaos_EngineVisible");
+            appendMissing(names, this.vertexStrideInts, "chaos_EngineVertexStrideInts");
+            appendMissing(names, this.boneOffsetInts, "chaos_EngineBoneOffsetInts");
+            appendMissing(names, this.cameraBlock, "chaos_EngineCameraBlock");
+            appendMissing(names, this.cameraFrac, "chaos_EngineCameraFrac");
+            appendMissing(names, this.engineTime, "chaos_EngineTime");
+            return names.toString();
+        }
+
+        private static void appendMissing(StringBuilder names, int location, String name) {
+            if (location >= 0) return;
+            if (names.length() > 0) names.append(", ");
+            names.append(name);
         }
 
         private boolean readsBaseInstance() {
@@ -1075,6 +1200,7 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         private final int cameraFrac;
         private final int engineTime;
         private final int partialTick;
+        private final int renderTicks;
         private final int sampler0;
         private final int sampler2;
         private final int effectMask;
@@ -1090,6 +1216,11 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         private final int colorVolumeSize;
         private final int colorVolumeSampler;
         private final int root;
+        private final int screenSize;
+        private final int gameTime;
+        private final int glint;
+        private final int glintOverlay;
+        private final int glintParams;
 
         private DrawUniforms(ChaosGpuPipeline program) {
             this.projectionMatrix = program.uniform("ProjMat");
@@ -1098,6 +1229,7 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
             this.cameraFrac = program.uniform("CameraFrac");
             this.engineTime = program.uniform("EngineTime");
             this.partialTick = program.uniform("PartialTick");
+            this.renderTicks = program.uniform("RenderTicks");
             this.sampler0 = program.uniform("Sampler0");
             this.sampler2 = program.uniform("Sampler2");
             this.effectMask = program.uniform("ChaosEffectMask");
@@ -1113,14 +1245,28 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
             this.colorVolumeSize = program.uniform("ColoredLightVolumeSize");
             this.colorVolumeSampler = program.uniform("ColoredLightVolumeSampler");
             this.root = program.uniform("ChaosRoot");
+            this.screenSize = program.uniform("ScreenSize");
+            this.gameTime = program.uniform("GameTime");
+            this.glint = program.uniform("ChaosGlint");
+            this.glintOverlay = program.uniform("ChaosGlintOverlay");
+            this.glintParams = program.uniform("ChaosGlintParams");
         }
     }
 
 //#if MC >= 26.3
     //$$ private void bindPackRunState(ChaosGpuRenderPass pass, ChaosWorldRenderContext context, Matrix4f modelView, @Nullable ChaosShaderEffect effect) {
-        //$$ if (effect != null && effect.maskTexture() != null) {
-            //$$ pass.bind(this.bindings.clear().texture2D(ChaosGpuLayout.UNIT_ENGINE_EFFECT_MASK, ChaosGpu.executor().minecraftTexture(effect.maskTexture())));
+        //$$ if (effect == null) return;
+        //$$ this.bindings.clear();
+        //$$ if (effect.maskTexture() != null) this.bindings.texture2D(ChaosGpuLayout.UNIT_ENGINE_EFFECT_MASK, ChaosGpu.executor().minecraftTexture(effect.maskTexture()));
+        //$$ if (effect.glintTexture() != null) {
+            //$$ this.bindings.texture2D(ChaosGpuLayout.UNIT_ENGINE_GLINT, ChaosGpu.executor().minecraftTexture(ChaosVanillaLooks.GLINT_TEXTURE));
+            //$$ this.bindings.texture2D(ChaosGpuLayout.UNIT_ENGINE_GLINT_OVERLAY, ChaosGpu.executor().minecraftTexture(effect.glintTexture()));
         //$$ }
+        //$$ pass.bind(this.bindings);
+    //$$ }
+//$$
+    //$$ private void drawOutlineRuns(ChaosGpuRenderPass pass, ChaosWorldRenderContext context, Matrix4f modelView, ChaosEngineMeshArena boundArena) {
+        //$$ drawVisibleCore(pass, context, modelView, boundArena, this.outlineRuns);
     //$$ }
 //#else
     private void bindPackRunState(ChaosGpuRenderPass pass, ChaosWorldRenderContext context, Matrix4f modelView, @Nullable ChaosShaderEffect effect) {
@@ -1128,9 +1274,19 @@ public abstract class ChaosEngineRetainedScene implements AutoCloseable {
         if (shader != null) {
             ChaosShaderPackRendering.writeVanillaUniforms(shader, context.projectionMatrix(), modelView);
         }
-        if (effect != null && effect.maskTexture() != null) {
-            RenderSystem.setShaderTexture(ChaosGpuLayout.UNIT_ENGINE_EFFECT_MASK, effect.maskTexture());
+        if (effect == null) return;
+        if (effect.maskTexture() != null) RenderSystem.setShaderTexture(ChaosGpuLayout.UNIT_ENGINE_EFFECT_MASK, effect.maskTexture());
+        if (effect.glintTexture() != null) {
+            RenderSystem.setShaderTexture(ChaosGpuLayout.UNIT_ENGINE_GLINT, ChaosVanillaLooks.GLINT_TEXTURE);
+            RenderSystem.setShaderTexture(ChaosGpuLayout.UNIT_ENGINE_GLINT_OVERLAY, effect.glintTexture());
         }
+    }
+
+    // The outline render type binds the entity outline target and then the main target; a shader pack's framebuffer comes back after.
+    private void drawOutlineRuns(ChaosGpuRenderPass pass, ChaosWorldRenderContext context, Matrix4f modelView, ChaosEngineMeshArena boundArena) {
+        int framebuffer = GlStateManager.getBoundFramebuffer();
+        drawVisibleCore(pass, context, modelView, boundArena, this.outlineRuns);
+        GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, framebuffer);
     }
 //#endif
 }

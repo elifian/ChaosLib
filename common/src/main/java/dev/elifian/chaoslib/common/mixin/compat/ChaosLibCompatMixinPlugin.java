@@ -12,12 +12,10 @@ import java.util.Set;
 public final class ChaosLibCompatMixinPlugin implements IMixinConfigPlugin {
     private static final String GATED_MARKER = ".mixin.compat.";
 
-//#if MC >= 26.3
-    //$$ private static final Map<String, List<String>> MODULE_MARKER_CLASSES = Map.of("sodium", List.of("net.caffeinemc.mods.sodium.client.render.SodiumWorldRenderer"));
-//#elseif MC >= 1.21.1
-    //$$ private static final Map<String, List<String>> MODULE_MARKER_CLASSES = Map.of("iris", List.of("net.irisshaders.iris.Iris"), "sodium", List.of("net.caffeinemc.mods.sodium.client.render.SodiumWorldRenderer"));
+//#if MC >= 1.21.1
+    //$$ private static final Map<String, List<String>> MODULE_MARKER_CLASSES = Map.of("sodium", List.of("net.caffeinemc.mods.sodium.client.render.SodiumWorldRenderer"), "flywheel", List.of("dev.engine_room.flywheel.impl.visualization.storage.BlockEntityStorage"), "iris", List.of("net.irisshaders.iris.shadows.ShadowRenderer"));
 //#else
-    private static final Map<String, List<String>> MODULE_MARKER_CLASSES = Map.of("iris", List.of("net.irisshaders.iris.Iris"), "sodium", List.of("net.caffeinemc.mods.sodium.client.render.SodiumWorldRenderer", "me.jellysquid.mods.sodium.client.render.SodiumWorldRenderer"), "embeddium", List.of("me.jellysquid.mods.sodium.client.render.SodiumWorldRenderer"));
+    private static final Map<String, List<String>> MODULE_MARKER_CLASSES = Map.of("sodium", List.of("net.caffeinemc.mods.sodium.client.render.SodiumWorldRenderer", "me.jellysquid.mods.sodium.client.render.SodiumWorldRenderer"), "embeddium", List.of("me.jellysquid.mods.sodium.client.render.SodiumWorldRenderer"), "iris", List.of("net.irisshaders.iris.shadows.ShadowRenderer"));
 //#endif
 
     @Override

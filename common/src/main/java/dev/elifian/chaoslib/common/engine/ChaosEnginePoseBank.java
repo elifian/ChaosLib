@@ -11,6 +11,7 @@ import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuLayout;
 import dev.elifian.chaoslib.common.gpu.mesh.ChaosGpuGeoMesh;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -22,13 +23,26 @@ import org.joml.Matrix4fc;
 import org.joml.Quaternionf;
 import org.lwjgl.system.MemoryUtil;
 
+/**
+ * Bone poses and channel blocks on the GPU, one mat4 each. Writes land in a CPU mirror and mark their matrices dirty;
+ * {@link #flush} uploads the dirty runs, so a tick that moves thousands of channel slots costs a few uploads. Render
+ * thread only.
+ */
 @ClientOnly
 public final class ChaosEnginePoseBank implements AutoCloseable {
+    /** Values one channel slot holds: a mat4 minus the stamp element. */
+    public static final int CHANNELS_PER_SLOT = 15;
     private static final Matrix4fc IDENTITY = new Matrix4f();
 
     private final ChaosGpuBuffer bufferId;
     private int capacityMatrices;
     private int usedMatrices;
+    // Mirror of every matrix ever written; the GPU copy matches it outside the dirty bits.
+    private ByteBuffer mirror;
+    // Upload view over the mirror, so a flush positions it instead of duplicating.
+    private ByteBuffer uploadView;
+    private final ChaosEngineDirtyRuns dirty;
+    private final ChaosEngineDirtyRuns.Upload upload = this::upload;
 
     private final Map<PoseCacheKey, Integer> bakedPoses = new HashMap<>();
 
@@ -36,7 +50,6 @@ public final class ChaosEnginePoseBank implements AutoCloseable {
     private final Map<ChaosGpuGeoMesh, PoseLayout> layouts = new IdentityHashMap<>();
     private final Quaternionf rotation = new Quaternionf();
     private Matrix4f[] boneMatrices = new Matrix4f[0];
-    private @Nullable ByteBuffer staging;
 
     private record PoseCacheKey(ChaosGpuGeoMesh mesh, @Nullable String clipName, int buckets) {
     }
@@ -47,6 +60,9 @@ public final class ChaosEnginePoseBank implements AutoCloseable {
     public ChaosEnginePoseBank(int initialMatrixCapacity) {
         this.capacityMatrices = Math.max(256, initialMatrixCapacity);
         this.bufferId = ChaosGpu.executor().createBuffer("ChaosEnginePoseBank", (long) this.capacityMatrices * ChaosGpuLayout.MAT4_BYTES, ChaosGpuBufferUsage.STATIC);
+        this.mirror = MemoryUtil.memCalloc(this.capacityMatrices * ChaosGpuLayout.MAT4_BYTES).order(ByteOrder.nativeOrder());
+        this.uploadView = this.mirror.duplicate().order(ByteOrder.nativeOrder());
+        this.dirty = new ChaosEngineDirtyRuns(this.capacityMatrices);
     }
 
     public ChaosGpuBuffer getBufferId() {
@@ -69,19 +85,18 @@ public final class ChaosEnginePoseBank implements AutoCloseable {
         int matrixCount = bucketCount * boneCount;
         ensureCapacity(this.usedMatrices + matrixCount);
 
-        ByteBuffer buffer = staging(matrixCount);
+        int base = this.usedMatrices;
         for (int bucket = 0; bucket < bucketCount; bucket++) {
             model.resetPose();
             if (clip != null) {
                 float time = clipLength * bucket / bucketCount;
                 GeoAnimationRuntime.applyClipPose(animationData, clipName, time, model.boneIndex()::get);
             }
-            writePose(layout, buffer, bucket * boneCount);
+            writePose(layout, base + bucket * boneCount);
         }
         model.resetPose();
-        ChaosGpu.executor().writeBuffer(this.bufferId, (long) this.usedMatrices * ChaosGpuLayout.MAT4_BYTES, buffer);
+        this.dirty.mark(base, matrixCount);
 
-        int base = this.usedMatrices;
         this.usedMatrices += matrixCount;
         this.bakedPoses.put(cacheKey, base);
         return base;
@@ -90,22 +105,69 @@ public final class ChaosEnginePoseBank implements AutoCloseable {
     public int acquireTransientSlot(ChaosGpuGeoMesh mesh) {
         int boneCount = mesh.getIndexedBones().size();
         if (boneCount == 0) throw new IllegalArgumentException("ChaosEngine cannot bake a mesh without bones");
+        return acquireMatrices(boneCount);
+    }
 
-        ArrayDeque<Integer> free = this.freeTransientSlots.get(boneCount);
+    /** One matrix for {@link #writeChannels}; free it with {@link #releaseChannelSlot}. */
+    public int acquireChannelSlot() {
+        return acquireMatrices(1);
+    }
+
+    /**
+     * Writes a channel block read by channels.glsl: the stamp in element 0 and up to {@link #CHANNELS_PER_SLOT} values
+     * after it, unused elements zeroed.
+     */
+    public void writeChannels(int slot, float stamp, float[] values) {
+        if (values.length > CHANNELS_PER_SLOT) throw new IllegalArgumentException("At most " + CHANNELS_PER_SLOT + " channels fit one slot, got " + values.length);
+        int base = slot * ChaosGpuLayout.MAT4_BYTES;
+        this.mirror.putFloat(base, stamp);
+        for (int i = 0; i < CHANNELS_PER_SLOT; i++) this.mirror.putFloat(base + (i + 1) * Float.BYTES, i < values.length ? values[i] : 0.0f);
+        this.dirty.mark(slot, 1);
+    }
+
+    public void releaseChannelSlot(int slot) {
+        releaseTransientSlot(slot, 1);
+    }
+
+    /** Consecutive matrices for poses written one by one; free them with {@link #releasePoses} and the same count. */
+    public int acquirePoses(int count) {
+        return acquireMatrices(count);
+    }
+
+    public void writeMatrix(int slot, Matrix4fc matrix) {
+        matrix.get(slot * ChaosGpuLayout.MAT4_BYTES, this.mirror);
+        this.dirty.mark(slot, 1);
+    }
+
+    public void releasePoses(int slot, int count) {
+        releaseTransientSlot(slot, count);
+    }
+
+    private int acquireMatrices(int count) {
+        ArrayDeque<Integer> free = this.freeTransientSlots.get(count);
         if (free != null && !free.isEmpty()) return free.pop();
 
-        ensureCapacity(this.usedMatrices + boneCount);
+        ensureCapacity(this.usedMatrices + count);
         int base = this.usedMatrices;
-        this.usedMatrices += boneCount;
+        this.usedMatrices += count;
         return base;
     }
 
     public void writeTransientPose(int base, ChaosGpuGeoMesh mesh, BakedGeoModel model) {
         PoseLayout layout = layout(mesh, model);
-        ByteBuffer buffer = staging(layout.slotCount());
-        writePose(layout, buffer, 0);
+        writePose(layout, base);
         model.resetPose();
-        ChaosGpu.executor().writeBuffer(this.bufferId, (long) base * ChaosGpuLayout.MAT4_BYTES, buffer);
+        this.dirty.mark(base, layout.slotCount());
+    }
+
+    /** Uploads every matrix written since the last flush, one upload per dirty run. */
+    public void flush() {
+        this.dirty.flush(this.upload);
+    }
+
+    private void upload(int firstMatrix, int endMatrix) {
+        this.uploadView.limit(endMatrix * ChaosGpuLayout.MAT4_BYTES).position(firstMatrix * ChaosGpuLayout.MAT4_BYTES);
+        ChaosGpu.executor().writeBuffer(this.bufferId, (long) firstMatrix * ChaosGpuLayout.MAT4_BYTES, this.uploadView);
     }
 
     public void releaseTransientSlot(int base, int boneCount) {
@@ -147,7 +209,8 @@ public final class ChaosEnginePoseBank implements AutoCloseable {
         return new PoseLayout(bones, parents, slots, indexedBones.size());
     }
 
-    private void writePose(PoseLayout layout, ByteBuffer buffer, int firstMatrix) {
+    private void writePose(PoseLayout layout, int firstMatrix) {
+        ByteBuffer buffer = this.mirror;
         for (int slot = 0; slot < layout.slotCount(); slot++) {
             IDENTITY.get((firstMatrix + slot) * ChaosGpuLayout.MAT4_BYTES, buffer);
         }
@@ -172,22 +235,20 @@ public final class ChaosEnginePoseBank implements AutoCloseable {
         matrix.translate(-bone.getPivotX() / 16.0f, -bone.getPivotY() / 16.0f, -bone.getPivotZ() / 16.0f);
     }
 
-    private ByteBuffer staging(int matrices) {
-        int bytes = matrices * ChaosGpuLayout.MAT4_BYTES;
-        if (this.staging == null || this.staging.capacity() < bytes) {
-            if (this.staging != null) MemoryUtil.memFree(this.staging);
-            this.staging = MemoryUtil.memAlloc(Math.max(bytes, 64 * ChaosGpuLayout.MAT4_BYTES));
-        }
-        return this.staging.clear().limit(bytes);
-    }
-
+    // The GPU copy keeps the used matrices; dirty ones stay marked and reach the grown buffer at the next flush.
     private void ensureCapacity(int requiredMatrices) {
         if (requiredMatrices <= this.capacityMatrices) return;
 
         int newCapacity = this.capacityMatrices;
         while (newCapacity < requiredMatrices) newCapacity = newCapacity + (newCapacity >> 1) + 256;
 
-        ChaosGpu.executor().resizeBuffer(this.bufferId, (long) newCapacity * ChaosGpuLayout.MAT4_BYTES, (long) this.usedMatrices * ChaosGpuLayout.MAT4_BYTES);
+        int oldBytes = this.capacityMatrices * ChaosGpuLayout.MAT4_BYTES;
+        int newBytes = newCapacity * ChaosGpuLayout.MAT4_BYTES;
+        this.mirror = MemoryUtil.memRealloc(this.mirror, newBytes).order(ByteOrder.nativeOrder());
+        MemoryUtil.memSet(MemoryUtil.memAddress(this.mirror) + oldBytes, 0, newBytes - oldBytes);
+        this.uploadView = this.mirror.duplicate().order(ByteOrder.nativeOrder());
+        this.dirty.grow(newCapacity);
+        ChaosGpu.executor().resizeBuffer(this.bufferId, (long) newBytes, (long) this.usedMatrices * ChaosGpuLayout.MAT4_BYTES);
         this.capacityMatrices = newCapacity;
     }
 
@@ -199,9 +260,7 @@ public final class ChaosEnginePoseBank implements AutoCloseable {
         this.bakedPoses.clear();
         this.freeTransientSlots.clear();
         this.layouts.clear();
-        if (this.staging != null) {
-            MemoryUtil.memFree(this.staging);
-            this.staging = null;
-        }
+        MemoryUtil.memFree(this.mirror);
+        this.dirty.clear();
     }
 }

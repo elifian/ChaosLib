@@ -19,6 +19,7 @@ import dev.elifian.chaoslib.common.platform.ClientOnly;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 
 import java.util.HashMap;
@@ -103,7 +104,8 @@ public final class ChaosGpuGeoRenderer {
         return ChaosGpuWorldRenderDispatcher.enqueue(renderType, mesh, texture, emissiveTexture, poseStack.last().pose(), packedLight, boneLightData, bonePoseData, emissiveMaskData, emissiveStrength);
     }
 
-    private static boolean shouldNormalizeAnimatedTextureUv(ResourceLocation texture, Set<String> includedBones) {
+    /** A render pass of some bones with an animated texture maps those bones' UV bounds to the whole frame. */
+    public static boolean shouldNormalizeAnimatedTextureUv(ResourceLocation texture, @Nullable Set<String> includedBones) {
         return includedBones != null && !includedBones.isEmpty() && UV_NORMALIZATION_CACHE.computeIfAbsent(texture, AnimatedTextureSupport::requiresUvNormalization);
     }
 

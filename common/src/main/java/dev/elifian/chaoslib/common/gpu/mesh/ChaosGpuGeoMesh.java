@@ -268,7 +268,7 @@ public final class ChaosGpuGeoMesh implements AutoCloseable {
         int[] boneDepths = buildBoneDepths(parentIndices);
         List<IndexedLocator> indexedLocators = buildIndexedLocators(indexedBones, boneIndices);
 
-        UvRegion normalizedUvRegion = normalizeUvToBounds ? collectUvRegion(indexedBones, boneIndices, includedBones) : null;
+        UvRegion normalizedUvRegion = normalizeUvToBounds ? uvRegion(model, includedBones) : null;
         GeometryBufferBuilder geometry = new GeometryBufferBuilder(16_384);
         CubeRanges cubeRanges = new CubeRanges();
         for (GeoBone bone : indexedBones) {
@@ -286,17 +286,31 @@ public final class ChaosGpuGeoMesh implements AutoCloseable {
         return new ChaosGpuGeoMesh(uploaded.vertexArrayId(), uploaded.vertexBufferId(), uploaded.vertexCount(), Collections.unmodifiableList(indexedBones), Collections.unmodifiableList(indexedLocators), Map.copyOf(boneIndices), parentIndices, boneDepths, geometry.minU(), geometry.minV(), geometry.maxU(), geometry.maxV(), cubeRanges);
     }
 
-    private static UvRegion collectUvRegion(List<GeoBone> indexedBones, Map<GeoBone, Integer> boneIndices, Set<String> includedBones) {
-        GeometryBufferBuilder bounds = new GeometryBufferBuilder(0);
-        for (GeoBone bone : indexedBones) {
-            if (includedBones != null && !includedBones.contains(bone.getName())) continue;
+    /** UV bounds of the included bones' cubes, which a render pass texture covers whole; null when they already span it. */
+    public static @Nullable UvRegion uvRegion(BakedGeoModel model, @Nullable Set<String> includedBones) {
+        float[] bounds = {Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY};
+        for (GeoBone bone : model.topLevelBones()) includeUvBounds(bone, includedBones, bounds);
+        if (bounds[0] > bounds[2]) return null;
 
-            int boneIndex = boneIndices.get(bone);
-            for (GeoCube cube : bone.getCubes()) emitCube(bounds, cube, boneIndex, null);
-        }
-        UvRegion region = new UvRegion(bounds.minU(), bounds.minV(), bounds.maxU() - bounds.minU(), bounds.maxV() - bounds.minV());
-        bounds.close();
+        UvRegion region = new UvRegion(bounds[0], bounds[1], bounds[2] - bounds[0], bounds[3] - bounds[1]);
         return region.isFullCoverage() ? null : region;
+    }
+
+    private static void includeUvBounds(GeoBone bone, @Nullable Set<String> includedBones, float[] bounds) {
+        if (includedBones == null || includedBones.contains(bone.getName())) {
+            for (GeoCube cube : bone.getCubes()) {
+                for (GeoQuad quad : cube.quads()) {
+                    if (quad == null) continue;
+                    for (GeoVertex vertex : quad.vertices()) {
+                        bounds[0] = Math.min(bounds[0], vertex.texU());
+                        bounds[1] = Math.min(bounds[1], vertex.texV());
+                        bounds[2] = Math.max(bounds[2], vertex.texU());
+                        bounds[3] = Math.max(bounds[3], vertex.texV());
+                    }
+                }
+            }
+        }
+        for (GeoBone child : bone.getChildBones()) includeUvBounds(child, includedBones, bounds);
     }
 
     private static List<IndexedLocator> buildIndexedLocators(List<GeoBone> indexedBones, Map<GeoBone, Integer> boneIndices) {
@@ -506,6 +520,7 @@ public final class ChaosGpuGeoMesh implements AutoCloseable {
         private int[] vertexCounts = new int[16];
         private float[] largestSides = new float[16];
         private boolean[] flat = new boolean[16];
+        private boolean[] doubleSided = new boolean[16];
 
         private void add(int firstVertex, int vertexCount, GeoCube cube) {
             if (vertexCount <= 0) return;
@@ -515,6 +530,7 @@ public final class ChaosGpuGeoMesh implements AutoCloseable {
                 this.vertexCounts = Arrays.copyOf(this.vertexCounts, capacity);
                 this.largestSides = Arrays.copyOf(this.largestSides, capacity);
                 this.flat = Arrays.copyOf(this.flat, capacity);
+                this.doubleSided = Arrays.copyOf(this.doubleSided, capacity);
             }
 
             float minX = Float.POSITIVE_INFINITY;
@@ -542,6 +558,7 @@ public final class ChaosGpuGeoMesh implements AutoCloseable {
             this.vertexCounts[this.count] = vertexCount;
             this.largestSides[this.count] = Math.max(sizeX, Math.max(sizeY, sizeZ));
             this.flat[this.count] = Math.min(sizeX, Math.min(sizeY, sizeZ)) < FLAT_EPSILON;
+            this.doubleSided[this.count] = this.flat[this.count] || cube.isDoubleSided();
             this.count++;
         }
 
@@ -563,6 +580,10 @@ public final class ChaosGpuGeoMesh implements AutoCloseable {
 
         public boolean isFlat(int cube) {
             return this.flat[cube];
+        }
+
+        public boolean isDoubleSided(int cube) {
+            return this.doubleSided[cube];
         }
     }
 

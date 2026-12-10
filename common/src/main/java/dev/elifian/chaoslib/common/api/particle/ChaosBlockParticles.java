@@ -6,6 +6,7 @@ import dev.elifian.chaoslib.common.api.ChaosApi;
 import dev.elifian.chaoslib.common.client.particle.ChaosBreakParticle;
 import dev.elifian.chaoslib.common.client.particle.ChaosBreakParticles;
 import dev.elifian.chaoslib.common.client.texture.ChaosBreakTextureFactory;
+import dev.elifian.chaoslib.common.engine.binding.ChaosBlockBindings;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import dev.elifian.chaoslib.common.util.IdentifierUtil;
 import net.minecraft.client.Minecraft;
@@ -15,7 +16,9 @@ import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
@@ -25,13 +28,29 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
-/** Creates block particles that sample a texture of the block's own choosing instead of the block atlas. */
+/**
+ * Creates block particles that sample a texture of the block's own choosing instead of the block atlas. The texture
+ * comes from a {@link ChaosBreakParticleProvider} the block implements, else one registered for the block, else one
+ * registered for a tag of the block.
+ */
 @ClientOnly
 @ChaosApi.Since("2.2.0")
 public final class ChaosBlockParticles {
     private static final Map<ResourceLocation, @Nullable ResourceLocation> BREAK_TEXTURES = new HashMap<>();
+    private static final ChaosBlockBindings<ChaosBreakParticleProvider> PROVIDERS = new ChaosBlockBindings<>(block -> block instanceof ChaosBreakParticleProvider provider ? provider : null);
 
     private ChaosBlockParticles() {
+    }
+
+    /** Break particles of a block whose class you do not own; call during client initialisation. */
+    @ChaosApi.Since("3.1.0")
+    public static void register(Block block, ChaosBreakParticleProvider provider) {
+        PROVIDERS.put(block, provider);
+    }
+
+    @ChaosApi.Since("3.1.0")
+    public static void register(TagKey<Block> tag, ChaosBreakParticleProvider provider) {
+        PROVIDERS.put(tag, provider);
     }
 
     /**
@@ -68,8 +87,9 @@ public final class ChaosBlockParticles {
 
     /** Particle texture of the block, null to keep vanilla particles. */
     public static @Nullable ResourceLocation textureFor(BlockState state, BlockGetter level, @Nullable BlockPos pos) {
-        if (pos == null || !(state.getBlock() instanceof ChaosBreakParticleProvider provider)) return null;
-        return provider.getBreakParticleTexture(state, level, pos);
+        if (pos == null) return null;
+        ChaosBreakParticleProvider provider = PROVIDERS.of(state);
+        return provider == null ? null : provider.getBreakParticleTexture(state, level, pos);
     }
 
     /** Vanilla terrain particle drawn with the given texture. */

@@ -26,10 +26,8 @@ import java.util.Objects;
  * texture at the pixel's UV, or vec4(0) without one. Prefix helper names declared next to the hooks so they do not
  * clash with engine names.
  *
- * Under a shader pack mobs run the hooks inside the pack's entity program. Under Iris, pixels with emissive above 0
- * are drawn again through the pack's glowing-entity program, and mobs whose pack program cannot host the effect use
- * {@link Builder#fallbackTint}. Under a ChaosShaderPackRenderer emissive marks pixels self-lit on the pack surface and
- * blocks run the fragment hook too. Blocks under Iris, and block vertex hooks under any pack, draw without the effect.
+ * Under a ChaosShaderPackRenderer mobs and blocks run the hooks inside the pack program and emissive marks pixels
+ * self-lit on the pack surface. Mobs whose pack program cannot host the effect use {@link Builder#fallbackTint}.
  *
  * Effects are compared by identity: create each one once and keep it in a constant.
  */
@@ -42,18 +40,26 @@ public final class ChaosShaderEffect {
     private final @Nullable String vertexSource;
     private final @Nullable String fragmentSource;
     private final boolean translucent;
+    private final boolean opaque;
+    private final boolean outline;
     private final @Nullable FallbackTint fallbackTint;
     private final @Nullable ResourceLocation maskTexture;
+    private final @Nullable ResourceLocation glintTexture;
     private final boolean emissive;
+    private final boolean blockShading;
 
     private ChaosShaderEffect(Builder builder) {
         this.id = builder.id;
         this.vertexSource = builder.vertexSource;
         this.fragmentSource = builder.fragmentSource;
         this.translucent = builder.translucent;
+        this.opaque = builder.opaque && !builder.translucent;
+        this.outline = builder.outline && !builder.translucent;
         this.fallbackTint = builder.fallbackTint;
         this.maskTexture = builder.maskTexture;
+        this.glintTexture = builder.glintTexture;
         this.emissive = builder.emissive && builder.fragmentSource != null;
+        this.blockShading = builder.blockShading;
     }
 
     public static Builder builder(ResourceLocation id) {
@@ -107,6 +113,20 @@ public final class ChaosShaderEffect {
         return this.translucent;
     }
 
+    /** Whether instances keep transparent texels, see {@link Builder#opaque}. */
+    @ChaosApi.Since("3.1.0")
+    @ChaosApi.Experimental
+    public boolean opaque() {
+        return this.opaque;
+    }
+
+    /** Whether instances draw as the game's outline render type, see {@link Builder#outline}. */
+    @ChaosApi.Since("3.1.0")
+    @ChaosApi.Experimental
+    public boolean outline() {
+        return this.outline;
+    }
+
     /** Whether the fragment hook sets f.emissive, see {@link Builder#emissive}. */
     public boolean emissive() {
         return this.emissive;
@@ -115,6 +135,20 @@ public final class ChaosShaderEffect {
     /** Texture sampled into f.mask, null when the effect has none. */
     public @Nullable ResourceLocation maskTexture() {
         return this.maskTexture;
+    }
+
+    /** The {@link Builder#glint} texture, or null for an effect without a glint. */
+    @ChaosApi.Since("3.1.0")
+    @ChaosApi.Experimental
+    public @Nullable ResourceLocation glintTexture() {
+        return this.glintTexture;
+    }
+
+    /** Whether instances are lit like Flywheel block parts, see {@link Builder#blockShading}. */
+    @ChaosApi.Since("3.0.0")
+    @ChaosApi.Experimental
+    public boolean blockShading() {
+        return this.blockShading;
     }
 
     /** Parameters for one instance. */
@@ -162,9 +196,13 @@ public final class ChaosShaderEffect {
         private @Nullable String vertexSource;
         private @Nullable String fragmentSource;
         private boolean translucent;
+        private boolean opaque;
+        private boolean outline;
         private @Nullable FallbackTint fallbackTint;
         private @Nullable ResourceLocation maskTexture;
+        private @Nullable ResourceLocation glintTexture;
         private boolean emissive;
+        private boolean blockShading;
 
         private Builder(ResourceLocation id) {
             this.id = Objects.requireNonNull(id, "id");
@@ -188,6 +226,32 @@ public final class ChaosShaderEffect {
             return this;
         }
 
+        /**
+         * Draws instances of this effect as entitySolid draws, without the alpha cutoff: transparent texels keep their
+         * colour, as on vanilla beds and bells. A shader pack draws them with its solid entity program. Ignored with
+         * {@link #translucent}.
+         */
+        @ChaosApi.Since("3.1.0")
+        @ChaosApi.Experimental
+        public Builder opaque() {
+            this.opaque = true;
+            return this;
+        }
+
+        /**
+         * Draws instances of this effect as RenderType.outline draws: the flat silhouette of every texel with alpha, in
+         * the vertex colour, without depth test or culling, into the target the game gives that render type, also with a
+         * shader pack. On 1.20.1 and 1.21.1 that is the entity outline target: 1.21.1 lays it over every frame, 1.20.1
+         * only while a glowing entity is on screen, and both post-process it into glowing edges then. On 26.3 that is
+         * the main target, over the level's solid and translucent geometry. Ignored with {@link #translucent}.
+         */
+        @ChaosApi.Since("3.1.0")
+        @ChaosApi.Experimental
+        public Builder outline() {
+            this.outline = true;
+            return this;
+        }
+
         /** Tint used instead of the GLSL while a shader pack is active. */
         public Builder fallbackTint(FallbackTint fallbackTint) {
             this.fallbackTint = Objects.requireNonNull(fallbackTint, "fallbackTint");
@@ -204,11 +268,35 @@ public final class ChaosShaderEffect {
         }
 
         /**
+         * Lays a texture of the model's layout over it wherever its alpha reaches 0.1, lit as the model, and the moving
+         * enchantment glint of an armour layer over those texels, as an enchanted armour layer draws: Entity Texture
+         * Features' _enchant textures. The overlay applies after the fragment hook and before the alpha cutoff; the glint
+         * adds after lighting and fog, at the player's glint speed and strength. Without a shader pack only.
+         */
+        @ChaosApi.Since("3.1.0")
+        @ChaosApi.Experimental
+        public Builder glint(ResourceLocation texture) {
+            this.glintTexture = Objects.requireNonNull(texture, "texture");
+            return this;
+        }
+
+        /**
          * Declares that the fragment hook sets f.emissive. Only such effects get the extra glowing-entity draw under
          * a shader pack; without a pack the flag changes nothing.
          */
         public Builder emissive() {
             this.emissive = true;
+            return this;
+        }
+
+        /**
+         * Lights instances like terrain and Flywheel block parts: the filtered lightmap sampled between texels instead of
+         * the texel entities fetch. Without a shader pack only; packs light by their own rules.
+         */
+        @ChaosApi.Since("3.0.0")
+        @ChaosApi.Experimental
+        public Builder blockShading() {
+            this.blockShading = true;
             return this;
         }
 

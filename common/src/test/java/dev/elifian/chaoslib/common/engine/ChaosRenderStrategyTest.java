@@ -8,6 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 final class ChaosRenderStrategyTest {
     @Test
     void legacyIsPortable() {
-        assertEquals(ChaosRenderStrategy.PORTABLE, ChaosRenderStrategy.select(ChaosRetainedBackend.LEGACY, null));
+        assertEquals(ChaosRenderStrategy.PORTABLE, ChaosRenderStrategy.select(ChaosRetainedBackend.LEGACY, true));
     }
 }

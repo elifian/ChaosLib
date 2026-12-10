@@ -9,7 +9,6 @@ import java.util.function.Supplier;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 
-
 public final class GeoModelLoader {
     private static Supplier<ResourceManager> clientResourceManager = () -> {
         throw new IllegalStateException("No client resource manager is registered");

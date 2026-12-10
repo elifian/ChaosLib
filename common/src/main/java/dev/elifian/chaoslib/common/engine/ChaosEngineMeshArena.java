@@ -176,7 +176,7 @@ public final class ChaosEngineMeshArena implements AutoCloseable {
                 }
                 raw.put(unique);
             }
-            if (cubes.isFlat(cube)) {
+            if (cubes.isDoubleSided(cube)) {
                 int end = raw.position();
                 for (int triangle = cubeFirstIndex; triangle < end; triangle += 3) {
                     raw.put(raw.get(triangle));

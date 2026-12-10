@@ -9,7 +9,10 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 import net.minecraft.core.BlockPos;
 //#endif
 //#if MC < 26.3
+import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
+import java.util.SortedSet;
 import net.minecraft.client.renderer.culling.Frustum;
+import net.minecraft.server.level.BlockDestructionProgress;
 import org.spongepowered.asm.mixin.gen.Invoker;
 //#endif
 
@@ -24,5 +27,8 @@ public interface WorldRendererAccessor {
 
     @Invoker("setBlockDirty")
     void invokeScheduleSectionRender(BlockPos pos, boolean important);
+
+    @Accessor("destructionProgress")
+    Long2ObjectMap<SortedSet<BlockDestructionProgress>> getDestructionProgress();
 //#endif
 }

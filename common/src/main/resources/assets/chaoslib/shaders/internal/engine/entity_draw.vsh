@@ -2,6 +2,7 @@
 
 #include "shared.glsl"
 #include "effect_api.glsl"
+#include "channels.glsl"
 // @chaos_effect_hook
 
 layout(location = 0) in vec3 Position;
@@ -15,10 +16,6 @@ layout(location = 7) in uint InstanceId;
 
 layout(std430, binding = CHAOS_BINDING_ENGINE_INSTANCES) readonly buffer ChaosEngineEntityInstances {
     ChaosEngineEntityInstance instances[];
-};
-
-layout(std430, binding = CHAOS_BINDING_ENGINE_POSES) readonly buffer ChaosEnginePoseBank {
-    mat4 poses[];
 };
 
 uniform mat4 ProjMat;
@@ -52,6 +49,13 @@ void main() {
     vec3 local = (boneMatrix * vec4(Position, 1.0)).xyz;
     vec3 localNormal = mat3(boneMatrix) * Normal.xyz;
 
+    float partialTick = fract(PartialTick - instance.pitch.z);
+    vec3 prevCentre = chaosEngineEntityCentre(
+            instance.prevBlockAndSlot.xyz, instance.prevOffsetAndYaw.xyz, CameraBlock, CameraFrac);
+    vec3 currCentre = chaosEngineEntityCentre(
+            instance.currBlockAndFlags.xyz, instance.currOffsetAndYaw.xyz, CameraBlock, CameraFrac);
+    chaosEffectOrigin = mix(prevCentre, currCentre, partialTick);
+
     ChaosEffectVertex effectVertex = ChaosEffectVertex(local, localNormal, UV0, Color, BoneIndex);
     chaosEffectVertex(effectVertex, instance.effectParams, EngineTime);
     local = effectVertex.position;
@@ -72,7 +76,6 @@ void main() {
                 localNormal.z);
     }
 
-    float partialTick = fract(PartialTick - instance.pitch.z);
     float pitch = mix(instance.pitch.x, instance.pitch.y, partialTick);
     float sinPitch = sin(pitch);
     float cosPitch = cos(pitch);
@@ -95,11 +98,7 @@ void main() {
             localNormal.y,
             -sinYaw * localNormal.x + cosYaw * localNormal.z);
 
-    vec3 prevCentre = chaosEngineEntityCentre(
-            instance.prevBlockAndSlot.xyz, instance.prevOffsetAndYaw.xyz, CameraBlock, CameraFrac);
-    vec3 currCentre = chaosEngineEntityCentre(
-            instance.currBlockAndFlags.xyz, instance.currOffsetAndYaw.xyz, CameraBlock, CameraFrac);
-    vec3 relative = mix(prevCentre, currCentre, partialTick) + local;
+    vec3 relative = chaosEffectOrigin + local;
     vec4 viewPosition = ModelViewMat * vec4(relative, 1.0);
 
     gl_Position = ProjMat * viewPosition;

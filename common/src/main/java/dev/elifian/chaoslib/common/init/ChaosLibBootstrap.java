@@ -8,7 +8,6 @@ import dev.elifian.chaoslib.common.client.animation.GeoAnimationLoader;
 import dev.elifian.chaoslib.common.client.animation.GeoAnimationRuntime;
 import dev.elifian.chaoslib.common.client.multipart.GeoMultipartPoseClientHandler;
 import dev.elifian.chaoslib.common.client.resource.ChaosLibClientReloadManager;
-import dev.elifian.chaoslib.common.compat.sodium.ChaosSodiumCompatBootstrap;
 import dev.elifian.chaoslib.common.config.ChaosLibClientConfig;
 import dev.elifian.chaoslib.common.config.ChaosLibCommonConfig;
 import dev.elifian.chaoslib.common.gpu.backend.ChaosGpuBoneResolveDispatcher;
@@ -20,6 +19,7 @@ import dev.elifian.chaoslib.common.molang.query.render.MolangRenderQueryProvider
 import dev.elifian.chaoslib.common.multipart.registry.GeoMultipartDefinitionClientSync;
 import dev.elifian.chaoslib.common.network.GeoClientPacketDispatcher;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
+import dev.elifian.chaoslib.common.platform.ClientServices;
 import dev.elifian.chaoslib.common.platform.Services;
 import dev.elifian.chaoslib.common.renderer.hook.ChaosLibTickSpreadPolicy;
 import dev.elifian.chaoslib.common.tick.ChaosClientTickSpreader;
@@ -28,13 +28,13 @@ import net.minecraft.client.Minecraft;
 import dev.elifian.chaoslib.common.compat.sodium.ChaosGpuSkinningDebugLog;
 //#endif
 //#if MC >= 1.21.1
+//$$ import dev.elifian.chaoslib.common.compat.sodium.ChaosSodiumCompatBootstrap;
 //$$ import dev.elifian.chaoslib.common.compat.sodium.ChaosSodiumDebugOverlay;
 //#endif
 //#if MC >= 26.3
 //$$ import dev.elifian.chaoslib.common.multipart.runtime.GeoMultipartChunkTickets;
 //#endif
 //#if MC < 26.3
-import dev.elifian.chaoslib.common.api.example.IrisCustomShaderExample;
 import dev.elifian.chaoslib.common.gpu.shader.ChaosGpuShaderManager;
 //#endif
 
@@ -65,12 +65,14 @@ public final class ChaosLibBootstrap {
         ChaosClientTickSpreader.setPolicy(new ChaosLibTickSpreadPolicy());
 
         registerShaders();
-        Services.CLIENT_LIFECYCLE.onClientResourceReload(ChaosLibClientReloadManager::reload);
+        ClientServices.CLIENT_LIFECYCLE.onClientResourceReload(ChaosLibClientReloadManager::reload);
         registerDebugOverlay();
 
         if (ChaosLibCommonConfig.examplesEnabled()) ChaosExampleRegistrations.registerRenderers();
         ChaosClientRenderRegistrar.register();
-        registerShaderPackCompat();
+//#if MC >= 1.21.1
+        //$$ ChaosSodiumCompatBootstrap.registerIfAvailable();
+//#endif
 //#if MC < 26.3
         dev.elifian.chaoslib.common.compat.fallenlib.FallenLibCompat.registerIfAvailable();
 //#endif
@@ -79,26 +81,17 @@ public final class ChaosLibBootstrap {
     @ClientOnly
     private static void registerDebugOverlay() {
 //#if MC >= 1.21.1
-        //$$ Services.CLIENT_LIFECYCLE.registerDebugOverlay(ChaosSodiumDebugOverlay::renderOverlay);
+        //$$ ClientServices.CLIENT_LIFECYCLE.registerDebugOverlay(ChaosSodiumDebugOverlay::renderOverlay);
 //#else
-        Services.CLIENT_LIFECYCLE.registerDebugOverlay(ChaosGpuSkinningDebugLog::renderOverlay);
-//#endif
-    }
-
-    @ClientOnly
-    private static void registerShaderPackCompat() {
-//#if MC >= 1.21.1
-        //$$ ChaosSodiumCompatBootstrap.registerIfAvailable();
-//#else
-        Services.SHADER_PACK_COMPAT.registerIfAvailable();
+        ClientServices.CLIENT_LIFECYCLE.registerDebugOverlay(ChaosGpuSkinningDebugLog::renderOverlay);
 //#endif
     }
 
 //#if MC >= 26.3
     //$$ @ClientOnly
     //$$ private static void registerShaders() {
-        //$$ Services.CLIENT_LIFECYCLE.onRegisterShaders(ChaosGuiShaderManager::registerShaders);
-        //$$ Services.CLIENT_LIFECYCLE.onClientResourceReload(resourceManager -> {
+        //$$ ClientServices.CLIENT_LIFECYCLE.onRegisterShaders(ChaosGuiShaderManager::registerShaders);
+        //$$ ClientServices.CLIENT_LIFECYCLE.onClientResourceReload(resourceManager -> {
             //$$ ChaosGpuRuntimePolicy.initialize();
             //$$ try {
                 //$$ ChaosGpuBoneResolveDispatcher.prewarm();
@@ -109,11 +102,10 @@ public final class ChaosLibBootstrap {
 //#else
     @ClientOnly
     private static void registerShaders() {
-        Services.CLIENT_LIFECYCLE.onRegisterShaders(registry -> {
+        ClientServices.CLIENT_LIFECYCLE.onRegisterShaders(registry -> {
             ChaosGpuRuntimePolicy.initialize();
             ChaosGpuShaderManager.registerShaders(registry);
             ChaosGuiShaderManager.registerShaders(registry);
-            if (ChaosLibCommonConfig.examplesEnabled()) IrisCustomShaderExample.registerShader(registry);
             try {
                 ChaosGpuBoneResolveDispatcher.prewarm();
             } catch (RuntimeException ignored) {

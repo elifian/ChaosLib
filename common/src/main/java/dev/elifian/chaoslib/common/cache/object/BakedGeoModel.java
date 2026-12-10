@@ -2,7 +2,6 @@ package dev.elifian.chaoslib.common.cache.object;
 
 import dev.elifian.chaoslib.common.loading.json.raw.ModelProperties;
 
-
 import java.util.*;
 
 public record BakedGeoModel(List<GeoBone> topLevelBones, ModelProperties properties, Map<String, GeoBone> boneIndex, List<GeoBone> orderedBones, Set<String> boneNames) {

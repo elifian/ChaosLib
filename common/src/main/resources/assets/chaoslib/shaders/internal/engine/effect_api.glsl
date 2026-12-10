@@ -14,3 +14,7 @@ struct ChaosEffectFragment {
     int bone;
     vec4 mask;
 };
+
+// Instance origin relative to the camera in world orientation (a block's centre, an entity's position), set before the
+// vertex hook runs; hooks that turn geometry towards the camera read it.
+vec3 chaosEffectOrigin;

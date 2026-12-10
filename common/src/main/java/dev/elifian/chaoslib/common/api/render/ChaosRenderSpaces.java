@@ -2,7 +2,8 @@ package dev.elifian.chaoslib.common.api.render;
 
 import dev.elifian.chaoslib.common.api.ChaosApi;
 import dev.elifian.chaoslib.common.engine.ChaosEngineSpaces;
-import dev.elifian.chaoslib.common.api.block.ChaosRetainedBlock;
+import dev.elifian.chaoslib.common.api.block.ChaosRetainedAppearanceProvider;
+import dev.elifian.chaoslib.common.api.block.ChaosRetainedBlocks;
 import dev.elifian.chaoslib.common.api.light.ChaosLightEmitter;
 import dev.elifian.chaoslib.common.api.light.ChaosLightRegistry;
 import dev.elifian.chaoslib.common.engine.ChaosEngine;
@@ -66,10 +67,8 @@ public final class ChaosRenderSpaces {
                 int lightLevel = state.getLightEmission();
                 if (lightLevel <= 0) continue;
                 int color = ChaosLightRegistry.emittedColor(state);
-                boolean retainedLight = state.getBlock() instanceof ChaosRetainedBlock retained && retained.getLightColor(state) != ChaosRetainedBlock.NO_LIGHT_COLOR;
-                if (color == ChaosLightEmitter.NONE && retainedLight) {
-                    color = ((ChaosRetainedBlock) state.getBlock()).getLightColor(state);
-                }
+                ChaosRetainedAppearanceProvider retained = color == ChaosLightEmitter.NONE ? ChaosRetainedBlocks.of(state) : null;
+                if (retained != null && retained.getLightColor(state) != ChaosRetainedAppearanceProvider.NO_LIGHT_COLOR) color = retained.getLightColor(state);
                 transform.transformPosition(world.set(x + 0.5, y + 0.5, z + 0.5));
                 sink.accept(position, state, world.x, world.y, world.z, lightLevel, color == ChaosLightEmitter.NONE ? WHITE : color);
             }

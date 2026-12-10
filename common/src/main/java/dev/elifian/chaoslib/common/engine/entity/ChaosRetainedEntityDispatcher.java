@@ -127,7 +127,7 @@ public final class ChaosRetainedEntityDispatcher<T extends Entity & ChaosRetaine
     //$$ public void submit(RenderState<T> state, PoseStack poseStack, MultiBufferSource bufferSource, CameraRenderState camera) {
         //$$ T entity = state.entity;
         //$$ ChaosRetainedEntityManager.ensureRegistered(entity);
-        //$$ if (ChaosShaderPackRendering.isShaderPackActive() && !ChaosRetainedEntityManager.drawsWithShaderPack(entity)) {
+        //$$ if (!ChaosRetainedEntityManager.drawsInScene(entity)) {
             //$$ ChaosRetainedEntityManager.renderImmediate(entity, state.partialTick, poseStack, bufferSource, state.lightCoords);
         //$$ }
         //$$ ChaosRetainedEntityRenderer<T, Object> renderer = retainedRenderer(entity);
@@ -153,7 +153,7 @@ public final class ChaosRetainedEntityDispatcher<T extends Entity & ChaosRetaine
     @Override
     public void render(T entity, float entityYaw, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight) {
         ChaosRetainedEntityManager.ensureRegistered(entity);
-        if (ChaosShaderPackRendering.isShaderPackActive() && !ChaosRetainedEntityManager.drawsWithShaderPack(entity)) {
+        if (!ChaosRetainedEntityManager.drawsInScene(entity)) {
             ChaosRetainedEntityManager.renderImmediate(entity, partialTick, poseStack, bufferSource, packedLight);
         }
         ChaosRetainedEntityRenderer<T, Object> renderer = retainedRenderer(entity);

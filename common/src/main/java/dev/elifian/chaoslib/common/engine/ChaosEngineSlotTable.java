@@ -10,24 +10,27 @@ import org.lwjgl.system.MemoryUtil;
 
 @ClientOnly
 public abstract class ChaosEngineSlotTable implements ChaosEngineInstanceStorage {
-    private static final int NO_SLOT = -1;
     private static final int MIN_CAPACITY = 256;
 
     private final int recordBytes;
     private final ChaosGpuBuffer bufferId;
     protected ByteBuffer mirror;
+    // Upload view over the mirror, so a flush positions it instead of duplicating.
+    private ByteBuffer uploadView;
+    private final ChaosEngineDirtyRuns dirty;
+    private final ChaosEngineDirtyRuns.Upload upload = this::upload;
     private int capacity;
     private int highWater;
     private int[] freeSlots = new int[64];
     private int freeCount;
-    private int dirtyMinSlot = NO_SLOT;
-    private int dirtyMaxSlot = NO_SLOT;
 
     protected ChaosEngineSlotTable(String label, int recordBytes, int initialCapacity) {
         this.recordBytes = recordBytes;
         this.capacity = Math.max(MIN_CAPACITY, initialCapacity);
         this.mirror = MemoryUtil.memAlloc(this.capacity * recordBytes).order(ByteOrder.nativeOrder());
         MemoryUtil.memSet(this.mirror, 0);
+        this.uploadView = this.mirror.duplicate().order(ByteOrder.nativeOrder());
+        this.dirty = new ChaosEngineDirtyRuns(this.capacity);
         this.bufferId = ChaosGpu.executor().createBuffer(label, (long) this.capacity * recordBytes, ChaosGpuBufferUsage.DYNAMIC);
     }
 
@@ -71,24 +74,17 @@ public abstract class ChaosEngineSlotTable implements ChaosEngineInstanceStorage
     }
 
     protected final void markDirty(int slot) {
-        if (this.dirtyMinSlot == NO_SLOT || slot < this.dirtyMinSlot) this.dirtyMinSlot = slot;
-        if (slot > this.dirtyMaxSlot) this.dirtyMaxSlot = slot;
+        this.dirty.mark(slot, 1);
     }
 
     @Override
     public boolean flush() {
-        if (this.dirtyMinSlot == NO_SLOT) return false;
-        int firstSlot = this.dirtyMinSlot;
-        int lastSlot = Math.min(this.dirtyMaxSlot, this.capacity - 1);
-        this.dirtyMinSlot = NO_SLOT;
-        this.dirtyMaxSlot = NO_SLOT;
-        if (lastSlot < firstSlot) return false;
-        int offset = recordOffset(firstSlot);
-        int length = (lastSlot - firstSlot + 1) * this.recordBytes;
-        ByteBuffer slice = this.mirror.duplicate().order(ByteOrder.nativeOrder());
-        slice.position(offset).limit(offset + length);
-        ChaosGpu.executor().writeBuffer(this.bufferId, offset, slice);
-        return true;
+        return this.dirty.flush(this.upload);
+    }
+
+    private void upload(int firstSlot, int endSlot) {
+        this.uploadView.limit(recordOffset(endSlot)).position(recordOffset(firstSlot));
+        ChaosGpu.executor().writeBuffer(this.bufferId, recordOffset(firstSlot), this.uploadView);
     }
 
     private void grow() {
@@ -101,6 +97,8 @@ public abstract class ChaosEngineSlotTable implements ChaosEngineInstanceStorage
         grown.clear();
         MemoryUtil.memFree(this.mirror);
         this.mirror = grown;
+        this.uploadView = grown.duplicate().order(ByteOrder.nativeOrder());
+        this.dirty.grow(newCapacity);
         ChaosGpu.executor().resizeBuffer(this.bufferId, (long) newCapacity * this.recordBytes, (long) this.highWater * this.recordBytes);
         this.capacity = newCapacity;
     }
@@ -110,8 +108,7 @@ public abstract class ChaosEngineSlotTable implements ChaosEngineInstanceStorage
         MemoryUtil.memSet(this.mirror, 0);
         this.highWater = 0;
         this.freeCount = 0;
-        this.dirtyMinSlot = NO_SLOT;
-        this.dirtyMaxSlot = NO_SLOT;
+        this.dirty.clear();
     }
 
     @Override

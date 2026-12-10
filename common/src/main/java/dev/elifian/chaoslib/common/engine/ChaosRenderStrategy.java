@@ -11,16 +11,16 @@ public enum ChaosRenderStrategy {
     GPU_DRIVEN,
     PORTABLE;
 
-    public static ChaosRenderStrategy select(ChaosRetainedBackend preferred, ChaosGpuExecutor executor) {
-        if (preferred != ChaosRetainedBackend.AUTO) return PORTABLE;
-        try {
-            return executor.supports(ChaosGpuFeature.MULTI_DRAW_INDIRECT) ? GPU_DRIVEN : PORTABLE;
-        } catch (IllegalStateException exception) {
-            return PORTABLE;
-        }
+    public static ChaosRenderStrategy select(ChaosRetainedBackend preferred, boolean multiDrawIndirect) {
+        return preferred == ChaosRetainedBackend.AUTO && multiDrawIndirect ? GPU_DRIVEN : PORTABLE;
     }
 
+    /** Render thread only: reads the GL capabilities of the current context. */
     public static ChaosRenderStrategy select() {
-        return select(ChaosRetainedBackend.preferred(), ChaosGpu.executor());
+        return select(ChaosRetainedBackend.preferred(), supportsMultiDrawIndirect(ChaosGpu.executor()));
+    }
+
+    public static boolean supportsMultiDrawIndirect(ChaosGpuExecutor executor) {
+        return executor.supports(ChaosGpuFeature.MULTI_DRAW_INDIRECT);
     }
 }

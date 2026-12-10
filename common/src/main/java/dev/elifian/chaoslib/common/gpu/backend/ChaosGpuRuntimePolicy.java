@@ -79,8 +79,4 @@ public final class ChaosGpuRuntimePolicy {
     public static boolean isCoreGpuShaderSupported() {
         return ChaosGpu.executor().supports(ChaosGpuFeature.GLSL_150);
     }
-
-    public static boolean isShaderPackTransformFeedbackSupported() {
-        return isTextureBufferSupported() && isCoreGpuShaderSupported();
-    }
 }

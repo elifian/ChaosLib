@@ -9,7 +9,6 @@ import dev.elifian.chaoslib.common.engine.entity.ChaosEngineEntityScene;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import org.jetbrains.annotations.Nullable;
 
-/** The retained renderer state of one client level; a secondary one draws a level the player is not in, without entities or coloured light. */
 @ClientOnly
 final class ChaosEngineContext {
     final boolean secondary;
@@ -21,6 +20,8 @@ final class ChaosEngineContext {
     @Nullable ChaosEngineEntityScene entityScene;
     boolean initializationFailed;
     boolean framePrepared;
+    /** Whether the backend was built while an Iris or Oculus pack without a ChaosLib pack renderer ran. */
+    boolean foreignShaderPack;
 
     ChaosEngineContext(boolean secondary) {
         this.secondary = secondary;

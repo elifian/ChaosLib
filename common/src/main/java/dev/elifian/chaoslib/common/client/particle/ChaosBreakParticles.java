@@ -1,6 +1,5 @@
 package dev.elifian.chaoslib.common.client.particle;
 
-
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;

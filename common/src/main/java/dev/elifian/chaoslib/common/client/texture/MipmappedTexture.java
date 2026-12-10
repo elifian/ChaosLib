@@ -1,9 +1,12 @@
 package dev.elifian.chaoslib.common.client.texture;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import dev.elifian.chaoslib.common.mixin.render.texture.TextureManagerAccessor;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.SimpleTexture;
+import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.HashSet;
@@ -17,6 +20,8 @@ import java.util.Set;
 //$$ import com.mojang.renderpearl.api.textures.FilterMode;
 //$$ import com.mojang.renderpearl.api.textures.GpuTexture;
 //$$ import net.minecraft.client.renderer.texture.TextureContents;
+//$$ import java.util.ArrayList;
+//$$ import java.util.List;
 //#else
 import com.mojang.blaze3d.platform.TextureUtil;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -26,15 +31,14 @@ import net.minecraft.server.packs.resources.ResourceManager;
 import java.io.IOException;
 //#endif
 
-/**
- * Geo model texture with box-filtered mip levels, count taken from the mipmap video option.
- * Transparent texels take the colour of the nearest opaque texel first, so island edges keep their colour at a distance.
- */
 @ClientOnly
 public final class MipmappedTexture extends SimpleTexture {
     private static final Set<ResourceLocation> REGISTERED = new HashSet<>();
 
-//#if MC < 26.3
+//#if MC >= 26.3
+    //$$ // Render types take a texture's view when the frame is prepared and draw with it later, and a swap closes the replaced texture, so swaps wait for the next frame start.
+    //$$ private static final List<ResourceLocation> QUEUED = new ArrayList<>();
+//#else
     private boolean mipmapped;
 //#endif
 
@@ -42,13 +46,26 @@ public final class MipmappedTexture extends SimpleTexture {
         super(location);
     }
 
-    /**
-     * Registers the mipmapped texture under {@code location} once, replacing any plain texture loaded there; generated
-     * animation frames keep their own texture. Render thread only.
-     */
+    /** Swaps a plain file texture for its mipmapped copy; atlases, dynamic and downloaded textures under the location stay untouched. */
     public static void prepare(ResourceLocation location) {
-        if (AnimatedTextureSupport.isGeneratedFrameTexture(location)) return;
-        if (REGISTERED.add(location)) Minecraft.getInstance().getTextureManager().register(location, new MipmappedTexture(location));
+        if (AnimatedTextureSupport.isGeneratedFrameTexture(location) || !REGISTERED.add(location)) return;
+        //#if MC >= 26.3
+        //$$ QUEUED.add(location);
+        //#else
+        swap(location);
+        //#endif
+    }
+
+    private static void swap(ResourceLocation location) {
+        TextureManager textureManager = Minecraft.getInstance().getTextureManager();
+        AbstractTexture existing = ((TextureManagerAccessor) textureManager).chaoslib$byPath().get(location);
+        if (existing == null || existing.getClass() == SimpleTexture.class) {
+            //#if MC >= 26.3
+            //$$ textureManager.registerAndLoad(location, new MipmappedTexture(location));
+            //#else
+            textureManager.register(location, new MipmappedTexture(location));
+            //#endif
+        }
     }
 
     private static NativeImage[] mipLevels(NativeImage image) {
@@ -57,8 +74,13 @@ public final class MipmappedTexture extends SimpleTexture {
         levels[0] = image;
         if (maxLevel == 0) return levels;
 
-        dilate(image);
-        for (int level = 1; level <= maxLevel; level++) levels[level] = downsample(levels[level - 1]);
+        // Level 0 keeps the colour of transparent texels, which solid render types (entitySolid on beds) draw; only the averaged levels need the dilated edge colours.
+        NativeImage dilated = new NativeImage(image.getWidth(), image.getHeight(), false);
+        dilated.copyFrom(image);
+        dilate(dilated);
+        levels[1] = downsample(dilated);
+        dilated.close();
+        for (int level = 2; level <= maxLevel; level++) levels[level] = downsample(levels[level - 1]);
         return levels;
     }
 
@@ -117,6 +139,12 @@ public final class MipmappedTexture extends SimpleTexture {
     }
 
 //#if MC >= 26.3
+    //$$ /** Swaps the textures {@link #prepare} queued; called at frame start, before any draw of the frame took a view. */
+    //$$ public static void swapQueued() {
+        //$$ for (ResourceLocation location : QUEUED) swap(location);
+        //$$ QUEUED.clear();
+    //$$ }
+//$$
     //$$ @Override
     //$$ public void apply(TextureContents contents) {
         //$$ NativeImage[] levels = mipLevels(contents.image());

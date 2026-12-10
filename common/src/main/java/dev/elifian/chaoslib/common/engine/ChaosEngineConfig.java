@@ -8,6 +8,9 @@ import dev.elifian.chaoslib.common.tick.ChaosClientTicks;
 import dev.elifian.chaoslib.common.util.RenderUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
+//#if MC < 26.3
+import dev.elifian.chaoslib.common.mixin.engine.client.LevelRendererTicksAccessor;
+//#endif
 
 @ClientOnly
 public final class ChaosEngineConfig {
@@ -18,6 +21,8 @@ public final class ChaosEngineConfig {
     private static final int MAX_SECTION_REFRESHES_PER_FRAME = 8;
     private static final double CLOCK_WRAP_SECONDS = 1200.0d;
     private static final double MAX_FRAME_DELTA_TICKS = 2.0d;
+    /** Period of {@link #renderTick()} in ticks, CLOCK_WRAP_SECONDS long; channels.glsl repeats it. */
+    public static final int RENDER_TICK_WRAP = 24000;
     private static boolean enabled = true;
     private static boolean hasFrame;
     private static double frameTicks;
@@ -54,6 +59,10 @@ public final class ChaosEngineConfig {
 
     public static boolean isOcclusionCullingEnabled() {
         return ChaosLibClientConfig.rendering().occlusionCulling;
+    }
+
+    public static boolean isItemReplayEnabled() {
+        return ChaosLibClientConfig.rendering().itemReplay;
     }
 
     public static double footPlantingDistanceSquared() {
@@ -101,5 +110,18 @@ public final class ChaosEngineConfig {
 
     public static float previousPartialTick(float partialTick) {
         return partialTick - (float) frameDeltaClientTicks;
+    }
+
+    /** Level renderer tick counter, the clock Create and Flywheel animate with, wrapped at {@link #RENDER_TICK_WRAP}. */
+    public static int renderTick() {
+//#if MC >= 26.3
+        //$$ return (int) (ChaosClientTicks.local() % RENDER_TICK_WRAP);
+//#else
+        return ((LevelRendererTicksAccessor) Minecraft.getInstance().levelRenderer).chaoslib$ticks() % RENDER_TICK_WRAP;
+//#endif
+    }
+
+    public static float renderTicks(float partialTick) {
+        return renderTick() + partialTick;
     }
 }

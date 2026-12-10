@@ -18,6 +18,7 @@ import dev.elifian.chaoslib.common.client.animation.GeoAnimationLoader;
 import dev.elifian.chaoslib.common.client.animation.GeoAnimationRuntime;
 import dev.elifian.chaoslib.common.client.multipart.GeoMultipartClientPoseStore;
 import dev.elifian.chaoslib.common.client.multipart.GeoMultipartClientThrottle;
+import dev.elifian.chaoslib.common.compat.shaderpack.ChaosShaderPackRendering;
 import dev.elifian.chaoslib.common.engine.ChaosEngine;
 import dev.elifian.chaoslib.common.engine.ChaosEngineConfig;
 import dev.elifian.chaoslib.common.engine.ChaosEnginePhase;
@@ -61,9 +62,6 @@ import org.joml.Quaternionf;
 //#if MC < 26.3
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.elifian.chaoslib.common.api.render.ChaosShaderPackRenderer;
-import dev.elifian.chaoslib.common.compat.iris.IrisCompatInternal;
-import dev.elifian.chaoslib.common.compat.shaderpack.ChaosShaderPackRendering;
-import net.minecraft.client.renderer.ShaderInstance;
 //#endif
 //#if MC >= 26.3
 //$$ import dev.elifian.chaoslib.common.util.GeoSubmitRenderer;
@@ -617,6 +615,20 @@ public final class ChaosRetainedEntityManager {
         if (scene != null) release(scene, registration);
     }
 
+    /** Whether ChaosLib draws this entity's type through the engine instead of a vanilla renderer. */
+    public static boolean isRetained(Entity entity) {
+        return ChaosRetainedEntityRenderers.resolve(entity.getType()) != null;
+    }
+
+    public static boolean isRegistered(Entity entity) {
+        return registration(entity) != null;
+    }
+
+    /** Whether the entity scene draws and animates this entity on the GPU; otherwise its dispatcher poses it on the CPU into vanilla buffers. */
+    public static boolean drawsInScene(Entity entity) {
+        return registration(entity) != null && (!ChaosShaderPackRendering.isShaderPackActive() || drawsWithShaderPack(entity));
+    }
+
     static boolean drawsWithShaderPack(Entity entity) {
         Registration registration = registration(entity);
         ChaosEngineEntityScene scene = ChaosEngine.getEntityScene();
@@ -654,7 +666,7 @@ public final class ChaosRetainedEntityManager {
         if (existing != null) return existing;
 
         GeoAnimationData animationData = appearance.animation() == null ? null : GeoAnimationLoader.load(appearance.animation());
-        int drawSlot = scene.registerDraw(ChaosLibCacheRegistry.getInstance().modelCache().get(appearance.model()), animationData, appearance.clip(), appearance.texture(), new ChaosMaterial(appearance.texture(), appearance.materialMode()).renderType(), effect, appearance.boundingRadius(), appearance.model(), dynamicBones, ChaosRetainedAppearance.IDENTITY_ROOT);
+        int drawSlot = scene.registerDraw(ChaosLibCacheRegistry.getInstance().modelCache().get(appearance.model()), animationData, appearance.clip(), appearance.texture(), new ChaosMaterial(appearance.texture(), appearance.materialMode()).renderType(), effect, appearance.boundingRadius(), appearance.model(), dynamicBones, ChaosRetainedAppearance.IDENTITY_ROOT, null);
 
         GeoAnimationData.AnimationClip clip = animationData == null || appearance.clip() == null ? null : animationData.get(appearance.clip());
         float clipLengthSeconds = clip == null ? 0.0f : Math.max(clip.lengthSeconds(), 0.0f);
@@ -678,25 +690,10 @@ public final class ChaosRetainedEntityManager {
 
 //#if MC < 26.3
     private static boolean submitWithShaderPack(PoseStack poseStack, RenderType renderType, ChaosRetainedEntityAppearance appearance, BakedGeoModel model, ChaosShaderEffect.@Nullable Applied applied, int opacity, int packedLight, int overlay) {
-        if (applied == null) return false;
         ChaosShaderPackRenderer packRenderer = ChaosShaderPackRendering.activeRenderer();
-        int packTint = scaleAlpha(appearance.tint(), opacity);
-        if (packRenderer != null && !packRenderer.isRenderingShadow()) {
-            PoseStack.Pose last = poseStack.last();
-            ChaosShaderPackEffectDraw.submitToRenderer(renderType, model, new Matrix4f(last.pose()), new Matrix3f(last.normal()), applied, packedLight, overlay, packTint);
-            return true;
-        }
-        ShaderInstance effectShader = IrisCompatInternal.getEffectShader(renderType, applied.effect(), false);
-        if (effectShader == null) return false;
+        if (applied == null || packRenderer == null || packRenderer.isRenderingShadow()) return false;
         PoseStack.Pose last = poseStack.last();
-        Matrix4f modelMatrix = new Matrix4f(last.pose());
-        Matrix3f normalMatrix = new Matrix3f(last.normal());
-        boolean drawn = ChaosShaderPackEffectDraw.submit(effectShader, renderType, model, modelMatrix, normalMatrix, applied, packedLight, overlay, packTint);
-        if (!drawn) return false;
-        ShaderInstance glowShader = !applied.effect().emissive() ? null : IrisCompatInternal.getEffectShader(renderType, applied.effect(), true);
-        if (glowShader != null) {
-            ChaosShaderPackEffectDraw.submit(glowShader, RenderType.eyes(appearance.texture()), model, modelMatrix, normalMatrix, applied, packedLight, overlay, packTint);
-        }
+        ChaosShaderPackEffectDraw.submitToRenderer(renderType, model, new Matrix4f(last.pose()), new Matrix3f(last.normal()), applied, packedLight, overlay, scaleAlpha(appearance.tint(), opacity));
         return true;
     }
 //#else

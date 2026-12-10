@@ -3,6 +3,7 @@
 #include "shared.glsl"
 #include "spaces.glsl"
 #include "effect_api.glsl"
+#include "channels.glsl"
 // @chaos_effect_hook
 
 layout(location = 0) in vec3 Position;
@@ -16,10 +17,6 @@ layout(location = 7) in uint InstanceId;
 
 layout(std430, binding = CHAOS_BINDING_ENGINE_INSTANCES) readonly buffer ChaosEngineInstances {
     ChaosEngineInstance instances[];
-};
-
-layout(std430, binding = CHAOS_BINDING_ENGINE_POSES) readonly buffer ChaosEnginePoseBank {
-    mat4 poses[];
 };
 
 uniform mat4 ProjMat;
@@ -39,11 +36,11 @@ out vec3 vNormal;
 flat out vec4 vOverlay;
 out vec3 vRelative;
 
-void main() {
-    ChaosEngineInstance instance = instances[InstanceId];
+mat4 chaosBonePose(ChaosEngineInstance instance, uint bucketCount) {
+    uint boneOffset = instance.pose.x + uint(max(BoneIndex, 0));
+    if (bucketCount == 1u) return poses[boneOffset];
 
     float speed = uintBitsToFloat(instance.misc.w);
-    uint bucketCount = max(instance.pose.y, 1u);
     float cycle;
     if ((instance.misc.z & CHAOS_ENGINE_FLAG_ANIM_TRIGGERED) != 0u) {
         float triggerTime = uintBitsToFloat(instance.pose.w);
@@ -63,18 +60,24 @@ void main() {
         ? min(bucket + 1u, bucketCount - 1u)
         : (bucket + 1u) % bucketCount;
     float bucketFraction = clamp(bucketPosition - float(bucket), 0.0, 1.0);
-    uint boneOffset = instance.pose.x + uint(max(BoneIndex, 0));
 
     mat4 currentPose = poses[boneOffset + bucket * instance.pose.z];
     mat4 nextPose = poses[boneOffset + nextBucket * instance.pose.z];
-    mat4 boneMatrix = ChaosRoot * mat4(
+    return mat4(
         mix(currentPose[0], nextPose[0], bucketFraction),
         mix(currentPose[1], nextPose[1], bucketFraction),
         mix(currentPose[2], nextPose[2], bucketFraction),
         mix(currentPose[3], nextPose[3], bucketFraction));
+}
+
+void main() {
+    ChaosEngineInstance instance = instances[InstanceId];
+    uint bucketCount = max(instance.pose.y, 1u);
+    mat4 boneMatrix = ChaosRoot * chaosBonePose(instance, bucketCount);
     vec3 local = (boneMatrix * vec4(Position, 1.0)).xyz * unpackHalf2x16(instance.faceLight.w).x;
     vec3 localNormal = mat3(boneMatrix) * Normal.xyz;
 
+    chaosEffectOrigin = chaosEngineInstanceCentre(instance, CameraBlock, CameraFrac);
     ChaosEffectVertex effectVertex = ChaosEffectVertex(local, localNormal, UV0, Color, BoneIndex);
     chaosEffectVertex(effectVertex, instance.effectParams, EngineTime);
     local = effectVertex.position;

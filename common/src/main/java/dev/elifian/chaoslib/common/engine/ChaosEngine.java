@@ -11,11 +11,12 @@ import dev.elifian.chaoslib.common.engine.block.ChaosRetainedWorldIndex;
 import dev.elifian.chaoslib.common.engine.entity.ChaosEngineEntityScene;
 import dev.elifian.chaoslib.common.engine.entity.ChaosRetainedEntityManager;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpu;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuFeature;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuExecutor;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuHostState;
 import dev.elifian.chaoslib.common.gpu.backend.ChaosGpuWorldLightVolumeStorage;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
-import dev.elifian.chaoslib.common.platform.Services;
+import dev.elifian.chaoslib.common.platform.ClientServices;
 import dev.elifian.chaoslib.common.platform.render.ChaosWorldRenderContext;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
@@ -25,25 +26,23 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.core.BlockPos;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.slf4j.Logger;
 //#if MC < 26.3
+import dev.elifian.chaoslib.common.engine.block.ChaosBlockEntityCracks;
 import dev.elifian.chaoslib.common.engine.entity.ChaosShaderPackEffectDraw;
 //#endif
 //#if MC >= 26.3
 //$$ import dev.elifian.chaoslib.common.renderer.hook.TerrainColorLightHooks;
 //#endif
 
-/**
- * The retained renderer. The state of the level the player is in lives in the primary context; a mod that draws another
- * client level (a portal view) {@linkplain #enter enters} a secondary context for that level while it feeds and renders
- * it, and {@linkplain #exit exits} afterwards. Hooks that fire in between reach the entered context through the same static calls.
- */
 @ClientOnly
 public final class ChaosEngine {
     private static final Logger LOGGER = LogUtils.getLogger();
+    private static final String FRAME_FAILED = "ChaosEngine frame failed; disabling the retained renderer";
     private static final int INITIAL_INSTANCE_CAPACITY = 4096;
     private static final ChaosGpuHostState HOST_STATE = new ChaosGpuHostState();
     private static final ChaosEngineContext PRIMARY = new ChaosEngineContext(false);
@@ -55,10 +54,9 @@ public final class ChaosEngine {
     }
 
     public static void register() {
-        Services.RENDER_EVENTS.registerWorldRenderStageListener(ChaosEngine::onWorldRenderStage);
+        ClientServices.RENDER_EVENTS.registerWorldRenderStageListener(ChaosEngine::onWorldRenderStage);
     }
 
-    /** Routes every engine call to the retained state of {@code level} until {@link #exit()}; not reentrant. */
     public static void enter(ClientLevel level) {
         active = SECONDARY.computeIfAbsent(level, key -> new ChaosEngineContext(true));
     }
@@ -67,7 +65,6 @@ public final class ChaosEngine {
         active = PRIMARY;
     }
 
-    /** Frees the retained state of a level entered before; call on the render thread. */
     public static void release(ClientLevel level) {
         ChaosEngineContext context = SECONDARY.remove(level);
         if (context == null) return;
@@ -108,9 +105,15 @@ public final class ChaosEngine {
         return active.backend != null && ChaosEngineConfig.isEnabled();
     }
 
+    /** The client level's retained renderer is enabled and has not failed; any thread. */
+    public static boolean isRunning() {
+        return ChaosEngineConfig.isEnabled() && !PRIMARY.initializationFailed;
+    }
+
     public static void markSectionDirty(int sectionX, int sectionY, int sectionZ) {
         ChaosRetainedWorldIndex index = active.retainedIndex;
         if (index != null) index.markSectionDirty(sectionX, sectionY, sectionZ);
+        active.blockEntities.markSectionDirty(sectionX, sectionY, sectionZ);
     }
 
     public static void markSectionChanged(int sectionX, int sectionY, int sectionZ) {
@@ -158,6 +161,18 @@ public final class ChaosEngine {
         if (!context.secondary) ChaosRetainedEntityManager.clear();
     }
 
+    /** Drops everything that belongs to the level the player left, the light volume and its GPU memory included; render thread. */
+    public static void leaveLevel() {
+        invalidateAll();
+        active.blockEntities.forgetLevel();
+        if (active.retainedIndex != null) active.retainedIndex.setLevel(null);
+        if (active.coloredLightVolume != null) active.coloredLightVolume.forgetLevel();
+        ChaosGpuWorldLightVolumeStorage.invalidateAll();
+//#if MC < 26.3
+        ChaosSectionTransforms.INSTANCE.follow(null);
+//#endif
+    }
+
     public static void shutdown() {
         active = PRIMARY;
         for (ChaosEngineContext context : new ArrayList<>(SECONDARY.values())) close(context);
@@ -194,6 +209,9 @@ public final class ChaosEngine {
                 propagateColoredLight();
             }
             case AFTER_ENTITIES -> {
+//#if MC < 26.3
+                if (running) renderBlockOutlines(engine, context);
+//#endif
                 if (engine.secondary) return;
                 flushEffectDraws();
                 if (running) renderEntityScene(context);
@@ -202,8 +220,16 @@ public final class ChaosEngine {
                 if (!engine.secondary) ChaosGpu.endFrame();
                 flushEffectDraws();
                 if (running) renderBlockScene(engine, context);
+//#if MC < 26.3
+                if (!engine.secondary) ChaosBlockEntityCracks.render(context);
+//#endif
             }
-            case AFTER_LEVEL -> endSectionTransformsFrame();
+            case AFTER_LEVEL -> {
+//#if MC >= 26.3
+                //$$ if (running) renderBlockOutlines(engine, context);
+//#endif
+                endSectionTransformsFrame();
+            }
         }
     }
 
@@ -224,8 +250,11 @@ public final class ChaosEngine {
         gpu.captureHostState(HOST_STATE, ChaosGpuHostState.PIPELINE);
         try {
             ChaosGpuWorldLightVolumeStorage.propagate();
+            // Prepared here, under the captured pipeline: done lazily inside Sodium's chunk setupState, the volume's compute pass stayed bound for the terrain draw.
 //#if MC >= 26.3
             //$$ TerrainColorLightHooks.prepare();
+//#else
+            ChaosGpuWorldLightVolumeStorage.ensureColorVolumeReady();
 //#endif
         } finally {
             gpu.restoreHostState(HOST_STATE);
@@ -233,10 +262,11 @@ public final class ChaosEngine {
     }
 
     private static void prepareBlockScene(ChaosEngineContext engine, ChaosWorldRenderContext context) {
+        followForeignShaderPack(engine);
         if (!ensureInitialized(engine) || engine.backend == null || engine.retainedIndex == null) return;
         ChaosGpuExecutor gpu = ChaosGpu.executor();
-        try {
-            updateRetainedWorld(engine, context.partialTick());
+        guarded(engine, FRAME_FAILED, () -> {
+            updateRetainedWorld(engine, context);
             gpu.forgetHostBindings();
             gpu.captureHostState(HOST_STATE, ChaosGpuHostState.PIPELINE);
             try {
@@ -245,36 +275,60 @@ public final class ChaosEngine {
                 gpu.restoreHostState(HOST_STATE);
             }
             engine.framePrepared = true;
-        } catch (RuntimeException exception) {
-            disableAfterFailure(engine, "ChaosEngine frame failed; disabling the retained renderer", exception);
-        }
+        });
+    }
+
+    // The GPU-driven block scene draws into targets an Iris or Oculus pack never reads, so such a pack gets the legacy block backend, whose draws go through the pack's programs; switching the pack builds the engine again.
+    private static void followForeignShaderPack(ChaosEngineContext engine) {
+        if (engine.backend == null || engine.foreignShaderPack == ChaosShaderPackRendering.isForeignShaderPackActive()) return;
+        close(engine);
+        handBack();
     }
 
     private static void renderBlockScene(ChaosEngineContext engine, ChaosWorldRenderContext context) {
         if (!ensureInitialized(engine) || engine.backend == null || engine.retainedIndex == null) return;
-        try {
-            if (!engine.framePrepared) updateRetainedWorld(engine, context.partialTick());
+        guarded(engine, FRAME_FAILED, () -> {
+            if (!engine.framePrepared) updateRetainedWorld(engine, context);
             engine.framePrepared = false;
             engine.backend.render(context);
+        });
+    }
+
+    // Outline draws write no depth. On 1.20.1 and 1.21.1 the game post-processes its outline target before the block entities stage, so they go before the block entity loop; on 26.3 every stage but the last runs before the solid pass, whose terrain would cover them.
+    private static void renderBlockOutlines(ChaosEngineContext engine, ChaosWorldRenderContext context) {
+        if (!ensureInitialized(engine) || engine.backend == null) return;
+        guarded(engine, FRAME_FAILED, () -> engine.backend.renderOutlines(context));
+    }
+
+    private static void updateRetainedWorld(ChaosEngineContext engine, ChaosWorldRenderContext context) {
+        ClientLevel level = Minecraft.getInstance().level;
+        engine.retainedIndex.setLevel(level);
+        engine.blockEntities.flush(engine.backend, context);
+        engine.retainedIndex.processDirtySections(ChaosEngineConfig.getMaxSectionRefreshesPerFrame());
+        engine.retainedIndex.advanceAnimatedTextures();
+        if (engine.coloredLightVolume != null && level != null) engine.coloredLightVolume.update(level);
+    }
+
+    private static void guarded(ChaosEngineContext engine, String message, Runnable frame) {
+        try {
+            frame.run();
         } catch (RuntimeException exception) {
-            disableAfterFailure(engine, "ChaosEngine frame failed; disabling the retained renderer", exception);
+            LOGGER.error(message, exception);
+            engine.initializationFailed = true;
+            engine.framePrepared = false;
+            shutdownQuietly(engine);
+            handBack();
         }
     }
 
-    private static void updateRetainedWorld(ChaosEngineContext engine, float partialTick) {
-        ClientLevel level = Minecraft.getInstance().level;
-        engine.retainedIndex.setLevel(level);
-        engine.blockEntities.flush(engine.backend);
-        engine.retainedIndex.processDirtySections(ChaosEngineConfig.getMaxSectionRefreshesPerFrame());
-        engine.retainedIndex.advanceAnimatedTextures();
-        if (engine.coloredLightVolume != null && level != null) engine.coloredLightVolume.update(level, partialTick);
-    }
-
-    private static void disableAfterFailure(ChaosEngineContext engine, String message, RuntimeException exception) {
-        LOGGER.error(message, exception);
-        engine.initializationFailed = true;
-        engine.framePrepared = false;
-        shutdownQuietly(engine);
+    /** Reloads the level renderer after a failure, so the renderers ChaosLib took block entities from ask again. */
+    public static void handBack() {
+        Minecraft client = Minecraft.getInstance();
+//#if MC >= 26.3
+        //$$ client.schedule(client.levelExtractor::allChanged);
+//#else
+        client.tell(client.levelRenderer::allChanged);
+//#endif
     }
 
     private static void renderEntityScene(ChaosWorldRenderContext context) {
@@ -284,14 +338,12 @@ public final class ChaosEngine {
         ChaosEngineEntityScene activeEntityScene = engine.entityScene;
         if (activeEntityScene == null) return;
 
-        try {
+        guarded(engine, "ChaosEngine entity frame failed; disabling the retained renderer", () -> {
             ChaosRetainedEntityManager.updateTransientPoses(activeEntityScene, context);
             if (!ChaosShaderPackRendering.isShaderPackActive() || activeEntityScene.drawsWithShaderPack()) {
                 activeEntityScene.render(context);
             }
-        } catch (RuntimeException exception) {
-            disableAfterFailure(engine, "ChaosEngine entity frame failed; disabling the retained renderer", exception);
-        }
+        });
     }
 
     public static void renderEntityShadow(Camera camera, Matrix4f projection, Matrix4f modelView, float partialTick, float maxDistance) {
@@ -300,11 +352,23 @@ public final class ChaosEngine {
         if (!ChaosEngineConfig.isEnabled() || activeEntityScene == null || !activeEntityScene.drawsWithShaderPack()) {
             return;
         }
-        try {
-            activeEntityScene.renderShadow(camera, projection, modelView, partialTick, maxDistance);
-        } catch (RuntimeException exception) {
-            disableAfterFailure(engine, "ChaosEngine entity shadow failed; disabling the retained renderer", exception);
-        }
+        guarded(engine, "ChaosEngine entity shadow failed; disabling the retained renderer", () -> activeEntityScene.renderShadow(camera, projection, modelView, partialTick, maxDistance));
+    }
+
+    /**
+     * Draws the retained block entity instances into the shader pack's shadow target; the host's own shadow walk skips
+     * the block entities ChaosBlockEntityVisuals.replacesRenderer reports.
+     */
+    public static void renderBlockShadow(Camera camera, Matrix4f projection, Matrix4f modelView, float partialTick, float maxDistance) {
+        ChaosEngineContext engine = active;
+        ChaosEngineBlockScene activeScene = engine.scene;
+        if (!ChaosEngineConfig.isEnabled() || activeScene == null || !activeScene.drawsWithShaderPack()) return;
+        guarded(engine, "ChaosEngine block shadow failed; disabling the retained renderer", () -> activeScene.renderShadow(camera, projection, modelView, partialTick, maxDistance));
+    }
+
+    private static void logCapabilities() {
+        ChaosGpuExecutor executor = ChaosGpu.executor();
+        LOGGER.info("ChaosEngine gpu: renderer={} multiDrawIndirect={} compute={} shaderStorage={} bufferClear={} textureBuffer={}", executor.renderer(), executor.supports(ChaosGpuFeature.MULTI_DRAW_INDIRECT), executor.supports(ChaosGpuFeature.COMPUTE), executor.supports(ChaosGpuFeature.SHADER_STORAGE), executor.supports(ChaosGpuFeature.BUFFER_CLEAR), executor.supports(ChaosGpuFeature.TEXTURE_BUFFER));
     }
 
     private static boolean ensureInitialized(ChaosEngineContext engine) {
@@ -312,16 +376,19 @@ public final class ChaosEngine {
 
         try {
             ChaosRetainedRenderBackend created;
+            engine.foreignShaderPack = ChaosShaderPackRendering.isForeignShaderPackActive();
             ChaosRenderStrategy strategy = ChaosRenderStrategy.select();
-            if (strategy == ChaosRenderStrategy.GPU_DRIVEN) {
+            if (strategy == ChaosRenderStrategy.GPU_DRIVEN && !engine.foreignShaderPack) {
                 ChaosEngineBlockScene retained = new ChaosEngineBlockScene(INITIAL_INSTANCE_CAPACITY);
                 engine.scene = retained;
                 created = retained;
-                if (!engine.secondary) engine.entityScene = new ChaosEngineEntityScene(INITIAL_INSTANCE_CAPACITY);
             } else {
                 created = new ChaosRetainedLegacyBackend();
             }
-            LOGGER.info("ChaosEngine retained renderer initialised (strategy={}, executor={}, secondary={})", strategy, ChaosGpu.executor().name(), engine.secondary);
+            // Under a foreign pack the entity scene only poses; its entities are drawn by renderImmediate.
+            if (strategy == ChaosRenderStrategy.GPU_DRIVEN && !engine.secondary) engine.entityScene = new ChaosEngineEntityScene(INITIAL_INSTANCE_CAPACITY);
+            LOGGER.info("ChaosEngine retained renderer initialised (strategy={}, foreignShaderPack={}, executor={}, secondary={})", strategy, engine.foreignShaderPack, ChaosGpu.executor().name(), engine.secondary);
+            logCapabilities();
             engine.backend = created;
             engine.retainedIndex = new ChaosRetainedWorldIndex(created);
             if (!engine.secondary) engine.coloredLightVolume = new ChaosColoredLightVolume(engine.retainedIndex);
@@ -330,6 +397,7 @@ public final class ChaosEngine {
             LOGGER.error("ChaosEngine initialisation failed", exception);
             engine.initializationFailed = true;
             shutdownQuietly(engine);
+            handBack();
             return false;
         }
     }
@@ -348,8 +416,22 @@ public final class ChaosEngine {
             ChaosSectionTransforms.INSTANCE.beginFrame(Minecraft.getInstance().level, context.viewMatrix(), context.camera().getPosition());
         }
     }
+
+    /** Draws the retained blocks of the legacy backend into the shadow pass of an Iris or Oculus pack, which flushes bufferSource. */
+    public static void renderForeignBlockShadow(MultiBufferSource bufferSource, Camera camera, Matrix4f shadowView, Matrix4f shadowProjection, float partialTick) {
+        ChaosEngineContext engine = active;
+        if (!ChaosEngineConfig.isEnabled() || engine.initializationFailed || !engine.foreignShaderPack || !(engine.backend instanceof ChaosRetainedLegacyBackend legacy)) return;
+        guarded(engine, FRAME_FAILED, () -> legacy.drawShadow(bufferSource, camera, shadowView, shadowProjection, partialTick));
+    }
 //#else
     //$$ private static void beginSectionTransformsFrame(ChaosWorldRenderContext context) {
+    //$$ }
+//$$
+    //$$ /** The legacy backend's CPU-posed instances while the dynamic Geo shader cannot draw, as level features. */
+    //$$ public static void submitBlockScene(ChaosWorldRenderContext context, MultiBufferSource collector) {
+        //$$ ChaosEngineContext engine = active;
+        //$$ if (!ChaosEngineConfig.isEnabled() || engine.initializationFailed || !(engine.backend instanceof ChaosRetainedLegacyBackend legacy)) return;
+        //$$ guarded(engine, FRAME_FAILED, () -> legacy.submit(context, collector));
     //$$ }
 //#endif
 }

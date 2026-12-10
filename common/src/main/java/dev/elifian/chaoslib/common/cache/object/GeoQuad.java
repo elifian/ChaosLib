@@ -6,7 +6,6 @@ import dev.elifian.chaoslib.common.platform.ClientOnly;
 
 @ClientOnly
 public record GeoQuad(GeoVertex[] vertices, float normalX, float normalY, float normalZ, Direction direction) {
-    /** Pulls face UVs inside their rectangle so edge pixels never sample the neighbouring texture island, as vanilla block quads do. */
     private static final float UV_INSET_TEXELS = 1.0f / 256.0f;
 
     public static GeoQuad build(GeoVertex[] vertices, double[] uvCoords, double[] uvSize, float texWidth, float texHeight, boolean mirror, Direction direction) {

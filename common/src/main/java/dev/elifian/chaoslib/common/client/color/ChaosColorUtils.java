@@ -1,6 +1,5 @@
 package dev.elifian.chaoslib.common.client.color;
 
-
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import net.minecraft.util.Mth;
 

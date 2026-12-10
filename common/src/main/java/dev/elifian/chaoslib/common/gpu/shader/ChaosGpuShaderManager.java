@@ -15,7 +15,6 @@ import dev.elifian.chaoslib.common.platform.ClientOnly;
 //#if MC < 26.3
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import dev.elifian.chaoslib.common.ChaosLib;
-import dev.elifian.chaoslib.common.gpu.render.ChaosGpuShaderPackRenderer;
 import dev.elifian.chaoslib.common.platform.render.ChaosShaderRegistry;
 import net.minecraft.client.renderer.ShaderInstance;
 //#endif
@@ -32,8 +31,6 @@ public final class ChaosGpuShaderManager {
         ChaosGpuPoseDataCache.clear();
 //#if MC >= 26.3
         //$$ closePipelines();
-//#else
-        ChaosGpuShaderPackRenderer.invalidateAll();
 //#endif
         ChaosGpuBoneResolveDispatcher.invalidateAll();
         ChaosGpuBoneDataStorage.invalidateAll();

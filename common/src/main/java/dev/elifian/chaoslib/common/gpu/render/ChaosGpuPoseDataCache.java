@@ -59,7 +59,6 @@ public final class ChaosGpuPoseDataCache {
         return poseData;
     }
 
-
     public static float[] prepareEmissiveMaskData(ChaosGpuGeoMesh mesh, Set<String> emissiveBones) {
         int boneCount = mesh.getIndexedBones().size();
         if (emissiveBones == null) {
@@ -176,7 +175,6 @@ public final class ChaosGpuPoseDataCache {
             poseData[offset + 15] = 0.0f;
         }
     }
-
 
     private static Map<Object, float[]> newPoseCache(int maxEntries) {
         return new LinkedHashMap<>(64, 0.75f, true) {

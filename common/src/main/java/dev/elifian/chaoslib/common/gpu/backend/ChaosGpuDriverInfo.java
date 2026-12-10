@@ -1,6 +1,5 @@
 package dev.elifian.chaoslib.common.gpu.backend;
 
-
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpu;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuExecutor;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
