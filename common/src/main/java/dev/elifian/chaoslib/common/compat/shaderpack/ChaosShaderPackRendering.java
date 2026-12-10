@@ -4,12 +4,15 @@ import dev.elifian.chaoslib.common.api.render.ChaosSecondaryRegion;
 import dev.elifian.chaoslib.common.api.render.ChaosSecondaryRegionOverlay;
 import dev.elifian.chaoslib.common.api.render.ChaosSecondaryRegionPass;
 import dev.elifian.chaoslib.common.api.render.ChaosShaderPackRenderer;
+import dev.elifian.chaoslib.common.platform.Services;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.jetbrains.annotations.Nullable;
 //#if MC < 26.3
 import com.mojang.blaze3d.systems.RenderSystem;
-import dev.elifian.chaoslib.common.compat.iris.IrisCompatInternal;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpu;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuHostGlobals;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuLayout;
@@ -23,6 +26,9 @@ import org.joml.Matrix4f;
 public final class ChaosShaderPackRendering {
     private static final CopyOnWriteArrayList<ChaosSecondaryRegionPass> SECONDARY_REGION_PASSES = new CopyOnWriteArrayList<>();
     private static final CopyOnWriteArrayList<ChaosSecondaryRegionOverlay> SECONDARY_REGION_OVERLAYS = new CopyOnWriteArrayList<>();
+
+    // IrisApi.isShaderPackInUse bound to the API instance, or null without Iris or Oculus; both ship the same API class.
+    private static final @Nullable MethodHandle IRIS_SHADER_PACK_IN_USE = irisShaderPackInUse();
 
     private static volatile @Nullable ChaosShaderPackRenderer renderer;
 
@@ -38,12 +44,34 @@ public final class ChaosShaderPackRendering {
         return current != null && current.isActive() ? current : null;
     }
 
+    /** Whether a shader pack owns the world frame, hosted by a {@link ChaosShaderPackRenderer} or run by Iris or Oculus. */
     public static boolean isShaderPackActive() {
-//#if MC >= 26.3
-        //$$ return activeRenderer() != null;
-//#else
-        return IrisCompatInternal.isIrisShaderPackActive() || activeRenderer() != null;
-//#endif
+        return activeRenderer() != null || isForeignShaderPackActive();
+    }
+
+    /**
+     * Whether Iris or Oculus runs a shader pack that no {@link ChaosShaderPackRenderer} hosts, so retained draws would
+     * miss the pack's passes and those renderers keep their usual path. Any thread.
+     */
+    public static boolean isForeignShaderPackActive() {
+        if (IRIS_SHADER_PACK_IN_USE == null || activeRenderer() != null) return false;
+        try {
+            return (boolean) IRIS_SHADER_PACK_IN_USE.invokeExact();
+        } catch (Throwable throwable) {
+            throw new IllegalStateException("IrisApi.isShaderPackInUse failed", throwable);
+        }
+    }
+
+    // Reflection: no Iris jar is on the compile classpath, and the answer is one boolean.
+    private static @Nullable MethodHandle irisShaderPackInUse() {
+        if (!Services.PLATFORM.isModLoaded("iris") && !Services.PLATFORM.isModLoaded("oculus")) return null;
+        try {
+            Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+            Object instance = api.getMethod("getInstance").invoke(null);
+            return MethodHandles.publicLookup().findVirtual(api, "isShaderPackInUse", MethodType.methodType(boolean.class)).bindTo(instance);
+        } catch (ReflectiveOperationException exception) {
+            throw new IllegalStateException("Iris or Oculus is loaded without IrisApi v0", exception);
+        }
     }
 
     public static boolean isShaderPackLoaded() {
@@ -92,11 +120,7 @@ public final class ChaosShaderPackRendering {
 
     public static boolean isRenderingShadow() {
         ChaosShaderPackRenderer current = activeRenderer();
-//#if MC >= 26.3
-        //$$ return current != null && current.isRenderingShadow();
-//#else
-        return current != null ? current.isRenderingShadow() : IrisCompatInternal.isShadowPassActive();
-//#endif
+        return current != null && current.isRenderingShadow();
     }
 
 //#if MC < 26.3

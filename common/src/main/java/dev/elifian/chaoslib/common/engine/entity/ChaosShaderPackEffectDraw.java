@@ -10,7 +10,6 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import dev.elifian.chaoslib.common.api.render.ChaosShaderPackRenderer;
 import dev.elifian.chaoslib.common.api.shader.ChaosShaderEffect;
 import dev.elifian.chaoslib.common.cache.object.BakedGeoModel;
-import dev.elifian.chaoslib.common.compat.iris.IrisCompatInternal;
 import dev.elifian.chaoslib.common.compat.shaderpack.ChaosShaderPackRendering;
 import dev.elifian.chaoslib.common.engine.ChaosEngineConfig;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpu;
@@ -24,7 +23,6 @@ import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuPipeline;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuRenderPass;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuTexture;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuTextureBufferFormat;
-import dev.elifian.chaoslib.common.engine.gpu.gl.ChaosGlInterop;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import dev.elifian.chaoslib.common.util.GeoImmediateRenderer;
 import java.nio.ByteBuffer;
@@ -37,8 +35,6 @@ import java.util.Map;
 import java.util.WeakHashMap;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.ShaderInstance;
-import net.minecraft.resources.ResourceLocation;
-import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.lwjgl.system.MemoryUtil;
@@ -51,13 +47,11 @@ import org.lwjgl.system.MemoryUtil;
 public final class ChaosShaderPackEffectDraw {
     private static final int INITIAL_BUILDER_BYTES = 256 * 1024;
 
-    private static final Map<ShaderInstance, Locations> LOCATIONS = new WeakHashMap<>();
     private static final Map<ChaosGpuPipeline, Locations> PIPELINE_LOCATIONS = new WeakHashMap<>();
     private static final Map<BatchKey, Batch> PENDING = new LinkedHashMap<>();
     private static final ArrayDeque<Batch> FREE = new ArrayDeque<>();
     private static final List<Batch> DRAWING = new ArrayList<>();
 
-    private static boolean pendingShadowPass;
     private static final Matrix4f PENDING_MODEL_VIEW = new Matrix4f();
     private static final Matrix4f PENDING_PROJECTION = new Matrix4f();
 
@@ -66,47 +60,24 @@ public final class ChaosShaderPackEffectDraw {
     private static ChaosGpuTexture instanceTexture;
     private static long instanceBufferBytes;
     private static ByteBuffer instanceStaging;
-    private static int maskUnit = -1;
     private static int instanceUnit = -1;
 
     private ChaosShaderPackEffectDraw() {
     }
 
-    static boolean submit(ShaderInstance shader, RenderType renderType, BakedGeoModel model, Matrix4f modelMatrix, Matrix3f worldNormalMatrix, ChaosShaderEffect.Applied applied, int packedLight, int overlay, int tint) {
-        Locations locations = LOCATIONS.computeIfAbsent(shader, Locations::new);
-        if (!locations.supported()) return false;
-        beginPending(IrisCompatInternal.isShadowPassActive());
-
-        if (locations.bone >= 0) {
-            drawPerBone(shader, locations, renderType, model, modelMatrix, worldNormalMatrix, applied, packedLight, overlay, tint);
-            return true;
-        }
-
-        Batch batch = PENDING.computeIfAbsent(new BatchKey(shader, renderType, applied.effect()), ChaosShaderPackEffectDraw::acquireBatch);
-        batch.addInstance(modelMatrix, worldNormalMatrix, applied, 0);
-        batch.vertices += GeoImmediateRenderer.renderModel(model, new PoseStack(), batch.builder, packedLight, overlay, tint);
-        return true;
-    }
-
     static void submitToRenderer(RenderType renderType, BakedGeoModel model, Matrix4f modelMatrix, Matrix3f worldNormalMatrix, ChaosShaderEffect.Applied applied, int packedLight, int overlay, int tint) {
-        beginPending(false);
-        Batch batch = PENDING.computeIfAbsent(new BatchKey(null, renderType, applied.effect()), ChaosShaderPackEffectDraw::acquireBatch);
-        GeoImmediateRenderer.forEachBone(model, new PoseStack(), (index, bone, pose) -> {
-            if (!bone.getCubes().isEmpty()) {
-                batch.addInstance(modelMatrix, worldNormalMatrix, applied, index);
-                batch.vertices += GeoImmediateRenderer.renderCubes(pose, bone, batch.builder, packedLight, overlay, tint);
-            }
-        });
-    }
-
-    private static void beginPending(boolean shadowPass) {
-        if (!PENDING.isEmpty() && shadowPass != pendingShadowPass) flush();
         if (PENDING.isEmpty()) {
-            pendingShadowPass = shadowPass;
             ChaosGpuHostGlobals host = ChaosGpu.executor().hostGlobals();
             PENDING_MODEL_VIEW.set(host.modelViewMatrix());
             PENDING_PROJECTION.set(host.projectionMatrix());
         }
+        Batch batch = PENDING.computeIfAbsent(new BatchKey(renderType, applied.effect()), ChaosShaderPackEffectDraw::acquireBatch);
+        GeoImmediateRenderer.forEachBone(model, new PoseStack(), (index, bone, pose) -> {
+            if (!bone.getCubes().isEmpty()) {
+                batch.addInstance(modelMatrix, worldNormalMatrix, applied, index);
+                batch.vertices += GeoImmediateRenderer.renderCubes(pose, bone, batch.builder, null, packedLight, overlay, tint);
+            }
+        });
     }
 
     public static void flush() {
@@ -141,23 +112,6 @@ public final class ChaosShaderPackEffectDraw {
             batch.discardGeometry();
             return;
         }
-        ShaderInstance shader = batch.key.shader();
-        if (shader == null) {
-            drawWithRenderer(batch, time);
-            return;
-        }
-        Locations locations = LOCATIONS.computeIfAbsent(shader, Locations::new);
-        RenderType renderType = batch.key.renderType();
-        renderType.setupRenderState();
-        RenderSystem.setShader(() -> shader);
-        uploadInstances(batch);
-        bindProgramState(locations, batch.key.effect(), batch.instances, time, -1);
-        batch.drawGeometry();
-        unbindInstances();
-        renderType.clearRenderState();
-    }
-
-    private static void drawWithRenderer(Batch batch, float time) {
         ChaosShaderPackRenderer renderer = ChaosShaderPackRendering.activeRenderer();
         RenderType renderType = batch.key.renderType();
         ChaosShaderEffect effect = batch.key.effect();
@@ -190,46 +144,6 @@ public final class ChaosShaderPackEffectDraw {
         }
         unbindInstances();
         renderType.clearRenderState();
-    }
-
-    private static void drawPerBone(ShaderInstance shader, Locations locations, RenderType renderType, BakedGeoModel model, Matrix4f modelMatrix, Matrix3f worldNormalMatrix, ChaosShaderEffect.Applied applied, int packedLight, int overlay, int tint) {
-        float time = ChaosEngineConfig.currentAnimationSeconds();
-        Batch batch = acquireBatch(new BatchKey(shader, renderType, applied.effect()));
-        try {
-            batch.addInstance(modelMatrix, worldNormalMatrix, applied, 0);
-            batch.discardGeometry();
-            renderType.setupRenderState();
-            RenderSystem.setShader(() -> shader);
-            uploadInstances(batch);
-            GeoImmediateRenderer.forEachBone(model, new PoseStack(), (index, bone, pose) -> {
-                if (bone.getCubes().isEmpty()) return;
-                batch.beginGeometry();
-                GeoImmediateRenderer.renderCubes(pose, bone, batch.builder, packedLight, overlay, tint);
-                bindProgramState(locations, applied.effect(), 1, time, index);
-                batch.drawGeometry();
-            });
-            unbindInstances();
-            renderType.clearRenderState();
-        } finally {
-            releaseBatch(batch);
-        }
-    }
-
-    private static void bindProgramState(Locations locations, ChaosShaderEffect effect, int instances, float time, int bone) {
-        ChaosGpuExecutor gpu = ChaosGpu.executor();
-        ResourceLocation mask = effect.maskTexture();
-        BINDINGS.clear().textureBuffer(instanceUnit, instanceTexture);
-        if (mask != null) BINDINGS.texture2D(maskUnit, gpu.minecraftTexture(mask));
-        try (ChaosGpuRenderPass pass = gpu.beginRenderPass("ChaosShaderPackEffectDraw.bindProgramState")) {
-            pass.setPipeline(locations.pipeline());
-            pass.bind(BINDINGS);
-            pass.uniformInt(locations.instances(), instanceUnit);
-            pass.uniformInt(locations.instanceCount(), instances);
-            pass.uniformFloat(locations.time(), time);
-            pass.uniformInt(locations.hasMask(), mask != null ? 1 : 0);
-            if (mask != null) pass.uniformInt(locations.mask(), maskUnit);
-            if (bone >= 0) pass.uniformInt(locations.bone(), bone);
-        }
     }
 
     private static void unbindInstances() {
@@ -269,7 +183,6 @@ public final class ChaosShaderPackEffectDraw {
         instanceTexture = ChaosGpu.executor().createTextureBuffer("ChaosShaderPackEffectDraw.instances", instanceBuffer, ChaosGpuTextureBufferFormat.RGBA32F);
         int units = ChaosGpu.executor().maxVertexTextureUnits();
         instanceUnit = units - 1;
-        maskUnit = units - 2;
     }
 
     private static Batch acquireBatch(BatchKey key) {
@@ -287,7 +200,7 @@ public final class ChaosShaderPackEffectDraw {
         FREE.push(batch);
     }
 
-    private record BatchKey(@Nullable ShaderInstance shader, RenderType renderType, ChaosShaderEffect effect) {
+    private record BatchKey(RenderType renderType, ChaosShaderEffect effect) {
     }
 
     private static final class Batch {
@@ -336,11 +249,6 @@ public final class ChaosShaderPackEffectDraw {
             //$$ this.builder = new BufferBuilder(this.bytes, VertexFormat.Mode.QUADS, DefaultVertexFormat.NEW_ENTITY);
         //$$ }
 //$$
-        //$$ void drawGeometry() {
-            //$$ MeshData mesh = this.builder.build();
-            //$$ if (mesh != null) BufferUploader.drawWithShader(mesh);
-        //$$ }
-//$$
         //$$ void drawGeometryWithoutShader() {
             //$$ MeshData mesh = this.builder.build();
             //$$ if (mesh != null) BufferUploader.draw(mesh);
@@ -357,10 +265,6 @@ public final class ChaosShaderPackEffectDraw {
             this.builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.NEW_ENTITY);
         }
 
-        void drawGeometry() {
-            BufferUploader.drawWithShader(this.builder.end());
-        }
-
         void drawGeometryWithoutShader() {
             BufferUploader.draw(this.builder.end());
         }
@@ -371,17 +275,9 @@ public final class ChaosShaderPackEffectDraw {
 //#endif
     }
 
-    private record Locations(ChaosGpuPipeline pipeline, int instances, int instanceCount, int time, int bone, int mask, int hasMask) {
-        Locations(ShaderInstance shader) {
-            this(ChaosGlInterop.wrapProgram(shader.getId(), shader.getName()));
-        }
-
+    private record Locations(int instances, int instanceCount, int time) {
         Locations(ChaosGpuPipeline pipeline) {
-            this(pipeline, pipeline.uniform("chaos_EffectInstances"), pipeline.uniform("chaos_EffectInstanceCount"), pipeline.uniform("chaos_EffectTime"), pipeline.uniform("chaos_EffectBone"), pipeline.uniform("chaos_EffectMask"), pipeline.uniform("chaos_EffectHasMask"));
-        }
-
-        boolean supported() {
-            return this.instances >= 0 && this.instanceCount >= 0;
+            this(pipeline.uniform("chaos_EffectInstances"), pipeline.uniform("chaos_EffectInstanceCount"), pipeline.uniform("chaos_EffectTime"));
         }
     }
 

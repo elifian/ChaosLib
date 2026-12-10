@@ -5,15 +5,17 @@ import dev.elifian.chaoslib.common.api.shader.ChaosShaderEffect;
 import dev.elifian.chaoslib.common.compat.shaderpack.ChaosShaderPackRendering;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuPipeline;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuRenderPass;
+import net.minecraft.world.level.block.Block;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Shader-pack runtime other than Iris that shades retained geometry. Each bind reads the render state set up by
+ * Shader-pack runtime that shades retained geometry. Each bind reads the render state set up by
  * RenderType.setupRenderState and the uniforms of the bound vanilla shader, binds the pack program and its render
  * targets on pass, and returns the program, or null when the pack cannot draw that state. unbindProgram ends a
  * successful bind.
  */
 @ChaosApi.Since("2.2.0")
+@ChaosApi.Removed(name = "bindRetainedProgram", descriptor = "(Ldev/elifian/chaoslib/common/engine/gpu/ChaosGpuRenderPass;Ldev/elifian/chaoslib/common/api/shader/ChaosShaderEffect;)Ldev/elifian/chaoslib/common/engine/gpu/ChaosGpuPipeline;", since = "3.1.0")
 public interface ChaosShaderPackRenderer {
     boolean isActive();
 
@@ -47,9 +49,12 @@ public interface ChaosShaderPackRenderer {
      * Binds the program for engine meshes: vertices at the ATTRIBUTE_PACK_* locations of ChaosGpuLayout, placed by
      * the uniforms of shaders/internal/shaderpack_inject/engine.glsl. With an effect the program also runs the
      * effect's fragment hook as described in ChaosShaderEffect; its mask is shader texture UNIT_ENGINE_EFFECT_MASK
-     * of ChaosGpuLayout.
+     * of ChaosGpuLayout. With a blockEntityBlock the meshes are block entities of that block, which the pack shades
+     * under the material ids the block's vanilla block entity renderer gets; one bind covers every instance, so ids
+     * that differ per position or block state property are not available.
      */
-    @Nullable ChaosGpuPipeline bindRetainedProgram(ChaosGpuRenderPass pass, @Nullable ChaosShaderEffect effect);
+    @ChaosApi.Since("3.1.0")
+    @Nullable ChaosGpuPipeline bindRetainedProgram(ChaosGpuRenderPass pass, @Nullable ChaosShaderEffect effect, @Nullable Block blockEntityBlock);
 
     /**
      * Binds the program for model-space vertices in the vertex format of the bound vanilla shader, placed by the

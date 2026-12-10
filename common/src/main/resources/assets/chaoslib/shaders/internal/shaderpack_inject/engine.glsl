@@ -1,14 +1,10 @@
-#extension GL_ARB_shader_draw_parameters : enable
-
 uniform isamplerBuffer chaos_EngineVertexData;
 uniform isamplerBuffer chaos_EngineInstancesI;
 uniform samplerBuffer chaos_EngineInstancesF;
 uniform samplerBuffer chaos_EnginePoses;
 uniform isamplerBuffer chaos_EngineVisible;
 uniform samplerBuffer chaos_EngineSpaces;
-#ifndef GL_ARB_shader_draw_parameters
 uniform int chaos_EngineInstanceBase;
-#endif
 uniform int chaos_EngineVertexStrideInts;
 uniform int chaos_EngineBoneOffsetInts;
 uniform ivec3 chaos_EngineCameraBlock;
@@ -21,11 +17,7 @@ uniform float chaos_EnginePreviousPartialTick;
 uniform mat4 chaos_EngineRoot;
 
 int chaos_engineInstanceId() {
-#ifdef GL_ARB_shader_draw_parameters
-    return texelFetch(chaos_EngineVisible, gl_BaseInstanceARB + gl_InstanceID).r;
-#else
     return texelFetch(chaos_EngineVisible, chaos_EngineInstanceBase + gl_InstanceID).r;
-#endif
 }
 
 int chaos_engineBoneIndex() {
@@ -160,6 +152,7 @@ int chaos_engineCachedRecord = 0;
 mat4 chaos_engineCachedBone = mat4(1.0);
 mat3 chaos_engineCachedRotation = mat3(1.0);
 vec3 chaos_engineCachedCentre = vec3(0.0);
+float chaos_engineCachedScale = 1.0;
 
 void chaos_engineResolve() {
     if (chaos_engineCachedInstance >= 0) {
@@ -178,8 +171,8 @@ void chaos_engineResolve() {
     } else {
         chaos_engineCachedRecord = instanceId * 6;
         chaos_engineCachedBone = chaos_EngineRoot * chaos_engineBoneMatrix(instanceId, chaos_EngineTime);
-        chaos_engineCachedRotation = chaos_engineYawMatrix(chaos_engineYawAngle(instanceId))
-            * chaos_engineScale(instanceId);
+        chaos_engineCachedScale = chaos_engineScale(instanceId);
+        chaos_engineCachedRotation = chaos_engineYawMatrix(chaos_engineYawAngle(instanceId)) * chaos_engineCachedScale;
         int space = chaos_engineSpace(instanceId);
         if (space == 0) {
             chaos_engineCachedCentre = chaos_engineBlockCentre(instanceId);
@@ -202,21 +195,66 @@ vec4 chaos_skinPosition(vec4 position) {
     return vec4(chaos_engineCachedCentre + local, 1.0);
 }
 
-vec4 chaos_skinPreviousPosition(vec4 position) {
+// Model space of an effect vertex hook: posed and scaled like the engine's own draw.vsh, before yaw and placement.
+vec3 chaos_engineLocalPosition(vec3 position) {
     chaos_engineResolve();
-    mat4 bone;
-    mat3 rotation = chaos_engineCachedRotation;
-    vec3 centre = chaos_engineCachedCentre;
+    return (chaos_engineCachedBone * vec4(position, 1.0)).xyz * chaos_engineCachedScale;
+}
+
+vec3 chaos_engineLocalNormal(vec3 normal) {
+    chaos_engineResolve();
+    return mat3(chaos_engineCachedBone) * normal;
+}
+
+vec3 chaos_enginePlace(vec3 local) {
+    chaos_engineResolve();
+    return chaos_engineCachedCentre + chaos_engineCachedRotation * (local / chaos_engineCachedScale);
+}
+
+vec3 chaos_enginePlaceNormal(vec3 normal) {
+    chaos_engineResolve();
+    return normalize(chaos_engineCachedRotation * normal);
+}
+
+bool chaos_enginePreviousResolved = false;
+mat4 chaos_enginePreviousBone = mat4(1.0);
+mat3 chaos_enginePreviousRotation = mat3(1.0);
+vec3 chaos_enginePreviousCentre = vec3(0.0);
+
+void chaos_engineResolvePrevious() {
+    if (chaos_enginePreviousResolved) {
+        return;
+    }
+
+    chaos_engineResolve();
+    chaos_enginePreviousResolved = true;
+    chaos_enginePreviousRotation = chaos_engineCachedRotation;
+    chaos_enginePreviousCentre = chaos_engineCachedCentre;
     if (chaos_EngineEntityLayout != 0) {
         int base = chaos_engineCachedRecord;
-        bone = chaos_engineEntityBoneMatrix(base, chaos_EnginePreviousTime);
+        chaos_enginePreviousBone = chaos_engineEntityBoneMatrix(base, chaos_EnginePreviousTime);
         float partialTick = chaos_engineEntityPartialTick(base, chaos_EnginePreviousPartialTick);
-        rotation = chaos_engineEntityRotation(base, chaos_EnginePreviousTime, partialTick);
-        centre = chaos_engineEntityCentre(base, partialTick);
+        chaos_enginePreviousRotation = chaos_engineEntityRotation(base, chaos_EnginePreviousTime, partialTick);
+        chaos_enginePreviousCentre = chaos_engineEntityCentre(base, partialTick);
     } else {
-        bone = chaos_EngineRoot * chaos_engineBoneMatrix(chaos_engineCachedInstance, chaos_EnginePreviousTime);
+        chaos_enginePreviousBone = chaos_EngineRoot * chaos_engineBoneMatrix(chaos_engineCachedInstance, chaos_EnginePreviousTime);
     }
-    return vec4(centre + rotation * (bone * position).xyz, 1.0);
+}
+
+vec4 chaos_skinPreviousPosition(vec4 position) {
+    chaos_engineResolvePrevious();
+    return vec4(chaos_enginePreviousCentre + chaos_enginePreviousRotation * (chaos_enginePreviousBone * position).xyz, 1.0);
+}
+
+// Previous-frame counterparts of chaos_engineLocalPosition and chaos_enginePlace, for motion vectors of hooked vertices.
+vec3 chaos_enginePreviousLocalPosition(vec3 position) {
+    chaos_engineResolvePrevious();
+    return (chaos_enginePreviousBone * vec4(position, 1.0)).xyz * chaos_engineCachedScale;
+}
+
+vec3 chaos_enginePlacePrevious(vec3 local) {
+    chaos_engineResolvePrevious();
+    return chaos_enginePreviousCentre + chaos_enginePreviousRotation * (local / chaos_engineCachedScale);
 }
 
 vec3 chaos_skinNormal(vec3 normal) {

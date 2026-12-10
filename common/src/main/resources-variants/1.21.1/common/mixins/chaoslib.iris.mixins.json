@@ -5,11 +5,7 @@
   "minVersion": "0.8",
   "plugin": "dev.elifian.chaoslib.common.mixin.compat.ChaosLibCompatMixinPlugin",
   "client": [
-    "compat.iris.IrisRenderingPipelineMixin",
-    "compat.iris.IrisRenderingPipelineAccessor",
-    "compat.iris.ProgramSourceAccessor",
-    "compat.iris.ShadowRendererMixin",
-    "compat.iris.WorldRendererMixin"
+    "compat.iris.ShadowRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1
