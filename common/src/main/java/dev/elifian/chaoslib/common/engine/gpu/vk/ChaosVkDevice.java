@@ -13,16 +13,22 @@ import com.mojang.renderpearl.backend.vulkan.init.FeatureSet;
 import com.mojang.renderpearl.backend.vulkan.init.VulkanFeature;
 import com.mojang.renderpearl.frontend.FrontendGpuDevice;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuAttributeType;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuDiskCache;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuTextureBufferFormat;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuTextureFormat;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuVertexAttribute;
-import dev.elifian.chaoslib.common.engine.gpu.vk.host.ChaosVkHostPass;
 import dev.elifian.chaoslib.core.mixin.vk.FrontendGpuDeviceAccessor;
 import dev.elifian.chaoslib.core.mixin.vk.VulkanCommandEncoderAccessor;
 import dev.elifian.chaoslib.core.mixin.vk.VulkanDeviceAccessor;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.LongBuffer;
+import java.util.HexFormat;
 import java.util.Set;
+import net.minecraft.client.Minecraft;
+import org.lwjgl.PointerBuffer;
 import org.lwjgl.system.MemoryStack;
+import org.lwjgl.system.MemoryUtil;
 import org.lwjgl.vulkan.KHRSynchronization2;
 import org.lwjgl.vulkan.VK10;
 import org.lwjgl.vulkan.VK11;
@@ -34,6 +40,7 @@ import org.lwjgl.vulkan.VkFormatProperties;
 import org.lwjgl.vulkan.VkImageMemoryBarrier2;
 import org.lwjgl.vulkan.VkMemoryBarrier2;
 import org.lwjgl.vulkan.VkPhysicalDeviceLimits;
+import org.lwjgl.vulkan.VkPhysicalDeviceProperties;
 import org.lwjgl.vulkan.VkPhysicalDeviceProperties2;
 import org.lwjgl.vulkan.VkPhysicalDevicePushDescriptorPropertiesKHR;
 import org.lwjgl.vulkan.VkPipelineCacheCreateInfo;
@@ -78,8 +85,19 @@ public final class ChaosVkDevice {
     static final long ATTACHMENT_WRITES = ACCESS_COLOR_WRITE | ACCESS_DEPTH_WRITE;
     private static final long SUBMIT_TIMEOUT_NANOS = 5_000_000_000L;
     private static final Logger LOGGER = LoggerFactory.getLogger("ChaosLib/GPU");
+    private static final long PIPELINE_CACHE_BYTES = 32L << 20;
+    private static final long PIPELINE_CACHE_SAVE_NANOS = 30_000_000_000L;
+    private static final String PIPELINE_CACHE_ENTRY = "pipeline-cache";
+    private static final int PIPELINE_CACHE_HEADER_BYTES = 16 + VK10.VK_UUID_SIZE;
     private static VkDevice pipelineCacheDevice;
     private static long pipelineCacheHandle;
+    private static ChaosGpuDiskCache pipelineCacheDisk;
+    private static String pipelineCacheKey;
+    private static byte[] pipelineCacheIdentity;
+    private static long pipelineCacheSaved;
+    private static PipelineCacheSeed pipelineCacheSeed = new PipelineCacheSeed(0, false);
+    /** Set by pipeline creation on any thread; cleared when the cache data is written out. */
+    static volatile boolean pipelineCacheDirty;
 
     final VulkanDevice device;
     final VkDevice vk;
@@ -142,36 +160,114 @@ public final class ChaosVkDevice {
 
     public static synchronized void destroyPipelineCache(VkDevice device) {
         if (device != pipelineCacheDevice) return;
+        savePipelineCache();
         VK10.vkDestroyPipelineCache(device, pipelineCacheHandle, null);
         pipelineCacheDevice = null;
         pipelineCacheHandle = 0L;
     }
 
+    /** Writes the cache data out off-thread when pipelines were created since the last save and enough time passed. */
+    static synchronized void savePipelineCacheIfStale() {
+        if (!pipelineCacheDirty || System.nanoTime() - pipelineCacheSaved < PIPELINE_CACHE_SAVE_NANOS) return;
+        savePipelineCache();
+    }
+
+    private static void savePipelineCache() {
+        if (!pipelineCacheDirty || pipelineCacheDisk == null) return;
+        pipelineCacheDirty = false;
+        pipelineCacheSaved = System.nanoTime();
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            PointerBuffer size = stack.mallocPointer(1);
+            if (VK10.vkGetPipelineCacheData(pipelineCacheDevice, pipelineCacheHandle, size, null) != VK10.VK_SUCCESS) return;
+            ByteBuffer data = MemoryUtil.memAlloc((int) size.get(0));
+            try {
+                int result = VK10.vkGetPipelineCacheData(pipelineCacheDevice, pipelineCacheHandle, size, data);
+                if (result != VK10.VK_SUCCESS) return;
+                byte[] bytes = new byte[(int) size.get(0)];
+                data.get(0, bytes);
+                pipelineCacheDisk.write(pipelineCacheKey, bytes);
+            } finally {
+                MemoryUtil.memFree(data);
+            }
+        }
+    }
+
     private static synchronized long pipelineCacheFor(VkDevice device) {
         if (device == pipelineCacheDevice) return pipelineCacheHandle;
+        openPipelineCacheDisk(device);
+        byte[] seed = pipelineCacheDisk.read(pipelineCacheKey);
+        int seedBytes = seed == null ? 0 : seed.length;
+        if (seed != null && !matchesDevice(seed, pipelineCacheIdentity)) {
+            pipelineCacheDisk.remove(pipelineCacheKey);
+            seed = null;
+        }
+        // The seed lives on the heap: a saved cache reaches megabytes, far past the 64 KiB LWJGL stack.
+        ByteBuffer initialData = seed == null ? null : MemoryUtil.memAlloc(seed.length).put(0, seed);
         try (MemoryStack stack = MemoryStack.stackPush()) {
             VkPipelineCacheCreateInfo info = VkPipelineCacheCreateInfo.calloc(stack).sType$Default();
+            info.pInitialData(initialData);
             LongBuffer handle = stack.mallocLong(1);
             int result = VK10.vkCreatePipelineCache(device, info, null, handle);
+            pipelineCacheSeed = new PipelineCacheSeed(seedBytes, initialData != null && result == VK10.VK_SUCCESS);
+            if (result != VK10.VK_SUCCESS && initialData != null) {
+                pipelineCacheDisk.remove(pipelineCacheKey);
+                info.pInitialData(null);
+                result = VK10.vkCreatePipelineCache(device, info, null, handle);
+            }
             if (result != VK10.VK_SUCCESS) {
                 LOGGER.warn("Vulkan pipeline cache unavailable: {}", result);
                 return 0L;
             }
             pipelineCacheDevice = device;
             pipelineCacheHandle = handle.get(0);
+            pipelineCacheDirty = false;
+            pipelineCacheSaved = System.nanoTime();
             return pipelineCacheHandle;
+        } finally {
+            MemoryUtil.memFree(initialData);
         }
+    }
+
+    /** The disk seed the current pipeline cache started from: its size on disk, 0 without one, and whether the driver took it. */
+    public record PipelineCacheSeed(int bytes, boolean accepted) {
+    }
+
+    public static synchronized PipelineCacheSeed pipelineCacheSeed() {
+        return pipelineCacheSeed;
+    }
+
+    /** Keys the disk entry by vendor, device, driver version and cache UUID, and keeps the header fields a seed must carry. */
+    private static void openPipelineCacheDisk(VkDevice device) {
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            VkPhysicalDeviceProperties properties = VkPhysicalDeviceProperties.malloc(stack);
+            VK10.vkGetPhysicalDeviceProperties(device.getPhysicalDevice(), properties);
+            ByteBuffer identity = ByteBuffer.allocate(8 + VK10.VK_UUID_SIZE).order(ByteOrder.LITTLE_ENDIAN);
+            identity.putInt(properties.vendorID()).putInt(properties.deviceID());
+            for (int index = 0; index < VK10.VK_UUID_SIZE; index++) identity.put(properties.pipelineCacheUUID(index));
+            pipelineCacheIdentity = identity.array();
+            String driver = HexFormat.of().formatHex(pipelineCacheIdentity) + "\n" + Integer.toUnsignedString(properties.driverVersion());
+            pipelineCacheKey = ChaosGpuDiskCache.key(driver, PIPELINE_CACHE_ENTRY);
+        }
+        if (pipelineCacheDisk == null) {
+            pipelineCacheDisk = new ChaosGpuDiskCache(Minecraft.getInstance().gameDirectory.toPath().resolve("cache/chaoslib/vulkan"), PIPELINE_CACHE_BYTES);
+        }
+    }
+
+    /** Checks the version one header of VkPipelineCacheHeaderVersionOne against this device before a driver parses it. */
+    static boolean matchesDevice(byte[] data, byte[] identity) {
+        if (data.length < PIPELINE_CACHE_HEADER_BYTES) return false;
+        ByteBuffer header = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN);
+        int headerSize = header.getInt(0);
+        if (headerSize < PIPELINE_CACHE_HEADER_BYTES || headerSize > data.length) return false;
+        if (header.getInt(4) != VK10.VK_PIPELINE_CACHE_HEADER_VERSION_ONE) return false;
+        for (int index = 0; index < identity.length; index++) {
+            if (data[8 + index] != identity[index]) return false;
+        }
+        return true;
     }
 
     boolean has(FeatureSet features) {
         return this.enabled.contains(features);
-    }
-
-    VkCommandBuffer commands() {
-        if (ChaosVkHostPass.isRecording()) {
-            throw new IllegalStateException("ChaosGpu commands cannot be recorded inside a Minecraft render pass");
-        }
-        return this.encoderAccess.invokeCommandBuffer();
     }
 
     VkCommandBuffer initCommands() {

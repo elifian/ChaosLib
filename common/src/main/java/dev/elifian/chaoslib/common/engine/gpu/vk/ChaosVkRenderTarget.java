@@ -1,8 +1,11 @@
 //#file-if MC >= 26.3
 package dev.elifian.chaoslib.common.engine.gpu.vk;
 
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuColorAttachment;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuRenderTarget;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuTexture;
+import java.util.List;
+import org.lwjgl.vulkan.VK10;
 
 final class ChaosVkRenderTarget extends ChaosVkResource implements ChaosGpuRenderTarget {
     private static final int[] FIRST_ATTACHMENT = {0};
@@ -13,6 +16,30 @@ final class ChaosVkRenderTarget extends ChaosVkResource implements ChaosGpuRende
     int width;
     int height;
     int[] drawBuffers;
+    /** Load ops per color attachment for the next begin of rendering, or null for LOAD; consumed by that begin. */
+    int[] colorLoadOps;
+    /** Clear colors, four floats or integer bit patterns per color attachment, read where {@link #colorLoadOps} says CLEAR. */
+    int[] clearColors;
+    int depthLoadOp = VK10.VK_ATTACHMENT_LOAD_OP_LOAD;
+    float clearDepth;
+    /** Storage a cached descriptor target refills on every begin and hands to {@link #colorLoadOps} and {@link #clearColors}. */
+    int[] passLoadOps;
+    int[] passClearColors;
+
+    /** Whether the next begin of rendering clears or discards anything, so it must happen even without a draw. */
+    boolean hasPendingLoadOps() {
+        return this.colorLoadOps != null || this.depthLoadOp != VK10.VK_ATTACHMENT_LOAD_OP_LOAD;
+    }
+
+    int colorLoadOp(int attachment) {
+        return this.colorLoadOps == null ? VK10.VK_ATTACHMENT_LOAD_OP_LOAD : this.colorLoadOps[attachment];
+    }
+
+    /** Later begins of the same pass resume what the first one cleared. */
+    void consumeLoadOps() {
+        this.colorLoadOps = null;
+        this.depthLoadOp = VK10.VK_ATTACHMENT_LOAD_OP_LOAD;
+    }
 
     ChaosVkRenderTarget(ChaosVkExecutor owner, String label, ChaosVkTexture[] colors, ChaosVkTexture depth) {
         super(owner, label);
@@ -62,7 +89,22 @@ final class ChaosVkRenderTarget extends ChaosVkResource implements ChaosGpuRende
         return this.depth;
     }
 
+    /** Whether this target attaches exactly these attachment views, in this order. */
+    boolean attaches(List<ChaosGpuColorAttachment> colorAttachments, ChaosVkTexture depthView) {
+        if (this.depth != depthView || this.colors.length != colorAttachments.size()) return false;
+        for (int attachment = 0; attachment < this.colors.length; attachment++) {
+            ChaosGpuColorAttachment color = colorAttachments.get(attachment);
+            if (this.colors[attachment] != ChaosVkExecutor.vk(color.texture()).attachment(color.level(), color.layer())) return false;
+        }
+        return true;
+    }
+
+    /** A cached descriptor target lives as long as its attachments; closing one drops it from the others. */
     @Override
     void onClose() {
+        for (ChaosVkTexture color : this.colors) {
+            if (color != null) color.forgetPassTarget(this);
+        }
+        if (this.depth != null) this.depth.forgetPassTarget(this);
     }
 }

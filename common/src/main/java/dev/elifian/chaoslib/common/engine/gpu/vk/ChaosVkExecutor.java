@@ -16,29 +16,40 @@ import com.mojang.renderpearl.api.textures.GpuTextureView;
 import com.mojang.renderpearl.backend.vulkan.VulkanConst;
 import com.mojang.renderpearl.backend.vulkan.VulkanGpuBuffer;
 import com.mojang.renderpearl.backend.vulkan.VulkanGpuTextureView;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpu;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuAccess;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuBarrier;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuBindings;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuBuffer;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuBufferUsage;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuColorAttachment;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuCommandCounter;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuComputePass;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuDepthAttachment;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuDepthTarget;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuExecutor;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuFeature;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuHostGlobals;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuHostState;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuLayout;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuLoadAction;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuPendingPipeline;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuPipeline;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuPipelineDescriptor;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuRenderPass;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuRenderPassDescriptor;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuRenderTarget;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuResource;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuSampler;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuSamplerDescriptor;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuSamplerObject;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuTexture;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuTextureBufferFormat;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuTextureDescriptor;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuTextureFormat;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuTextureViewDescriptor;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuTimer;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuTransitions;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuVertexInput;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuVertexInputDescriptor;
 import dev.elifian.chaoslib.common.engine.gpu.vk.host.ChaosVkHostPass;
@@ -47,6 +58,7 @@ import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
 import java.nio.LongBuffer;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -61,6 +73,7 @@ import org.lwjgl.util.vma.VmaAllocationCreateInfo;
 import org.lwjgl.util.vma.VmaAllocationInfo;
 import org.lwjgl.util.vma.VmaBudget;
 import org.lwjgl.vulkan.KHRDynamicRendering;
+import org.lwjgl.vulkan.KHRSynchronization2;
 import org.lwjgl.vulkan.VK10;
 import org.lwjgl.vulkan.VkBufferCopy;
 import org.lwjgl.vulkan.VkBufferCreateInfo;
@@ -68,9 +81,11 @@ import org.lwjgl.vulkan.VkBufferImageCopy;
 import org.lwjgl.vulkan.VkClearColorValue;
 import org.lwjgl.vulkan.VkClearDepthStencilValue;
 import org.lwjgl.vulkan.VkCommandBuffer;
+import org.lwjgl.vulkan.VkDependencyInfo;
 import org.lwjgl.vulkan.VkImageBlit;
 import org.lwjgl.vulkan.VkImageCopy;
 import org.lwjgl.vulkan.VkImageSubresourceRange;
+import org.lwjgl.vulkan.VkMemoryBarrier2;
 import org.lwjgl.vulkan.VkMemoryHeap;
 import org.lwjgl.vulkan.VkPhysicalDeviceMemoryProperties;
 import org.lwjgl.vulkan.VkRenderingAttachmentInfo;
@@ -86,7 +101,9 @@ public final class ChaosVkExecutor implements ChaosGpuExecutor {
     static final int KIND_1D = 1;
     static final int KIND_2D = 2;
     static final int KIND_3D = 3;
-    static final int KINDS = 4;
+    static final int KIND_2D_ARRAY = 4;
+    static final int KIND_CUBE = 5;
+    static final int KINDS = 6;
     private static final int HOST_SUSPENDED = 0;
     private static final int MAX_UNITS = 128;
     private static final int MAX_BUFFER_SLOTS = 64;
@@ -97,10 +114,13 @@ public final class ChaosVkExecutor implements ChaosGpuExecutor {
     final ChaosVkTexture[] textures = new ChaosVkTexture[MAX_UNITS * KINDS];
     final ChaosVkTexture[] images = new ChaosVkTexture[MAX_UNITS];
     final int[] imageLevels = new int[MAX_UNITS];
+    final ChaosVkSampler[] samplerObjects = new ChaosVkSampler[MAX_UNITS];
+    private boolean hasBoundSamplers;
     final ChaosVkBuffer[] uniformBuffers = new ChaosVkBuffer[MAX_BUFFER_SLOTS];
     final long[] uniformOffsets = new long[MAX_BUFFER_SLOTS];
     final long[] uniformSizes = new long[MAX_BUFFER_SLOTS];
     final ChaosVkBuffer[] storageBuffers = new ChaosVkBuffer[MAX_BUFFER_SLOTS];
+    final ChaosVkResourceBarriers resourceBarriers = new ChaosVkResourceBarriers();
     ChaosVkDevice device;
     ChaosGpuCommandCounter commandCounter;
     int bindingEpoch;
@@ -142,22 +162,56 @@ public final class ChaosVkExecutor implements ChaosGpuExecutor {
     private long readbackMapped;
     private long readbackSize;
 
-    public ChaosVkExecutor() {
-        this.device = ChaosVkDevice.current();
-    }
-
     ChaosVkDevice device() {
-        if (this.device == null) {
-            this.device = ChaosVkDevice.current();
-            if (this.device == null) throw new IllegalStateException("ChaosGpu Vulkan executor needs a Vulkan device");
-        }
-        return this.device;
+        ChaosVkDevice vkDevice = resolveDevice();
+        if (vkDevice == null) throw new IllegalStateException("ChaosGpu Vulkan executor needs a Vulkan device");
+        return vkDevice;
     }
 
     @Override
     public boolean isAvailable() {
-        if (this.device == null) this.device = ChaosVkDevice.current();
-        return this.device != null;
+        return resolveDevice() != null;
+    }
+
+    private ChaosVkDevice resolveDevice() {
+        if (this.device == null) {
+            this.device = ChaosVkDevice.current();
+            if (this.device != null) ChaosGpu.onDeviceClose(this::closeDevice);
+        }
+        return this.device;
+    }
+
+    /**
+     * Queues what the executor keeps for the whole session; the closing device destroys it after its last wait. The
+     * device stays set, so resources other releases close afterwards still reach its destruction queue.
+     */
+    private void closeDevice() {
+        ChaosVkDevice vkDevice = this.device;
+        for (int slot = 0; slot < this.samplers.length; slot++) {
+            long sampler = this.samplers[slot];
+            if (sampler != 0L) vkDevice.destroyLater(() -> VK10.vkDestroySampler(vkDevice.vk, sampler, null));
+            this.samplers[slot] = 0L;
+        }
+        closeAll(this.fallbackTextures);
+        closeAll(this.fallbackTexelBuffers);
+        if (this.fallbackBuffer != null) this.fallbackBuffer.close();
+        this.fallbackBuffer = null;
+        if (this.readbackBuffer != 0L) {
+            long buffer = this.readbackBuffer;
+            long allocation = this.readbackAllocation;
+            vkDevice.destroyLater(() -> Vma.vmaDestroyBuffer(vkDevice.vma, buffer, allocation));
+        }
+        this.readbackBuffer = 0L;
+        this.readbackAllocation = 0L;
+        this.readbackMapped = 0L;
+        this.readbackSize = 0L;
+    }
+
+    private static void closeAll(ChaosVkTexture[] textures) {
+        for (int index = 0; index < textures.length; index++) {
+            if (textures[index] != null) textures[index].close();
+            textures[index] = null;
+        }
     }
 
     private static <T extends ChaosVkResource> T cast(Object resource, Class<T> type) {
@@ -210,10 +264,20 @@ public final class ChaosVkExecutor implements ChaosGpuExecutor {
         return transientMemory().uploadGpu(blocks, device().uniformAlignment, GpuBuffer.USAGE_UNIFORM);
     }
 
+    /**
+     * The command buffer for work outside dynamic rendering. A Minecraft render pass still recording ends here and
+     * resumes, loading its attachments and rebinding its state, the next time Minecraft records into it.
+     */
+    VkCommandBuffer commands() {
+        VkCommandBuffer commands = device().currentCommands();
+        ChaosVkHostPass.interrupt(commands, this.hostResumer);
+        return commands;
+    }
+
     private VkCommandBuffer record() {
         this.pass.endRendering();
         markHostRecording();
-        return device().commands();
+        return commands();
     }
 
     private VkCommandBuffer transfer(ChaosVkResource source, ChaosVkResource target) {
@@ -232,12 +296,27 @@ public final class ChaosVkExecutor implements ChaosGpuExecutor {
     }
 
     boolean hasPendingBarrier() {
-        return this.pendingDstStages != 0L;
+        return this.pendingDstStages != 0L || !this.resourceBarriers.isEmpty();
     }
 
+    /** Records the queued global and per-resource barriers as one pipeline barrier. */
     void flushBarriers(VkCommandBuffer commands) {
-        if (this.pendingDstStages == 0L) return;
-        ChaosVkDevice.barrier(commands, this.pendingSrcStages, this.pendingSrcAccess, this.pendingDstStages, this.pendingDstAccess);
+        if (!hasPendingBarrier()) return;
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            VkDependencyInfo dependency = VkDependencyInfo.calloc(stack).sType$Default();
+            if (this.pendingDstStages != 0L) {
+                VkMemoryBarrier2.Buffer memory = VkMemoryBarrier2.calloc(1, stack)
+                        .sType$Default()
+                        .srcStageMask(this.pendingSrcStages)
+                        .srcAccessMask(this.pendingSrcAccess)
+                        .dstStageMask(this.pendingDstStages)
+                        .dstAccessMask(this.pendingDstAccess);
+                dependency.pMemoryBarriers(memory);
+            }
+            this.resourceBarriers.addTo(dependency);
+            KHRSynchronization2.vkCmdPipelineBarrier2KHR(commands, dependency);
+        }
+        this.resourceBarriers.clear();
         this.pendingSrcStages = 0L;
         this.pendingSrcAccess = 0L;
         this.pendingDstStages = 0L;
@@ -296,12 +375,14 @@ public final class ChaosVkExecutor implements ChaosGpuExecutor {
         if (!isAvailable()) return false;
         ChaosVkDevice vkDevice = device();
         return switch (feature) {
-            case TEXTURE_BUFFER, INSTANCED_DRAW, INSTANCED_ARRAYS, GLSL_150, GLSL_330, GLSL_430, UNIFORM_BUFFER, SHADER_STORAGE, COMPUTE, MEMORY_BARRIER, MULTI_DRAW_INDIRECT, FLOAT_RENDER_TARGET -> true;
+            case TEXTURE_BUFFER, INSTANCED_DRAW, INSTANCED_ARRAYS, GLSL_150, GLSL_330, GLSL_430, UNIFORM_BUFFER, SHADER_STORAGE, COMPUTE, MEMORY_BARRIER, MULTI_DRAW_INDIRECT, BUFFER_CLEAR, FLOAT_RENDER_TARGET -> true;
             case SHADER_IMAGE -> vkDevice.has(ChaosVkDevice.UNFORMATTED_IMAGES) && vkDevice.has(ChaosVkDevice.SHADER_STORES);
             case PER_ATTACHMENT_BLEND -> vkDevice.has(ChaosVkDevice.INDEPENDENT_BLEND);
             case TESSELLATION -> vkDevice.has(ChaosVkDevice.TESSELLATION);
             case TIMER_QUERY -> vkDevice.timestampBits > 0;
             case TRANSFORM_FEEDBACK -> false;
+            case TEXTURE_2D_ARRAY, TEXTURE_CUBE, TEXTURE_VIEW, SAMPLER_OBJECT, SPIRV_SHADER, SPECIALIZATION_CONSTANT, EXPLICIT_BINDING, ATTACHMENT_INVALIDATE -> true;
+            case PROGRAM_CACHE -> vkDevice.pipelineCache != 0L;
         };
     }
 
@@ -463,6 +544,7 @@ public final class ChaosVkExecutor implements ChaosGpuExecutor {
             PointerBuffer memory = stack.mallocPointer(1);
             VmaAllocationInfo mapped = VmaAllocationInfo.calloc(stack);
             vkDevice.check(Vma.vmaCreateBuffer(vkDevice.vma, bufferInfo, allocationInfo, buffer, memory, mapped), "create a readback buffer");
+            vkDevice.label(VK10.VK_OBJECT_TYPE_BUFFER, buffer.get(0), "ChaosGpu readback");
             if (this.readbackBuffer != 0L) {
                 Vma.vmaDestroyBuffer(vkDevice.vma, this.readbackBuffer, this.readbackAllocation);
             }
@@ -506,26 +588,42 @@ public final class ChaosVkExecutor implements ChaosGpuExecutor {
         vk(texture).attach(buffer == null ? null : vk(buffer), format);
     }
 
-    private ChaosVkTexture createImage(String label, int type, ChaosGpuTextureFormat format, int width, int height, int depth, int levels) {
+    private ChaosVkTexture createImage(String label, int type, ChaosGpuTextureFormat format, int width, int height, int depth, int layers, int levels) {
         device();
-        ChaosVkTexture texture = ChaosVkTexture.image(this, label, type, format, width, height, depth, levels);
+        ChaosVkTexture texture = ChaosVkTexture.image(this, label, type, format, width, height, depth, layers, levels);
         texture.sampler = samplerHandle(ChaosGpuSampler.NEAREST_CLAMP, false);
         return texture;
     }
 
     @Override
     public ChaosGpuTexture createTexture1D(String label, ChaosGpuTextureFormat format, int width) {
-        return createImage(label, ChaosVkTexture.TYPE_1D, format, width, 1, 1, 1);
+        return createImage(label, ChaosVkTexture.TYPE_1D, format, width, 1, 1, 1, 1);
     }
 
     @Override
     public ChaosGpuTexture createTexture2D(String label, ChaosGpuTextureFormat format, int width, int height, int levels) {
-        return createImage(label, ChaosVkTexture.TYPE_2D, format, width, height, 1, levels);
+        return createImage(label, ChaosVkTexture.TYPE_2D, format, width, height, 1, 1, levels);
     }
 
     @Override
     public ChaosGpuTexture createTexture3D(String label, ChaosGpuTextureFormat format, int width, int height, int depth) {
-        return createImage(label, ChaosVkTexture.TYPE_3D, format, width, height, depth, 1);
+        return createImage(label, ChaosVkTexture.TYPE_3D, format, width, height, depth, 1, 1);
+    }
+
+    @Override
+    public ChaosGpuTexture createTexture(ChaosGpuTextureDescriptor descriptor) {
+        return createImage(descriptor.label(), ChaosVkTexture.type(descriptor.type()), descriptor.format(), descriptor.width(), descriptor.height(), descriptor.depth(), descriptor.layers(), descriptor.levels());
+    }
+
+    @Override
+    public ChaosGpuTexture createTextureView(ChaosGpuTexture texture, ChaosGpuTextureViewDescriptor descriptor) {
+        return vk(texture).view(descriptor);
+    }
+
+    @Override
+    public ChaosGpuSamplerObject createSampler(ChaosGpuSamplerDescriptor descriptor) {
+        device();
+        return new ChaosVkSampler(this, descriptor);
     }
 
     @Override
@@ -560,9 +658,11 @@ public final class ChaosVkExecutor implements ChaosGpuExecutor {
         }
         try (MemoryStack stack = MemoryStack.stackPush()) {
             VkBufferImageCopy.Buffer region = VkBufferImageCopy.calloc(1, stack).bufferOffset(slice.offset()).bufferRowLength(width).bufferImageHeight(height);
-            region.imageSubresource().set(texture.aspect, 0, 0, 1);
-            region.imageOffset().set(x, y, z);
-            region.imageExtent().set(width, height, depth);
+            // Layered 2D images take z and depth as array layers, as glTexSubImage3D does; a 2D copy extent must have depth 1.
+            boolean volume = texture.type == ChaosVkTexture.TYPE_3D;
+            region.imageSubresource().set(texture.aspect, texture.baseLevel, volume ? texture.baseLayer : texture.baseLayer + z, volume ? 1 : depth);
+            region.imageOffset().set(x, y, volume ? z : 0);
+            region.imageExtent().set(width, height, volume ? depth : 1);
             VK10.vkCmdCopyBufferToImage(commands, handle(slice), texture.image, VK10.VK_IMAGE_LAYOUT_GENERAL, region);
         }
         releaseForeign(commands);
@@ -628,6 +728,7 @@ public final class ChaosVkExecutor implements ChaosGpuExecutor {
                     .borderColor(VK10.VK_BORDER_COLOR_FLOAT_TRANSPARENT_BLACK);
             LongBuffer vkSampler = stack.mallocLong(1);
             vkDevice.check(VK10.vkCreateSampler(vkDevice.vk, samplerInfo, null, vkSampler), "create a sampler");
+            vkDevice.label(VK10.VK_OBJECT_TYPE_SAMPLER, vkSampler.get(0), "ChaosGpu sampler " + sampler);
             this.samplers[slot] = vkSampler.get(0);
             return vkSampler.get(0);
         }
@@ -644,7 +745,7 @@ public final class ChaosVkExecutor implements ChaosGpuExecutor {
         VkCommandBuffer commands = record();
         texture.use(ChaosVkDevice.STAGE_TRANSFER, ChaosVkDevice.ACCESS_TRANSFER_READ | ChaosVkDevice.ACCESS_TRANSFER_WRITE, true);
         flushBarriers(commands);
-        int filter = !texture.isDepth() && !texture.format.isInteger() ? VK10.VK_FILTER_LINEAR : VK10.VK_FILTER_NEAREST;
+        int filter = !texture.isDepth() && !texture.isInteger() ? VK10.VK_FILTER_LINEAR : VK10.VK_FILTER_NEAREST;
         int width = texture.width;
         int height = texture.height;
         int depth = texture.depth;
@@ -699,7 +800,7 @@ public final class ChaosVkExecutor implements ChaosGpuExecutor {
         VkCommandBuffer commands = transfer(null, texture);
         try (MemoryStack stack = MemoryStack.stackPush()) {
             VkClearColorValue color = VkClearColorValue.calloc(stack).float32(stack.floats(r, g, b, texture.opaqueAlpha ? 1.0F : a));
-            VkImageSubresourceRange.Buffer range = range(stack, VK10.VK_IMAGE_ASPECT_COLOR_BIT, texture.levels);
+            VkImageSubresourceRange.Buffer range = range(stack, VK10.VK_IMAGE_ASPECT_COLOR_BIT, texture);
             VK10.vkCmdClearColorImage(commands, texture.image, VK10.VK_IMAGE_LAYOUT_GENERAL, color, range);
         }
         releaseForeign(commands);
@@ -770,18 +871,18 @@ public final class ChaosVkExecutor implements ChaosGpuExecutor {
         VkCommandBuffer commands = transfer(null, texture);
         try (MemoryStack stack = MemoryStack.stackPush()) {
             VkClearDepthStencilValue value = VkClearDepthStencilValue.calloc(stack).depth(texture.owned ? depth : 1.0f - depth).stencil(0);
-            VK10.vkCmdClearDepthStencilImage(commands, texture.image, VK10.VK_IMAGE_LAYOUT_GENERAL, value, range(stack, texture.aspect, texture.levels));
+            VK10.vkCmdClearDepthStencilImage(commands, texture.image, VK10.VK_IMAGE_LAYOUT_GENERAL, value, range(stack, texture.aspect, texture));
         }
         releaseForeign(commands);
     }
 
-    private static VkImageSubresourceRange.Buffer range(MemoryStack stack, int aspect, int levels) {
+    private static VkImageSubresourceRange.Buffer range(MemoryStack stack, int aspect, ChaosVkTexture texture) {
         return VkImageSubresourceRange.calloc(1, stack)
                 .aspectMask(aspect)
-                .baseMipLevel(0)
-                .levelCount(levels)
-                .baseArrayLayer(0)
-                .layerCount(1);
+                .baseMipLevel(texture.baseLevel)
+                .levelCount(texture.levels)
+                .baseArrayLayer(texture.baseLayer)
+                .layerCount(texture.layers);
     }
 
     @Override
@@ -791,8 +892,8 @@ public final class ChaosVkExecutor implements ChaosGpuExecutor {
         VkCommandBuffer commands = transfer(from, to);
         try (MemoryStack stack = MemoryStack.stackPush()) {
             VkImageCopy.Buffer region = VkImageCopy.calloc(1, stack);
-            region.srcSubresource().set(from.aspect, 0, 0, 1);
-            region.dstSubresource().set(from.aspect, 0, 0, 1);
+            region.srcSubresource().set(from.aspect, from.baseLevel, from.baseLayer, 1);
+            region.dstSubresource().set(from.aspect, to.baseLevel, to.baseLayer, 1);
             region.extent().set(Math.min(from.width, to.width), Math.min(from.height, to.height), Math.min(from.depth, to.depth));
             VK10.vkCmdCopyImage(commands, from.image, VK10.VK_IMAGE_LAYOUT_GENERAL, to.image, VK10.VK_IMAGE_LAYOUT_GENERAL, region);
         }
@@ -811,8 +912,8 @@ public final class ChaosVkExecutor implements ChaosGpuExecutor {
         VkCommandBuffer commands = transfer(from, to);
         try (MemoryStack stack = MemoryStack.stackPush()) {
             VkImageCopy.Buffer region = VkImageCopy.calloc(1, stack);
-            region.srcSubresource().set(from.aspect, 0, 0, 1);
-            region.dstSubresource().set(from.aspect, 0, 0, 1);
+            region.srcSubresource().set(from.aspect, from.baseLevel, from.baseLayer, 1);
+            region.dstSubresource().set(from.aspect, to.baseLevel, to.baseLayer, 1);
             region.srcOffset().set(left, bottom, 0);
             region.dstOffset().set(left, bottom, 0);
             region.extent().set(right - left, top - bottom, 1);
@@ -834,7 +935,7 @@ public final class ChaosVkExecutor implements ChaosGpuExecutor {
         try (MemoryStack stack = MemoryStack.stackPush()) {
             VkBufferImageCopy.Buffer region = VkBufferImageCopy.calloc(1, stack);
             int copyAspect = source.aspect == VK10.VK_IMAGE_ASPECT_COLOR_BIT ? source.aspect : VK10.VK_IMAGE_ASPECT_DEPTH_BIT;
-            region.imageSubresource().set(copyAspect, 0, 0, 1);
+            region.imageSubresource().set(copyAspect, source.baseLevel, source.baseLayer, 1);
             region.imageExtent().set(source.width, source.height, 1);
             VK10.vkCmdCopyImageToBuffer(commands, source.image, VK10.VK_IMAGE_LAYOUT_GENERAL, this.readbackBuffer, region);
         }
@@ -844,7 +945,7 @@ public final class ChaosVkExecutor implements ChaosGpuExecutor {
         ByteBuffer texels = MemoryUtil.memByteBuffer(this.readbackMapped, (int) bytes);
         int base = destination.position();
         for (int texel = 0; texel < source.width * source.height; texel++) {
-            decodeTexel(source.vkFormat, texels, texel * texelBytes, destination, base + texel * 4);
+            ChaosVkTexelDecoder.decode(source.vkFormat, texels, texel * texelBytes, destination, base + texel * 4);
         }
     }
 
@@ -856,135 +957,6 @@ public final class ChaosVkExecutor implements ChaosGpuExecutor {
             case VK10.VK_FORMAT_R32G32B32A32_SFLOAT, VK10.VK_FORMAT_R32G32B32A32_UINT, VK10.VK_FORMAT_R32G32B32A32_SINT -> 16;
             default -> 4;
         };
-    }
-
-    private static void decodeTexel(int vkFormat, ByteBuffer texels, int offset, FloatBuffer destination, int index) {
-        float r = 0.0f;
-        float g = 0.0f;
-        float b = 0.0f;
-        float a = 1.0f;
-        switch (vkFormat) {
-            case VK10.VK_FORMAT_R8_UNORM -> r = unorm8(texels, offset);
-            case VK10.VK_FORMAT_R8_UINT -> r = Byte.toUnsignedInt(texels.get(offset));
-            case VK10.VK_FORMAT_R8_SINT -> r = texels.get(offset);
-            case VK10.VK_FORMAT_R16_UNORM -> r = unorm16(texels, offset);
-            case VK10.VK_FORMAT_R16_UINT -> r = Short.toUnsignedInt(texels.getShort(offset));
-            case VK10.VK_FORMAT_R16_SFLOAT -> r = Float.float16ToFloat(texels.getShort(offset));
-            case VK10.VK_FORMAT_R32_SFLOAT, VK10.VK_FORMAT_D32_SFLOAT -> r = texels.getFloat(offset);
-            case VK10.VK_FORMAT_R32_UINT -> r = Integer.toUnsignedLong(texels.getInt(offset));
-            case VK10.VK_FORMAT_R32_SINT -> r = texels.getInt(offset);
-            case VK10.VK_FORMAT_X8_D24_UNORM_PACK32 -> r = (texels.getInt(offset) & 0xFFFFFF) / 16777215.0f;
-            case VK10.VK_FORMAT_R8G8_UNORM -> {
-                r = unorm8(texels, offset);
-                g = unorm8(texels, offset + 1);
-            }
-            case VK10.VK_FORMAT_R16G16_UNORM -> {
-                r = unorm16(texels, offset);
-                g = unorm16(texels, offset + 2);
-            }
-            case VK10.VK_FORMAT_R16G16_SFLOAT -> {
-                r = Float.float16ToFloat(texels.getShort(offset));
-                g = Float.float16ToFloat(texels.getShort(offset + 2));
-            }
-            case VK10.VK_FORMAT_R32G32_SFLOAT -> {
-                r = texels.getFloat(offset);
-                g = texels.getFloat(offset + 4);
-            }
-            case VK10.VK_FORMAT_R8G8B8A8_UNORM, VK10.VK_FORMAT_R8G8B8A8_SRGB -> {
-                r = unorm8(texels, offset);
-                g = unorm8(texels, offset + 1);
-                b = unorm8(texels, offset + 2);
-                a = unorm8(texels, offset + 3);
-            }
-            case VK10.VK_FORMAT_B8G8R8A8_UNORM, VK10.VK_FORMAT_B8G8R8A8_SRGB -> {
-                b = unorm8(texels, offset);
-                g = unorm8(texels, offset + 1);
-                r = unorm8(texels, offset + 2);
-                a = unorm8(texels, offset + 3);
-            }
-            case VK10.VK_FORMAT_R8G8B8A8_SNORM -> {
-                r = Math.max(texels.get(offset) / 127.0f, -1.0f);
-                g = Math.max(texels.get(offset + 1) / 127.0f, -1.0f);
-                b = Math.max(texels.get(offset + 2) / 127.0f, -1.0f);
-                a = Math.max(texels.get(offset + 3) / 127.0f, -1.0f);
-            }
-            case VK10.VK_FORMAT_R8G8B8A8_UINT -> {
-                r = Byte.toUnsignedInt(texels.get(offset));
-                g = Byte.toUnsignedInt(texels.get(offset + 1));
-                b = Byte.toUnsignedInt(texels.get(offset + 2));
-                a = Byte.toUnsignedInt(texels.get(offset + 3));
-            }
-            case VK10.VK_FORMAT_R16G16B16A16_UNORM -> {
-                r = unorm16(texels, offset);
-                g = unorm16(texels, offset + 2);
-                b = unorm16(texels, offset + 4);
-                a = unorm16(texels, offset + 6);
-            }
-            case VK10.VK_FORMAT_R16G16B16A16_SFLOAT -> {
-                r = Float.float16ToFloat(texels.getShort(offset));
-                g = Float.float16ToFloat(texels.getShort(offset + 2));
-                b = Float.float16ToFloat(texels.getShort(offset + 4));
-                a = Float.float16ToFloat(texels.getShort(offset + 6));
-            }
-            case VK10.VK_FORMAT_R16G16B16A16_UINT -> {
-                r = Short.toUnsignedInt(texels.getShort(offset));
-                g = Short.toUnsignedInt(texels.getShort(offset + 2));
-                b = Short.toUnsignedInt(texels.getShort(offset + 4));
-                a = Short.toUnsignedInt(texels.getShort(offset + 6));
-            }
-            case VK10.VK_FORMAT_R32G32B32A32_SFLOAT -> {
-                r = texels.getFloat(offset);
-                g = texels.getFloat(offset + 4);
-                b = texels.getFloat(offset + 8);
-                a = texels.getFloat(offset + 12);
-            }
-            case VK10.VK_FORMAT_R32G32B32A32_UINT -> {
-                r = Integer.toUnsignedLong(texels.getInt(offset));
-                g = Integer.toUnsignedLong(texels.getInt(offset + 4));
-                b = Integer.toUnsignedLong(texels.getInt(offset + 8));
-                a = Integer.toUnsignedLong(texels.getInt(offset + 12));
-            }
-            case VK10.VK_FORMAT_R32G32B32A32_SINT -> {
-                r = texels.getInt(offset);
-                g = texels.getInt(offset + 4);
-                b = texels.getInt(offset + 8);
-                a = texels.getInt(offset + 12);
-            }
-            case VK10.VK_FORMAT_B10G11R11_UFLOAT_PACK32 -> {
-                int packed = texels.getInt(offset);
-                r = unsignedFloat(packed & 0x7FF, 6);
-                g = unsignedFloat(packed >>> 11 & 0x7FF, 6);
-                b = unsignedFloat(packed >>> 22 & 0x3FF, 5);
-            }
-            case VK10.VK_FORMAT_A2B10G10R10_UNORM_PACK32 -> {
-                int packed = texels.getInt(offset);
-                r = (packed & 0x3FF) / 1023.0f;
-                g = (packed >>> 10 & 0x3FF) / 1023.0f;
-                b = (packed >>> 20 & 0x3FF) / 1023.0f;
-                a = (packed >>> 30) / 3.0f;
-            }
-            default -> throw new IllegalArgumentException("Cannot read back Vulkan format " + vkFormat);
-        }
-        destination.put(index, r)
-                .put(index + 1, g)
-                .put(index + 2, b)
-                .put(index + 3, a);
-    }
-
-    private static float unorm8(ByteBuffer texels, int offset) {
-        return Byte.toUnsignedInt(texels.get(offset)) / 255.0f;
-    }
-
-    private static float unorm16(ByteBuffer texels, int offset) {
-        return Short.toUnsignedInt(texels.getShort(offset)) / 65535.0f;
-    }
-
-    private static float unsignedFloat(int bits, int mantissaBits) {
-        int exponent = bits >>> mantissaBits;
-        int mantissa = bits & (1 << mantissaBits) - 1;
-        if (exponent == 0) return (float) (mantissa / (double) (1 << mantissaBits) * Math.pow(2.0, -14.0));
-        if (exponent == 31) return mantissa == 0 ? Float.POSITIVE_INFINITY : Float.NaN;
-        return (float) ((1.0 + mantissa / (double) (1 << mantissaBits)) * Math.pow(2.0, exponent - 15));
     }
 
     @Override
@@ -1048,6 +1020,11 @@ public final class ChaosVkExecutor implements ChaosGpuExecutor {
         ChaosVkTexture wrapper = foreignTexture(host.createTextureView(texture), ChaosGpuSampler.NEAREST_CLAMP);
         wrapper.hostTexture = texture;
         return wrapper;
+    }
+
+    @Override
+    public boolean hasHostView(ChaosGpuTexture texture) {
+        return vk(texture).foreign != null;
     }
 
     @Override
@@ -1139,6 +1116,76 @@ public final class ChaosVkExecutor implements ChaosGpuExecutor {
         return this.pass.begin(label);
     }
 
+    /** Reuses the target cached for the same attachment views; only load actions and clear values change per begin. */
+    @Override
+    public ChaosGpuRenderPass beginRenderPass(ChaosGpuRenderPassDescriptor descriptor) {
+        device();
+        List<ChaosGpuColorAttachment> colorAttachments = descriptor.colors();
+        int count = colorAttachments.size();
+        ChaosGpuDepthAttachment depthAttachment = descriptor.depth();
+        ChaosVkTexture depth = depthAttachment == null ? null : vk(depthAttachment.texture()).attachment(depthAttachment.level(), depthAttachment.layer());
+        ChaosVkRenderTarget target = passTarget(descriptor, depth);
+        boolean clearsOrDiscards = false;
+        for (int attachment = 0; attachment < count; attachment++) {
+            ChaosGpuColorAttachment color = colorAttachments.get(attachment);
+            target.passLoadOps[attachment] = loadOp(color.load());
+            clearsOrDiscards |= color.load() != ChaosGpuLoadAction.LOAD;
+            if (color.load() != ChaosGpuLoadAction.CLEAR) continue;
+            ChaosVkTexture texture = target.colors[attachment];
+            boolean isInteger = texture.isInteger();
+            int base = attachment * 4;
+            target.passClearColors[base] = clearBits(color.red(), isInteger);
+            target.passClearColors[base + 1] = clearBits(color.green(), isInteger);
+            target.passClearColors[base + 2] = clearBits(color.blue(), isInteger);
+            target.passClearColors[base + 3] = clearBits(texture.opaqueAlpha ? 1.0F : color.alpha(), isInteger);
+        }
+        target.colorLoadOps = clearsOrDiscards ? target.passLoadOps : null;
+        if (depth != null) {
+            target.depthLoadOp = loadOp(depthAttachment.load());
+            target.clearDepth = depth.owned ? depthAttachment.depth() : 1.0F - depthAttachment.depth();
+        }
+        return this.pass.begin(descriptor.label(), target);
+    }
+
+    private ChaosVkRenderTarget passTarget(ChaosGpuRenderPassDescriptor descriptor, ChaosVkTexture depth) {
+        List<ChaosGpuColorAttachment> colorAttachments = descriptor.colors();
+        ChaosGpuColorAttachment first = colorAttachments.isEmpty() ? null : colorAttachments.getFirst();
+        ChaosVkTexture key = first == null ? depth : vk(first.texture()).attachment(first.level(), first.layer());
+        if (key.passTargets != null) {
+            for (ChaosVkRenderTarget cached : key.passTargets) {
+                if (cached.attaches(colorAttachments, depth)) return cached;
+            }
+        }
+        int count = colorAttachments.size();
+        ChaosVkTexture[] colors = new ChaosVkTexture[count];
+        int[] drawBuffers = new int[count];
+        for (int attachment = 0; attachment < count; attachment++) {
+            ChaosGpuColorAttachment color = colorAttachments.get(attachment);
+            colors[attachment] = vk(color.texture()).attachment(color.level(), color.layer());
+            drawBuffers[attachment] = attachment;
+        }
+        ChaosVkRenderTarget target = new ChaosVkRenderTarget(this, descriptor.label(), colors, depth);
+        target.drawBuffers = drawBuffers;
+        target.passLoadOps = new int[count];
+        target.passClearColors = new int[count * 4];
+        target.clearColors = target.passClearColors;
+        for (ChaosVkTexture color : colors) color.rememberPassTarget(target);
+        if (depth != null) depth.rememberPassTarget(target);
+        return target;
+    }
+
+    private static int loadOp(ChaosGpuLoadAction load) {
+        return switch (load) {
+            case LOAD -> VK10.VK_ATTACHMENT_LOAD_OP_LOAD;
+            case CLEAR -> VK10.VK_ATTACHMENT_LOAD_OP_CLEAR;
+            case DONT_CARE -> VK10.VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+        };
+    }
+
+    private static int clearBits(float value, boolean isInteger) {
+        return isInteger ? (int) value : Float.floatToRawIntBits(value);
+    }
+
     @Override
     public ChaosGpuComputePass beginComputePass(String label) {
         return this.pass.begin(label);
@@ -1167,6 +1214,12 @@ public final class ChaosVkExecutor implements ChaosGpuExecutor {
                 case TEXTURE_1D -> this.textures[slot * KINDS + KIND_1D] = texture(resource);
                 case TEXTURE_2D -> this.textures[slot * KINDS + KIND_2D] = texture(resource);
                 case TEXTURE_3D -> this.textures[slot * KINDS + KIND_3D] = texture(resource);
+                case TEXTURE_2D_ARRAY -> this.textures[slot * KINDS + KIND_2D_ARRAY] = texture(resource);
+                case TEXTURE_CUBE -> this.textures[slot * KINDS + KIND_CUBE] = texture(resource);
+                case SAMPLER -> {
+                    this.samplerObjects[slot] = (ChaosVkSampler) resource;
+                    this.hasBoundSamplers |= resource != null;
+                }
                 case IMAGE -> {
                     this.images[slot] = texture(resource);
                     this.imageLevels[slot] = bindings.level(index);
@@ -1174,6 +1227,14 @@ public final class ChaosVkExecutor implements ChaosGpuExecutor {
                 case FEEDBACK -> throw new UnsupportedOperationException("Vulkan does not provide transform feedback");
             }
         }
+        this.bindingEpoch++;
+    }
+
+    /** Unbinds sampler objects a pass bound, so draws after it sample with each texture's own state again. */
+    void releaseSamplers() {
+        if (!this.hasBoundSamplers) return;
+        Arrays.fill(this.samplerObjects, null);
+        this.hasBoundSamplers = false;
         this.bindingEpoch++;
     }
 
@@ -1199,13 +1260,20 @@ public final class ChaosVkExecutor implements ChaosGpuExecutor {
     ChaosVkTexture fallbackTexture(int kind, ChaosVkSpirv.ScalarType scalar) {
         int index = scalar.ordinal() * KINDS + kind;
         if (this.fallbackTextures[index] == null) {
-            int type = kind == KIND_1D ? ChaosVkTexture.TYPE_1D : kind == KIND_3D ? ChaosVkTexture.TYPE_3D : ChaosVkTexture.TYPE_2D;
+            int type = switch (kind) {
+                case KIND_1D -> ChaosVkTexture.TYPE_1D;
+                case KIND_3D -> ChaosVkTexture.TYPE_3D;
+                case KIND_2D_ARRAY -> ChaosVkTexture.TYPE_2D_ARRAY;
+                case KIND_CUBE -> ChaosVkTexture.TYPE_CUBE;
+                default -> ChaosVkTexture.TYPE_2D;
+            };
             ChaosGpuTextureFormat format = switch (scalar) {
                 case FLOAT -> ChaosGpuTextureFormat.RGBA8;
                 case INT -> ChaosGpuTextureFormat.RGBA32I;
                 case UINT -> ChaosGpuTextureFormat.RGBA32UI;
             };
-            this.fallbackTextures[index] = createImage("ChaosGpu fallback texture", type, format, 1, 1, 1, 1);
+            int layers = kind == KIND_CUBE ? 6 : 1;
+            this.fallbackTextures[index] = createImage("ChaosGpu fallback texture", type, format, 1, 1, 1, layers, 1);
         }
         return this.fallbackTextures[index];
     }
@@ -1275,6 +1343,21 @@ public final class ChaosVkExecutor implements ChaosGpuExecutor {
         flushBarriers(commands);
     }
 
+    /** Records the barrier at once, merged with tracked barriers still queued, so a host consumer sees it too. */
+    @Override
+    public void transition(ChaosGpuResource resource, ChaosGpuAccess from, ChaosGpuAccess to) {
+        ChaosVkTransitions.require(this, resource, from, to);
+        if (hasPendingBarrier()) flushBarriers(record());
+    }
+
+    @Override
+    public void transition(ChaosGpuTransitions transitions) {
+        for (int index = 0; index < transitions.size(); index++) {
+            ChaosVkTransitions.require(this, transitions.resource(index), transitions.from(index), transitions.to(index));
+        }
+        if (hasPendingBarrier()) flushBarriers(record());
+    }
+
     @Override
     public void finish() {
         this.pass.endRendering();
@@ -1300,6 +1383,7 @@ public final class ChaosVkExecutor implements ChaosGpuExecutor {
 
     @Override
     public void endFrame() {
+        ChaosVkDevice.savePipelineCacheIfStale();
     }
 
     @Override

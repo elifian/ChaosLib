@@ -1,11 +1,14 @@
 //#file-if MC >= 26.3
 package dev.elifian.chaoslib.common.engine.gpu.vk;
 
+import dev.elifian.chaoslib.core.util.ChaosDigests;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuPendingPipeline;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuPipeline;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuPipelineDescriptor;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuRenderState;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuResourceBinding;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuShaderSource;
+import it.unimi.dsi.fastutil.ints.Int2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -13,7 +16,6 @@ import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
 import java.nio.LongBuffer;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
@@ -92,12 +94,15 @@ final class ChaosVkPipeline extends ChaosVkResource implements ChaosGpuPipeline 
     private final Map<Variant, Variant> variants = new HashMap<>();
     private final Variant probe = new Variant();
     private final String identity;
+    /** Caller specialization constants as id and value pairs; id 0 stays the reversed-Z flag of graphics pipelines. */
+    private final int[] specialization;
 
     static final class Binding {
         final ChaosVkSpirv.ResourceKind kind;
         final String name;
         final int count;
         final int dim;
+        final boolean arrayed;
         final ChaosVkSpirv.ScalarType scalar;
         final int block;
         final boolean writes;
@@ -110,12 +115,22 @@ final class ChaosVkPipeline extends ChaosVkResource implements ChaosGpuPipeline 
             this.name = resource.name();
             this.count = resource.count();
             this.dim = resource.dim();
+            this.arrayed = resource.arrayed();
             this.scalar = resource.scalar();
             this.block = block;
             this.writes = resource.writes();
             this.compares = resource.compares();
             this.stage = stage;
             this.slot = resource.autoBound() ? (resource.kind().isUnit() ? 0 : -1) : resource.binding();
+        }
+
+        boolean matches(ChaosGpuResourceBinding.Kind bindingKind) {
+            return switch (bindingKind) {
+                case TEXTURE -> this.kind == ChaosVkSpirv.ResourceKind.SAMPLED || this.kind == ChaosVkSpirv.ResourceKind.TEXEL_BUFFER;
+                case IMAGE -> this.kind == ChaosVkSpirv.ResourceKind.STORAGE_IMAGE || this.kind == ChaosVkSpirv.ResourceKind.STORAGE_TEXEL_BUFFER;
+                case UNIFORM_BLOCK -> this.kind == ChaosVkSpirv.ResourceKind.UNIFORM_BUFFER;
+                case STORAGE_BLOCK -> this.kind == ChaosVkSpirv.ResourceKind.STORAGE_BUFFER;
+            };
         }
     }
 
@@ -184,6 +199,7 @@ final class ChaosVkPipeline extends ChaosVkResource implements ChaosGpuPipeline 
         this.blocks = new ByteBuffer[stages.length];
         this.blockOffsets = new long[stages.length];
         this.stageBits = new int[stages.length];
+        this.specialization = specialization(descriptor);
         List<Binding> resolved = new ArrayList<>();
         ChaosVkSpirv.Interface[] inputs = new ChaosVkSpirv.Interface[0];
         for (int stage = 0; stage < stages.length; stage++) {
@@ -195,6 +211,7 @@ final class ChaosVkPipeline extends ChaosVkResource implements ChaosGpuPipeline 
                 spirv.patch(resource.setWord(), 0);
                 boolean isBlock = resource.kind() == ChaosVkSpirv.ResourceKind.DEFAULT_BLOCK;
                 Binding binding = new Binding(resource, isBlock ? stage : -1, spirv.stage.syncStage);
+                if (resource.autoBound()) applyResourceBinding(binding, descriptor.resourceBindings());
                 resolved.add(binding);
                 if (isBlock) {
                     this.blocks[stage] = MemoryUtil.memCalloc(spirv.defaultBlockSize).order(ByteOrder.nativeOrder());
@@ -221,6 +238,46 @@ final class ChaosVkPipeline extends ChaosVkResource implements ChaosGpuPipeline 
         }
     }
 
+    private static int[] specialization(ChaosGpuPipelineDescriptor descriptor) {
+        int[] pairs = new int[descriptor.specializationConstants().size() * 2];
+        int cursor = 0;
+        for (Int2IntMap.Entry constant : descriptor.specializationConstants().int2IntEntrySet()) {
+            pairs[cursor++] = constant.getIntKey();
+            pairs[cursor++] = constant.getIntValue();
+        }
+        return pairs;
+    }
+
+    /** Text without an explicit binding takes the binding the caller reflected for that name, like GL does after link. */
+    private static void applyResourceBinding(Binding binding, List<ChaosGpuResourceBinding> resourceBindings) {
+        for (ChaosGpuResourceBinding resourceBinding : resourceBindings) {
+            if (resourceBinding.name().equals(binding.name) && binding.matches(resourceBinding.kind())) {
+                binding.slot = resourceBinding.binding();
+                return;
+            }
+        }
+    }
+
+    /** Specialization info for every stage, or null when there is nothing to specialize. */
+    private VkSpecializationInfo specializationInfo(MemoryStack stack, boolean withReversedZ, int reversedZ) {
+        int count = this.specialization.length / 2 + (withReversedZ ? 1 : 0);
+        if (count == 0) return null;
+        VkSpecializationMapEntry.Buffer entries = VkSpecializationMapEntry.calloc(count, stack);
+        ByteBuffer values = stack.malloc(count * Integer.BYTES);
+        int entry = 0;
+        if (withReversedZ) {
+            entries.get(entry).set(0, 0, Integer.BYTES);
+            values.putInt(0, reversedZ);
+            entry++;
+        }
+        for (int pair = 0; pair < this.specialization.length; pair += 2) {
+            entries.get(entry).set(this.specialization[pair], entry * Integer.BYTES, Integer.BYTES);
+            values.putInt(entry * Integer.BYTES, this.specialization[pair + 1]);
+            entry++;
+        }
+        return VkSpecializationInfo.calloc(stack).pMapEntries(entries).pData(values);
+    }
+
     private long[] createShaderModules(ChaosVkDevice device, ChaosVkSpirv[] stages) {
         long[] handles = new long[stages.length];
         try (MemoryStack stack = MemoryStack.stackPush()) {
@@ -231,6 +288,7 @@ final class ChaosVkPipeline extends ChaosVkResource implements ChaosGpuPipeline 
                     LongBuffer moduleHandle = stack.mallocLong(1);
                     device.check(VK10.vkCreateShaderModule(device.vk, moduleInfo, null, moduleHandle), "create shader module for '" + this.label + "'");
                     handles[stage] = moduleHandle.get(0);
+                    device.label(VK10.VK_OBJECT_TYPE_SHADER_MODULE, handles[stage], this.label);
                 } finally {
                     MemoryUtil.memFree(code);
                 }
@@ -259,6 +317,7 @@ final class ChaosVkPipeline extends ChaosVkResource implements ChaosGpuPipeline 
             VkDescriptorSetLayoutCreateInfo setInfo = VkDescriptorSetLayoutCreateInfo.calloc(stack).sType$Default().flags(this.pushed ? KHRPushDescriptor.VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR : 0).pBindings(layoutBindings);
             LongBuffer handle = stack.mallocLong(1);
             device.check(VK10.vkCreateDescriptorSetLayout(device.vk, setInfo, null, handle), "create descriptor set layout for '" + this.label + "'");
+            device.label(VK10.VK_OBJECT_TYPE_DESCRIPTOR_SET_LAYOUT, handle.get(0), this.label);
             return handle.get(0);
         }
     }
@@ -268,6 +327,7 @@ final class ChaosVkPipeline extends ChaosVkResource implements ChaosGpuPipeline 
             VkPipelineLayoutCreateInfo layoutInfo = VkPipelineLayoutCreateInfo.calloc(stack).sType$Default().pSetLayouts(stack.longs(this.setLayout));
             LongBuffer handle = stack.mallocLong(1);
             device.check(VK10.vkCreatePipelineLayout(device.vk, layoutInfo, null, handle), "create pipeline layout for '" + this.label + "'");
+            device.label(VK10.VK_OBJECT_TYPE_PIPELINE_LAYOUT, handle.get(0), this.label);
             return handle.get(0);
         }
     }
@@ -279,9 +339,11 @@ final class ChaosVkPipeline extends ChaosVkResource implements ChaosGpuPipeline 
                     .sType$Default()
                     .stage(VK10.VK_SHADER_STAGE_COMPUTE_BIT)
                     .module(this.modules[0])
-                    .pName(stack.UTF8("main"));
+                    .pName(stack.UTF8("main"))
+                    .pSpecializationInfo(specializationInfo(stack, false, 0));
             LongBuffer handle = stack.mallocLong(1);
             device.check(VK10.vkCreateComputePipelines(device.vk, device.pipelineCache, pipelineInfo, null, handle), "create compute pipeline '" + this.label + "'");
+            device.pipelineCacheDirty = true;
             device.label(VK10.VK_OBJECT_TYPE_PIPELINE, handle.get(0), this.label);
             return handle.get(0);
         }
@@ -316,20 +378,18 @@ final class ChaosVkPipeline extends ChaosVkResource implements ChaosGpuPipeline 
 
     private static ChaosVkSpirv[] compile(ChaosGpuPipelineDescriptor descriptor) {
         String label = descriptor.label();
-        if (descriptor.compute() != null) {
-            return new ChaosVkSpirv[] {ChaosVkSpirv.compile(label, descriptor.compute().text(), ChaosVkSpirv.Stage.COMPUTE, false)};
-        }
+        if (descriptor.compute() != null) return new ChaosVkSpirv[] {stage(label, descriptor.compute(), ChaosVkSpirv.Stage.COMPUTE, false)};
         if (!descriptor.feedbackVaryings().isEmpty()) {
             throw new UnsupportedOperationException("Pipeline '" + label + "' needs transform feedback, which Vulkan does not provide");
         }
         boolean tessellated = descriptor.tessellationEvaluation() != null;
         boolean geometry = descriptor.geometry() != null;
         List<ChaosVkSpirv> stages = new ArrayList<>(5);
-        stages.add(ChaosVkSpirv.compile(label, descriptor.vertex().text(), ChaosVkSpirv.Stage.VERTEX, !tessellated && !geometry));
+        stages.add(stage(label, descriptor.vertex(), ChaosVkSpirv.Stage.VERTEX, !tessellated && !geometry));
         addStage(stages, label, descriptor.tessellationControl(), ChaosVkSpirv.Stage.TESS_CONTROL, false);
         addStage(stages, label, descriptor.tessellationEvaluation(), ChaosVkSpirv.Stage.TESS_EVALUATION, !geometry);
         addStage(stages, label, descriptor.geometry(), ChaosVkSpirv.Stage.GEOMETRY, true);
-        stages.add(ChaosVkSpirv.compile(label, descriptor.fragment().text(), ChaosVkSpirv.Stage.FRAGMENT, false));
+        stages.add(stage(label, descriptor.fragment(), ChaosVkSpirv.Stage.FRAGMENT, false));
         relocate(stages.get(0).inputs, stages.get(0), descriptor.attributeLocations());
         ChaosVkSpirv fragment = stages.get(stages.size() - 1);
         relocate(fragment.outputs, fragment, descriptor.fragmentOutputs());
@@ -338,7 +398,12 @@ final class ChaosVkPipeline extends ChaosVkResource implements ChaosGpuPipeline 
     }
 
     private static void addStage(List<ChaosVkSpirv> stages, String label, ChaosGpuShaderSource source, ChaosVkSpirv.Stage stage, boolean writesDepth) {
-        if (source != null) stages.add(ChaosVkSpirv.compile(label, source.text(), stage, writesDepth));
+        if (source != null) stages.add(stage(label, source, stage, writesDepth));
+    }
+
+    private static ChaosVkSpirv stage(String label, ChaosGpuShaderSource source, ChaosVkSpirv.Stage stage, boolean writesDepth) {
+        if (source.hasSpirv()) return ChaosVkSpirv.precompiled(stage, source.spirv());
+        return ChaosVkSpirv.compile(label, source.text(), stage, writesDepth);
     }
 
     private static void relocate(List<ChaosVkSpirv.Interface> interfaces, ChaosVkSpirv spirv, Map<String, Integer> locations) {
@@ -541,23 +606,19 @@ final class ChaosVkPipeline extends ChaosVkResource implements ChaosGpuPipeline 
     }
 
     private static String identity(ChaosVkSpirv[] stages) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            for (ChaosVkSpirv stage : stages) {
-                ByteBuffer bytes = ByteBuffer.allocate(stage.words.length * Integer.BYTES).order(ByteOrder.LITTLE_ENDIAN);
-                bytes.asIntBuffer().put(stage.words);
-                digest.update(bytes);
-            }
-            return HexFormat.of().formatHex(digest.digest());
-        } catch (NoSuchAlgorithmException exception) {
-            throw new IllegalStateException(exception);
+        MessageDigest digest = ChaosDigests.sha256();
+        for (ChaosVkSpirv stage : stages) {
+            ByteBuffer bytes = ByteBuffer.allocate(stage.words.length * Integer.BYTES).order(ByteOrder.LITTLE_ENDIAN);
+            bytes.asIntBuffer().put(stage.words);
+            digest.update(bytes);
         }
+        return HexFormat.of().formatHex(digest.digest());
     }
 
     private long createGraphics(int[] key) {
         ChaosVkDevice device = this.owner.device;
         try (MemoryStack stack = MemoryStack.stackPush()) {
-            VkSpecializationInfo specialization = VkSpecializationInfo.calloc(stack).pMapEntries(VkSpecializationMapEntry.calloc(1, stack).constantID(0).offset(0).size(Integer.BYTES)).pData(stack.malloc(Integer.BYTES).putInt(0, key[KEY_REVERSED_Z]));
+            VkSpecializationInfo specialization = specializationInfo(stack, true, key[KEY_REVERSED_Z]);
             VkPipelineShaderStageCreateInfo.Buffer stages = VkPipelineShaderStageCreateInfo.calloc(this.modules.length, stack);
             for (int stage = 0; stage < this.modules.length; stage++) {
                 stages.get(stage)
@@ -609,6 +670,7 @@ final class ChaosVkPipeline extends ChaosVkResource implements ChaosGpuPipeline 
             }
             LongBuffer pipelineHandle = stack.mallocLong(1);
             device.check(VK10.vkCreateGraphicsPipelines(device.vk, device.pipelineCache, pipelineInfo, null, pipelineHandle), "create graphics pipeline '" + this.label + "'");
+            device.pipelineCacheDirty = true;
             device.label(VK10.VK_OBJECT_TYPE_PIPELINE, pipelineHandle.get(0), this.label);
             return pipelineHandle.get(0);
         }

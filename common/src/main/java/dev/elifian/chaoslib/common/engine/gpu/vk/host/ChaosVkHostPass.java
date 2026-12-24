@@ -76,10 +76,6 @@ public final class ChaosVkHostPass {
         return pass != null;
     }
 
-    public static boolean isRecording() {
-        return pass != null && (!suspended || pendingResume != null);
-    }
-
     public static boolean isSuspended() {
         return pass != null && suspended;
     }
@@ -120,6 +116,17 @@ public final class ChaosVkHostPass {
         suspended = true;
         KHRDynamicRendering.vkCmdEndRenderingKHR(commands);
         return true;
+    }
+
+    /**
+     * Ends the host's dynamic rendering if it is still recording, so ChaosGpu work can follow, and resumes it through
+     * {@code resumer} when the host records next. A pass suspended by host state capture stays with its own resume.
+     */
+    public static void interrupt(VkCommandBuffer commands, Resumer resumer) {
+        if (pass == null || suspended) return;
+        suspended = true;
+        pendingResume = resumer;
+        KHRDynamicRendering.vkCmdEndRenderingKHR(commands);
     }
 
     public static void resumeLater(Resumer resumer) {

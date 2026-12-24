@@ -168,7 +168,7 @@ final class ChaosVkPass implements ChaosGpuRenderPass, ChaosGpuComputePass {
     void endRendering() {
         if (!this.rendering) return;
         this.rendering = false;
-        KHRDynamicRendering.vkCmdEndRenderingKHR(this.device.commands());
+        KHRDynamicRendering.vkCmdEndRenderingKHR(this.executor.commands());
     }
 
     private void handBack() {
@@ -179,7 +179,7 @@ final class ChaosVkPass implements ChaosGpuRenderPass, ChaosGpuComputePass {
         endRendering();
         if (this.wrote) {
             this.wrote = false;
-            this.executor.releaseHost(this.device.commands());
+            this.executor.releaseHost(this.executor.commands());
         }
     }
 
@@ -222,16 +222,16 @@ final class ChaosVkPass implements ChaosGpuRenderPass, ChaosGpuComputePass {
 
     private void beginRendering(ChaosVkRenderTarget renderTarget) {
         if (this.rendering) {
-            if (renderTarget == this.renderingTarget && renderTarget.colors == this.renderingColors && renderTarget.drawBuffers == this.renderingDrawBuffers && renderTarget.depth == this.renderingDepth) {
-                return;
-            }
+            boolean same = renderTarget == this.renderingTarget && renderTarget.colors == this.renderingColors && renderTarget.drawBuffers == this.renderingDrawBuffers && renderTarget.depth == this.renderingDepth;
+            // A cached descriptor target begun again with clears or discards needs a new begin to run them.
+            if (same && !renderTarget.hasPendingLoadOps()) return;
             endRendering();
         }
         this.renderingTarget = renderTarget;
         this.renderingColors = renderTarget.colors;
         this.renderingDrawBuffers = renderTarget.drawBuffers;
         this.renderingDepth = renderTarget.depth;
-        VkCommandBuffer commands = this.device.commands();
+        VkCommandBuffer commands = this.executor.commands();
         try (MemoryStack stack = MemoryStack.stackPush()) {
             int[] drawBuffers = renderTarget.drawBuffers;
             VkRenderingAttachmentInfo.Buffer colors = VkRenderingAttachmentInfo.calloc(drawBuffers.length, stack);
@@ -239,10 +239,20 @@ final class ChaosVkPass implements ChaosGpuRenderPass, ChaosGpuComputePass {
                 ChaosVkTexture texture = renderTarget.drawTexture(location);
                 VkRenderingAttachmentInfo color = colors.get(location).sType$Default();
                 if (texture != null) {
+                    int attachment = drawBuffers[location];
+                    int loadOp = renderTarget.colorLoadOp(attachment);
                     color.imageView(texture.levelView(0))
                             .imageLayout(VK10.VK_IMAGE_LAYOUT_GENERAL)
-                            .loadOp(VK10.VK_ATTACHMENT_LOAD_OP_LOAD)
+                            .loadOp(loadOp)
                             .storeOp(VK10.VK_ATTACHMENT_STORE_OP_STORE);
+                    if (loadOp == VK10.VK_ATTACHMENT_LOAD_OP_CLEAR) {
+                        int base = attachment * 4;
+                        color.clearValue().color()
+                                .int32(0, renderTarget.clearColors[base])
+                                .int32(1, renderTarget.clearColors[base + 1])
+                                .int32(2, renderTarget.clearColors[base + 2])
+                                .int32(3, renderTarget.clearColors[base + 3]);
+                    }
                 } else {
                     color.loadOp(VK10.VK_ATTACHMENT_LOAD_OP_DONT_CARE).storeOp(VK10.VK_ATTACHMENT_STORE_OP_DONT_CARE);
                 }
@@ -255,16 +265,36 @@ final class ChaosVkPass implements ChaosGpuRenderPass, ChaosGpuComputePass {
             renderingInfo.renderArea().offset().set(0, 0);
             renderingInfo.renderArea().extent().set(renderTarget.width, renderTarget.height);
             if (renderTarget.depth != null) {
-                renderingInfo.pDepthAttachment(VkRenderingAttachmentInfo.calloc(stack)
+                VkRenderingAttachmentInfo depth = VkRenderingAttachmentInfo.calloc(stack)
                         .sType$Default()
                         .imageView(renderTarget.depth.levelView(0))
                         .imageLayout(VK10.VK_IMAGE_LAYOUT_GENERAL)
-                        .loadOp(VK10.VK_ATTACHMENT_LOAD_OP_LOAD)
-                        .storeOp(VK10.VK_ATTACHMENT_STORE_OP_STORE));
+                        .loadOp(renderTarget.depthLoadOp)
+                        .storeOp(VK10.VK_ATTACHMENT_STORE_OP_STORE);
+                depth.clearValue().depthStencil().set(renderTarget.clearDepth, 0);
+                renderingInfo.pDepthAttachment(depth);
             }
             KHRDynamicRendering.vkCmdBeginRenderingKHR(commands, renderingInfo);
         }
+        renderTarget.consumeLoadOps();
         this.rendering = true;
+    }
+
+    /**
+     * Begins a pass on the executor's cached target for one render pass descriptor. Clears and discards run at once,
+     * since a pass without draws never begins rendering otherwise.
+     */
+    ChaosVkPass begin(String label, ChaosVkRenderTarget renderTarget) {
+        begin(label);
+        setRenderTarget(renderTarget);
+        if (renderTarget.hasPendingLoadOps()) {
+            sync();
+            VkCommandBuffer commands = this.executor.commands();
+            trackAttachments(renderTarget);
+            settle(commands);
+            beginRendering(renderTarget);
+        }
+        return this;
     }
 
     @Override
@@ -612,7 +642,7 @@ final class ChaosVkPass implements ChaosGpuRenderPass, ChaosGpuComputePass {
         }
         ChaosVkRenderTarget renderTarget = requireTarget();
         sync();
-        VkCommandBuffer commands = this.device.commands();
+        VkCommandBuffer commands = this.executor.commands();
         ChaosVkPipeline.Variant selected = variant(current, renderTarget, topology, fullscreen);
         bindDescriptors(commands, current, VK10.VK_PIPELINE_BIND_POINT_GRAPHICS);
         trackVertexBuffers();
@@ -831,7 +861,7 @@ final class ChaosVkPass implements ChaosGpuRenderPass, ChaosGpuComputePass {
         }
         endRendering();
         sync();
-        VkCommandBuffer commands = this.device.commands();
+        VkCommandBuffer commands = this.executor.commands();
         if (current.computePipeline != this.appliedPipeline) {
             VK10.vkCmdBindPipeline(commands, VK10.VK_PIPELINE_BIND_POINT_COMPUTE, current.computePipeline);
             this.appliedPipeline = current.computePipeline;
@@ -931,6 +961,7 @@ final class ChaosVkPass implements ChaosGpuRenderPass, ChaosGpuComputePass {
     public void close() {
         if (!this.open) return;
         handBack();
+        this.executor.releaseSamplers();
         this.open = false;
         if (!this.retainsTarget) this.target = null;
     }
@@ -1017,9 +1048,11 @@ final class ChaosVkPass implements ChaosGpuRenderPass, ChaosGpuComputePass {
         current.blockBuffer = ChaosVkExecutor.handle(slice);
     }
 
-    private static int kind(int dim) {
-        if (dim == ChaosVkSpirv.DIM_1D) return ChaosVkExecutor.KIND_1D;
-        return dim == ChaosVkSpirv.DIM_3D ? ChaosVkExecutor.KIND_3D : ChaosVkExecutor.KIND_2D;
+    private static int kind(ChaosVkPipeline.Binding binding) {
+        if (binding.dim == ChaosVkSpirv.DIM_1D) return ChaosVkExecutor.KIND_1D;
+        if (binding.dim == ChaosVkSpirv.DIM_3D) return ChaosVkExecutor.KIND_3D;
+        if (binding.dim == ChaosVkSpirv.DIM_CUBE) return ChaosVkExecutor.KIND_CUBE;
+        return binding.arrayed ? ChaosVkExecutor.KIND_2D_ARRAY : ChaosVkExecutor.KIND_2D;
     }
 
     private static boolean usable(ChaosVkTexture texture, int type) {
@@ -1027,7 +1060,7 @@ final class ChaosVkPass implements ChaosGpuRenderPass, ChaosGpuComputePass {
     }
 
     private long sampledImages(MemoryStack stack, ChaosVkPipeline.Binding binding) {
-        int kind = kind(binding.dim);
+        int kind = kind(binding);
         long infos = stack.ncalloc(VkDescriptorImageInfo.ALIGNOF, binding.count, VkDescriptorImageInfo.SIZEOF);
         for (int element = 0; element < binding.count; element++) {
             int unit = binding.slot + element;
@@ -1038,7 +1071,10 @@ final class ChaosVkPass implements ChaosGpuRenderPass, ChaosGpuComputePass {
                 texture = this.executor.fallbackTexture(kind, binding.scalar);
             }
             long info = infos + (long) element * VkDescriptorImageInfo.SIZEOF;
-            long sampler = texture.isDepth() ? this.executor.compareSampler(texture, binding.compares) : texture.sampler;
+            ChaosVkSampler samplerObject = unit < 0 ? null : this.executor.samplerObjects[unit];
+            long sampler;
+            if (samplerObject != null && !samplerObject.isClosed()) sampler = samplerObject.handle(!texture.owned && texture.isDepth(), binding.compares);
+            else sampler = texture.isDepth() ? this.executor.compareSampler(texture, binding.compares) : texture.sampler;
             VkDescriptorImageInfo.nsampler(info, sampler);
             VkDescriptorImageInfo.nimageView(info, texture.sampledView);
             VkDescriptorImageInfo.nimageLayout(info, VK10.VK_IMAGE_LAYOUT_GENERAL);
@@ -1057,7 +1093,7 @@ final class ChaosVkPass implements ChaosGpuRenderPass, ChaosGpuComputePass {
                 track(texture, binding.stage, access, binding.writes);
                 view = texture.levelView(this.executor.imageLevels[unit]);
             } else {
-                view = this.executor.fallbackTexture(kind(binding.dim), binding.scalar).view;
+                view = this.executor.fallbackTexture(kind(binding), binding.scalar).view;
             }
             long info = infos + (long) element * VkDescriptorImageInfo.SIZEOF;
             VkDescriptorImageInfo.nimageView(info, view);

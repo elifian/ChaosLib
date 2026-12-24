@@ -1,6 +1,7 @@
 //#file-if MC >= 26.3
 package dev.elifian.chaoslib.common.engine.gpu.vk;
 
+import dev.elifian.chaoslib.core.util.ChaosDigests;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
@@ -11,7 +12,6 @@ import java.nio.ByteOrder;
 import java.nio.IntBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.HexFormat;
@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.lwjgl.system.MemoryUtil;
@@ -86,6 +87,7 @@ final class ChaosVkSpirv {
 
     static final int DIM_1D = 0;
     static final int DIM_3D = 2;
+    static final int DIM_CUBE = 3;
     static final int DIM_BUFFER = 5;
     private static final int IMAGE_STORAGE = 2;
     private static final int IMAGE_DEPTH = 1;
@@ -142,7 +144,7 @@ final class ChaosVkSpirv {
         UINT
     }
 
-    record Resource(ResourceKind kind, String name, int binding, boolean autoBound, int count, int dim, ScalarType scalar, boolean writes, boolean compares, int bindingWord, int setWord) {
+    record Resource(ResourceKind kind, String name, int binding, boolean autoBound, int count, int dim, boolean arrayed, ScalarType scalar, boolean writes, boolean compares, int bindingWord, int setWord) {
     }
 
     record Interface(String name, int location, int locations, int locationWord, ScalarType scalar, int components) {
@@ -176,9 +178,9 @@ final class ChaosVkSpirv {
     private final Long2IntOpenHashMap memberMatrixStrides = new Long2IntOpenHashMap();
     private final Int2IntOpenHashMap memberBuiltIns = new Int2IntOpenHashMap();
     private final IntOpenHashSet referencedIds = new IntOpenHashSet();
-    private final Set<String> explicitBindings;
+    private final Predicate<String> explicitBindings;
 
-    private ChaosVkSpirv(Stage stage, int[] words, Set<String> explicitBindings) {
+    private ChaosVkSpirv(Stage stage, int[] words, Predicate<String> explicitBindings) {
         this.stage = stage;
         this.words = words;
         this.explicitBindings = explicitBindings;
@@ -193,7 +195,12 @@ final class ChaosVkSpirv {
             words = compileWords(label, prepared, stage);
             COMPILED_WORDS.put(key, words);
         }
-        return new ChaosVkSpirv(stage, words.clone(), explicitBindings(source));
+        return new ChaosVkSpirv(stage, words.clone(), explicitBindings(source)::contains);
+    }
+
+    /** A module compiled ahead of time; every binding it declares is explicit. */
+    static ChaosVkSpirv precompiled(Stage stage, int[] words) {
+        return new ChaosVkSpirv(stage, words.clone(), name -> true);
     }
 
     private static int[] compileWords(String label, String prepared, Stage stage) {
@@ -232,13 +239,9 @@ final class ChaosVkSpirv {
     }
 
     private static String compiledKey(String prepared, Stage stage) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            digest.update(stage.name().getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(digest.digest(prepared.getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException exception) {
-            throw new IllegalStateException(exception);
-        }
+        MessageDigest digest = ChaosDigests.sha256();
+        digest.update(stage.name().getBytes(StandardCharsets.UTF_8));
+        return HexFormat.of().formatHex(digest.digest(prepared.getBytes(StandardCharsets.UTF_8)));
     }
 
     private static Set<String> explicitBindings(String source) {
@@ -382,16 +385,19 @@ final class ChaosVkSpirv {
         ResourceKind kind;
         int dim;
         int sampledType;
+        boolean arrayed;
         boolean compares = false;
         if (resolved[0] == OP_TYPE_SAMPLED_IMAGE) {
             int[] image = this.types.get(resolved[1]);
             dim = image[2];
+            arrayed = image[4] != 0;
             sampledType = image[1];
             compares = image[3] == IMAGE_DEPTH;
             kind = dim == DIM_BUFFER ? ResourceKind.TEXEL_BUFFER : ResourceKind.SAMPLED;
         } else if (resolved[0] == OP_TYPE_IMAGE) {
             if (resolved[6] != IMAGE_STORAGE) return;
             dim = resolved[2];
+            arrayed = resolved[4] != 0;
             sampledType = resolved[1];
             kind = dim == DIM_BUFFER ? ResourceKind.STORAGE_TEXEL_BUFFER : ResourceKind.STORAGE_IMAGE;
         } else {
@@ -399,7 +405,7 @@ final class ChaosVkSpirv {
         }
         boolean storage = kind == ResourceKind.STORAGE_IMAGE || kind == ResourceKind.STORAGE_TEXEL_BUFFER;
         boolean writes = storage && !this.nonWritables.containsKey(id);
-        addResource(kind, this.names.getOrDefault(id, ""), id, count, dim, scalarOf(sampledType), writes, compares);
+        addResource(kind, this.names.getOrDefault(id, ""), id, count, dim, arrayed, scalarOf(sampledType), writes, compares);
     }
 
     private void reflectBlock(int id, int type, int storage) {
@@ -414,24 +420,24 @@ final class ChaosVkSpirv {
         if (!storageBlock && DEFAULT_BLOCK.equals(blockName)) {
             flatten(type, "", 0);
             this.defaultBlockSize = Math.max(16, (size(type) + 15) & ~15);
-            addResource(ResourceKind.DEFAULT_BLOCK, blockName, id, 1, -1, ScalarType.FLOAT, false, false);
+            addResource(ResourceKind.DEFAULT_BLOCK, blockName, id, 1, -1, false, ScalarType.FLOAT, false, false);
             return;
         }
         boolean writes = storageBlock && this.nonWritableMembers.get(type) < this.types.get(type).length - 1;
         ResourceKind blockKind = storageBlock ? ResourceKind.STORAGE_BUFFER : ResourceKind.UNIFORM_BUFFER;
-        addResource(blockKind, blockName, id, count, -1, ScalarType.FLOAT, writes, false);
+        addResource(blockKind, blockName, id, count, -1, false, ScalarType.FLOAT, writes, false);
     }
 
-    private void addResource(ResourceKind kind, String name, int id, int count, int dim, ScalarType scalar, boolean writes, boolean compares) {
+    private void addResource(ResourceKind kind, String name, int id, int count, int dim, boolean arrayed, ScalarType scalar, boolean writes, boolean compares) {
         int bindingWord = this.bindingWords.getOrDefault(id, -1);
         int setWord = this.setWords.getOrDefault(id, -1);
         if (bindingWord < 0 || setWord < 0) {
             throw new IllegalStateException("SPIR-V resource '" + name + "' has no descriptor binding");
         }
         int binding = this.words[bindingWord];
-        boolean autoBound = !this.explicitBindings.contains(name);
+        boolean autoBound = !this.explicitBindings.test(name);
         if (!autoBound && binding >= AUTO_BINDING) binding -= AUTO_BINDING;
-        this.resources.add(new Resource(kind, name, binding, autoBound, count, dim, scalar, writes, compares, bindingWord, setWord));
+        this.resources.add(new Resource(kind, name, binding, autoBound, count, dim, arrayed, scalar, writes, compares, bindingWord, setWord));
     }
 
     private void flatten(int struct, String prefix, int baseOffset) {
