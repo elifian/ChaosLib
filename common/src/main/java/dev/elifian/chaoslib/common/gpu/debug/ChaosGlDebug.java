@@ -112,7 +112,8 @@ public final class ChaosGlDebug {
 
             Method method = glDebugIsEnabledMethod;
             return method != null && Boolean.TRUE.equals(method.invoke(null));
-        } catch (Throwable ignored) {
+        } catch (ReflectiveOperationException | RuntimeException ignored) {
+            // Vanilla GlDebug internals differ per version and mapping; without them there is no callback detail
             return false;
         }
     }
@@ -168,7 +169,7 @@ public final class ChaosGlDebug {
             String severityName = severity >= 0 ? invokeDebugStringMethod(glDebugSeverityToStringMethod(), severity) : "?";
             String fingerprint = id + "|" + source + "|" + type + "|" + severity + "|" + text;
             return new CallbackDebugMessage(id >= 0 ? Integer.toString(id) : "?", sourceName, typeName, severityName, text, fingerprint, Math.max(count, 1));
-        } catch (Throwable ignored) {
+        } catch (ReflectiveOperationException | RuntimeException ignored) {
             return null;
         }
     }
@@ -358,16 +359,11 @@ public final class ChaosGlDebug {
         }
     }
 
-    /**
-     * Dumps why the current draw is illegal: the program's active vertex attributes against the bound vertex array's
-     * enabled arrays, flagging the usual causes of "Wrong component type or count" — a disabled array the shader reads,
-     * a float array feeding an integer attribute (or the reverse), a component-count mismatch or a missing buffer.
-     */
     public static String describeDrawState() {
         try {
             int program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
             if (program == 0) {
-                return " (draw state: no program bound — a draw with GL_CURRENT_PROGRAM=0 is GL_INVALID_OPERATION)";
+                return " (draw state: no program bound - a draw with GL_CURRENT_PROGRAM=0 is GL_INVALID_OPERATION)";
             }
             int vao = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
             int indexBuffer = GL11.glGetInteger(GL15.GL_ELEMENT_ARRAY_BUFFER_BINDING);
@@ -408,15 +404,13 @@ public final class ChaosGlDebug {
                         if (wantComponents > 0 && wantComponents != haveSize) {
                             problems.add("component count mismatch: shader wants " + wantComponents + ", array supplies " + haveSize);
                         }
-                        if (buffer == 0) {
-                            problems.add("no vertex buffer bound to this attribute");
-                        }
+                        if (buffer == 0) problems.add("no vertex buffer bound to this attribute");
                     }
                     if (!problems.isEmpty()) sb.append(" <-- ").append(String.join("; ", problems));
                 }
             }
             return sb.append(")").toString();
-        } catch (Throwable t) {
+        } catch (RuntimeException t) {
             return " (draw state unavailable: " + t + ")";
         }
     }

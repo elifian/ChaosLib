@@ -37,13 +37,24 @@ public final class ChaosGlInterop {
         drawsPatches = false;
     }
 
+    public static void forgetDeletedTexture(int texture) {
+        executor().forgetDeletedHostTexture(texture);
+    }
+
     static void setDrawsPatches(boolean patches) {
         if (patches && !drawsPatches) GL40.glPatchParameteri(GL40.GL_PATCH_VERTICES, 3);
         drawsPatches = patches;
     }
 
+    /** Makes vanilla shaders rebind their program after ours; context tests run without mixins and replace it. */
+    static Runnable forgetHostProgram = ChaosGlInterop::forgetVanillaProgram;
+
     static void useProgram(int program) {
         GL20.glUseProgram(program);
+        forgetHostProgram.run();
+    }
+
+    private static void forgetVanillaProgram() {
         ShaderInstanceProgramAccessor.chaoslib$setLastProgramId(NO_PROGRAM);
         EffectInstanceProgramAccessor.chaoslib$setLastProgramId(NO_PROGRAM);
     }
@@ -83,7 +94,7 @@ public final class ChaosGlInterop {
     }
 
     public static ChaosGpuPipeline wrapProgram(int program, String label) {
-        return new ChaosGlPipeline(executor(), label, program, false, false, null, false);
+        return new ChaosGlPipeline(executor(), label, new ChaosGlProgram(program, null, GL11.GL_TRIANGLES, false), false, false, null, false);
     }
 
     public static ChaosGpuTexture wrapTexture(int texture, String label) {

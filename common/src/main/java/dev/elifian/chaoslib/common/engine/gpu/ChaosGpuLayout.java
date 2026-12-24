@@ -54,6 +54,8 @@ public final class ChaosGpuLayout {
     public static final int UNIT_ANIMATION_CONTROLLER_STATE = 15;
 
     public static final int UNIT_ENGINE_EFFECT_MASK = 3;
+    public static final int UNIT_ENGINE_GLINT = 4;
+    public static final int UNIT_ENGINE_GLINT_OVERLAY = 5;
     public static final int UNIT_ENGINE_HIZ = 14;
 
     public static final int UNIT_PACK_ENGINE_VERTEX_DATA = 20;

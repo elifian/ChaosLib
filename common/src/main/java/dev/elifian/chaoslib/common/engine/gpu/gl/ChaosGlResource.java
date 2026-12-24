@@ -32,11 +32,16 @@ abstract class ChaosGlResource implements ChaosGpuResource {
         if (this.closed) return;
         this.closed = true;
         onClose();
-        if (this.owned && this.id != 0) this.owner.deletions.enqueue(kind(), this.id);
+        if (this.owned && this.id != 0) delete();
         this.id = 0;
     }
 
     void onClose() {
+    }
+
+    /** Frees the GL object; a resource whose object others share overrides this. */
+    void delete() {
+        this.owner.deletions.enqueue(kind(), this.id);
     }
 
     abstract ChaosGlDeletionQueue.Kind kind();

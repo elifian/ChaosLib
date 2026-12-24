@@ -1,5 +1,7 @@
 package dev.elifian.chaoslib.common.engine.gpu;
 
+import dev.elifian.chaoslib.common.api.ChaosApi;
+import it.unimi.dsi.fastutil.ints.Int2IntLinkedOpenHashMap;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -17,6 +19,8 @@ public final class ChaosGpuPipelineDescriptor {
     private final Map<String, Integer> fragmentOutputs = new LinkedHashMap<>();
     private final List<String> feedbackVaryings = new ArrayList<>();
     private ChaosGpuRenderState renderState;
+    private final Int2IntLinkedOpenHashMap specializationConstants = new Int2IntLinkedOpenHashMap();
+    private final List<ChaosGpuResourceBinding> resourceBindings = new ArrayList<>();
 
     private ChaosGpuPipelineDescriptor(String label, ChaosGpuShaderSource vertex, ChaosGpuShaderSource fragment, ChaosGpuShaderSource compute) {
         this.label = label;
@@ -64,6 +68,33 @@ public final class ChaosGpuPipelineDescriptor {
         return this;
     }
 
+    /**
+     * Sets a SPIR-V specialization constant to a 32-bit value. ID 0 belongs to the backend's reversed-Z flag. Only
+     * backends with {@link ChaosGpuFeature#SPECIALIZATION_CONSTANT} accept a descriptor that specializes anything.
+     */
+    @ChaosApi.Since("3.1.0")
+    public ChaosGpuPipelineDescriptor specialize(int constantId, int value) {
+        if (constantId <= 0) throw new IllegalArgumentException("Specialization constant " + constantId + " is reserved or invalid in pipeline '" + this.label + "'");
+        this.specializationConstants.put(constantId, value);
+        return this;
+    }
+
+    @ChaosApi.Since("3.1.0")
+    public ChaosGpuPipelineDescriptor specialize(int constantId, float value) {
+        return specialize(constantId, Float.floatToRawIntBits(value));
+    }
+
+    @ChaosApi.Since("3.1.0")
+    public ChaosGpuPipelineDescriptor specialize(int constantId, boolean value) {
+        return specialize(constantId, value ? 1 : 0);
+    }
+
+    @ChaosApi.Since("3.1.0")
+    public ChaosGpuPipelineDescriptor resourceBinding(String name, ChaosGpuResourceBinding.Kind kind, int binding) {
+        this.resourceBindings.add(new ChaosGpuResourceBinding(name, kind, binding));
+        return this;
+    }
+
     public String label() {
         return this.label;
     }
@@ -106,5 +137,16 @@ public final class ChaosGpuPipelineDescriptor {
 
     public ChaosGpuRenderState renderState() {
         return this.renderState;
+    }
+
+    /** Constant ID to raw 32-bit value, in the order they were set. */
+    @ChaosApi.Since("3.1.0")
+    public Int2IntLinkedOpenHashMap specializationConstants() {
+        return this.specializationConstants;
+    }
+
+    @ChaosApi.Since("3.1.0")
+    public List<ChaosGpuResourceBinding> resourceBindings() {
+        return this.resourceBindings;
     }
 }

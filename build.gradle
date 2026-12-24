@@ -9,8 +9,8 @@ nexa.api {
     id = 'chaoslib'
     // Every api package but api.example: the examples are sample code nobody links against.
     packages 'dev.elifian.chaoslib.common.api.animatable', 'dev.elifian.chaoslib.common.api.animation', 'dev.elifian.chaoslib.common.api.block', 'dev.elifian.chaoslib.common.api.blockdata', 'dev.elifian.chaoslib.common.api.event', 'dev.elifian.chaoslib.common.api.gui', 'dev.elifian.chaoslib.common.api.hitbox', 'dev.elifian.chaoslib.common.api.light', 'dev.elifian.chaoslib.common.api.locomotion', 'dev.elifian.chaoslib.common.api.model', 'dev.elifian.chaoslib.common.api.molang', 'dev.elifian.chaoslib.common.api.multipart', 'dev.elifian.chaoslib.common.api.particle', 'dev.elifian.chaoslib.common.api.render', 'dev.elifian.chaoslib.common.api.renderer', 'dev.elifian.chaoslib.common.api.resource', 'dev.elifian.chaoslib.common.api.shader', 'dev.elifian.chaoslib.common.api.tick'
-    // Classes of the 2.2.0 jars testers run; bump after each release.
-    baseline = 'api-baseline/chaoslib-{loader}-{minecraft}-2.2.0.jar'
+    // Classes of the 3.0.0 jars testers run; bump after each release.
+    baseline = 'api-baseline/chaoslib-{loader}-{minecraft}-3.0.0.jar'
 }
 
 // ChaosLib Core is the GPU executor, GUI pass splitting, the tick clock and the Sodium and Embeddium settings as a

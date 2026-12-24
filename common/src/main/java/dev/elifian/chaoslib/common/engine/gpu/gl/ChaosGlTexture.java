@@ -19,7 +19,10 @@ final class ChaosGlTexture extends ChaosGlResource implements ChaosGpuTexture {
     ChaosGpuTextureBufferFormat bufferFormat;
     ChaosGpuSampler appliedSampler;
     int levels = 1;
+    int layers = 1;
     final List<ChaosGlRenderTarget> renderTargets = new ArrayList<>(0);
+    /** A colour or depth texture of the game's main render target, which the game deletes only through {@code GlStateManager}. */
+    boolean isGameTarget;
 
     ChaosGlTexture(ChaosGlExecutor owner, String label, int id, int width, int height, boolean owned) {
         super(owner, label, id, owned);
@@ -42,6 +45,9 @@ final class ChaosGlTexture extends ChaosGlResource implements ChaosGpuTexture {
         if (this.source != null) {
             this.source.dependents.remove(this);
             this.source = null;
+        }
+        for (ChaosGlRenderTarget target : List.copyOf(this.renderTargets)) {
+            if (target.passKey != null) this.owner.framebuffers.forget(target);
         }
         this.renderTargets.clear();
     }

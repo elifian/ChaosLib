@@ -4,13 +4,21 @@ package dev.elifian.chaoslib.common.engine.gpu.gl;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.vertex.BufferUploader;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuBuffer;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuColorAttachment;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuCommandCounter;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuDepthAttachment;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuFeature;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuLoadAction;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuPrimitive;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuRenderPass;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuRenderPassDescriptor;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuRenderState;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuRenderTarget;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuStoreAction;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuTextureFormat;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuVertexInput;
 import java.nio.IntBuffer;
+import java.util.List;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL20;
@@ -29,9 +37,85 @@ final class ChaosGlRenderPass extends ChaosGlPass implements ChaosGpuRenderPass 
     private int fullscreenVao;
     private boolean isFullscreenVaoBound;
     private boolean retainsVertexInput;
+    private final int[] discardedAttachments = new int[ChaosGpuRenderState.MAX_ATTACHMENTS + 1];
+    private int discardedCount;
+    private ChaosGlRenderTarget transientTarget;
+    private final float[] clearColor = new float[4];
+    private final int[] clearInteger = new int[4];
+    private final float[] clearDepth = new float[1];
 
     ChaosGlRenderPass(ChaosGlExecutor executor) {
         super(executor);
+    }
+
+    ChaosGlRenderPass begin(ChaosGpuRenderPassDescriptor descriptor, ChaosGlFramebuffers framebuffers) {
+        begin(descriptor.label());
+        ChaosGlRenderTarget target = framebuffers.acquire(descriptor);
+        this.transientTarget = target.passKey == null ? target : null;
+        setRenderTarget(target);
+        boolean invalidates = this.executor.supports(ChaosGpuFeature.ATTACHMENT_INVALIDATE);
+        List<ChaosGpuColorAttachment> colors = descriptor.colors();
+        ChaosGpuDepthAttachment depth = descriptor.depth();
+        int ignoredCount = 0;
+        for (int index = 0; index < colors.size(); index++) {
+            ChaosGpuColorAttachment color = colors.get(index);
+            if (color.load() == ChaosGpuLoadAction.CLEAR) clearColor(index, color, target.colors[index].format);
+            else if (color.load() == ChaosGpuLoadAction.DONT_CARE && invalidates) this.discardedAttachments[ignoredCount++] = GL30.GL_COLOR_ATTACHMENT0 + index;
+        }
+        if (depth != null) {
+            if (depth.load() == ChaosGpuLoadAction.CLEAR) clearDepth(depth.depth());
+            else if (depth.load() == ChaosGpuLoadAction.DONT_CARE && invalidates) this.discardedAttachments[ignoredCount++] = ChaosGlExecutor.depthAttachment(target.depth);
+        }
+        if (ignoredCount > 0) invalidate(ignoredCount);
+        int discardedCount = 0;
+        if (invalidates) {
+            for (int index = 0; index < colors.size(); index++) {
+                if (colors.get(index).store() == ChaosGpuStoreAction.DONT_CARE) this.discardedAttachments[discardedCount++] = GL30.GL_COLOR_ATTACHMENT0 + index;
+            }
+            if (depth != null && depth.store() == ChaosGpuStoreAction.DONT_CARE) this.discardedAttachments[discardedCount++] = ChaosGlExecutor.depthAttachment(target.depth);
+        }
+        this.discardedCount = discardedCount;
+        return this;
+    }
+
+    private void clearColor(int index, ChaosGpuColorAttachment color, ChaosGpuTextureFormat format) {
+        if (format == null || !format.isInteger()) {
+            this.clearColor[0] = color.red();
+            this.clearColor[1] = color.green();
+            this.clearColor[2] = color.blue();
+            this.clearColor[3] = color.alpha();
+            GL30.glClearBufferfv(GL11.GL_COLOR, index, this.clearColor);
+            return;
+        }
+        this.clearInteger[0] = (int) color.red();
+        this.clearInteger[1] = (int) color.green();
+        this.clearInteger[2] = (int) color.blue();
+        this.clearInteger[3] = (int) color.alpha();
+        if (isUnsigned(format)) GL30.glClearBufferuiv(GL11.GL_COLOR, index, this.clearInteger);
+        else GL30.glClearBufferiv(GL11.GL_COLOR, index, this.clearInteger);
+    }
+
+    private static boolean isUnsigned(ChaosGpuTextureFormat format) {
+        return switch (format) {
+            case R8UI, R16UI, R32UI, RGBA8UI, RGBA16UI, RGBA32UI -> true;
+            default -> false;
+        };
+    }
+
+    private void clearDepth(float depth) {
+        boolean depthMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
+        if (!depthMask) GL11.glDepthMask(true);
+        this.clearDepth[0] = depth;
+        GL30.glClearBufferfv(GL11.GL_DEPTH, 0, this.clearDepth);
+        if (!depthMask) GL11.glDepthMask(false);
+    }
+
+    private void invalidate(int count) {
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            IntBuffer attachments = stack.mallocInt(count);
+            attachments.put(this.discardedAttachments, 0, count).flip();
+            GL43.glInvalidateFramebuffer(GL30.GL_FRAMEBUFFER, attachments);
+        }
     }
 
     ChaosGlRenderPass begin(String label) {
@@ -105,14 +189,17 @@ final class ChaosGlRenderPass extends ChaosGlPass implements ChaosGpuRenderPass 
 
     @Override
     public void drawFullscreen() {
-        if (!this.isFullscreenVaoBound) {
-            if (this.fullscreenVao == 0) this.fullscreenVao = GL30.glGenVertexArrays();
-            GL30.glBindVertexArray(this.fullscreenVao);
-            BufferUploader.invalidate();
-            this.isFullscreenVaoBound = true;
-        }
+        bindFullscreenVertexArray();
         countDraw();
         GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
+    }
+
+    private void bindFullscreenVertexArray() {
+        if (this.isFullscreenVaoBound) return;
+        if (this.fullscreenVao == 0) this.fullscreenVao = GL30.glGenVertexArrays();
+        GL30.glBindVertexArray(this.fullscreenVao);
+        BufferUploader.invalidate();
+        this.isFullscreenVaoBound = true;
     }
 
     void releaseFullscreenVertexArray() {
@@ -208,6 +295,10 @@ final class ChaosGlRenderPass extends ChaosGlPass implements ChaosGpuRenderPass 
 
     @Override
     void finish() {
+        if (this.discardedCount > 0) {
+            invalidate(this.discardedCount);
+            this.discardedCount = 0;
+        }
         if (!this.retainsVertexInput) releaseFullscreenVertexArray();
         if (this.indirectBound) {
             GL15.glBindBuffer(GL40.GL_DRAW_INDIRECT_BUFFER, 0);
@@ -218,5 +309,9 @@ final class ChaosGlRenderPass extends ChaosGlPass implements ChaosGpuRenderPass 
             this.initialFramebuffer = NOT_CAPTURED;
         }
         this.boundTarget = null;
+        if (this.transientTarget != null) {
+            this.transientTarget.close();
+            this.transientTarget = null;
+        }
     }
 }

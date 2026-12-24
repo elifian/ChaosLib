@@ -5,6 +5,7 @@ import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferUploader;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuAccess;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuAttributeType;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuBarrier;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuBindings;
@@ -23,26 +24,38 @@ import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuPipeline;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuPipelineDescriptor;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuPrimitive;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuRenderPass;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuRenderPassDescriptor;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuRenderState;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuRenderTarget;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuResource;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuSampler;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuSamplerDescriptor;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuSamplerObject;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuTexture;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuTextureBufferFormat;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuTextureDescriptor;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuTextureFormat;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuTextureType;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuTextureViewDescriptor;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuTimer;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuTransitions;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuVertexAttribute;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuVertexInput;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuVertexInputDescriptor;
 import dev.elifian.chaoslib.common.gpu.debug.ChaosGlDebug;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
+import dev.elifian.chaoslib.core.config.ChaosCoreConfig;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import org.lwjgl.opengl.ARBDrawInstanced;
@@ -63,6 +76,7 @@ import org.lwjgl.opengl.GL42;
 import org.lwjgl.opengl.GL43;
 import org.lwjgl.opengl.GL45C;
 import org.lwjgl.opengl.GLCapabilities;
+import org.lwjgl.opengl.NVTextureBarrier;
 import org.lwjgl.opengl.NVXGPUMemoryInfo;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
@@ -80,7 +94,11 @@ public final class ChaosGlExecutor implements ChaosGpuExecutor {
     static final int RAW_TEXTURE_1D = 1;
     static final int RAW_TEXTURE_2D = 2;
     static final int RAW_TEXTURE_3D = 3;
-    private static final int RAW_TEXTURE_KINDS = 4;
+    static final int RAW_TEXTURE_2D_ARRAY = 4;
+    static final int RAW_TEXTURE_CUBE = 5;
+    private static final int RAW_TEXTURE_KINDS = 6;
+    private static final int TRACKED_SAMPLER_UNITS = Long.SIZE;
+    private static final int CUBE_FACES = 6;
     private static final int DEPTH_TEST_VALUE = 4;
     private static final int DEPTH_MASK_VALUE = 5;
     private static final int DEPTH_FUNC_VALUE = 6;
@@ -99,13 +117,19 @@ public final class ChaosGlExecutor implements ChaosGpuExecutor {
     final ChaosGlDeletionQueue deletions = new ChaosGlDeletionQueue();
     private final Int2ObjectOpenHashMap<ChaosGlTexture> foreignTextures = new Int2ObjectOpenHashMap<>();
     private final ChaosGlRenderPass renderPass = new ChaosGlRenderPass(this);
+    final ChaosGlFramebuffers framebuffers = new ChaosGlFramebuffers(this);
     private final ChaosGlComputePass computePass = new ChaosGlComputePass(this);
     private final ChaosGlHostGlobals hostGlobals = new ChaosGlHostGlobals(this);
     private final Map<ChaosGpuTextureFormat, Boolean> colorRenderableFormats = new EnumMap<>(ChaosGpuTextureFormat.class);
-    private final ChaosGlProgramCache programCache = new ChaosGlProgramCache();
+    final ChaosGlProgramCache programCache;
+    private final ChaosGlCompilePool compilePool;
+    /** Vertex source of priming draws, which read no vertex. */
+    private int primeBuffer;
     ChaosGpuCommandCounter commandCounter;
     private final int[] boundRawTextures = new int[RAW_TEXTURE_UNITS * RAW_TEXTURE_KINDS];
     private final int[] boundUniformBuffers = new int[UNIFORM_BUFFER_SLOTS];
+    private long boundSamplerUnits;
+    private boolean hasCachedBindings;
     private final float[] clearValues = new float[4];
     private final float[] clearDepthValue = new float[1];
     private int[][] sequentialAttachments = new int[0][];
@@ -116,6 +140,21 @@ public final class ChaosGlExecutor implements ChaosGpuExecutor {
     private int maxDrawBuffers;
     private Boolean hasDirectStateAccess;
     private Boolean hasObjectLabels;
+
+    public ChaosGlExecutor() {
+        this(() -> Minecraft.getInstance().gameDirectory.toPath().resolve("cache/chaoslib/gl"), () -> ChaosCoreConfig.get().shaderCompileHelpers);
+    }
+
+    /**
+     * Executor whose program binaries and compile helper files live under {@code programCacheDirectory}; tests point it
+     * away from the game.
+     *
+     * @param usesCompileHelpers read at each program cache miss of {@link #beginPipeline}
+     */
+    ChaosGlExecutor(Supplier<Path> programCacheDirectory, BooleanSupplier usesCompileHelpers) {
+        this.programCache = new ChaosGlProgramCache(programCacheDirectory, this.deletions);
+        this.compilePool = new ChaosGlCompilePool(programCacheDirectory, usesCompileHelpers);
+    }
 
     @Override
     public String name() {
@@ -142,7 +181,15 @@ public final class ChaosGlExecutor implements ChaosGpuExecutor {
             case FLOAT_RENDER_TARGET -> caps.OpenGL30;
             case MEMORY_BARRIER -> caps.OpenGL42;
             case MULTI_DRAW_INDIRECT -> caps.OpenGL43 || (caps.GL_ARB_compute_shader && caps.GL_ARB_shader_storage_buffer_object && caps.GL_ARB_multi_draw_indirect);
+            case BUFFER_CLEAR -> caps.OpenGL43 || caps.GL_ARB_clear_buffer_object;
             case TIMER_QUERY -> (caps.OpenGL33 || caps.GL_ARB_timer_query) && timestampCounterBits() > 0;
+            case TEXTURE_2D_ARRAY, TEXTURE_CUBE -> caps.OpenGL30;
+            case TEXTURE_VIEW -> caps.OpenGL43 || caps.GL_ARB_texture_view;
+            case SAMPLER_OBJECT -> caps.OpenGL33 || caps.GL_ARB_sampler_objects;
+            case SPIRV_SHADER, SPECIALIZATION_CONSTANT -> false;
+            case EXPLICIT_BINDING -> caps.OpenGL42 || caps.GL_ARB_shading_language_420pack;
+            case PROGRAM_CACHE -> this.programCache.isAvailable();
+            case ATTACHMENT_INVALIDATE -> caps.OpenGL43 || caps.GL_ARB_invalidate_subdata;
         };
     }
 
@@ -153,7 +200,7 @@ public final class ChaosGlExecutor implements ChaosGpuExecutor {
         return this.timestampCounterBits;
     }
 
-    private void labelObject(int identifier, int id, String label) {
+    void labelObject(int identifier, int id, String label) {
         if (this.hasObjectLabels == null) {
             GLCapabilities caps = GL.getCapabilities();
             this.hasObjectLabels = caps.OpenGL43 || caps.GL_KHR_debug;
@@ -371,8 +418,21 @@ public final class ChaosGlExecutor implements ChaosGpuExecutor {
     @Override
     public void clearBuffer(ChaosGpuBuffer buffer) {
         GL15.glBindBuffer(GL31.GL_COPY_WRITE_BUFFER, use(buffer));
-        GL43.glClearBufferData(GL31.GL_COPY_WRITE_BUFFER, GL30.GL_R32UI, GL30.GL_RED_INTEGER, GL11.GL_UNSIGNED_INT, (IntBuffer) null);
+        if (supports(ChaosGpuFeature.BUFFER_CLEAR)) GL43.glClearBufferData(GL31.GL_COPY_WRITE_BUFFER, GL30.GL_R32UI, GL30.GL_RED_INTEGER, GL11.GL_UNSIGNED_INT, (IntBuffer) null);
+        else uploadZeros(buffer.size());
         GL15.glBindBuffer(GL31.GL_COPY_WRITE_BUFFER, 0);
+    }
+
+    private static long zeroScratch;
+    private static long zeroScratchBytes;
+
+    private static void uploadZeros(long bytes) {
+        if (zeroScratchBytes < bytes) {
+            if (zeroScratch != 0L) MemoryUtil.nmemFree(zeroScratch);
+            zeroScratch = MemoryUtil.nmemCalloc(1L, bytes);
+            zeroScratchBytes = bytes;
+        }
+        GL15.nglBufferSubData(GL31.GL_COPY_WRITE_BUFFER, 0L, bytes, zeroScratch);
     }
 
     @Override
@@ -488,6 +548,146 @@ public final class ChaosGlExecutor implements ChaosGpuExecutor {
         texture.target = GL12.GL_TEXTURE_3D;
         texture.format = format;
         return texture;
+    }
+
+    @Override
+    public ChaosGpuTexture createTexture(ChaosGpuTextureDescriptor descriptor) {
+        ChaosGpuTextureType type = descriptor.type();
+        int target = glTarget(type);
+        int id = GL11.glGenTextures();
+        int previous = GL11.glGetInteger(textureBinding(target));
+        GL11.glBindTexture(target, id);
+        int internal = ChaosGlTextureFormats.internal(descriptor.format());
+        int width = descriptor.width();
+        int height = descriptor.height();
+        int depthOrLayers = descriptor.depthOrLayers();
+        int levels = descriptor.levels();
+        GLCapabilities caps = GL.getCapabilities();
+        if (caps.OpenGL42 || caps.GL_ARB_texture_storage) {
+            switch (type) {
+                case TEXTURE_1D -> GL42.glTexStorage1D(target, levels, internal, width);
+                case TEXTURE_2D, TEXTURE_CUBE -> GL42.glTexStorage2D(target, levels, internal, width, height);
+                case TEXTURE_2D_ARRAY, TEXTURE_3D -> GL42.glTexStorage3D(target, levels, internal, width, height, depthOrLayers);
+            }
+        } else {
+            allocateLevels(descriptor, target, internal);
+            GL11.glTexParameteri(target, GL12.GL_TEXTURE_MAX_LEVEL, levels - 1);
+        }
+        GL11.glTexParameteri(target, GL11.GL_TEXTURE_MIN_FILTER, levels > 1 ? GL11.GL_NEAREST_MIPMAP_NEAREST : GL11.GL_NEAREST);
+        GL11.glTexParameteri(target, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+        GL11.glTexParameteri(target, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
+        GL11.glTexParameteri(target, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
+        GL11.glTexParameteri(target, GL12.GL_TEXTURE_WRAP_R, GL12.GL_CLAMP_TO_EDGE);
+        GL11.glBindTexture(target, previous);
+        labelObject(GL11.GL_TEXTURE, id, descriptor.label());
+        ChaosGlDebug.check("ChaosGlExecutor.createTexture." + descriptor.label());
+        ChaosGlTexture texture = new ChaosGlTexture(this, descriptor.label(), id, width, height, true);
+        texture.target = target;
+        texture.format = descriptor.format();
+        texture.levels = levels;
+        texture.depth = descriptor.depth();
+        texture.layers = descriptor.layers();
+        return texture;
+    }
+
+    private static void allocateLevels(ChaosGpuTextureDescriptor descriptor, int target, int internal) {
+        int pixelFormat = ChaosGlTextureFormats.pixelFormat(descriptor.format());
+        int pixelType = ChaosGlTextureFormats.pixelType(descriptor.format());
+        for (int level = 0; level < descriptor.levels(); level++) {
+            int width = ChaosGpuTextureDescriptor.levelSize(descriptor.width(), level);
+            int height = ChaosGpuTextureDescriptor.levelSize(descriptor.height(), level);
+            switch (descriptor.type()) {
+                case TEXTURE_1D -> GL11.glTexImage1D(target, level, internal, width, 0, pixelFormat, pixelType, (ByteBuffer) null);
+                case TEXTURE_2D -> GL11.glTexImage2D(target, level, internal, width, height, 0, pixelFormat, pixelType, (ByteBuffer) null);
+                case TEXTURE_CUBE -> {
+                    for (int face = 0; face < CUBE_FACES; face++) {
+                        GL11.glTexImage2D(GL13.GL_TEXTURE_CUBE_MAP_POSITIVE_X + face, level, internal, width, height, 0, pixelFormat, pixelType, (ByteBuffer) null);
+                    }
+                }
+                case TEXTURE_2D_ARRAY -> GL12.glTexImage3D(target, level, internal, width, height, descriptor.layers(), 0, pixelFormat, pixelType, (ByteBuffer) null);
+                case TEXTURE_3D -> GL12.glTexImage3D(target, level, internal, width, height, ChaosGpuTextureDescriptor.levelSize(descriptor.depth(), level), 0, pixelFormat, pixelType, (ByteBuffer) null);
+            }
+        }
+    }
+
+    @Override
+    public ChaosGpuTexture createTextureView(ChaosGpuTexture texture, ChaosGpuTextureViewDescriptor descriptor) {
+        ChaosGlTexture parent = (ChaosGlTexture) gl(texture);
+        int width = ChaosGpuTextureDescriptor.levelSize(parent.width, descriptor.baseLevel());
+        int height = ChaosGpuTextureDescriptor.levelSize(parent.height, descriptor.baseLevel());
+        String label = parent.label + ".view";
+        ChaosGlTexture view;
+        if (supports(ChaosGpuFeature.TEXTURE_VIEW)) {
+            int id = GL11.glGenTextures();
+            GL43.glTextureView(id, glTarget(descriptor.type()), parent.id, ChaosGlTextureFormats.internal(parent.format), descriptor.baseLevel(), descriptor.levelCount(), descriptor.baseLayer(), descriptor.layerCount());
+            labelObject(GL11.GL_TEXTURE, id, label);
+            ChaosGlDebug.check("ChaosGlExecutor.createTextureView." + label);
+            view = new ChaosGlTexture(this, label, id, width, height, true);
+        } else if (descriptor.coversWhole(textureType(parent.target), parent.levels, parent.layers)) {
+            view = new ChaosGlTexture(this, label, parent.id, width, height, false);
+        } else {
+            throw new UnsupportedOperationException("Texture view of '" + parent.label + "' needs GL 4.3 or ARB_texture_view");
+        }
+        view.target = glTarget(descriptor.type());
+        view.format = parent.format;
+        view.levels = descriptor.levelCount();
+        view.layers = descriptor.layerCount();
+        view.depth = descriptor.type() == ChaosGpuTextureType.TEXTURE_3D ? ChaosGpuTextureDescriptor.levelSize(parent.depth, descriptor.baseLevel()) : 1;
+        return view;
+    }
+
+    static int glTarget(ChaosGpuTextureType type) {
+        return switch (type) {
+            case TEXTURE_1D -> GL11.GL_TEXTURE_1D;
+            case TEXTURE_2D -> GL11.GL_TEXTURE_2D;
+            case TEXTURE_2D_ARRAY -> GL30.GL_TEXTURE_2D_ARRAY;
+            case TEXTURE_CUBE -> GL13.GL_TEXTURE_CUBE_MAP;
+            case TEXTURE_3D -> GL12.GL_TEXTURE_3D;
+        };
+    }
+
+    private static ChaosGpuTextureType textureType(int target) {
+        return switch (target) {
+            case GL11.GL_TEXTURE_1D -> ChaosGpuTextureType.TEXTURE_1D;
+            case GL30.GL_TEXTURE_2D_ARRAY -> ChaosGpuTextureType.TEXTURE_2D_ARRAY;
+            case GL13.GL_TEXTURE_CUBE_MAP -> ChaosGpuTextureType.TEXTURE_CUBE;
+            case GL12.GL_TEXTURE_3D -> ChaosGpuTextureType.TEXTURE_3D;
+            default -> ChaosGpuTextureType.TEXTURE_2D;
+        };
+    }
+
+    private static int textureBinding(int target) {
+        return switch (target) {
+            case GL11.GL_TEXTURE_1D -> GL11.GL_TEXTURE_BINDING_1D;
+            case GL30.GL_TEXTURE_2D_ARRAY -> GL30.GL_TEXTURE_BINDING_2D_ARRAY;
+            case GL13.GL_TEXTURE_CUBE_MAP -> GL13.GL_TEXTURE_BINDING_CUBE_MAP;
+            case GL12.GL_TEXTURE_3D -> GL12.GL_TEXTURE_BINDING_3D;
+            default -> GL11.GL_TEXTURE_BINDING_2D;
+        };
+    }
+
+    @Override
+    public ChaosGpuSamplerObject createSampler(ChaosGpuSamplerDescriptor descriptor) {
+        return ChaosGlSampler.create(this, descriptor);
+    }
+
+    void bindSampler(int unit, int sampler) {
+        GL33.glBindSampler(unit, sampler);
+        if (unit < TRACKED_SAMPLER_UNITS) {
+            if (sampler == 0) this.boundSamplerUnits &= ~(1L << unit);
+            else this.boundSamplerUnits |= 1L << unit;
+        }
+    }
+
+    /** Unbinds sampler objects a pass bound, so host draws after it sample with each texture's own state again. */
+    void releaseSamplers() {
+        long units = this.boundSamplerUnits;
+        while (units != 0L) {
+            int unit = Long.numberOfTrailingZeros(units);
+            GL33.glBindSampler(unit, 0);
+            units &= units - 1L;
+        }
+        this.boundSamplerUnits = 0L;
     }
 
     @Override
@@ -650,7 +850,7 @@ public final class ChaosGlExecutor implements ChaosGpuExecutor {
         return target;
     }
 
-    private static int depthAttachment(ChaosGlTexture depth) {
+    static int depthAttachment(ChaosGlTexture depth) {
         return depth.format == ChaosGpuTextureFormat.DEPTH24_STENCIL8 ? GL30.GL_DEPTH_STENCIL_ATTACHMENT : GL30.GL_DEPTH_ATTACHMENT;
     }
 
@@ -661,12 +861,14 @@ public final class ChaosGlExecutor implements ChaosGpuExecutor {
         color.width = main.width;
         color.height = main.height;
         color.format = ChaosGpuTextureFormat.RGBA8;
+        color.isGameTarget = true;
         ChaosGlTexture depth = null;
         if (main.useDepth) {
             depth = foreignTexture(main.getDepthTextureId(), "main.depth");
             depth.width = main.width;
             depth.height = main.height;
             depth.format = ChaosGpuTextureFormat.DEPTH24_STENCIL8;
+            depth.isGameTarget = true;
         }
         return new ChaosGlRenderTarget(this, "main", main.frameBufferId, new ChaosGlTexture[] {color}, depth, main.width, main.height, false);
     }
@@ -705,7 +907,7 @@ public final class ChaosGlExecutor implements ChaosGpuExecutor {
         if (!isDirect) GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, previous);
     }
 
-    private int[] sequentialAttachments(int count) {
+    int[] sequentialAttachments(int count) {
         if (count >= this.sequentialAttachments.length) {
             this.sequentialAttachments = Arrays.copyOf(this.sequentialAttachments, count + 1);
         }
@@ -882,6 +1084,13 @@ public final class ChaosGlExecutor implements ChaosGpuExecutor {
         return this.hostGlobals;
     }
 
+    /** The game is deleting texture {@code id}: framebuffers that attach it go, and the name stops counting as a main target until {@link #mainRenderTarget} wraps it again. */
+    void forgetDeletedHostTexture(int id) {
+        ChaosGlTexture wrapper = this.foreignTextures.get(id);
+        if (wrapper != null) wrapper.isGameTarget = false;
+        this.framebuffers.forgetHostTexture(id);
+    }
+
     ChaosGlTexture foreignTexture(int id, String label) {
         ChaosGlTexture texture = this.foreignTextures.get(id);
         if (texture == null || texture.isClosed()) {
@@ -958,17 +1167,89 @@ public final class ChaosGlExecutor implements ChaosGpuExecutor {
 
     @Override
     public ChaosGpuPipeline createPipeline(ChaosGpuPipelineDescriptor descriptor) {
-        return beginPipeline(descriptor).finish();
+        // The caller waits anyway; a helper would add its queue and process start to the wait.
+        return ChaosGlPendingPipeline.begin(this, this.programCache, null, descriptor).finish();
     }
 
     @Override
     public ChaosGpuPendingPipeline beginPipeline(ChaosGpuPipelineDescriptor descriptor) {
-        return ChaosGlPendingPipeline.begin(this, this.programCache, descriptor);
+        return ChaosGlPendingPipeline.begin(this, this.programCache, this.compilePool, descriptor);
+    }
+
+    /**
+     * Draws no vertices with every attribute the program reads enabled, which is enough for NVIDIA to finish the program
+     * for later draws: attribute types, target formats and blending do not matter, but a draw without the attributes
+     * leaves the first real draw a 15-70 ms recompile.
+     */
+    @Override
+    public boolean prime(ChaosGpuPipeline pipeline) {
+        ChaosGlPipeline glPipeline = (ChaosGlPipeline) gl(pipeline);
+        ChaosGlProgram program = glPipeline.program;
+        if (!program.needsFirstDraw) return false;
+        program.needsFirstDraw = false;
+        int previousVertexArray = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
+        int previousArrayBuffer = GL11.glGetInteger(GL15.GL_ARRAY_BUFFER_BINDING);
+        int vertexArray = GL30.glGenVertexArrays();
+        GL30.glBindVertexArray(vertexArray);
+        if (this.primeBuffer == 0) {
+            this.primeBuffer = GL15.glGenBuffers();
+            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, this.primeBuffer);
+            GL15.glBufferData(GL15.GL_ARRAY_BUFFER, 16, GL15.GL_STATIC_DRAW);
+        } else {
+            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, this.primeBuffer);
+        }
+        enableAttributes(program.id);
+        ChaosGlInterop.useProgram(program.id);
+        GL11.glDrawArrays(program.firstDrawMode, 0, 0);
+        ChaosGlInterop.useProgram(0);
+        GL30.glBindVertexArray(previousVertexArray);
+        GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, previousArrayBuffer);
+        GL30.glDeleteVertexArrays(vertexArray);
+        ChaosGlDebug.check("ChaosGlExecutor.prime." + glPipeline.label);
+        return true;
+    }
+
+    /** Points every attribute the program reads at the bound array buffer, in the bound vertex array. */
+    private static void enableAttributes(int program) {
+        int count = GL20.glGetProgrami(program, GL20.GL_ACTIVE_ATTRIBUTES);
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            IntBuffer size = stack.mallocInt(1);
+            IntBuffer type = stack.mallocInt(1);
+            for (int index = 0; index < count; index++) {
+                int location = GL20.glGetAttribLocation(program, GL20.glGetActiveAttrib(program, index, size, type));
+                if (location < 0) continue;
+                int components = attributeComponents(type.get(0));
+                if (isIntegerAttribute(type.get(0))) GL30.glVertexAttribIPointer(location, components, GL11.GL_INT, 0, 0L);
+                else GL20.glVertexAttribPointer(location, components, GL11.GL_FLOAT, false, 0, 0L);
+                GL20.glEnableVertexAttribArray(location);
+            }
+        }
+    }
+
+    private static int attributeComponents(int type) {
+        return switch (type) {
+            case GL11.GL_FLOAT, GL11.GL_INT, GL11.GL_UNSIGNED_INT -> 1;
+            case GL20.GL_FLOAT_VEC2, GL20.GL_INT_VEC2, GL30.GL_UNSIGNED_INT_VEC2 -> 2;
+            case GL20.GL_FLOAT_VEC3, GL20.GL_INT_VEC3, GL30.GL_UNSIGNED_INT_VEC3 -> 3;
+            default -> 4;
+        };
+    }
+
+    private static boolean isIntegerAttribute(int type) {
+        return switch (type) {
+            case GL11.GL_INT, GL20.GL_INT_VEC2, GL20.GL_INT_VEC3, GL20.GL_INT_VEC4, GL11.GL_UNSIGNED_INT, GL30.GL_UNSIGNED_INT_VEC2, GL30.GL_UNSIGNED_INT_VEC3, GL30.GL_UNSIGNED_INT_VEC4 -> true;
+            default -> false;
+        };
     }
 
     @Override
     public ChaosGpuRenderPass beginRenderPass(String label) {
         return this.renderPass.begin(label);
+    }
+
+    @Override
+    public ChaosGpuRenderPass beginRenderPass(ChaosGpuRenderPassDescriptor descriptor) {
+        return this.renderPass.begin(descriptor, this.framebuffers);
     }
 
     @Override
@@ -987,6 +1268,7 @@ public final class ChaosGlExecutor implements ChaosGpuExecutor {
         if (slot < UNIFORM_BUFFER_SLOTS) {
             if (buffer != 0 && this.boundUniformBuffers[slot] == buffer) return;
             this.boundUniformBuffers[slot] = buffer;
+            this.hasCachedBindings = true;
         }
         GL30.glBindBufferBase(GL31.GL_UNIFORM_BUFFER, slot, buffer);
     }
@@ -1001,12 +1283,16 @@ public final class ChaosGlExecutor implements ChaosGpuExecutor {
     }
 
     void rememberRawTexture(int unit, int kind, int texture) {
-        if (unit < RAW_TEXTURE_UNITS) this.boundRawTextures[unit * RAW_TEXTURE_KINDS + kind] = texture;
+        if (unit >= RAW_TEXTURE_UNITS) return;
+        this.boundRawTextures[unit * RAW_TEXTURE_KINDS + kind] = texture;
+        this.hasCachedBindings = true;
     }
 
     private void forgetCachedBindings() {
+        if (!this.hasCachedBindings) return;
         Arrays.fill(this.boundUniformBuffers, 0);
         Arrays.fill(this.boundRawTextures, 0);
+        this.hasCachedBindings = false;
     }
 
     @Override
@@ -1024,7 +1310,33 @@ public final class ChaosGlExecutor implements ChaosGpuExecutor {
 
     @Override
     public void barrier(int barriers) {
-        if (barriers != 0) GL42.glMemoryBarrier(glBarriers(barriers));
+        if (barriers != 0 && supports(ChaosGpuFeature.MEMORY_BARRIER)) GL42.glMemoryBarrier(glBarriers(barriers));
+    }
+
+    @Override
+    public void transition(ChaosGpuResource resource, ChaosGpuAccess from, ChaosGpuAccess to) {
+        barriers(ChaosGlTransitions.memoryBarrierBits(from, to, resource instanceof ChaosGpuBuffer), ChaosGlTransitions.needsTextureBarrier(from, to));
+    }
+
+    @Override
+    public void transition(ChaosGpuTransitions transitions) {
+        int bits = 0;
+        boolean textureBarrier = false;
+        for (int index = 0; index < transitions.size(); index++) {
+            ChaosGpuAccess from = transitions.from(index);
+            ChaosGpuAccess to = transitions.to(index);
+            bits |= ChaosGlTransitions.memoryBarrierBits(from, to, transitions.resource(index) instanceof ChaosGpuBuffer);
+            textureBarrier |= ChaosGlTransitions.needsTextureBarrier(from, to);
+        }
+        barriers(bits, textureBarrier);
+    }
+
+    private void barriers(int memoryBarrierBits, boolean textureBarrier) {
+        if (memoryBarrierBits != 0 && supports(ChaosGpuFeature.MEMORY_BARRIER)) GL42.glMemoryBarrier(memoryBarrierBits);
+        if (!textureBarrier) return;
+        GLCapabilities caps = GL.getCapabilities();
+        if (caps.OpenGL45 || caps.GL_ARB_texture_barrier) GL45C.glTextureBarrier();
+        else if (caps.GL_NV_texture_barrier) NVTextureBarrier.glTextureBarrierNV();
     }
 
     @Override
@@ -1048,6 +1360,7 @@ public final class ChaosGlExecutor implements ChaosGpuExecutor {
 
     @Override
     public void restoreHostState(ChaosGpuHostState state) {
+        releaseSamplers();
         int parts = state.parts();
         if ((parts & ChaosGpuHostState.PIPELINE) != 0) {
             GL20.glUseProgram(state.value(0));
@@ -1096,6 +1409,7 @@ public final class ChaosGlExecutor implements ChaosGpuExecutor {
     }
 
     private static void restoreRenderState(ChaosGpuHostState state) {
+        ChaosGlStateTracker.dropIndexedBlends();
         if (state.value(DEPTH_TEST_VALUE) != 0) RenderSystem.enableDepthTest();
         else RenderSystem.disableDepthTest();
         RenderSystem.depthMask(state.value(DEPTH_MASK_VALUE) != 0);
@@ -1117,14 +1431,17 @@ public final class ChaosGlExecutor implements ChaosGpuExecutor {
         this.renderPass.releaseFullscreenVertexArray();
     }
 
+    /** Also unbinds sampler objects bound through {@link #bindHost}; they would override the host's own texture state. */
     @Override
     public void forgetHostBindings() {
+        releaseSamplers();
         forgetCachedBindings();
     }
 
     @Override
     public void endFrame() {
         this.deletions.endFrame();
+        releaseSamplers();
         forgetCachedBindings();
     }
 

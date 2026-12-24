@@ -4,6 +4,7 @@ package dev.elifian.chaoslib.common.engine.gpu.gl;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL14;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL45;
 
@@ -20,6 +21,7 @@ public final class ChaosGlStateTracker {
     private static int blendDstRgb = GL11.GL_ZERO;
     private static int blendSrcAlpha = GL11.GL_ONE;
     private static int blendDstAlpha = GL11.GL_ZERO;
+    private static boolean hasIndexedBlends;
     private static boolean scissor;
     private static int viewportX;
     private static int viewportY;
@@ -60,6 +62,19 @@ public final class ChaosGlStateTracker {
         blendDstRgb = destinationRgb;
         blendSrcAlpha = sourceAlpha;
         blendDstAlpha = destinationAlpha;
+    }
+
+    static void indexedBlendsSet() {
+        hasIndexedBlends = true;
+    }
+
+    /** Per-attachment blend calls bypass the host's blend cache; the global calls put every attachment back under it. */
+    static void dropIndexedBlends() {
+        if (!hasIndexedBlends) return;
+        hasIndexedBlends = false;
+        if (blend) GL11.glEnable(GL11.GL_BLEND);
+        else GL11.glDisable(GL11.GL_BLEND);
+        GL14.glBlendFuncSeparate(blendSrcRgb, blendDstRgb, blendSrcAlpha, blendDstAlpha);
     }
 
     public static void scissor(boolean enabled) {

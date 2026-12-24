@@ -11,6 +11,8 @@ final class ChaosGlRenderTarget extends ChaosGlResource implements ChaosGpuRende
     final int width;
     final int height;
     private int[] drawBuffers;
+    /** Cache key of a render pass framebuffer; null for targets the caller owns. */
+    ChaosGlFramebuffers.Key passKey;
 
     ChaosGlRenderTarget(ChaosGlExecutor owner, String label, int id, ChaosGlTexture[] colors, ChaosGlTexture depth, int width, int height, boolean owned) {
         super(owner, label, id, owned);
