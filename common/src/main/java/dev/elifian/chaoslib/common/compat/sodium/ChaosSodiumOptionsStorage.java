@@ -2,6 +2,7 @@ package dev.elifian.chaoslib.common.compat.sodium;
 
 import dev.elifian.chaoslib.common.config.ChaosLibClientConfig;
 import dev.elifian.chaoslib.common.config.ChaosLibClientOptions;
+import dev.elifian.chaoslib.common.config.ChaosLibSettings;
 
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 //#if MC < 1.21.1
@@ -14,7 +15,7 @@ import me.jellysquid.mods.sodium.client.gui.options.storage.OptionStorage;
 //#else
 public final class ChaosSodiumOptionsStorage implements OptionStorage<ChaosLibClientOptions> {
 //#endif
-    private final ChaosLibClientOptions data = ChaosLibClientConfig.get().copy();
+    private final ChaosLibClientOptions data = ChaosLibClientConfig.get();
 
 //#if MC >= 1.21.1
     //$$ ChaosLibClientOptions getData() {
@@ -22,7 +23,7 @@ public final class ChaosSodiumOptionsStorage implements OptionStorage<ChaosLibCl
     //$$ }
 //$$
     //$$ void save() {
-        //$$ ChaosLibClientConfig.apply(this.data);
+        //$$ ChaosLibSettings.save(this.data);
     //$$ }
 //#else
     @Override
@@ -32,7 +33,7 @@ public final class ChaosSodiumOptionsStorage implements OptionStorage<ChaosLibCl
 
     @Override
     public void save() {
-        ChaosLibClientConfig.apply(this.data);
+        ChaosLibSettings.save(this.data);
     }
 //#endif
 }

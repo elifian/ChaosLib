@@ -3,12 +3,14 @@ package dev.elifian.chaoslib.common.compat.sodium;
 
 import dev.elifian.chaoslib.common.ChaosLib;
 import dev.elifian.chaoslib.common.config.ChaosLibClientConfig;
+import dev.elifian.chaoslib.common.config.ChaosLibClientOptions;
+import dev.elifian.chaoslib.common.config.ChaosLibSettings;
+import dev.elifian.chaoslib.core.config.ChaosSetting;
 import dev.elifian.chaoslib.core.sodium.ChaosCoreSodiumOptions;
 import net.caffeinemc.mods.sodium.api.config.ConfigEntryPoint;
 import net.caffeinemc.mods.sodium.api.config.ConfigEntryPointForge;
 import net.caffeinemc.mods.sodium.api.config.structure.ConfigBuilder;
 import net.caffeinemc.mods.sodium.api.config.structure.ModOptionsBuilder;
-import net.caffeinemc.mods.sodium.api.config.structure.OptionPageBuilder;
 import net.minecraft.resources.Identifier;
 
 @ConfigEntryPointForge(ChaosLib.MOD_ID)
@@ -22,14 +24,16 @@ public class ChaosSodiumConfigEntryPoint implements ConfigEntryPoint {
         ChaosLibClientConfig.load();
 
         ChaosSodiumOptionsStorage storage = new ChaosSodiumOptionsStorage();
+        ChaosLibClientOptions data = storage.getData();
         ModOptionsBuilder options = builder.registerOwnModOptions()
                 .setName("ChaosLib")
                 .setNonTintedIcon(ICON)
                 .setColorTheme(builder.createColorTheme().setBaseThemeRGB(THEME_RGB))
-                .addPage(ChaosSodiumOptionGroupFactory.createGlobalPage(builder, storage))
+                .addPage(ChaosCoreSodiumOptions.page(builder, ChaosLibSettings.generalPage(), data, storage::save))
+                .addPage(ChaosCoreSodiumOptions.shaderPage(builder))
                 .addPage(ChaosCoreSodiumOptions.additionalPage(builder));
 
-        OptionPageBuilder individualPage = ChaosSodiumOptionGroupFactory.createIndividualPage(builder, storage);
-        if (individualPage != null) options.addPage(individualPage);
+        ChaosSetting.Page<ChaosLibClientOptions> individualPage = ChaosLibSettings.individualPage();
+        if (!individualPage.groups().isEmpty()) options.addPage(ChaosCoreSodiumOptions.page(builder, individualPage, data, storage::save));
     }
 }

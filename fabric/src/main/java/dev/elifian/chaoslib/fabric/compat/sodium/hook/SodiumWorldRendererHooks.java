@@ -3,7 +3,6 @@ package dev.elifian.chaoslib.fabric.compat.sodium.hook;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.elifian.chaoslib.common.api.animatable.GeoBlockEntity;
-import dev.elifian.chaoslib.common.gpu.render.ChaosGpuRenderRuntime;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
@@ -18,9 +17,7 @@ public final class SodiumWorldRendererHooks {
     }
 
     public static boolean renderBlockEntity(PoseStack matrices, Long2ObjectMap<SortedSet<BlockDestructionProgress>> blockBreakingProgressions, float tickDelta, MultiBufferSource.BufferSource immediate, double cameraX, double cameraY, double cameraZ, BlockEntityRenderDispatcher dispatcher, BlockEntity blockEntity) {
-        if (!(blockEntity instanceof GeoBlockEntity) || ChaosGpuRenderRuntime.isShaderPackPipelineActive()) {
-            return false;
-        }
+        if (!(blockEntity instanceof GeoBlockEntity)) return false;
 
         SortedSet<BlockDestructionProgress> breaking = blockBreakingProgressions.get(blockEntity.getBlockPos().asLong());
         if (breaking != null && !breaking.isEmpty() && breaking.last().getProgress() >= 0) return false;

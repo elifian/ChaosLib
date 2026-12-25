@@ -19,6 +19,7 @@
                 //$$ .setName("ChaosLib")
                 //$$ .setNonTintedIcon(ICON)
                 //$$ .setColorTheme(builder.createColorTheme().setBaseThemeRGB(THEME_RGB))
+                //$$ .addPage(ChaosCoreSodiumOptions.shaderPage(builder))
                 //$$ .addPage(ChaosCoreSodiumOptions.additionalPage(builder));
     //$$ }
 //$$

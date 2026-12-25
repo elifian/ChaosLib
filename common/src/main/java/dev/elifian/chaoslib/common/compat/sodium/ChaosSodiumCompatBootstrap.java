@@ -1,6 +1,5 @@
 package dev.elifian.chaoslib.common.compat.sodium;
 
-
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import dev.elifian.chaoslib.common.platform.Services;
 

@@ -5,6 +5,7 @@
   "minVersion": "0.8",
   "plugin": "dev.elifian.chaoslib.common.mixin.compat.ChaosLibCompatMixinPlugin",
   "client": [
+    "compat.sodium.ChunkBuilderMeshingTaskMixin",
     "compat.sodium.ChunkShaderInterfaceMixin"
   ],
   "injectors": {

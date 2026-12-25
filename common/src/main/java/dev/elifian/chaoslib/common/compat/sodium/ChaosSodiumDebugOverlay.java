@@ -7,9 +7,11 @@ import dev.elifian.chaoslib.common.api.model.GeoModel;
 import dev.elifian.chaoslib.common.api.renderer.GeoBlockRenderer;
 import dev.elifian.chaoslib.common.api.renderer.GeoEntityRenderer;
 import dev.elifian.chaoslib.common.cache.object.BakedGeoModel;
-import dev.elifian.chaoslib.common.client.block.ChaosRetainedBlockZoneDebugRenderer;
+import dev.elifian.chaoslib.common.client.hitbox.ChaosHitboxDebugRenderer;
 import dev.elifian.chaoslib.common.client.render.ChaosGuiBlurRenderer;
 import dev.elifian.chaoslib.common.config.ChaosLibClientConfig;
+import dev.elifian.chaoslib.common.engine.ChaosEngine;
+import dev.elifian.chaoslib.common.engine.entity.ChaosRetainedEntityManager;
 import dev.elifian.chaoslib.common.gpu.mesh.ChaosGpuGeoMesh;
 import dev.elifian.chaoslib.common.gpu.render.ChaosGpuRenderRuntime;
 import dev.elifian.chaoslib.common.mixin.compat.sodium.ConsoleActiveMessageAccessor;
@@ -70,7 +72,7 @@ public final class ChaosSodiumDebugOverlay {
     }
 
     public static void renderOverlay(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
-        ChaosRetainedBlockZoneDebugRenderer.renderOverlay(graphics, deltaTracker);
+        ChaosHitboxDebugRenderer.renderOverlay(graphics, deltaTracker);
         boolean showDebugOverlay = ChaosLibClientConfig.sodium().showDebugOverlay;
         ChaosBlockEntityRenderDispatch.setDiagnosticsEnabled(showDebugOverlay);
         if (!showDebugOverlay) return;
@@ -134,7 +136,7 @@ public final class ChaosSodiumDebugOverlay {
         Entity bestEntity = null;
         AABB searchBox = new AABB(start, end).inflate(2.0);
 
-        for (Entity entity : client.level.getEntities(cameraEntity, searchBox, candidate -> candidate instanceof GeoAnimatable && !candidate.isSpectator())) {
+        for (Entity entity : client.level.getEntities(cameraEntity, searchBox, candidate -> isInspectable(candidate) && !candidate.isSpectator())) {
             AABB hitbox = entity.getBoundingBox().inflate(0.25d);
             Optional<Vec3> hit = hitbox.clip(start, end);
             if (hit.isEmpty()) continue;
@@ -149,8 +151,11 @@ public final class ChaosSodiumDebugOverlay {
         return bestEntity;
     }
 
-    private static OverlayState resolveEntityOverlayState(Minecraft client, Entity entity) {
-        DiagnosticState state = resolveEntityDiagnosticState(client, entity);
+    private static boolean isInspectable(Entity entity) {
+        return entity instanceof GeoAnimatable || ChaosRetainedEntityManager.isRetained(entity);
+    }
+
+    private static OverlayState resolveEntityOverlayState(Entity entity, DiagnosticState state) {
         Component[] lines = new Component[]{Component.translatable("chaoslib.sodium.debug.title"), Component.translatable("chaoslib.sodium.debug.target", entity.getDisplayName()), Component.translatable("chaoslib.sodium.debug.preparation_path", Component.translatable("chaoslib.sodium.debug.path." + state.path().toLowerCase())), Component.translatable("chaoslib.sodium.debug.gpu_path_supported", yesNo(state.gpuPathSupported())), Component.translatable("chaoslib.sodium.debug.gpu_live_path_available", yesNo(state.gpuLiveCapable()))};
         if (state.shouldShowReason()) lines = appendReason(lines, state.reasonKey());
         return new OverlayState(lines);
@@ -159,12 +164,13 @@ public final class ChaosSodiumDebugOverlay {
     private static OverlayState resolveOverlayState(Minecraft client) {
         if (client.level == null || client.player == null) return null;
 
-
         BlockEntity blockEntity = resolveTargetedBlockEntity(client);
         if (blockEntity instanceof GeoBlockEntity) return resolveBlockEntityOverlayState(blockEntity);
 
         Entity entity = resolveTargetedEntity(client);
-        if (entity instanceof GeoAnimatable) return resolveEntityOverlayState(client, entity);
+        if (entity == null) return null;
+        if (ChaosRetainedEntityManager.isRetained(entity)) return resolveEntityOverlayState(entity, resolveRetainedDiagnosticState(entity));
+        if (entity instanceof GeoAnimatable) return resolveEntityOverlayState(entity, resolveEntityDiagnosticState(client, entity));
 
         return null;
     }
@@ -181,6 +187,13 @@ public final class ChaosSodiumDebugOverlay {
         return new OverlayState(lines);
     }
 
+    private static DiagnosticState resolveRetainedDiagnosticState(Entity entity) {
+        boolean engineRunning = ChaosEngine.getEntityScene() != null;
+        if (!ChaosRetainedEntityManager.isRegistered(entity)) return new DiagnosticState("UNSEEN", engineRunning, false, "not_rendered_yet");
+        if (ChaosRetainedEntityManager.drawsInScene(entity)) return new DiagnosticState("GPU_LIVE", true, true, "gpu_animation");
+        return new DiagnosticState("CPU", true, false, "shader_pack_cpu");
+    }
+
     @SuppressWarnings({"rawtypes", "unchecked"})
     private static DiagnosticState resolveEntityDiagnosticState(Minecraft client, Entity entity) {
         Snapshot snapshot = SNAPSHOTS.get(entity.getClass().getName());
@@ -192,14 +205,14 @@ public final class ChaosSodiumDebugOverlay {
         }
 
         GeoModel model = geoRenderer.getGeoModel();
-        BakedGeoModel bakedModel = model.getBakedModel(model.getModelResource((GeoAnimatable) entity));
+        BakedGeoModel bakedModel = model.getBakedModel(model.getModelResource(geoRenderer.getAnimatable(entity)));
         boolean gpuPathSupported = ChaosGpuRenderRuntime.isGpuPathSupported(bakedModel);
         ChaosGpuGeoMesh mesh = ChaosGpuGeoMesh.getOrCreate(bakedModel);
-        if (model.requiresCpuPoseSampling((GeoAnimatable) entity, mesh)) {
+        if (model.requiresCpuPoseSampling(geoRenderer.getAnimatable(entity), mesh)) {
             return new DiagnosticState("CPU", false, false, "custom_cpu_pose");
         }
 
-        GeoModel.GpuLiveRenderAnimationSupport support = model.getGpuLiveRenderAnimationSupport((GeoAnimatable) entity, mesh);
+        GeoModel.GpuLiveRenderAnimationSupport support = model.getGpuLiveRenderAnimationSupport(geoRenderer.getAnimatable(entity), mesh);
         return fromGpuSupport(gpuPathSupported, support);
     }
 
@@ -215,17 +228,18 @@ public final class ChaosSodiumDebugOverlay {
 
         try {
             GeoModel model = geoRenderer.getGeoModel();
-            BakedGeoModel bakedModel = model.getBakedModel(model.getModelResource((GeoAnimatable) blockEntity));
+            BakedGeoModel bakedModel = model.getBakedModel(model.getModelResource(geoRenderer.getAnimatable(blockEntity)));
             boolean gpuPathSupported = ChaosGpuRenderRuntime.isGpuPathSupported(bakedModel);
             ChaosGpuGeoMesh mesh = ChaosGpuGeoMesh.getOrCreate(bakedModel);
-            GeoModel.GpuLiveRenderAnimationSupport support = model.getGpuLiveRenderAnimationSupport((GeoAnimatable) blockEntity, mesh);
+            GeoModel.GpuLiveRenderAnimationSupport support = model.getGpuLiveRenderAnimationSupport(geoRenderer.getAnimatable(blockEntity), mesh);
             ChaosSodiumGpuSkinningMode mode = ChaosSodiumBlockEntitySettings.resolveGpuSkinningMode(blockEntity);
             if (mode == ChaosSodiumGpuSkinningMode.FORCE_CPU) {
                 return new DiagnosticState("CPU", false, false, "forced_cpu");
             }
 
             return fromGpuSupport(gpuPathSupported, support);
-        } catch (Throwable throwable) {
+        } catch (IllegalStateException ignored) {
+            // The overlay probes models the renderer has not loaded yet; a broken model must not crash the HUD
             return new DiagnosticState("UNSEEN", false, false, "not_rendered_yet");
         }
     }

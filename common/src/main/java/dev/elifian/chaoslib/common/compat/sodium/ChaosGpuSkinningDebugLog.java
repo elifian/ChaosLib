@@ -7,7 +7,7 @@ import dev.elifian.chaoslib.common.api.model.GeoModel;
 import dev.elifian.chaoslib.common.api.renderer.GeoBlockRenderer;
 import dev.elifian.chaoslib.common.api.renderer.GeoEntityRenderer;
 import dev.elifian.chaoslib.common.cache.object.BakedGeoModel;
-import dev.elifian.chaoslib.common.client.block.ChaosRetainedBlockZoneDebugRenderer;
+import dev.elifian.chaoslib.common.client.hitbox.ChaosHitboxDebugRenderer;
 import dev.elifian.chaoslib.common.client.render.ChaosGuiBlurRenderer;
 import dev.elifian.chaoslib.common.config.ChaosLibClientConfig;
 import dev.elifian.chaoslib.common.gpu.mesh.ChaosGpuGeoMesh;
@@ -74,7 +74,7 @@ public final class ChaosGpuSkinningDebugLog {
     }
 
     public static void renderOverlay(GuiGraphics graphics, float partialTick) {
-        ChaosRetainedBlockZoneDebugRenderer.renderOverlay(graphics, partialTick);
+        ChaosHitboxDebugRenderer.renderOverlay(graphics, partialTick);
         boolean enabled = ChaosLibClientConfig.sodium().showDebugOverlay;
         ChaosBlockEntityRenderDispatch.setDiagnosticsEnabled(enabled);
         if (!enabled) return;
@@ -171,13 +171,13 @@ public final class ChaosGpuSkinningDebugLog {
         }
 
         GeoModel model = geoRenderer.getGeoModel();
-        BakedGeoModel bakedModel = model.getBakedModel(model.getModelResource((GeoAnimatable) entity));
+        BakedGeoModel bakedModel = model.getBakedModel(model.getModelResource(geoRenderer.getAnimatable(entity)));
         boolean gpuPathSupported = ChaosGpuRenderRuntime.isGpuPathSupported(bakedModel);
         ChaosGpuGeoMesh mesh = ChaosGpuGeoMesh.getOrCreate(bakedModel);
-        if (model.requiresCpuPoseSampling((GeoAnimatable) entity, mesh)) {
+        if (model.requiresCpuPoseSampling(geoRenderer.getAnimatable(entity), mesh)) {
             return new DiagnosticState("CPU", false, false, "custom_cpu_pose");
         }
-        return fromGpuSupport(gpuPathSupported, model.getGpuLiveRenderAnimationSupport((GeoAnimatable) entity, mesh));
+        return fromGpuSupport(gpuPathSupported, model.getGpuLiveRenderAnimationSupport(geoRenderer.getAnimatable(entity), mesh));
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
@@ -192,14 +192,15 @@ public final class ChaosGpuSkinningDebugLog {
 
         try {
             GeoModel model = geoRenderer.getGeoModel();
-            BakedGeoModel bakedModel = model.getBakedModel(model.getModelResource((GeoAnimatable) blockEntity));
+            BakedGeoModel bakedModel = model.getBakedModel(model.getModelResource(geoRenderer.getAnimatable(blockEntity)));
             boolean gpuPathSupported = ChaosGpuRenderRuntime.isGpuPathSupported(bakedModel);
             ChaosGpuGeoMesh mesh = ChaosGpuGeoMesh.getOrCreate(bakedModel);
             if (ChaosSodiumBlockEntitySettings.resolveGpuSkinningMode(blockEntity) == ChaosSodiumGpuSkinningMode.FORCE_CPU) {
                 return new DiagnosticState("CPU", false, false, "forced_cpu");
             }
-            return fromGpuSupport(gpuPathSupported, model.getGpuLiveRenderAnimationSupport((GeoAnimatable) blockEntity, mesh));
-        } catch (Throwable ignored) {
+            return fromGpuSupport(gpuPathSupported, model.getGpuLiveRenderAnimationSupport(geoRenderer.getAnimatable(blockEntity), mesh));
+        } catch (IllegalStateException ignored) {
+            // The overlay probes models the renderer has not loaded yet; a broken model must not crash the HUD
             return new DiagnosticState("UNSEEN", false, false, "not_rendered_yet");
         }
     }
