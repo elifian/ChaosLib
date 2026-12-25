@@ -1,8 +1,9 @@
 package dev.elifian.chaoslib.common.config;
 
-
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import dev.elifian.chaoslib.core.config.ChaosConfigComment;
+import java.util.ArrayList;
+import java.util.List;
 
 @ClientOnly
 public final class ChaosLibRenderingOptions {
@@ -25,11 +26,19 @@ public final class ChaosLibRenderingOptions {
     @ChaosConfigComment("Time per frame for light volume updates in microseconds, 250..20000.")
     public int lightVolumeUpdateBudgetMicros = 2000;
     @ChaosConfigComment("Time per frame for colored light updates in microseconds, 250..20000.")
-    public int coloredLightBudgetMicros = 1500;
+    public int coloredLightBudgetMicros = 600;
+    @ChaosConfigComment("Skip tracking moved blocks on ships for colored light while no colored light source exists.")
+    public boolean coloredLightSkipUnlitBlockers = true;
     @ChaosConfigComment("Bend the legs of foot planting entities onto uneven ground.")
     public boolean footPlanting = true;
     @ChaosConfigComment("Distance in blocks within which legs are planted on the ground, 8..128.")
     public int footPlantingDistance = 48;
+    @ChaosConfigComment("Record items drawn by block entity and item entity renderers once and replay the recorded vertices instead of rebuilding every quad each frame.")
+    public boolean itemReplay = true;
+    @ChaosConfigComment("Draw chests and other block entities that have a ChaosLib visual on the GPU instead of their vanilla renderer. A type another mod renders or models differently keeps its own renderer.")
+    public boolean blockEntityVisuals = true;
+    @ChaosConfigComment("Block entity types left to their own renderer even with blockEntityVisuals on, as type ids like \"minecraft:bell\". Ids of mods that are not installed are kept.")
+    public List<String> disabledBlockEntityVisuals = new ArrayList<>();
 
     public ChaosLibRenderingOptions copy() {
         ChaosLibRenderingOptions copy = new ChaosLibRenderingOptions();
@@ -40,8 +49,12 @@ public final class ChaosLibRenderingOptions {
         copy.lightVolumeRadiusSections = this.lightVolumeRadiusSections;
         copy.lightVolumeUpdateBudgetMicros = this.lightVolumeUpdateBudgetMicros;
         copy.coloredLightBudgetMicros = this.coloredLightBudgetMicros;
+        copy.coloredLightSkipUnlitBlockers = this.coloredLightSkipUnlitBlockers;
         copy.footPlanting = this.footPlanting;
         copy.footPlantingDistance = this.footPlantingDistance;
+        copy.itemReplay = this.itemReplay;
+        copy.blockEntityVisuals = this.blockEntityVisuals;
+        copy.disabledBlockEntityVisuals = new ArrayList<>(this.disabledBlockEntityVisuals);
         return copy;
     }
 }

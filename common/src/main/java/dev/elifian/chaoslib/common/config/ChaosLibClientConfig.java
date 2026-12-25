@@ -1,7 +1,11 @@
 package dev.elifian.chaoslib.common.config;
 
+import com.google.gson.Gson;
+import com.google.gson.JsonElement;
 import dev.elifian.chaoslib.common.compat.sodium.ChaosSodiumBlockEntitySettings;
 import dev.elifian.chaoslib.common.compat.sodium.ChaosSodiumGpuSkinningMode;
+import dev.elifian.chaoslib.common.engine.ChaosEngine;
+import dev.elifian.chaoslib.common.engine.block.ChaosBlockEntityVisuals;
 import dev.elifian.chaoslib.common.gpu.backend.ChaosGpuBoneResolveDispatcher;
 import dev.elifian.chaoslib.common.renderer.block.ChaosBlockEntityRenderDispatch;
 import dev.elifian.chaoslib.core.config.ChaosJson5Config;
@@ -10,16 +14,20 @@ import net.minecraft.util.Mth;
 
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import dev.elifian.chaoslib.common.platform.Services;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Objects;
-//#if MC < 26.3
-import dev.elifian.chaoslib.common.gpu.render.ChaosGpuShaderPackRenderer;
-//#endif
+import java.util.Set;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 
 @ClientOnly
 public final class ChaosLibClientConfig {
     private static final ChaosJson5Config<ChaosLibClientOptions> FILE = new ChaosJson5Config<>(Services.PLATFORM.configDirectory().resolve("chaoslib"), "chaoslib-client", "ChaosLib client settings: rendering, Sodium options, per-object overrides.", ChaosLibClientOptions.class, ChaosLibClientOptions::new);
+    private static final Gson GSON = new Gson();
     private static ChaosLibClientOptions options = new ChaosLibClientOptions();
+    // Every option but the block entity visual switches, as the level renderer last loaded them. Kept as a tree rather
+    // than compared with options, which Sodium's page edits in place before it applies them.
+    private static JsonElement rendererOptions;
     private static boolean loaded;
     private static long version;
 
@@ -32,6 +40,8 @@ public final class ChaosLibClientConfig {
         loaded = true;
         options = sanitize(FILE.load());
         FILE.save(options);
+        ChaosBlockEntityVisuals.configure(options.rendering);
+        rendererOptions = rendererOptions(options);
     }
 
     public static ChaosLibClientOptions get() {
@@ -53,7 +63,10 @@ public final class ChaosLibClientConfig {
     }
 
     public static void apply(ChaosLibClientOptions updatedOptions) {
-        options = sanitize(updatedOptions.copy());
+        ChaosLibClientOptions sanitized = sanitize(updatedOptions.copy());
+        // Sodium's page keeps a reference to this instance, so its values are replaced in place.
+        options.rendering = sanitized.rendering;
+        options.sodium = sanitized.sodium;
         version++;
         FILE.save(options);
         invalidateRuntimeState();
@@ -69,6 +82,8 @@ public final class ChaosLibClientConfig {
         value.rendering.coloredLightBudgetMicros = Mth.clamp(value.rendering.coloredLightBudgetMicros, 250, 20_000);
         value.rendering.footPlantingDistance = Mth.clamp(value.rendering.footPlantingDistance, 8, 128);
         value.rendering.blockRenderDistance = Mth.clamp(value.rendering.blockRenderDistance, ChaosLibRenderingOptions.BLOCK_RENDER_DISTANCE_STEP, ChaosLibRenderingOptions.BLOCK_RENDER_DISTANCE_UNLIMITED);
+        if (value.rendering.disabledBlockEntityVisuals == null) value.rendering.disabledBlockEntityVisuals = new ArrayList<>();
+        value.rendering.disabledBlockEntityVisuals.removeIf(Objects::isNull);
 
         if (value.sodium == null) value.sodium = new ChaosLibSodiumOptions();
         sanitizeSodium(value.sodium);
@@ -89,15 +104,28 @@ public final class ChaosLibClientConfig {
     private static void invalidateRuntimeState() {
         ChaosBlockEntityRenderDispatch.setDiagnosticsEnabled(options.sodium.showDebugOverlay);
         ChaosSodiumBlockEntitySettings.clearRuntimeCache();
-//#if MC < 26.3
-        ChaosGpuShaderPackRenderer.invalidateAll();
-//#endif
         ChaosGpuBoneResolveDispatcher.invalidateAll();
+        Set<BlockEntityType<?>> switched = ChaosBlockEntityVisuals.configure(options.rendering);
+        JsonElement renderer = rendererOptions(options);
+        // A change of the visual switches alone hands the switched types over section by section, with no frame where
+        // a block entity is missing; any other change reloads the level renderer.
+        if (renderer.equals(rendererOptions)) {
+            ChaosEngine.blockEntities().switchTypes(switched);
+            return;
+        }
+        rendererOptions = renderer;
         Minecraft client = Minecraft.getInstance();
 //#if MC >= 26.3
         //$$ if (client.levelExtractor != null) client.levelExtractor.allChanged();
 //#else
         if (client.levelRenderer != null) client.levelRenderer.allChanged();
 //#endif
+    }
+
+    private static JsonElement rendererOptions(ChaosLibClientOptions value) {
+        ChaosLibClientOptions renderer = value.copy();
+        renderer.rendering.blockEntityVisuals = true;
+        renderer.rendering.disabledBlockEntityVisuals = new ArrayList<>();
+        return GSON.toJsonTree(renderer);
     }
 }
