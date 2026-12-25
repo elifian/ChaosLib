@@ -1,17 +1,21 @@
 //#file-if MC < 26.3
 package dev.elifian.chaoslib.common.engine.gpu.gl;
 
+import dev.elifian.chaoslib.core.util.ChaosDigests;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuDiskCache;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuPipelineDescriptor;
+import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuResourceBinding;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuShaderSource;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
+import java.util.HashMap;
 import java.util.HexFormat;
-import java.util.Iterator;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.function.Supplier;
+import org.jetbrains.annotations.Nullable;
 import org.lwjgl.opengl.ARBGetProgramBinary;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL11;
@@ -19,20 +23,38 @@ import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GLCapabilities;
 import org.lwjgl.system.MemoryUtil;
 
+/**
+ * Linked programs: live program objects shared by every pipeline built from the same key while one uses them, and their
+ * binaries on disk across launches. Disk keys mix the driver identity into the source digest, so a driver update misses
+ * instead of feeding the driver a stale binary.
+ */
 final class ChaosGlProgramCache {
-    private static final long MAX_BYTES = 64L * 1024 * 1024;
+    /** A binary larger than this is not worth keeping. */
+    private static final long MAX_BINARY_BYTES = 64L << 20;
+    // Compressed bytes: one dimension of a heavy shader pack takes about 3.5 MB, and 966 entries of five packs 14.4 MB.
+    private static final long MAX_DISK_BYTES = 32L << 20;
 
-    private final LinkedHashMap<String, Binary> binaries = new LinkedHashMap<>(16, 0.75f, true);
-    private long totalBytes;
+    /** Resolved on first use, after the host has set up its directories. */
+    private final Supplier<Path> directory;
+    private final ChaosGlDeletionQueue deletions;
+    private final Map<String, ChaosGlProgram> programs = new HashMap<>();
     private boolean isAvailable;
     private boolean isInitialized;
+    private String driverIdentity;
+    private ChaosGpuDiskCache disk;
+
+    ChaosGlProgramCache(Supplier<Path> directory, ChaosGlDeletionQueue deletions) {
+        this.directory = directory;
+        this.deletions = deletions;
+    }
 
     private record Binary(int format, ByteBuffer data) {
     }
 
+    /** Everything the linked program depends on: stage sources, attribute, output and resource bindings, varyings. */
     String key(ChaosGpuPipelineDescriptor descriptor) {
-        if (!initialize()) return null;
-        MessageDigest digest = sha256();
+        initialize();
+        MessageDigest digest = ChaosDigests.sha256();
         updateStage(digest, "compute", descriptor.compute());
         updateStage(digest, "vertex", descriptor.vertex());
         updateStage(digest, "tessellation control", descriptor.tessellationControl());
@@ -45,19 +67,80 @@ final class ChaosGlProgramCache {
             updateText(digest, "varying");
             updateText(digest, varying);
         }
-        return HexFormat.of().formatHex(digest.digest());
+        for (ChaosGpuResourceBinding resource : descriptor.resourceBindings()) {
+            updateText(digest, resource.kind().name());
+            updateText(digest, resource.name());
+            updateText(digest, Integer.toString(resource.binding()));
+        }
+        return ChaosGpuDiskCache.key(this.driverIdentity, HexFormat.of().formatHex(digest.digest()));
+    }
+
+    boolean isAvailable() {
+        return initialize();
+    }
+
+    /** The live program built from key with one more user, or null when no pipeline uses one. */
+    @Nullable ChaosGlProgram acquire(String key) {
+        ChaosGlProgram program = this.programs.get(key);
+        if (program != null) program.users++;
+        return program;
+    }
+
+    /**
+     * Shares a program just linked or loaded under key, unless a pipeline built alongside it already shares one; that
+     * one stays and this program serves only its own pipeline.
+     */
+    ChaosGlProgram adopt(String key, int id, int firstDrawMode, boolean needsFirstDraw) {
+        if (this.programs.containsKey(key)) return new ChaosGlProgram(id, null, firstDrawMode, needsFirstDraw);
+        ChaosGlProgram program = new ChaosGlProgram(id, key, firstDrawMode, needsFirstDraw);
+        this.programs.put(key, program);
+        return program;
+    }
+
+    /** Drops one user; the last one deletes the program once the frames in flight are done with it. */
+    void release(ChaosGlProgram program) {
+        if (--program.users > 0) return;
+        if (program.key != null) this.programs.remove(program.key);
+        this.deletions.enqueue(ChaosGlDeletionQueue.Kind.PROGRAM, program.id);
     }
 
     boolean load(int program, String key) {
-        Binary binary = this.binaries.get(key);
+        Binary binary = readDisk(key);
         if (binary == null) return false;
         ARBGetProgramBinary.glProgramBinary(program, binary.format(), binary.data());
+        MemoryUtil.memFree(binary.data());
         if (GL20.glGetProgrami(program, GL20.GL_LINK_STATUS) == GL11.GL_FALSE) {
             ChaosGlShaderDiagnostics.cacheRejected();
-            remove(key);
+            this.disk.remove(key);
             return false;
         }
         return true;
+    }
+
+    /** Loads a binary a compile helper built and stores it like one linked here; false when the driver refuses it. */
+    boolean loadEntry(int program, String key, byte[] entry) {
+        Binary binary = binary(entry);
+        ARBGetProgramBinary.glProgramBinary(program, binary.format(), binary.data());
+        MemoryUtil.memFree(binary.data());
+        if (GL20.glGetProgrami(program, GL20.GL_LINK_STATUS) == GL11.GL_FALSE) {
+            ChaosGlShaderDiagnostics.cacheRejected();
+            return false;
+        }
+        this.disk.write(key, entry);
+        return true;
+    }
+
+    private @Nullable Binary readDisk(String key) {
+        byte[] entry = this.disk.read(key);
+        if (entry == null || entry.length <= ChaosGlCompileProtocol.ENTRY_FORMAT_BYTES) return null;
+        return binary(entry);
+    }
+
+    private static Binary binary(byte[] entry) {
+        int length = entry.length - ChaosGlCompileProtocol.ENTRY_FORMAT_BYTES;
+        ByteBuffer data = MemoryUtil.memAlloc(length);
+        data.put(entry, ChaosGlCompileProtocol.ENTRY_FORMAT_BYTES, length).flip();
+        return new Binary(ChaosGlCompileProtocol.entryFormat(entry), data);
     }
 
     void prepareLink(int program) {
@@ -67,31 +150,16 @@ final class ChaosGlProgramCache {
     }
 
     void store(int program, String key) {
+        if (!this.isAvailable) return;
         int length = GL20.glGetProgrami(program, ARBGetProgramBinary.GL_PROGRAM_BINARY_LENGTH);
-        if (length <= 0 || length > MAX_BYTES) return;
+        if (length <= 0 || length > MAX_BINARY_BYTES) return;
         ByteBuffer data = MemoryUtil.memAlloc(length);
         int[] written = new int[1];
         int[] format = new int[1];
         ARBGetProgramBinary.glGetProgramBinary(program, written, format, data);
         data.limit(written[0]);
-        remove(key);
-        this.binaries.put(key, new Binary(format[0], data));
-        this.totalBytes += data.capacity();
-        Iterator<Binary> eldest = this.binaries.values().iterator();
-        while (this.totalBytes > MAX_BYTES && eldest.hasNext()) {
-            Binary evicted = eldest.next();
-            eldest.remove();
-            this.totalBytes -= evicted.data().capacity();
-            MemoryUtil.memFree(evicted.data());
-        }
-    }
-
-    private void remove(String key) {
-        Binary removed = this.binaries.remove(key);
-        if (removed != null) {
-            this.totalBytes -= removed.data().capacity();
-            MemoryUtil.memFree(removed.data());
-        }
+        this.disk.write(key, ChaosGlCompileProtocol.entry(format[0], data));
+        MemoryUtil.memFree(data);
     }
 
     private boolean initialize() {
@@ -99,6 +167,8 @@ final class ChaosGlProgramCache {
             this.isInitialized = true;
             GLCapabilities caps = GL.getCapabilities();
             this.isAvailable = (caps.OpenGL41 || caps.GL_ARB_get_program_binary) && GL11.glGetInteger(ARBGetProgramBinary.GL_NUM_PROGRAM_BINARY_FORMATS) > 0;
+            this.driverIdentity = GL11.glGetString(GL11.GL_VENDOR) + '\n' + GL11.glGetString(GL11.GL_RENDERER) + '\n' + GL11.glGetString(GL11.GL_VERSION);
+            this.disk = new ChaosGpuDiskCache(this.directory.get(), MAX_DISK_BYTES);
         }
         return this.isAvailable;
     }
@@ -121,13 +191,5 @@ final class ChaosGlProgramCache {
     private static void updateText(MessageDigest digest, String text) {
         digest.update(text.getBytes(StandardCharsets.UTF_8));
         digest.update((byte) 0);
-    }
-
-    private static MessageDigest sha256() {
-        try {
-            return MessageDigest.getInstance("SHA-256");
-        } catch (NoSuchAlgorithmException exception) {
-            throw new IllegalStateException(exception);
-        }
     }
 }

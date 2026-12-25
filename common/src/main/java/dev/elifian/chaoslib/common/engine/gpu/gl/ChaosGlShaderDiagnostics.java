@@ -9,10 +9,6 @@ import org.lwjgl.opengl.GL20;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Shader compile breadcrumbs and failure reports. A driver fault inside {@code glShaderSource} kills the JVM,
- * so the last "Uploading shader" line in {@code debug.log} names the shader that was in flight.
- */
 final class ChaosGlShaderDiagnostics {
     private static final Logger LOGGER = LoggerFactory.getLogger("ChaosLib/GPU");
     private static final Pattern ERROR_LINE = Pattern.compile("(?:\\d+[:(])(\\d+)[:)]?");
@@ -68,10 +64,11 @@ final class ChaosGlShaderDiagnostics {
         return report.toString();
     }
 
-    static void ready(String pipeline, long stallNanos, boolean isCached, int program) {
+    /** @param isBinary loaded from a cached binary or one a compile helper built, so no driver log exists */
+    static void ready(String pipeline, long stallNanos, boolean isBinary, int program) {
         long millis = stallNanos / 1_000_000L;
-        if (millis >= SLOW_STALL_MILLIS) LOGGER.warn("Pipeline {} blocked the render thread for {} ms{}", pipeline, millis, isCached ? " (cached binary)" : "");
-        if (isCached || !LOGGER.isDebugEnabled()) return;
+        if (millis >= SLOW_STALL_MILLIS) LOGGER.warn("Pipeline {} blocked the render thread for {} ms{}", pipeline, millis, isBinary ? " (program binary)" : "");
+        if (isBinary || !LOGGER.isDebugEnabled()) return;
         String driverLog = GL20.glGetProgramInfoLog(program).strip();
         if (!driverLog.isEmpty()) LOGGER.debug("Driver log for {}: {}", pipeline, driverLog);
     }
