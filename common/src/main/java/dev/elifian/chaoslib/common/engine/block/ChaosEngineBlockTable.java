@@ -84,6 +84,21 @@ public final class ChaosEngineBlockTable extends ChaosEngineSlotTable {
         markDirty(slot);
     }
 
+    /** Sets the light words of a record, keeping the space index that shares word B. */
+    public void writeLight(int slot, int packedLight, int faceLightWordA, int faceLightWordB) {
+        int base = recordOffset(slot);
+        int space = this.mirror.getInt(base + 68) & (-1 << ChaosGpuLayout.BLOCK_SPACE_SHIFT);
+        this.mirror.putInt(base + 52, packedLight);
+        this.mirror.putInt(base + 64, faceLightWordA);
+        this.mirror.putInt(base + 68, space | faceLightWordB);
+        markDirty(slot);
+    }
+
+    public void writeRadius(int slot, float radius) {
+        this.mirror.putFloat(recordOffset(slot) + 28, radius);
+        markDirty(slot);
+    }
+
     public static int packTarget(float cycle) {
         int quantized = Math.round(Mth.clamp(cycle, 0.0f, 1.0f) * 65535.0f);
         return quantized << ChaosGpuLayout.BLOCK_TARGET_SHIFT;

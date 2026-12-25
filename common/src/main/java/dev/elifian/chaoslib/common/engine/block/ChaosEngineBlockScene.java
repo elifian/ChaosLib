@@ -1,5 +1,6 @@
 package dev.elifian.chaoslib.common.engine.block;
 
+import dev.elifian.chaoslib.common.api.block.ChaosRetainedAppearance;
 import dev.elifian.chaoslib.common.engine.ChaosEngineConfig;
 import dev.elifian.chaoslib.common.engine.ChaosEngineInstanceStorage;
 import dev.elifian.chaoslib.common.engine.ChaosEngineRetainedScene;
@@ -8,26 +9,7 @@ import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuLayout;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import java.util.Arrays;
 import net.minecraft.client.Minecraft;
-//#if MC < 26.3
-import dev.elifian.chaoslib.common.compat.iris.IrisCompatInternal;
-import dev.elifian.chaoslib.common.compat.shaderpack.ChaosShaderPackRendering;
-import dev.elifian.chaoslib.common.engine.ChaosEngineMeshArena;
-import dev.elifian.chaoslib.common.engine.gpu.ChaosGpu;
-import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuBindings;
-import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuPipeline;
-import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuRenderPass;
-import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuRenderState;
-import dev.elifian.chaoslib.common.engine.gpu.gl.ChaosGlInterop;
-import dev.elifian.chaoslib.common.platform.render.ChaosWorldRenderContext;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.ShaderInstance;
-import net.minecraft.resources.ResourceLocation;
-import org.joml.Matrix4f;
-//#endif
+import org.joml.Matrix4fc;
 
 @ClientOnly
 public final class ChaosEngineBlockScene extends ChaosEngineRetainedScene implements ChaosRetainedRenderBackend {
@@ -36,6 +18,8 @@ public final class ChaosEngineBlockScene extends ChaosEngineRetainedScene implem
     private static final String DRAW_FRAGMENT_SHADER = "assets/chaoslib/shaders/internal/engine/draw.fsh";
     private static final int INITIAL_ARENA_VERTICES = 65536;
     private static final int INITIAL_POSE_BANK_CAPACITY = 4096;
+    /** Cycles per second of a posed blend: half a cycle, one bucket of two, per 0.05 s tick. */
+    private static final float POSE_BLEND_SPEED = 10.0f;
 
     private final ChaosEngineBlockTable instances;
     private final ChaosEngineSpaces spaces = new ChaosEngineSpaces();
@@ -69,6 +53,12 @@ public final class ChaosEngineBlockScene extends ChaosEngineRetainedScene implem
         return false;
     }
 
+    // Block entities stand in for casters the host's shadow walk skips and gives dirty bounds; retained blocks have
+    // no such bounds there, so a moving one would leave stale shadow texels.
+    @Override
+    protected boolean castsPackShadow(DrawRun run) {
+        return run.blockEntityBlock() != null;
+    }
 
     @Override
     public int addInstance(int drawSlot, int blockX, int blockY, int blockZ, float offsetX, float offsetY, float offsetZ, float scale, float phaseSeconds, float animationSpeed, int tint, int packedLight, float yawDegrees, int[] faceLight, int cullMask, boolean triggered, float restingCycle, float effectX, float effectY, float effectZ, float effectW) {
@@ -78,16 +68,71 @@ public final class ChaosEngineBlockScene extends ChaosEngineRetainedScene implem
         boolean aligned = Math.abs(yawDegrees - yawSteps * 90.0f) < 1.0e-3f;
         int flags = packFlags(yawSteps, aligned ? cullMask : 0, triggered, restingCycle);
         int faceLightWordA = packFaceLightWordA(faceLight);
-        int space = this.spaces.acquire(Minecraft.getInstance().level, blockX, blockY, blockZ);
-        if (instanceSlot >= this.instanceSpaces.length) {
-            this.instanceSpaces = Arrays.copyOf(this.instanceSpaces, Math.max(instanceSlot + 1, this.instanceSpaces.length * 2));
-        }
-        this.instanceSpaces[instanceSlot] = space;
+        int space = acquireSpace(instanceSlot, blockX, blockY, blockZ);
         int faceLightWordB = packFaceLightWordB(faceLight) | space << ChaosGpuLayout.BLOCK_SPACE_SHIFT;
         this.instances.write(instanceSlot, blockX, blockY, blockZ, drawSlot, offsetX, offsetY, offsetZ, info.boundingRadius(), info.poseBase(), info.bucketCount(), info.boneCount(), phaseSeconds, animationSpeed, tint, packedLight, flags, faceLightWordA, faceLightWordB, restingCycle, ChaosEngineBlockTable.packScaleAndYaw(scale, yawDegrees), effectX, effectY, effectZ, effectW);
 
         onInstanceAdded(drawSlot);
         return instanceSlot;
+    }
+
+    @Override
+    public void relight(int instanceSlot, int packedLight, int[] faceLight) {
+        this.instances.writeLight(instanceSlot, packedLight, packFaceLightWordA(faceLight), packFaceLightWordB(faceLight));
+    }
+
+    @Override
+    public int acquirePoses(int count) {
+        return poseBank().acquirePoses(count);
+    }
+
+    @Override
+    public void writePose(int poses, int index, Matrix4fc pose) {
+        poseBank().writeMatrix(poses + index, pose);
+    }
+
+    @Override
+    public void releasePoses(int poses, int count) {
+        poseBank().releasePoses(poses, count);
+    }
+
+    // A triggered two-bucket animation at rest on bucket 0: draw.vsh lerps the pair as blendPosedInstance moves the target, and
+    // more than one bucket makes it light every face with packedLight.
+    @Override
+    public int addPosedInstance(int drawSlot, int blockX, int blockY, int blockZ, int posePair, float boundingRadius, int packedLight) {
+        int instanceSlot = this.instances.allocate();
+        int space = acquireSpace(instanceSlot, blockX, blockY, blockZ);
+        int flags = packFlags(0, 0, true, 0.0f);
+        this.instances.write(instanceSlot, blockX, blockY, blockZ, drawSlot, 0.5f, 0.5f, 0.5f, boundingRadius, posePair, 2, 1, ChaosEngineConfig.currentAnimationSeconds(), POSE_BLEND_SPEED, ChaosRetainedAppearance.NO_TINT, packedLight, flags, 0, space << ChaosGpuLayout.BLOCK_SPACE_SHIFT, 0.0f, ChaosEngineBlockTable.packScaleAndYaw(1.0f, 0.0f), 0.0f, 0.0f, 0.0f, 0.0f);
+        onInstanceAdded(drawSlot);
+        return instanceSlot;
+    }
+
+    // One bucket: draw.vsh reads the run as it stands and lights each face as an addInstance instance.
+    @Override
+    public int addBonedInstance(int drawSlot, int blockX, int blockY, int blockZ, int poses, float yawDegrees, float boundingRadius, int packedLight, int[] faceLight) {
+        int instanceSlot = this.instances.allocate();
+        int space = acquireSpace(instanceSlot, blockX, blockY, blockZ);
+        int flags = packFlags(Math.round(yawDegrees / 90.0f), 0, false, 0.0f);
+        int faceLightWordB = packFaceLightWordB(faceLight) | space << ChaosGpuLayout.BLOCK_SPACE_SHIFT;
+        this.instances.write(instanceSlot, blockX, blockY, blockZ, drawSlot, 0.5f, 0.5f, 0.5f, boundingRadius, poses, 1, drawSlotInfo(drawSlot).boneCount(), 0.0f, 0.0f, ChaosRetainedAppearance.NO_TINT, packedLight, flags, packFaceLightWordA(faceLight), faceLightWordB, 0.0f, ChaosEngineBlockTable.packScaleAndYaw(1.0f, yawDegrees), 0.0f, 0.0f, 0.0f, 0.0f);
+        onInstanceAdded(drawSlot);
+        return instanceSlot;
+    }
+
+    @Override
+    public void blendPosedInstance(int instanceSlot, int bucket, float boundingRadius) {
+        this.instances.retrigger(instanceSlot, ChaosEngineConfig.currentAnimationSeconds(), bucket * 0.5f);
+        this.instances.writeRadius(instanceSlot, boundingRadius);
+    }
+
+    private int acquireSpace(int instanceSlot, int blockX, int blockY, int blockZ) {
+        int space = this.spaces.acquire(Minecraft.getInstance().level, blockX, blockY, blockZ);
+        if (instanceSlot >= this.instanceSpaces.length) {
+            this.instanceSpaces = Arrays.copyOf(this.instanceSpaces, Math.max(instanceSlot + 1, this.instanceSpaces.length * 2));
+        }
+        this.instanceSpaces[instanceSlot] = space;
+        return space;
     }
 
     @Override
@@ -99,6 +144,20 @@ public final class ChaosEngineBlockScene extends ChaosEngineRetainedScene implem
         return this.instances.animationCycle(instanceSlot, ChaosEngineConfig.currentAnimationSeconds());
     }
 
+    @Override
+    public int acquireChannels() {
+        return poseBank().acquireChannelSlot();
+    }
+
+    @Override
+    public void writeChannels(int slot, float stamp, float[] values) {
+        poseBank().writeChannels(slot, stamp, values);
+    }
+
+    @Override
+    public void releaseChannels(int slot) {
+        poseBank().releaseChannelSlot(slot);
+    }
 
     static int packFlags(int yawSteps, int cullMask, boolean triggered, float targetCycle) {
         int flags = ChaosGpuLayout.BLOCK_FLAG_ACTIVE | ((yawSteps & 3) << 1) | ((cullMask & 0x3F) << 3);
@@ -126,99 +185,4 @@ public final class ChaosEngineBlockScene extends ChaosEngineRetainedScene implem
         this.spaces.clear();
         Arrays.fill(this.instanceSpaces, ChaosEngineSpaces.WORLD);
     }
-
-//#if MC < 26.3
-    private static final ChaosGpuRenderState CULL_STATE = ChaosGpuRenderState.create().cull();
-    private static final ChaosGpuRenderState DEPTH_EQUAL_STATE = ChaosGpuRenderState.create().depthWrite(false).depthTestLessEqual();
-
-    private final Map<Integer, ChaosGpuPipeline> irisPipelines = new HashMap<>();
-
-    private final ChaosGpuBindings bindings = new ChaosGpuBindings();
-
-    @Override
-    protected boolean tryDrawShaderPack(ChaosGpuRenderPass pass, ChaosWorldRenderContext context, Matrix4f modelView, ChaosEngineMeshArena boundArena, int cameraBlockX, int cameraBlockY, int cameraBlockZ, float cameraFracX, float cameraFracY, float cameraFracZ) {
-        if (super.tryDrawShaderPack(pass, context, modelView, boundArena, cameraBlockX, cameraBlockY, cameraBlockZ, cameraFracX, cameraFracY, cameraFracZ)) {
-            return true;
-        }
-        if (ChaosShaderPackRendering.activeRenderer() != null || !IrisCompatInternal.isIrisShaderPackActive() || !boundArena.supportsPackTextureView() || !canDrawShaderPack()) {
-            return false;
-        }
-
-        List<DrawRun> runs = drawRuns();
-        int groupStart = 0;
-        while (groupStart < runs.size()) {
-            DrawRun first = runs.get(groupStart);
-            RenderType renderType = IrisCompatInternal.wrapBlockEntityRenderLayer(first.renderType());
-            ShaderInstance shader = Objects.requireNonNull(IrisCompatInternal.getEngineShader(renderType), "preflighted engine shader");
-            int stateKey = stateKeyIgnoringTexture(first);
-            int groupEnd = groupStart + 1;
-            while (groupEnd < runs.size()) {
-                DrawRun candidate = runs.get(groupEnd);
-                if (stateKey < 0 || stateKeyIgnoringTexture(candidate) != stateKey || IrisCompatInternal.getEngineShader(IrisCompatInternal.wrapBlockEntityRenderLayer(candidate.renderType())) != shader) {
-                    break;
-                }
-                groupEnd++;
-            }
-
-            ChaosGpuPipeline pipeline = irisPipeline(shader);
-            PackUniforms uniforms = packUniforms(pipeline);
-
-            renderType.setupRenderState();
-            pass.setRenderState(CULL_STATE);
-            ChaosShaderPackRendering.writeVanillaUniforms(shader, context.projectionMatrix(), modelView);
-            pass.setPipeline(pipeline);
-            shader.apply();
-            if (writesDepth(first)) {
-                drawDepthPrepass(pass, context, modelView, boundArena, groupStart, groupEnd, cameraBlockX, cameraBlockY, cameraBlockZ, cameraFracX, cameraFracY, cameraFracZ);
-                pass.setPipeline(pipeline);
-                shader.apply();
-                pass.setRenderState(DEPTH_EQUAL_STATE);
-            }
-
-            bindPackResources(pass, uniforms, boundArena, context.partialTick());
-
-            boundArena.bindPackLayout(pass);
-            for (int runIndex = groupStart; runIndex < groupEnd; runIndex++) {
-                DrawRun run = runs.get(runIndex);
-                pass.bind(this.bindings.clear().texture2D(0, ChaosGpu.executor().minecraftTexture(run.texture())));
-                drawPackRun(pass, uniforms, run);
-            }
-
-            unbindPackResources(pass);
-            shader.clear();
-            renderType.clearRenderState();
-            groupStart = groupEnd;
-        }
-        return true;
-    }
-
-    private ChaosGpuPipeline irisPipeline(ShaderInstance shader) {
-        return this.irisPipelines.computeIfAbsent(shader.getId(), id -> ChaosGlInterop.wrapProgram(id, "ChaosEngineBlockScene.shaderPack"));
-    }
-
-    private static int stateKeyIgnoringTexture(DrawRun run) {
-        RenderType renderType = run.renderType();
-        ResourceLocation texture = run.texture();
-        if (renderType == RenderType.entityCutout(texture)) return 0;
-        if (renderType == RenderType.entityCutoutNoCull(texture)) return 1;
-        if (renderType == RenderType.entityTranslucent(texture)) return 2;
-        return -1;
-    }
-
-    private boolean canDrawShaderPack() {
-        for (DrawRun run : drawRuns()) {
-            RenderType renderType = IrisCompatInternal.wrapBlockEntityRenderLayer(run.renderType());
-            ShaderInstance shader = IrisCompatInternal.getEngineShader(renderType);
-            if (shader == null) return false;
-            if (!packUniforms(irisPipeline(shader)).supported()) return false;
-        }
-        return true;
-    }
-
-    @Override
-    public void close() {
-        super.close();
-        this.irisPipelines.clear();
-    }
-//#endif
 }

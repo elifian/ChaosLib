@@ -1,6 +1,8 @@
 package dev.elifian.chaoslib.common.mixin.render.block;
 
 import dev.elifian.chaoslib.common.animatable.state.GeoRenderStateAccess;
+import dev.elifian.chaoslib.common.api.block.ChaosBlockEntityVisual;
+import dev.elifian.chaoslib.common.engine.block.ChaosBlockEntityLiveVisual;
 import dev.elifian.chaoslib.common.renderer.hook.BlockEntityHooks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
@@ -14,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @SuppressWarnings("AddedMixinMembersNamePattern")
 @Mixin(BlockEntity.class)
-abstract class BlockEntityMixin implements GeoRenderStateAccess {
+abstract class BlockEntityMixin implements GeoRenderStateAccess, ChaosBlockEntityLiveVisual {
     @Unique
     private BlockState geoCachedFacingState;
     @Unique
@@ -25,10 +27,13 @@ abstract class BlockEntityMixin implements GeoRenderStateAccess {
     private BlockState geoEnclosedCullState;
     @Unique
     private boolean geoEnclosedCullValue;
+    @Unique
+    private ChaosBlockEntityVisual.Residual chaoslib$liveResidual;
 
     @Inject(method = "setBlockState", at = @At("HEAD"))
     private void invalidateGeoRenderCaches(BlockState state, CallbackInfo info) {
         BlockEntityHooks.invalidateRenderCaches((BlockEntity) (Object) this);
+        BlockEntityHooks.updateBlockEntityVisual((BlockEntity) (Object) this);
     }
 
     @Inject(method = "setLevel", at = @At("TAIL"))
@@ -94,5 +99,15 @@ abstract class BlockEntityMixin implements GeoRenderStateAccess {
     @Override
     public void setGeoEnclosedCullValue(boolean value) {
         this.geoEnclosedCullValue = value;
+    }
+
+    @Override
+    public ChaosBlockEntityVisual.Residual chaoslib$liveResidual() {
+        return this.chaoslib$liveResidual;
+    }
+
+    @Override
+    public void chaoslib$setLiveResidual(ChaosBlockEntityVisual.Residual residual) {
+        this.chaoslib$liveResidual = residual;
     }
 }

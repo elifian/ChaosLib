@@ -39,7 +39,9 @@ public final class ChaosBoxOutline {
             for (int[] edge : EDGES) addVisible(segments, box.corners[edge[0]], box.corners[edge[1]]);
         }
         for (int first = 0; first < boxes.size(); first++) {
-            for (int second = first + 1; second < boxes.size(); second++) addCrossings(segments, boxes.get(first), boxes.get(second));
+            for (int second = first + 1; second < boxes.size(); second++) {
+                addCrossings(segments, boxes.get(first), boxes.get(second));
+            }
         }
         return segments.toFloatArray();
     }

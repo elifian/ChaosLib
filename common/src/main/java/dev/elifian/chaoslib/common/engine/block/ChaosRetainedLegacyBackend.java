@@ -1,6 +1,7 @@
 package dev.elifian.chaoslib.common.engine.block;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
 import dev.elifian.chaoslib.common.api.render.ChaosModelRenderSettings;
 import dev.elifian.chaoslib.common.api.shader.ChaosShaderEffect;
 import dev.elifian.chaoslib.common.cache.object.BakedGeoModel;
@@ -17,9 +18,9 @@ import dev.elifian.chaoslib.common.gpu.mesh.ChaosGpuGeoMesh;
 import dev.elifian.chaoslib.common.gpu.render.ChaosGpuPoseDataCache;
 import dev.elifian.chaoslib.common.gpu.render.ChaosGpuRenderRuntime;
 import dev.elifian.chaoslib.common.gpu.render.ChaosGpuWorldRenderDispatcher;
-import dev.elifian.chaoslib.common.gpu.render.ChaosShaderRenderPhase;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import dev.elifian.chaoslib.common.platform.render.ChaosWorldRenderContext;
+import dev.elifian.chaoslib.common.util.GeoBufferPass;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -27,10 +28,12 @@ import java.util.List;
 import java.util.Map;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.FrustumIntersection;
@@ -51,6 +54,7 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
     private final FrustumIntersection frustum = new FrustumIntersection();
     private final Matrix4f combinedMatrix = new Matrix4f();
     private final Matrix4f poseMatrix = new Matrix4f();
+    private final PoseStack bufferPose = new PoseStack();
     private final Matrix4f spaceRotation = new Matrix4f();
     private final Vector3d spacePosition = new Vector3d();
     private final ChaosEngineSpaces spaces = new ChaosEngineSpaces();
@@ -80,13 +84,23 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
     private int[] freeSlots = new int[256];
     private int freeCount;
     private int highWater;
+    private int[] groupCounts = new int[0];
+    private int[] groupStarts = new int[1];
+    private int drawGroups;
+    private int[] order = new int[0];
+    private ChaosShaderEffect.Applied[] appliedCache = new ChaosShaderEffect.Applied[INITIAL_CAPACITY];
+    private int lastTint = Integer.MIN_VALUE;
+    private float savedRed;
+    private float savedGreen;
+    private float savedBlue;
+    private float savedAlpha;
 
     public ChaosRetainedLegacyBackend() {
         Arrays.fill(this.drawSlot, -1);
     }
 
     @Override
-    public int registerDraw(BakedGeoModel model, @Nullable GeoAnimationData animationData, @Nullable String clipName, ResourceLocation texture, RenderType renderType, @Nullable ChaosShaderEffect effect, float boundingRadius, ResourceLocation modelId, Matrix4fc root) {
+    public int registerDraw(BakedGeoModel model, @Nullable GeoAnimationData animationData, @Nullable String clipName, ResourceLocation texture, RenderType renderType, @Nullable ChaosShaderEffect effect, float boundingRadius, ResourceLocation modelId, Matrix4fc root, @Nullable Block blockEntityBlock) {
         DrawKey key = new DrawKey(model, clipName, texture, renderType, effect, root);
         Integer existing = this.groupByKey.get(key);
         if (existing != null) return existing;
@@ -114,7 +128,7 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
         }
 
         int slot = this.groups.size();
-        this.groups.add(new DrawGroup(mesh, texture, renderType, effect, root, boundingRadius, rawPoses, poseKeys, new Object[bucketCount]));
+        this.groups.add(new DrawGroup(model, clip == null ? null : animationData, clipName, clipLength, mesh, texture, renderType, effect, root, boundingRadius, rawPoses, poseKeys, new Object[bucketCount]));
         this.groupByKey.put(key, slot);
         return slot;
     }
@@ -140,6 +154,7 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
         this.targetCycle[slot] = restingCycle;
         this.triggerTime[slot] = ChaosEngineConfig.currentAnimationSeconds();
         this.startCycle[slot] = restingCycle;
+        this.appliedCache[slot] = null;
         this.effectX[slot] = effectX;
         this.effectY[slot] = effectY;
         this.effectZ[slot] = effectZ;
@@ -170,6 +185,11 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
         return cycle - (float) Math.floor(cycle);
     }
 
+    // The legacy path lights every face with packedLight.
+    @Override
+    public void relight(int instanceSlot, int packedLight, int[] faceLight) {
+        this.packedLight[instanceSlot] = packedLight;
+    }
 
     @Override
     public void removeInstance(int drawSlot, int instanceSlot) {
@@ -181,6 +201,56 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
             this.freeSlots = Arrays.copyOf(this.freeSlots, this.freeSlots.length * 2);
         }
         this.freeSlots[this.freeCount++] = instanceSlot;
+    }
+
+    @Override
+    public int acquireChannels() {
+        return NO_CHANNELS;
+    }
+
+    @Override
+    public void writeChannels(int slot, float stamp, float[] values) {
+        throw new UnsupportedOperationException("The legacy backend hands out no channel slots");
+    }
+
+    @Override
+    public void releaseChannels(int slot) {
+        throw new UnsupportedOperationException("The legacy backend hands out no channel slots");
+    }
+
+    @Override
+    public int registerPosedDraw(BakedGeoModel model, ResourceLocation texture, RenderType renderType, @Nullable ChaosShaderEffect effect, ResourceLocation modelId, @Nullable Block blockEntityBlock) {
+        throw new UnsupportedOperationException("The legacy backend draws no posed instances");
+    }
+
+    @Override
+    public int acquirePoses(int count) {
+        throw new UnsupportedOperationException("The legacy backend draws no posed instances");
+    }
+
+    @Override
+    public void writePose(int poses, int index, Matrix4fc pose) {
+        throw new UnsupportedOperationException("The legacy backend draws no posed instances");
+    }
+
+    @Override
+    public void releasePoses(int poses, int count) {
+        throw new UnsupportedOperationException("The legacy backend draws no posed instances");
+    }
+
+    @Override
+    public int addPosedInstance(int drawSlot, int blockX, int blockY, int blockZ, int posePair, float boundingRadius, int packedLight) {
+        throw new UnsupportedOperationException("The legacy backend draws no posed instances");
+    }
+
+    @Override
+    public int addBonedInstance(int drawSlot, int blockX, int blockY, int blockZ, int poses, float yawDegrees, float boundingRadius, int packedLight, int[] faceLight) {
+        throw new UnsupportedOperationException("The legacy backend draws no posed instances");
+    }
+
+    @Override
+    public void blendPosedInstance(int instanceSlot, int bucket, float boundingRadius) {
+        throw new UnsupportedOperationException("The legacy backend draws no posed instances");
     }
 
     @Override
@@ -198,14 +268,36 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
     public void prepare(ChaosWorldRenderContext context) {
     }
 
+    // Outline draws go through their render type with the rest in render.
+    @Override
+    public void renderOutlines(ChaosWorldRenderContext context) {
+    }
+
     @Override
     public void render(ChaosWorldRenderContext context) {
+        renderAtWorldStage(context);
+    }
+
+    /**
+     * Draws every visible instance: through the dynamic Geo shader, or posed on the CPU into bufferedDraws while that
+     * shader cannot draw (ChaosGpuRenderRuntime.isGpuPathSupported).
+     */
+    private void draw(ChaosWorldRenderContext context, @Nullable MultiBufferSource bufferedDraws) {
         Camera camera = context.camera();
-        if (camera == null || context.poseStack() == null || this.highWater == 0) return;
+        if (camera == null || context.poseStack() == null) return;
+        draw(camera, context.poseStack().last().pose(), context.projectionMatrix(), context.partialTick(), bufferedDraws);
+    }
+
+    /** Poses every instance in the light's view into an Iris or Oculus shadow pass, which flushes bufferSource itself. */
+    public void drawShadow(MultiBufferSource bufferSource, Camera camera, Matrix4f shadowView, Matrix4fc shadowProjection, float partialTick) {
+        draw(camera, shadowView, shadowProjection, partialTick, bufferSource);
+    }
+
+    private void draw(Camera camera, Matrix4f localView, Matrix4fc projection, float partialTick, @Nullable MultiBufferSource bufferedDraws) {
+        if (this.highWater == 0) return;
 
         ChaosGpuHostGlobals host = ChaosGpu.executor().hostGlobals();
-        Matrix4f localView = context.poseStack().last().pose();
-        this.combinedMatrix.set(context.projectionMatrix()).mul(host.modelViewMatrix()).mul(localView);
+        this.combinedMatrix.set(projection).mul(host.modelViewMatrix()).mul(localView);
         this.frustum.set(this.combinedMatrix);
 
         Vec3 cameraPosition = positionOf(camera);
@@ -215,47 +307,112 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
         float maxDistance = ChaosEngineConfig.getBlockRenderDistanceBlocks();
         float maxDistanceSquared = maxDistance * maxDistance;
         float animationTime = ChaosEngineConfig.currentAnimationSeconds();
-        float[] previousColor = host.shaderColor().clone();
-        this.spaces.update(context.partialTick());
+        float[] currentColor = host.shaderColor();
+        this.savedRed = currentColor[0];
+        this.savedGreen = currentColor[1];
+        this.savedBlue = currentColor[2];
+        this.savedAlpha = currentColor[3];
+        this.spaces.update(partialTick);
 
-        uploadPoseTokens();
+        if (bufferedDraws == null) uploadPoseTokens();
+        buildDrawOrder();
 
-        for (int slot = 0; slot < this.highWater; slot++) {
-            int groupIndex = this.drawSlot[slot];
-            if (groupIndex < 0) continue;
+        this.lastTint = Integer.MIN_VALUE;
+        for (int groupIndex = 0; groupIndex < this.drawGroups; groupIndex++) {
+            int start = this.groupStarts[groupIndex];
+            int end = this.groupStarts[groupIndex + 1];
+            if (start == end) continue;
 
             DrawGroup group = this.groups.get(groupIndex);
-            Matrix4dc storageToWorld = this.spaces.plotToWorld(this.space[slot]);
-            Vector3d position = this.spacePosition.set(this.blockX[slot] + (double) this.offsetX[slot], this.blockY[slot] + (double) this.offsetY[slot], this.blockZ[slot] + (double) this.offsetZ[slot]);
-            if (storageToWorld != null) storageToWorld.transformPosition(position);
-            float relativeX = (float) (position.x - cameraX);
-            float relativeY = (float) (position.y - cameraY);
-            float relativeZ = (float) (position.z - cameraZ);
-            float distanceSquared = relativeX * relativeX + relativeY * relativeY + relativeZ * relativeZ;
-            if (distanceSquared > maxDistanceSquared || !this.frustum.testSphere(relativeX, relativeY, relativeZ, group.boundingRadius)) {
-                continue;
-            }
+            int posedBucket = -1;
+            for (int index = start; index < end; index++) {
+                int slot = this.order[index];
+                Matrix4dc storageToWorld = this.spaces.plotToWorld(this.space[slot]);
+                Vector3d position = this.spacePosition.set(this.blockX[slot] + (double) this.offsetX[slot], this.blockY[slot] + (double) this.offsetY[slot], this.blockZ[slot] + (double) this.offsetZ[slot]);
+                if (storageToWorld != null) storageToWorld.transformPosition(position);
+                float relativeX = (float) (position.x - cameraX);
+                float relativeY = (float) (position.y - cameraY);
+                float relativeZ = (float) (position.z - cameraZ);
+                float distanceSquared = relativeX * relativeX + relativeY * relativeY + relativeZ * relativeZ;
+                if (distanceSquared > maxDistanceSquared || !this.frustum.testSphere(relativeX, relativeY, relativeZ, group.boundingRadius)) {
+                    continue;
+                }
 
-            int packedTint = this.tint[slot];
-            if (group.effect != null) {
-                ChaosShaderEffect.Applied applied = group.effect.with(this.effectX[slot], this.effectY[slot], this.effectZ[slot], this.effectW[slot]);
-                packedTint = ChaosTints.multiply(packedTint, group.effect.fallbackTint(applied, animationTime));
-            }
-            setShaderColor(packedTint);
+                int packedTint = this.tint[slot];
+                if (group.effect != null) {
+                    ChaosShaderEffect.Applied applied = this.appliedCache[slot];
+                    if (applied == null || applied.effect() != group.effect) {
+                        applied = group.effect.with(this.effectX[slot], this.effectY[slot], this.effectZ[slot], this.effectW[slot]);
+                        this.appliedCache[slot] = applied;
+                    }
+                    packedTint = ChaosTints.multiply(packedTint, group.effect.fallbackTint(applied, animationTime));
+                }
 
-            float cycle = animationCycle(slot, animationTime);
-            int bucket = Math.min((int) (cycle * group.poseTokens.length), group.poseTokens.length - 1);
-            this.poseMatrix.set(localView).translate(relativeX, relativeY, relativeZ);
-            if (storageToWorld != null) {
-                this.poseMatrix.mul(this.spaceRotation.set(storageToWorld).setTranslation(0.0f, 0.0f, 0.0f));
-            }
-            this.poseMatrix.rotateY(this.yawRadians[slot]).scale(this.scale[slot]).mul(group.root);
+                float cycle = animationCycle(slot, animationTime);
+                int bucket = Math.min((int) (cycle * group.poseTokens.length), group.poseTokens.length - 1);
+                this.poseMatrix.set(localView).translate(relativeX, relativeY, relativeZ);
+                if (storageToWorld != null) {
+                    this.poseMatrix.mul(this.spaceRotation.set(storageToWorld).setTranslation(0.0f, 0.0f, 0.0f));
+                }
+                this.poseMatrix.rotateY(this.yawRadians[slot]).scale(this.scale[slot]).mul(group.root);
 
-            ChaosGpuWorldRenderDispatcher.enqueue(group.renderType, group.mesh, group.texture, null, this.poseMatrix, this.packedLight[slot], null, group.poseTokens[bucket], null, 0.0f, OverlayTexture.NO_OVERLAY, ChaosShaderRenderPhase.BLOCK_ENTITIES, 1.0f);
+                if (bufferedDraws != null) {
+                    if (bucket != posedBucket) poseOnCpu(group, bucket);
+                    posedBucket = bucket;
+                    drawThroughBuffers(bufferedDraws, group, packedTint, this.packedLight[slot]);
+                    continue;
+                }
+                if (packedTint != this.lastTint) {
+                    setShaderColor(packedTint);
+                    this.lastTint = packedTint;
+                }
+                ChaosGpuWorldRenderDispatcher.enqueue(group.renderType, group.mesh, group.texture, null, this.poseMatrix, this.packedLight[slot], null, group.poseTokens[bucket], null, 0.0f, OverlayTexture.NO_OVERLAY, 1.0f);
+            }
+            if (posedBucket >= 0) group.model.resetPose();
         }
 
-        RenderSystem.setShaderColor(previousColor[0], previousColor[1], previousColor[2], previousColor[3]);
-        flushShaderPackMain();
+        RenderSystem.setShaderColor(this.savedRed, this.savedGreen, this.savedBlue, this.savedAlpha);
+    }
+
+    private static void poseOnCpu(DrawGroup group, int bucket) {
+        group.model.resetPose();
+        if (group.animationData != null) GeoAnimationRuntime.applyClipPose(group.animationData, group.clipName, group.clipLength * bucket / group.poseTokens.length, group.model.boneIndex()::get);
+    }
+
+    private void drawThroughBuffers(MultiBufferSource bufferSource, DrawGroup group, int packedTint, int packedLight) {
+        PoseStack.Pose pose = this.bufferPose.last();
+        pose.pose().set(this.poseMatrix);
+        pose.normal().set(this.poseMatrix).normal();
+        GeoBufferPass.renderModel(bufferSource, this.bufferPose, group.model, group.renderType, packedLight, OverlayTexture.NO_OVERLAY, packedTint);
+    }
+
+    private void buildDrawOrder() {
+        int groupCount = this.groups.size();
+        if (this.groupStarts.length < groupCount + 1) {
+            this.groupStarts = new int[groupCount + 1];
+            this.groupCounts = new int[groupCount];
+        }
+        if (this.order.length < this.highWater) this.order = new int[this.highWater];
+
+        Arrays.fill(this.groupCounts, 0, groupCount, 0);
+        for (int slot = 0; slot < this.highWater; slot++) {
+            int group = this.drawSlot[slot];
+            if (group >= 0 && group < groupCount) this.groupCounts[group]++;
+        }
+
+        int total = 0;
+        for (int group = 0; group < groupCount; group++) {
+            this.groupStarts[group] = total;
+            total += this.groupCounts[group];
+            this.groupCounts[group] = this.groupStarts[group];
+        }
+        this.groupStarts[groupCount] = total;
+        this.drawGroups = groupCount;
+
+        for (int slot = 0; slot < this.highWater; slot++) {
+            int group = this.drawSlot[slot];
+            if (group >= 0 && group < groupCount) this.order[this.groupCounts[group]++] = slot;
+        }
     }
 
     private static Vec3 positionOf(Camera camera) {
@@ -300,6 +457,7 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
 
     private void grow(int capacity) {
         int oldCapacity = this.drawSlot.length;
+        this.appliedCache = Arrays.copyOf(this.appliedCache, capacity);
         this.blockX = Arrays.copyOf(this.blockX, capacity);
         this.blockY = Arrays.copyOf(this.blockY, capacity);
         this.blockZ = Arrays.copyOf(this.blockZ, capacity);
@@ -331,17 +489,30 @@ public final class ChaosRetainedLegacyBackend implements ChaosRetainedRenderBack
     private record PoseKey(DrawKey drawKey, int bucket) {
     }
 
-    private record DrawGroup(ChaosGpuGeoMesh mesh, ResourceLocation texture, RenderType renderType, @Nullable ChaosShaderEffect effect, Matrix4fc root, float boundingRadius, float[][] rawPoses, PoseKey[] poseKeys, Object[] poseTokens) {
+    private record DrawGroup(BakedGeoModel model, @Nullable GeoAnimationData animationData, @Nullable String clipName, float clipLength, ChaosGpuGeoMesh mesh, ResourceLocation texture, RenderType renderType, @Nullable ChaosShaderEffect effect, Matrix4fc root, float boundingRadius, float[][] rawPoses, PoseKey[] poseKeys, Object[] poseTokens) {
     }
 
-//#if MC < 26.3
-    private static void flushShaderPackMain() {
-        if (ChaosGpuRenderRuntime.isShaderPackPipelineActive()) {
-            ChaosGpuWorldRenderDispatcher.flushShaderPackMain(ChaosShaderRenderPhase.BLOCK_ENTITIES);
-        }
-    }
-//#else
-    //$$ private static void flushShaderPackMain() {
+//#if MC >= 26.3
+    //$$ /**
+     //$$ * 26.3 has no immediate buffers at the world stage: while the dynamic Geo shader cannot draw, the instances go into
+     //$$ * the level's submit collector from submitFeatures instead, before the frame's features are prepared.
+     //$$ */
+    //$$ private void renderAtWorldStage(ChaosWorldRenderContext context) {
+        //$$ if (ChaosGpuRenderRuntime.isGpuPathSupported()) draw(context, null);
     //$$ }
+//$$
+    //$$ public void submit(ChaosWorldRenderContext context, MultiBufferSource collector) {
+        //$$ if (!ChaosGpuRenderRuntime.isGpuPathSupported()) draw(context, collector);
+    //$$ }
+//#else
+    private void renderAtWorldStage(ChaosWorldRenderContext context) {
+        if (ChaosGpuRenderRuntime.isGpuPathSupported()) {
+            draw(context, null);
+            return;
+        }
+        MultiBufferSource.BufferSource bufferSource = Minecraft.getInstance().renderBuffers().bufferSource();
+        draw(context, bufferSource);
+        bufferSource.endBatch();
+    }
 //#endif
 }

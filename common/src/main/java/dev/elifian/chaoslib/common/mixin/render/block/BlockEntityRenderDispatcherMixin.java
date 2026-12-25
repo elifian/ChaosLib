@@ -1,5 +1,6 @@
 package dev.elifian.chaoslib.common.mixin.render.block;
 
+import dev.elifian.chaoslib.common.engine.block.ChaosBlockEntityVisuals;
 import dev.elifian.chaoslib.common.renderer.hook.BlockEntityRenderDispatcherHooks;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -21,6 +22,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(BlockEntityRenderDispatcher.class)
 abstract class BlockEntityRenderDispatcherMixin {
 //#if MC >= 26.3
+    //$$ // A cracked block entity is extracted by ChaosBlockEntityCracks too, which needs the state.
+    //$$ @Inject(method = "tryExtractRenderState", at = @At("HEAD"), cancellable = true)
+    //$$ private <E extends BlockEntity> void chaoslib$skipEngineDrawn(E blockEntity, float partialTicks, ModelFeatureRenderer.CrumblingOverlay breakProgress, boolean isGloballyRendered, CallbackInfoReturnable<BlockEntityRenderState> info) {
+        //$$ if (breakProgress == null && ChaosBlockEntityVisuals.skipsRenderer(blockEntity)) info.setReturnValue(null);
+    //$$ }
+//$$
     //$$ @Inject(method = "tryExtractRenderState", at = @At("RETURN"))
     //$$ private <E extends BlockEntity> void recordGeoBlockEntityDispatch(E blockEntity, float partialTicks, ModelFeatureRenderer.CrumblingOverlay breakProgress, boolean isGloballyRendered, CallbackInfoReturnable<BlockEntityRenderState> info) {
         //$$ BlockEntityRenderDispatcherHooks.recordExtraction((BlockEntityRenderDispatcher) (Object) this, blockEntity, isGloballyRendered, info.getReturnValue());
@@ -28,7 +35,7 @@ abstract class BlockEntityRenderDispatcherMixin {
 //#else
     @Inject(method = "render(Lnet/minecraft/world/level/block/entity/BlockEntity;FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;)V", at = @At("HEAD"), cancellable = true)
     private <E extends BlockEntity> void cullGeoBlockEntities(E blockEntity, float tickDelta, PoseStack matrices, MultiBufferSource vertexConsumers, CallbackInfo info) {
-        if (BlockEntityRenderDispatcherHooks.render((BlockEntityRenderDispatcher) (Object) this, blockEntity, tickDelta, matrices, vertexConsumers)) {
+        if (ChaosBlockEntityVisuals.skipsRenderer(blockEntity) || BlockEntityRenderDispatcherHooks.render((BlockEntityRenderDispatcher) (Object) this, blockEntity, tickDelta, matrices, vertexConsumers)) {
             info.cancel();
         }
     }

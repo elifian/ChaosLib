@@ -21,7 +21,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 //#endif
 //#if MC < 26.3
-import dev.elifian.chaoslib.common.compat.iris.IrisCompatInternal;
 import net.minecraft.client.Camera;
 import net.minecraft.client.renderer.LevelRenderer;
 //#endif
@@ -128,11 +127,6 @@ public final class BlockEntityRenderDispatcherHooks {
         }
 
         if (renderer instanceof GeoBlockRenderer<?> geoRenderer) {
-            if (IrisCompatInternal.isShadowPassActive()) {
-                ChaosBlockEntityRenderDispatch.record(blockEntity, ChaosBlockEntityRenderBackend.MINECRAFT, "shadow_pass");
-                return false;
-            }
-
             if (!geoRenderer.shouldUseChaosBlockEntityDispatch(blockEntity)) {
                 ChaosBlockEntityRenderDispatch.record(blockEntity, ChaosBlockEntityRenderBackend.MINECRAFT, "renderer_opt_out");
                 return false;
@@ -169,11 +163,6 @@ public final class BlockEntityRenderDispatcherHooks {
             return false;
         }
 
-        if (IrisCompatInternal.isShadowPassActive()) {
-            ChaosBlockEntityRenderDispatch.record(blockEntity, ChaosBlockEntityRenderBackend.MINECRAFT, "shadow_pass");
-            return false;
-        }
-
         if (!geoRenderer.shouldUseChaosBlockEntityDispatch(blockEntity)) {
             ChaosBlockEntityRenderDispatch.record(blockEntity, ChaosBlockEntityRenderBackend.MINECRAFT, "renderer_opt_out");
             return false;
@@ -187,7 +176,7 @@ public final class BlockEntityRenderDispatcherHooks {
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static void renderReported(BlockEntityRenderer renderer, BlockEntity blockEntity, float tickDelta, PoseStack matrices, MultiBufferSource vertexConsumers, int light, int overlay) {
         try {
-            IrisCompatInternal.withBlockEntityContext(blockEntity, () -> renderer.render(blockEntity, tickDelta, matrices, vertexConsumers, light, overlay));
+            renderer.render(blockEntity, tickDelta, matrices, vertexConsumers, light, overlay);
         } catch (Throwable throwable) {
             CrashReport crashReport = CrashReport.forThrowable(throwable, "Rendering ChaosLib Block Entity");
             CrashReportCategory section = crashReport.addCategory("Block Entity Details");

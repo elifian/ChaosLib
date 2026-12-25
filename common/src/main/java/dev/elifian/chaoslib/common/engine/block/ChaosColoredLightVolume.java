@@ -1,6 +1,7 @@
 package dev.elifian.chaoslib.common.engine.block;
 
-import dev.elifian.chaoslib.common.api.block.ChaosRetainedBlock;
+import dev.elifian.chaoslib.common.api.block.ChaosRetainedAppearanceProvider;
+import dev.elifian.chaoslib.common.api.block.ChaosRetainedBlocks;
 import dev.elifian.chaoslib.common.api.event.ChaosRetainedEvents;
 import dev.elifian.chaoslib.common.api.light.ChaosLightEmitter;
 import dev.elifian.chaoslib.common.api.light.ChaosLightFilter;
@@ -21,6 +22,7 @@ import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
+import java.util.Arrays;
 import java.util.function.LongConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -50,6 +52,7 @@ public final class ChaosColoredLightVolume {
     private static final int MEDIUM_EMISSION_SHIFT = 16;
     public static final int MEDIUM_AIR = (1 << MEDIUM_BLOCKED_SHIFT) | FULL_TRANSMITTANCE;
     public static final int MEDIUM_OPAQUE = CHANNEL_MAX << MEDIUM_BLOCKED_SHIFT;
+    private static final float MOVED_POSE = 1.0f;
 
     private final ChaosRetainedWorldIndex index;
     private final LongOpenHashSet knownSources = new LongOpenHashSet();
@@ -65,8 +68,16 @@ public final class ChaosColoredLightVolume {
     private final BlockPos.MutableBlockPos storedCursor = new BlockPos.MutableBlockPos();
     private Propagation propagation;
     private long lastIndexRevision = Long.MIN_VALUE;
+    private long movedTick = Long.MIN_VALUE;
     private long sourcesRevision;
     private boolean gpu;
+    private final TransformSnapshot lightTransforms = new TransformSnapshot();
+    private final TransformSnapshot blockerTransforms = new TransformSnapshot();
+    private long blockChanges;
+    private long sourcesBlockChanges = -1;
+    private int sourcesRegistryGeneration;
+    private long sourcesMovedRevision = Long.MIN_VALUE;
+    private long blockersMovedRevision = Long.MIN_VALUE;
 
     public ChaosColoredLightVolume(ChaosRetainedWorldIndex index) {
         this.index = index;
@@ -77,6 +88,7 @@ public final class ChaosColoredLightVolume {
         long key = pos.asLong();
         boolean changed = sourceLight(level.getBlockState(pos)) != 0 ? this.knownSources.add(key) : this.knownSources.remove(key);
         if (changed) this.sourcesRevision++;
+        this.blockChanges++;
         enqueue(current, key);
     }
 
@@ -85,7 +97,7 @@ public final class ChaosColoredLightVolume {
         else current.enqueue(key);
     }
 
-    public void update(ClientLevel level, float partialTick) {
+    public void update(ClientLevel level) {
         boolean onGpu = ChaosGpuColoredLightPropagation.isAvailable();
         if (onGpu != this.gpu) {
             this.gpu = onGpu;
@@ -98,8 +110,12 @@ public final class ChaosColoredLightVolume {
             reconcileSources(level, current);
             if (!this.gpu) current.dropUnloaded();
         }
-        boolean sourcesMoved = refreshMovedSources(level, current, partialTick);
-        if (refreshMovedBlockers(level, current, partialTick) || sourcesMoved) collectMovedSections();
+        if (level.getGameTime() != this.movedTick) {
+            this.movedTick = level.getGameTime();
+            boolean sourcesMoved = refreshMovedSources(level, current);
+            boolean blockersMoved = tracksMovedBlockers() && refreshMovedBlockers(level, current);
+            if (blockersMoved || sourcesMoved) collectMovedSections();
+        }
         if (this.gpu) return;
         current.retryLoadedBorders();
         current.step(ChaosLibClientConfig.rendering().coloredLightBudgetMicros * 1_000L);
@@ -120,16 +136,26 @@ public final class ChaosColoredLightVolume {
         }
     }
 
-    private boolean refreshMovedSources(ClientLevel level, Propagation current, float partialTick) {
+    /**
+     * The moved light map is a function of the moved light lists (replaced only with an index {@code movedRevision} bump),
+     * the live block states there (every change passes {@link #onBlockChanged}), the emitter registry and each section's
+     * transform, so it is rebuilt only when one of them differs from the last rebuild.
+     */
+    private boolean refreshMovedSources(ClientLevel level, Propagation current) {
+        boolean transformsSame = captureLightTransforms(level);
+        if (transformsSame && this.sourcesBlockChanges == this.blockChanges && this.sourcesRegistryGeneration == ChaosLightRegistry.generation() && this.sourcesMovedRevision == this.index.movedRevision()) return false;
+        this.sourcesBlockChanges = this.blockChanges;
+        this.sourcesRegistryGeneration = ChaosLightRegistry.generation();
+        this.sourcesMovedRevision = this.index.movedRevision();
         Long2IntOpenHashMap next = this.nextMovedSources;
         next.clear();
-        ChaosRenderSpaces.forEachMovedLight(level, partialTick, (storedPos, state, x, y, z, lightLevel, rgb) -> {
+        ChaosRenderSpaces.forEachMovedLight(level, MOVED_POSE, (storedPos, state, x, y, z, lightLevel, rgb) -> {
             int emission = emission(rgb, lightLevel);
             if (emission != 0) {
                 next.mergeInt(BlockPos.asLong(Mth.floor(x), Mth.floor(y), Mth.floor(z)), emission, ChaosColoredLightVolume::max);
             }
         });
-        if (next.equals(this.movedSources)) return false;
+        if (sameEntries(next, this.movedSources)) return false;
         enqueueDifferences(current, this.movedSources, next);
         this.nextMovedSources = this.movedSources;
         this.movedSources = next;
@@ -137,34 +163,71 @@ public final class ChaosColoredLightVolume {
         return true;
     }
 
-    private boolean refreshMovedBlockers(ClientLevel level, Propagation current, float partialTick) {
+    private boolean tracksMovedBlockers() {
+        return !ChaosLibClientConfig.rendering().coloredLightSkipUnlitBlockers || !this.knownSources.isEmpty() || !this.movedSources.isEmpty();
+    }
+
+    /** The moved blocker map is a function of the index blocker lists (bumped with {@code movedRevision}) and each section's transform. */
+    private boolean refreshMovedBlockers(ClientLevel level, Propagation current) {
+        boolean transformsSame = captureBlockerTransforms(level);
+        if (transformsSame && this.blockersMovedRevision == this.index.movedRevision()) return false;
+        this.blockersMovedRevision = this.index.movedRevision();
         Long2IntOpenHashMap next = this.nextMovedBlockers;
         next.clear();
-        this.index.forEachMovedBlockerSection((section, positions) -> {
-            int sectionX = SectionPos.x(section);
-            int sectionY = SectionPos.y(section);
-            int sectionZ = SectionPos.z(section);
-            if (!ChaosEngineSpaces.storageToWorld(level, sectionX, sectionY, sectionZ, partialTick, this.spaceTransform)) {
+        this.index.forEachMovedBlockerSection((section, positions, occlusions) -> {
+            if (!ChaosEngineSpaces.storageToWorld(level, SectionPos.x(section), SectionPos.y(section), SectionPos.z(section), MOVED_POSE, this.spaceTransform)) {
                 return;
             }
-            for (long position : positions) {
-                BlockPos stored = this.storedCursor.set(position);
-                int occlusion = blockerOcclusion(level, stored, level.getBlockState(stored));
-                if (occlusion == 0) continue;
-                this.spaceTransform.transformPosition(this.worldPosition.set(stored.getX() + 0.5, stored.getY() + 0.5, stored.getZ() + 0.5));
+            for (int blocker = 0; blocker < positions.length; blocker++) {
+                long position = positions[blocker];
+                this.spaceTransform.transformPosition(this.worldPosition.set(BlockPos.getX(position) + 0.5, BlockPos.getY(position) + 0.5, BlockPos.getZ(position) + 0.5));
                 long key = BlockPos.asLong(Mth.floor(this.worldPosition.x), Mth.floor(this.worldPosition.y), Mth.floor(this.worldPosition.z));
-                next.mergeInt(key, occlusion, ChaosColoredLightVolume::denser);
+                next.mergeInt(key, occlusions[blocker], ChaosColoredLightVolume::denser);
             }
         });
-        if (next.equals(this.movedBlockers)) return false;
+        if (sameEntries(next, this.movedBlockers)) return false;
         enqueueDifferences(current, this.movedBlockers, next);
         this.nextMovedBlockers = this.movedBlockers;
         this.movedBlockers = next;
         return true;
     }
 
+    private boolean captureLightTransforms(ClientLevel level) {
+        TransformSnapshot snapshot = this.lightTransforms;
+        snapshot.begin();
+        this.index.forEachMovedLightSection((section, positions) -> {
+            int sectionY = SectionPos.y(section);
+            int sectionIndex = level.getSectionIndexFromSectionY(sectionY);
+            boolean inLevel = sectionIndex >= 0 && sectionIndex < level.getSectionsCount();
+            snapshot.record(inLevel && ChaosEngineSpaces.storageToWorld(level, SectionPos.x(section), sectionY, SectionPos.z(section), MOVED_POSE, this.spaceTransform), this.spaceTransform);
+        });
+        return snapshot.end();
+    }
+
+    private boolean captureBlockerTransforms(ClientLevel level) {
+        TransformSnapshot snapshot = this.blockerTransforms;
+        snapshot.begin();
+        this.index.forEachMovedBlockerSection((section, positions, occlusions) -> {
+            snapshot.record(ChaosEngineSpaces.storageToWorld(level, SectionPos.x(section), SectionPos.y(section), SectionPos.z(section), MOVED_POSE, this.spaceTransform), this.spaceTransform);
+        });
+        return snapshot.end();
+    }
+
+    /** Map equality over primitive entries; {@code AbstractLong2IntMap.equals} allocates an entry per mapping, and both moved sets are compared every tick. */
+    private static boolean sameEntries(Long2IntOpenHashMap next, Long2IntOpenHashMap previous) {
+        if (next.size() != previous.size()) return false;
+        for (ObjectIterator<Long2IntOpenHashMap.Entry> iterator = next.long2IntEntrySet().fastIterator(); iterator.hasNext(); ) {
+            Long2IntOpenHashMap.Entry entry = iterator.next();
+            long key = entry.getLongKey();
+            int value = previous.get(key);
+            if (value != entry.getIntValue() || value == 0 && !previous.containsKey(key)) return false;
+        }
+        return true;
+    }
+
     private void enqueueDifferences(Propagation current, Long2IntOpenHashMap previous, Long2IntOpenHashMap next) {
-        for (Long2IntOpenHashMap.Entry entry : previous.long2IntEntrySet()) {
+        for (ObjectIterator<Long2IntOpenHashMap.Entry> iterator = previous.long2IntEntrySet().fastIterator(); iterator.hasNext(); ) {
+            Long2IntOpenHashMap.Entry entry = iterator.next();
             if (next.get(entry.getLongKey()) != entry.getIntValue()) enqueue(current, entry.getLongKey());
         }
         for (LongIterator iterator = next.keySet().iterator(); iterator.hasNext(); ) {
@@ -241,18 +304,26 @@ public final class ChaosColoredLightVolume {
         return ((emissionAt(pos.asLong(), state) & CHANNELS) << MEDIUM_EMISSION_SHIFT) | occlusion(level, pos, state);
     }
 
+    public int ownMedium(ClientLevel level, BlockPos pos, BlockState state) {
+        return ((sourceLight(state) & CHANNELS) << MEDIUM_EMISSION_SHIFT) | ownOcclusion(level, pos, state);
+    }
+
     private int occlusion(ClientLevel level, BlockPos pos, BlockState state) {
+        int own = ownOcclusion(level, pos, state);
+        int moved = this.movedBlockers.get(pos.asLong());
+        return moved == 0 ? own : denser(own, moved);
+    }
+
+    private static int ownOcclusion(ClientLevel level, BlockPos pos, BlockState state) {
 //#if MC >= 26.3
         //$$ int blocked = Mth.clamp(state.getLightDampening(), 1, CHANNEL_MAX);
 //#else
         int blocked = Mth.clamp(state.getLightBlock(level, pos), 1, CHANNEL_MAX);
 //#endif
-        int own = (blocked << MEDIUM_BLOCKED_SHIFT) | transmittance(level, pos, state);
-        int moved = this.movedBlockers.get(pos.asLong());
-        return moved == 0 ? own : denser(own, moved);
+        return (blocked << MEDIUM_BLOCKED_SHIFT) | transmittance(level, pos, state);
     }
 
-    private static int blockerOcclusion(ClientLevel level, BlockPos pos, BlockState state) {
+    static int blockerOcclusion(ClientLevel level, BlockPos pos, BlockState state) {
 //#if MC >= 26.3
         //$$ int blocked = Math.min(CHANNEL_MAX, state.getLightDampening());
 //#else
@@ -290,12 +361,21 @@ public final class ChaosColoredLightVolume {
         return Math.max(channel(packed, RED_SHIFT), Math.max(channel(packed, GREEN_SHIFT), channel(packed, 0)));
     }
 
+    /** The next level starts its own propagation. */
+    public void forgetLevel() {
+        this.propagation = null;
+    }
+
     private Propagation propagationFor(ClientLevel level) {
         if (this.propagation == null || this.propagation.level != level) {
             this.propagation = new Propagation(level);
             this.knownSources.clear();
             this.movedSources.clear();
             this.movedBlockers.clear();
+            this.movedTick = Long.MIN_VALUE;
+            this.sourcesBlockChanges = -1;
+            this.blockersMovedRevision = Long.MIN_VALUE;
+            this.sourcesMovedRevision = Long.MIN_VALUE;
             this.movedSections.clear();
             this.gpuChanges.clear();
             this.sourcesRevision++;
@@ -336,9 +416,10 @@ public final class ChaosColoredLightVolume {
         int emission = state.getLightEmission();
         if (emission <= 0) return 0;
         int color = ChaosLightRegistry.emittedColor(state);
-        if (color == ChaosLightEmitter.NONE && state.getBlock() instanceof ChaosRetainedBlock retained) {
+        ChaosRetainedAppearanceProvider retained = color == ChaosLightEmitter.NONE ? ChaosRetainedBlocks.of(state) : null;
+        if (retained != null) {
             int own = retained.getLightColor(state);
-            color = own == ChaosRetainedBlock.NO_LIGHT_COLOR ? ChaosLightEmitter.NONE : own;
+            color = own == ChaosRetainedAppearanceProvider.NO_LIGHT_COLOR ? ChaosLightEmitter.NONE : own;
         }
         return color == ChaosLightEmitter.NONE ? 0 : emission(color, emission);
     }
@@ -381,6 +462,44 @@ public final class ChaosColoredLightVolume {
         Long2IntOpenHashMap map = new Long2IntOpenHashMap();
         map.defaultReturnValue(0);
         return map;
+    }
+
+    /** Section transforms seen by the last rebuild, in index iteration order (stable while the index revision is unchanged). */
+    private static final class TransformSnapshot {
+        private static final int STRIDE = 17;
+        private double[] values = new double[0];
+        private double[] scratch = new double[16];
+        private int count;
+        private int cursor;
+        private boolean same;
+
+        private void begin() {
+            this.cursor = 0;
+            this.same = true;
+        }
+
+        private void record(boolean present, Matrix4d transform) {
+            int base = this.cursor++ * STRIDE;
+            if (base + STRIDE > this.values.length) {
+                this.values = Arrays.copyOf(this.values, Math.max(STRIDE * 8, this.values.length * 2));
+                this.same = false;
+            }
+            double flag = present ? 1.0 : 0.0;
+            if (this.values[base] != flag) this.same = false;
+            this.values[base] = flag;
+            if (!present) return;
+            transform.get(this.scratch);
+            for (int i = 0; i < 16; i++) {
+                if (this.values[base + 1 + i] != this.scratch[i]) this.same = false;
+                this.values[base + 1 + i] = this.scratch[i];
+            }
+        }
+
+        private boolean end() {
+            boolean unchanged = this.same && this.cursor == this.count;
+            this.count = this.cursor;
+            return unchanged;
+        }
     }
 
     private record Published(Long2IntOpenHashMap voxels, boolean changed, int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {

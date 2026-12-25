@@ -1,7 +1,7 @@
 package dev.elifian.chaoslib.common.engine.block;
 
 import dev.elifian.chaoslib.common.api.block.ChaosRetainedAppearance;
-import dev.elifian.chaoslib.common.api.block.ChaosRetainedBlock;
+import dev.elifian.chaoslib.common.api.block.ChaosRetainedAppearanceProvider;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import java.util.Map;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -23,7 +23,7 @@ public final class ChaosRetainedAppearanceRegistry {
     }
 
     @Nullable
-    public static ChaosRetainedAppearance resolve(ChaosRetainedBlock retainedBlock, Block block, BlockState state) {
+    public static ChaosRetainedAppearance resolve(ChaosRetainedAppearanceProvider retainedBlock, Block block, BlockState state) {
         ChaosRetainedAppearanceLoader.AppearanceOverride override = OVERRIDES.get(BuiltInRegistries.BLOCK.getKey(block));
         ChaosRetainedAppearance appearance = override == null ? null : override.resolve(state);
         return appearance != null ? appearance : retainedBlock.getAppearance(state);
