@@ -1,9 +1,19 @@
 {
   "chaoslib.sodium.default": "%s (default)",
   "chaoslib.sodium.default_tooltip": "%s\n\nDefault: %s",
-  "chaoslib.config.additional.wide_sodium_video_settings": "Wide video settings screen",
+  "chaoslib.config.additional.wide_sodium_video_settings": "Wide Video Settings Screen",
   "chaoslib.config.additional.wide_sodium_video_settings.tooltip": "Makes Sodium's video settings fill the window instead of a narrow centred column. Takes effect the next time the screen is opened.",
-  "chaoslib.config.additional.remember_sodium_scroll_position": "Remember scroll position",
+  "chaoslib.config.additional.remember_sodium_scroll_position": "Remember Scroll Position",
   "chaoslib.config.additional.remember_sodium_scroll_position.tooltip": "Reopens Sodium's video settings where you left them instead of at the top. Kept until the game is closed.",
-  "chaoslib.config.additional.title": "Additional Tweaks"
+  "chaoslib.config.additional.title": "Additional Tweaks",
+  "chaoslib.config.shaders.title": "Shaders",
+  "chaoslib.config.shaders.compile_helpers": "Compile in Helper Processes",
+  "chaoslib.config.shaders.compile_helpers.tooltip": "Builds shader programs that are not cached yet in separate processes, so the game keeps running smoothly while a shader pack loads. Each helper uses about 350 MB of memory and closes 10 seconds after its last program. Turn it off if memory is tight.",
+  "chaoslib.settings.apply": "Apply",
+  "chaoslib.settings.cycle_hint": "< RMB | LMB >",
+  "chaoslib.settings.integrations": "Integrations",
+  "chaoslib.settings.impact": "Performance: %s",
+  "chaoslib.settings.impact.low": "Low",
+  "chaoslib.settings.impact.medium": "Medium",
+  "chaoslib.settings.impact.high": "High"
 }

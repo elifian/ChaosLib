@@ -10,6 +10,7 @@
     "GameRendererTickSpreadMixin",
     "GlStateManagerProgramMixin",
     "GlStateManagerRenderStateMixin",
+    "GlStateManagerTextureMixin",
     "LevelRendererTickSpreadMixin",
     "MinecraftTickMixin",
     "RenderSystemFrameMixin",
