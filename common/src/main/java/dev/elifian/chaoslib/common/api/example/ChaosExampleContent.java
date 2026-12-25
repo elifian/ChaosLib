@@ -24,6 +24,7 @@ public final class ChaosExampleContent {
     public static final String RETAINED_CHEST_ID = "example_retained_chest";
     public static final String ITEM_PIPE_ID = "example_item_pipe";
     public static final String RETAINED_LAMP_ID = "example_retained_lamp";
+    public static final String HITBOX_FAN_ID = "example_hitbox_fan";
     public static final String RETAINED_WHITE_LAMP_ID = "example_retained_white_lamp";
     public static final String TRIDENT_ITEM_ID = "example_trident";
     public static final String TRIDENT_PROJECTILE_ID = "example_trident_projectile";

@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "chaoslib:item/example_hitbox_fan"
+  }
+}

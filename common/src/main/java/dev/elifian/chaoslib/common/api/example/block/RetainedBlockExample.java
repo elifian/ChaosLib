@@ -6,7 +6,10 @@ import dev.elifian.chaoslib.common.api.particle.ChaosBreakParticleProvider;
 import dev.elifian.chaoslib.common.api.block.ChaosRetainedAppearance;
 import dev.elifian.chaoslib.common.api.block.ChaosRetainedBlock;
 import dev.elifian.chaoslib.common.api.block.ChaosWaterlogging;
-import dev.elifian.chaoslib.common.api.block.ChaosRetainedBlockInteraction;
+import dev.elifian.chaoslib.common.api.hitbox.ChaosHitbox;
+import dev.elifian.chaoslib.common.api.hitbox.ChaosHitboxBlock;
+import dev.elifian.chaoslib.common.api.hitbox.ChaosHitboxBuilder;
+import dev.elifian.chaoslib.common.api.hitbox.ChaosHitboxProvider;
 import dev.elifian.chaoslib.common.api.shader.ChaosShaderEffect;
 import dev.elifian.chaoslib.common.api.shader.ChaosShaderEffects;
 import net.minecraft.core.BlockPos;
@@ -18,7 +21,6 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SimpleWaterloggedBlock;
@@ -27,9 +29,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.FluidState;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.shapes.CollisionContext;
-import net.minecraft.world.phys.shapes.VoxelShape;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 //#if MC >= 26.3
 //$$ import net.minecraft.util.RandomSource;
@@ -41,7 +41,7 @@ import net.minecraft.world.level.block.state.properties.DirectionProperty;
 //#endif
 
 /** Animated retained block: chaoslib:example_retained_block. */
-public class RetainedBlockExample extends Block implements ChaosRetainedBlock, ChaosBreakParticleProvider, SimpleWaterloggedBlock {
+public class RetainedBlockExample extends Block implements ChaosRetainedBlock, ChaosHitboxProvider<ChaosHitboxBlock>, ChaosBreakParticleProvider, SimpleWaterloggedBlock {
 //#if MC >= 26.3
     //$$ public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
 //#else
@@ -55,7 +55,7 @@ public class RetainedBlockExample extends Block implements ChaosRetainedBlock, C
     private static final float BOUNDING_RADIUS = 1.5f;
 
     private static final ChaosRetainedAppearance APPEARANCE = ChaosRetainedAppearance.animated(MODEL, TEXTURE, ANIMATION, CLIP, BOUNDING_RADIUS);
-    private static final String[] INTERACTION_PARTS = {"base", "torso", "head", "orb"};
+    private static final String[] HITBOX_BONES = {"base", "torso", "head", "orb"};
     private static final ChaosShaderEffect.Applied ORB_GLOW = ChaosShaderEffects.glowMask(ChaosLib.id("example_retained_block_glow"), ChaosLib.id("textures/entity/example_animated_entity_glow.png")).with(1.0f);
 
     public RetainedBlockExample(Properties properties) {
@@ -113,54 +113,27 @@ public class RetainedBlockExample extends Block implements ChaosRetainedBlock, C
         };
     }
 
+    /** The animated bones collide, outline and take clicks in the pose the block is drawn with. */
     @Override
-    public String[] getInteractionParts(BlockState state) {
-        return INTERACTION_PARTS;
-    }
-    @Override
-    public boolean usesInteractionFaces(BlockState state, String part) {
-        return "head".equals(part);
+    public void build(ChaosHitboxBlock block, ChaosHitboxBuilder hitboxes) {
+        hitboxes.retained();
+        for (String bone : HITBOX_BONES) hitboxes.bone(bone);
     }
 
     @Override
-    public boolean usesAnimatedInteractionPose(BlockState state, String part) {
-        return true;
-    }
-    @Override
-    public boolean hasAnimatedCollision(BlockState state) {
-        return true;
-    }
-
-
-    @Override
-//#if MC >= 1.21.1
-    //$$ protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-//#else
-    public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-//#endif
-        return ChaosRetainedBlockInteraction.buildShape(this, state);
-    }
-
-    @Override
-//#if MC >= 1.21.1
-    //$$ protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-//#else
-    public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
-//#endif
-        if (!level.isClientSide()) {
-            String part = ChaosRetainedBlockInteraction.resolvePart(level, this, state, hit).orElse("(none)");
-            Direction localFace = ChaosRetainedBlockInteraction.resolveLocalFace(level, this, state, hit);
-            ChaosLib.LOGGER.info("RetainedBlockExample clicked part: {}, local face: {}", part, localFace);
+    public InteractionResult use(ChaosHitboxBlock block, ChaosHitbox part, Player player, InteractionHand hand, Vec3 location) {
+        if (!block.level().isClientSide()) {
+            ChaosLib.LOGGER.info("RetainedBlockExample clicked part: {}", part.name());
 //#if MC >= 26.3
-            //$$ player.sendOverlayMessage(Component.literal("Clicked part: " + part + ", face: " + localFace));
+            //$$ player.sendOverlayMessage(Component.literal("Clicked part: " + part.name()));
 //#else
-            player.displayClientMessage(Component.literal("Clicked part: " + part + ", face: " + localFace), true);
+            player.displayClientMessage(Component.literal("Clicked part: " + part.name()), true);
 //#endif
         }
 //#if MC >= 1.21.1
         //$$ return InteractionResult.SUCCESS;
 //#else
-        return InteractionResult.sidedSuccess(level.isClientSide());
+        return InteractionResult.sidedSuccess(block.level().isClientSide());
 //#endif
     }
 

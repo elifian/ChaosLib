@@ -1,17 +1,27 @@
 package dev.elifian.chaoslib.common.init;
 
 import dev.elifian.chaoslib.common.ChaosLib;
+import dev.elifian.chaoslib.common.api.animation.ChaosAnimations;
+import dev.elifian.chaoslib.common.api.block.ChaosBlockModels;
+import dev.elifian.chaoslib.common.api.block.ChaosRetainedBlocks;
 import dev.elifian.chaoslib.common.api.example.ChaosExampleContent;
+import dev.elifian.chaoslib.common.api.example.block.BellHitboxExample;
+import dev.elifian.chaoslib.common.api.example.block.HitboxFanBlockEntity;
+import dev.elifian.chaoslib.common.api.example.block.HitboxFanExample;
 import dev.elifian.chaoslib.common.api.example.block.ItemPipeExample;
 import dev.elifian.chaoslib.common.api.example.block.RetainedBlockExample;
 import dev.elifian.chaoslib.common.api.example.block.RetainedChestExample;
 import dev.elifian.chaoslib.common.api.example.block.RetainedLampExample;
+import dev.elifian.chaoslib.common.api.example.block.VanillaBarrelAnimationExample;
+import dev.elifian.chaoslib.common.api.example.block.VanillaLodestoneRetainedExample;
 import dev.elifian.chaoslib.common.api.example.entity.AnimatedEntityExample;
+import dev.elifian.chaoslib.common.api.example.entity.CowHitboxExample;
 import dev.elifian.chaoslib.common.api.example.entity.DragonMobExample;
 import dev.elifian.chaoslib.common.api.example.entity.GroundWalkerExample;
 import dev.elifian.chaoslib.common.api.example.entity.MultipartMobExample;
 import dev.elifian.chaoslib.common.api.example.entity.SpiderMobExample;
 import dev.elifian.chaoslib.common.api.example.entity.TridentProjectileExample;
+import dev.elifian.chaoslib.common.api.example.entity.VanillaPigAnimationExample;
 import dev.elifian.chaoslib.common.api.example.entity.WallCrawlerExample;
 import dev.elifian.chaoslib.common.api.example.item.TridentItemExample;
 import dev.elifian.chaoslib.common.api.example.renderer.AnimatedEntityRetainedRenderer;
@@ -21,6 +31,8 @@ import dev.elifian.chaoslib.common.api.example.renderer.GroundWalkerRetainedRend
 import dev.elifian.chaoslib.common.api.example.renderer.MultipartMobRetainedRenderer;
 import dev.elifian.chaoslib.common.api.example.renderer.SpiderMobRetainedRenderer;
 import dev.elifian.chaoslib.common.api.example.renderer.TridentProjectileRetainedRenderer;
+import dev.elifian.chaoslib.common.api.example.renderer.VanillaExampleRenderers;
+import dev.elifian.chaoslib.common.api.hitbox.ChaosHitboxes;
 import dev.elifian.chaoslib.common.config.ChaosLibCommonConfig;
 import dev.elifian.chaoslib.common.engine.entity.ChaosRetainedEntityDispatcher;
 import dev.elifian.chaoslib.common.engine.entity.ChaosRetainedEntityRenderers;
@@ -31,7 +43,9 @@ import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 
@@ -39,6 +53,8 @@ import java.util.function.Supplier;
 //#if MC >= 26.3
 //$$ import net.minecraft.core.registries.Registries;
 //$$ import net.minecraft.resources.ResourceKey;
+//$$ import net.minecraft.world.entity.EntityTypes;
+//$$ import net.minecraft.world.level.block.entity.BlockEntityTypes;
 //#endif
 
 public final class ChaosExampleRegistrations {
@@ -53,11 +69,19 @@ public final class ChaosExampleRegistrations {
     private static Supplier<Block> retainedBlock;
     private static Supplier<Block> retainedChest;
     private static Supplier<Block> retainedLamp;
+    private static Supplier<BlockEntityType<HitboxFanBlockEntity>> hitboxFanType;
 
     private ChaosExampleRegistrations() {
     }
 
     public static void register() {
+        registerMobs();
+        registerBlocks();
+        registerHitboxes();
+        registerTrident();
+    }
+
+    private static void registerMobs() {
         multipartEntity = Services.REGISTRATION.registerEntityType(ChaosLib.id(ChaosExampleContent.MULTIPART_ENTITY_ID),
                 () -> EntityType.Builder.of(MultipartMobExample::new, MobCategory.CREATURE)
                         .sized(0.9f, 1.9f)
@@ -93,7 +117,9 @@ public final class ChaosExampleRegistrations {
                         .sized(0.8f, 1.6f)
                         .clientTrackingRange(10)
                         .build(entityKey(ChaosExampleContent.ANIMATED_ENTITY_ID)));
+    }
 
+    private static void registerBlocks() {
         retainedBlock = Services.REGISTRATION.registerBlock(ChaosLib.id(ChaosExampleContent.RETAINED_BLOCK_ID),
                 () -> new RetainedBlockExample(blockProperties(ChaosExampleContent.RETAINED_BLOCK_ID).mapColor(MapColor.STONE).strength(3.0f).sound(SoundType.STONE).noOcclusion()));
 
@@ -123,7 +149,16 @@ public final class ChaosExampleRegistrations {
 
         Services.REGISTRATION.registerItem(ChaosLib.id(ChaosExampleContent.RETAINED_WHITE_LAMP_ID),
                 () -> new BlockItem(whiteLamp.get(), blockItemProperties(ChaosExampleContent.RETAINED_WHITE_LAMP_ID)));
+    }
 
+    private static void registerHitboxes() {
+        Supplier<Block> fan = Services.REGISTRATION.registerBlock(ChaosLib.id(ChaosExampleContent.HITBOX_FAN_ID), () -> new HitboxFanExample(blockProperties(ChaosExampleContent.HITBOX_FAN_ID).mapColor(MapColor.METAL).strength(1.0f).sound(SoundType.COPPER).noOcclusion(), () -> hitboxFanType.get()));
+        hitboxFanType = Services.REGISTRATION.registerBlockEntityType(ChaosLib.id(ChaosExampleContent.HITBOX_FAN_ID), (pos, state) -> new HitboxFanBlockEntity(hitboxFanType.get(), pos, state), fan);
+        Services.REGISTRATION.registerItem(ChaosLib.id(ChaosExampleContent.HITBOX_FAN_ID), () -> new BlockItem(fan.get(), blockItemProperties(ChaosExampleContent.HITBOX_FAN_ID)));
+        registerVanillaExamples();
+    }
+
+    private static void registerTrident() {
         tridentProjectile = Services.REGISTRATION.registerEntityType(ChaosLib.id(ChaosExampleContent.TRIDENT_PROJECTILE_ID),
                 () -> EntityType.Builder.<TridentProjectileExample>of(TridentProjectileExample::new, MobCategory.MISC)
                         .sized(0.5f, 0.5f)
@@ -175,6 +210,7 @@ public final class ChaosExampleRegistrations {
         Services.REGISTRATION.registerEntityRenderer(wallCrawlerEntity, ChaosRetainedEntityDispatcher::new);
         Services.REGISTRATION.registerEntityRenderer(animatedEntity, ChaosRetainedEntityDispatcher::new);
         Services.REGISTRATION.registerEntityRenderer(tridentProjectile, ChaosRetainedEntityDispatcher::new);
+        VanillaExampleRenderers.register();
     }
 
 //#if MC >= 26.3
@@ -193,6 +229,15 @@ public final class ChaosExampleRegistrations {
     //$$ private static Item.Properties blockItemProperties(String id) {
         //$$ return itemProperties(id).useBlockDescriptionPrefix();
     //$$ }
+//$$
+    //$$ private static void registerVanillaExamples() {
+        //$$ ChaosHitboxes.blockEntity(BlockEntityTypes.BELL, new BellHitboxExample());
+        //$$ ChaosHitboxes.entity(EntityTypes.COW, new CowHitboxExample());
+        //$$ ChaosAnimations.blockEntity(BlockEntityTypes.BARREL, new VanillaBarrelAnimationExample());
+        //$$ ChaosBlockModels.hide(Blocks.BARREL);
+        //$$ ChaosAnimations.entity(EntityTypes.PIG, new VanillaPigAnimationExample());
+        //$$ ChaosRetainedBlocks.register(Blocks.LODESTONE, new VanillaLodestoneRetainedExample());
+    //$$ }
 //#else
     private static String entityKey(String id) {
         return id;
@@ -208,6 +253,15 @@ public final class ChaosExampleRegistrations {
 
     private static Item.Properties blockItemProperties(String id) {
         return new Item.Properties();
+    }
+
+    private static void registerVanillaExamples() {
+        ChaosHitboxes.blockEntity(BlockEntityType.BELL, new BellHitboxExample());
+        ChaosHitboxes.entity(EntityType.COW, new CowHitboxExample());
+        ChaosAnimations.blockEntity(BlockEntityType.BARREL, new VanillaBarrelAnimationExample());
+        ChaosBlockModels.hide(Blocks.BARREL);
+        ChaosAnimations.entity(EntityType.PIG, new VanillaPigAnimationExample());
+        ChaosRetainedBlocks.register(Blocks.LODESTONE, new VanillaLodestoneRetainedExample());
     }
 //#endif
 }
