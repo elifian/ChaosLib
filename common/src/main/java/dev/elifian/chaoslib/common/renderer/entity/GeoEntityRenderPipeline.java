@@ -13,13 +13,14 @@ import net.minecraft.world.entity.Entity;
 
 import java.util.Set;
 
-public final class GeoEntityRenderPipeline<T extends Entity & GeoAnimatable> {
+public final class GeoEntityRenderPipeline<T extends Entity> {
     public void render(GeoEntityRenderer<T> renderer, T entity, float entityYaw, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight) {
-        GeoResourceSet<T> resources = renderer.getGeoModel().getResourceSet();
-        GeoRenderPolicy<T> renderPolicy = renderer.getGeoModel().getRenderPolicy();
-        BakedGeoModel model = renderer.getGeoModel().getBakedModel(resources.getModelResource(entity));
-        ResourceLocation texture = resources.getTextureResource(entity);
-        AnimatedBoneSelection dynamicSelection = renderPolicy.getLiveRenderBones(entity);
+        GeoAnimatable animatable = renderer.getAnimatable(entity);
+        GeoResourceSet<GeoAnimatable> resources = renderer.getGeoModel().getResourceSet();
+        GeoRenderPolicy<GeoAnimatable> renderPolicy = renderer.getGeoModel().getRenderPolicy();
+        BakedGeoModel model = renderer.getGeoModel().getBakedModel(resources.getModelResource(animatable));
+        ResourceLocation texture = resources.getTextureResource(animatable);
+        AnimatedBoneSelection dynamicSelection = renderPolicy.getLiveRenderBones(animatable);
         Set<String> dynamicRenderBones;
         if (dynamicSelection.isAll() || dynamicSelection.isNone()) {
             dynamicRenderBones = null;
@@ -27,7 +28,7 @@ public final class GeoEntityRenderPipeline<T extends Entity & GeoAnimatable> {
             Set<String> resolved = dynamicSelection.resolve(model);
             dynamicRenderBones = resolved.isEmpty() ? null : resolved;
         }
-        Set<String> emissiveRenderBones = renderPolicy.getResolvedEmissiveBones(entity, model, dynamicRenderBones);
+        Set<String> emissiveRenderBones = renderPolicy.getResolvedEmissiveBones(animatable, model, dynamicRenderBones);
         int packedOverlay = renderer.getPackedOverlay(entity, 0.0f);
         float renderAlpha = renderer.getRenderAlpha(entity, partialTick);
         renderer.primeResolvedRenderBones(dynamicRenderBones, emissiveRenderBones, dynamicSelection.isAll());

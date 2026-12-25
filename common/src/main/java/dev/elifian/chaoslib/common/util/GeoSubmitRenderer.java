@@ -4,6 +4,7 @@ package dev.elifian.chaoslib.common.util;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.elifian.chaoslib.common.cache.object.BakedGeoModel;
 import dev.elifian.chaoslib.common.cache.object.GeoBone;
+import dev.elifian.chaoslib.common.gpu.mesh.ChaosGpuGeoMesh.UvRegion;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
@@ -21,10 +22,14 @@ public final class GeoSubmitRenderer {
     }
 
     public static void submitModel(SubmitNodeCollector collector, PoseStack poseStack, RenderType renderType, BakedGeoModel model, int packedLight, int packedOverlay, int tint) {
-        submitModel(collector, poseStack, renderType, model, null, packedLight, packedOverlay, tint);
+        submitModel(collector, poseStack, renderType, model, null, null, packedLight, null, packedOverlay, tint);
     }
 
-    public static void submitModel(SubmitNodeCollector collector, PoseStack poseStack, RenderType renderType, BakedGeoModel model, @Nullable Set<String> includedBones, int packedLight, int packedOverlay, int tint) {
+    /**
+     * Captures the posed bones now and draws them when the collector runs. Bone lights are indexed in depth-first bone
+     * order, as {@link GeoImmediateRenderer#forEachBone} counts; null lights every bone with packedLight.
+     */
+    public static void submitModel(SubmitNodeCollector collector, PoseStack poseStack, RenderType renderType, BakedGeoModel model, @Nullable Set<String> includedBones, @Nullable UvRegion uvRegion, int packedLight, @Nullable int[] boneLights, int packedOverlay, int tint) {
         List<GeoBone> bones = model.orderedBones();
         float[] transforms = new float[bones.size() * TRANSFORM_STRIDE];
         boolean[] flags = new boolean[bones.size() * FLAG_STRIDE];
@@ -38,13 +43,13 @@ public final class GeoSubmitRenderer {
             }
             PoseStack modelPose = new PoseStack();
             modelPose.last().set(pose);
-            if (includedBones == null) {
+            if (includedBones == null && uvRegion == null && boneLights == null) {
                 GeoImmediateRenderer.renderModel(model, modelPose, buffer, packedLight, packedOverlay, tint);
                 return;
             }
             GeoImmediateRenderer.forEachBone(model, modelPose, (index, bone, bonePose) -> {
-                if (includedBones.contains(bone.getName())) {
-                    GeoImmediateRenderer.renderCubes(bonePose, bone, buffer, packedLight, packedOverlay, tint);
+                if (includedBones == null || includedBones.contains(bone.getName())) {
+                    GeoImmediateRenderer.renderCubes(bonePose, bone, buffer, uvRegion, boneLights == null ? packedLight : boneLights[index], packedOverlay, tint);
                 }
             });
         });

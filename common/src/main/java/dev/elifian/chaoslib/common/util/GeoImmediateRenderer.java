@@ -7,7 +7,9 @@ import dev.elifian.chaoslib.common.cache.object.GeoBone;
 import dev.elifian.chaoslib.common.cache.object.GeoCube;
 import dev.elifian.chaoslib.common.cache.object.GeoQuad;
 import dev.elifian.chaoslib.common.cache.object.GeoVertex;
+import dev.elifian.chaoslib.common.gpu.mesh.ChaosGpuGeoMesh.UvRegion;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
+import org.jetbrains.annotations.Nullable;
 
 @ClientOnly
 public final class GeoImmediateRenderer {
@@ -62,14 +64,15 @@ public final class GeoImmediateRenderer {
         }
     }
 
-    public static int renderCubes(PoseStack poseStack, GeoBone bone, VertexConsumer buffer, int packedLight, int packedOverlay, int tint) {
+    /** Draws the bone's own cubes; a UV region maps its bounds to the whole texture, as the GPU mesh of a render pass does. */
+    public static int renderCubes(PoseStack poseStack, GeoBone bone, VertexConsumer buffer, @Nullable UvRegion uvRegion, int packedLight, int packedOverlay, int tint) {
         float red = ((tint >>> 24) & 0xFF) / 255.0f;
         float green = ((tint >>> 16) & 0xFF) / 255.0f;
         float blue = ((tint >>> 8) & 0xFF) / 255.0f;
         float alpha = (tint & 0xFF) / 255.0f;
         int vertices = 0;
         for (GeoCube cube : bone.getCubes()) {
-            vertices += renderCube(poseStack, cube, buffer, packedLight, packedOverlay, red, green, blue, alpha);
+            vertices += renderCube(poseStack, cube, buffer, uvRegion, packedLight, packedOverlay, red, green, blue, alpha);
         }
         return vertices;
     }
@@ -83,7 +86,7 @@ public final class GeoImmediateRenderer {
         int vertices = 0;
         if (!bone.isHidingChildren()) {
             for (GeoCube cube : bone.getCubes()) {
-                vertices += renderCube(poseStack, cube, buffer, packedLight, packedOverlay, red, green, blue, alpha);
+                vertices += renderCube(poseStack, cube, buffer, null, packedLight, packedOverlay, red, green, blue, alpha);
             }
 
             for (GeoBone child : bone.getChildBones()) {
@@ -95,7 +98,7 @@ public final class GeoImmediateRenderer {
         return vertices;
     }
 
-    private static int renderCube(PoseStack poseStack, GeoCube cube, VertexConsumer buffer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
+    private static int renderCube(PoseStack poseStack, GeoCube cube, VertexConsumer buffer, @Nullable UvRegion uvRegion, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
         poseStack.pushPose();
         RenderUtils.translateToPivotPoint(poseStack, cube);
         RenderUtils.rotateMatrixAroundCube(poseStack, cube);
@@ -107,7 +110,11 @@ public final class GeoImmediateRenderer {
             if (quad == null) continue;
             vertices += quad.vertices().length;
 
-            for (GeoVertex vertex : quad.vertices()) addVertex(buffer, pose, quad, vertex, packedLight, packedOverlay, red, green, blue, alpha);
+            for (GeoVertex vertex : quad.vertices()) {
+                float u = uvRegion == null ? vertex.texU() : (vertex.texU() - uvRegion.minU()) / uvRegion.width();
+                float v = uvRegion == null ? vertex.texV() : (vertex.texV() - uvRegion.minV()) / uvRegion.height();
+                addVertex(buffer, pose, quad, vertex, u, v, packedLight, packedOverlay, red, green, blue, alpha);
+            }
         }
 
         poseStack.popPose();
@@ -115,19 +122,19 @@ public final class GeoImmediateRenderer {
     }
 
 //#if MC >= 1.21.1
-    //$$ private static void addVertex(VertexConsumer buffer, PoseStack.Pose pose, GeoQuad quad, GeoVertex vertex, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
+    //$$ private static void addVertex(VertexConsumer buffer, PoseStack.Pose pose, GeoQuad quad, GeoVertex vertex, float u, float v, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
         //$$ buffer.addVertex(pose, vertex.x(), vertex.y(), vertex.z())
                 //$$ .setColor(red, green, blue, alpha)
-                //$$ .setUv(vertex.texU(), vertex.texV())
+                //$$ .setUv(u, v)
                 //$$ .setOverlay(packedOverlay)
                 //$$ .setLight(packedLight)
                 //$$ .setNormal(pose, quad.normalX(), quad.normalY(), quad.normalZ());
     //$$ }
 //#else
-    private static void addVertex(VertexConsumer buffer, PoseStack.Pose pose, GeoQuad quad, GeoVertex vertex, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
+    private static void addVertex(VertexConsumer buffer, PoseStack.Pose pose, GeoQuad quad, GeoVertex vertex, float u, float v, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
         buffer.vertex(pose.pose(), vertex.x(), vertex.y(), vertex.z())
                 .color(red, green, blue, alpha)
-                .uv(vertex.texU(), vertex.texV())
+                .uv(u, v)
                 .overlayCoords(packedOverlay)
                 .uv2(packedLight)
                 .normal(pose.normal(), quad.normalX(), quad.normalY(), quad.normalZ())

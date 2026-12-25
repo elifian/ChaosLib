@@ -1,6 +1,7 @@
 package dev.elifian.chaoslib.common.client.animation;
 
 import dev.elifian.chaoslib.common.api.animatable.GeoAnimatable;
+import dev.elifian.chaoslib.common.api.animation.ChaosAnimations;
 import dev.elifian.chaoslib.common.network.s2c.GeoAnimationTriggerS2CPacket;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
 import net.minecraft.client.Minecraft;
@@ -15,8 +16,7 @@ public final class GeoAnimationClientHandler {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null) return;
         Entity entity = minecraft.level.getEntity(packet.entityId());
-        if (entity instanceof GeoAnimatable animatable) {
-            animatable.getAnimatableInstanceCache().getManager().triggerAnimation(packet.animation(), packet.blendMode());
-        }
+        GeoAnimatable animatable = entity == null ? null : ChaosAnimations.of(entity);
+        if (animatable != null) animatable.getAnimatableInstanceCache().getManager().triggerAnimation(packet.animation(), packet.blendMode());
     }
 }
