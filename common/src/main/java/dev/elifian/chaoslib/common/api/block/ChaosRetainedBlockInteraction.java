@@ -1,173 +1,25 @@
 package dev.elifian.chaoslib.common.api.block;
 
 import dev.elifian.chaoslib.common.api.ChaosApi;
-import dev.elifian.chaoslib.common.client.block.ChaosAnimatedBlockInteraction;
-import dev.elifian.chaoslib.common.engine.block.ChaosRetainedBlockCollision;
-import dev.elifian.chaoslib.common.engine.block.ChaosRetainedBlockParts;
-import dev.elifian.chaoslib.common.engine.block.ChaosRetainedPlacement;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.phys.shapes.BooleanOp;
-import net.minecraft.world.phys.shapes.Shapes;
-import net.minecraft.world.phys.shapes.VoxelShape;
-import org.jetbrains.annotations.Nullable;
-import org.joml.Matrix4d;
-import org.joml.Matrix4f;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.Optional;
 
 /**
- * Clickable zones of a {@link ChaosRetainedBlock} built from its {@link ChaosRetainedBlock#getInteractionParts}
- * bones, so one block can expose several buttons without a block entity. A Block subclass returns
- * {@link #buildShape} from getShape and calls {@link #resolvePart} from its use handler.
+ * Holds link stubs of the part queries 3.0 had here, so mods built against it keep loading; the stubs do nothing.
+ * Parts of any block come from {@code ChaosHitboxes.of}, and a block gets them from a {@code ChaosHitboxProvider}.
  */
 @ChaosApi.Since("2.2.0")
+@Deprecated(forRemoval = true)
+@ChaosApi.Removed(name = "invalidateCaches", descriptor = "()V", since = "3.1.0", isStatic = true, replacement = "ChaosHitboxes.of and ChaosHitboxProvider")
+@ChaosApi.Removed(name = "buildShape", descriptor = "(Ldev/elifian/chaoslib/common/api/block/ChaosRetainedBlock;Lnet/minecraft/world/level/block/state/BlockState;)Lnet/minecraft/world/phys/shapes/VoxelShape;", since = "3.1.0", isStatic = true, replacement = "ChaosHitboxes.of and ChaosHitboxProvider")
+@ChaosApi.Removed(name = "resolvePart", descriptor = "(Ldev/elifian/chaoslib/common/api/block/ChaosRetainedBlock;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/BlockHitResult;)Ljava/util/Optional;", since = "3.1.0", isStatic = true, replacement = "ChaosHitboxes.of and ChaosHitboxProvider")
+@ChaosApi.Removed(name = "resolvePart", descriptor = "(Ldev/elifian/chaoslib/common/api/block/ChaosRetainedBlock;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/core/Direction;)Ljava/util/Optional;", since = "3.1.0", isStatic = true, replacement = "ChaosHitboxes.of and ChaosHitboxProvider")
+@ChaosApi.Removed(name = "resolvePartOrNull", descriptor = "(Ldev/elifian/chaoslib/common/api/block/ChaosRetainedBlock;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/BlockHitResult;)Ljava/lang/String;", since = "3.1.0", isStatic = true, replacement = "ChaosHitboxes.of and ChaosHitboxProvider")
+@ChaosApi.Removed(name = "resolvePart", descriptor = "(Lnet/minecraft/world/level/Level;Ldev/elifian/chaoslib/common/api/block/ChaosRetainedBlock;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/BlockHitResult;)Ljava/util/Optional;", since = "3.1.0", isStatic = true, replacement = "ChaosHitboxes.of and ChaosHitboxProvider")
+@ChaosApi.Removed(name = "resolveLocalFace", descriptor = "(Lnet/minecraft/world/level/Level;Ldev/elifian/chaoslib/common/api/block/ChaosRetainedBlock;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/core/Direction;", since = "3.1.0", isStatic = true, replacement = "ChaosHitboxes.of and ChaosHitboxProvider")
+@ChaosApi.Removed(name = "resolvePartBoxes", descriptor = "(Ldev/elifian/chaoslib/common/api/block/ChaosRetainedBlock;Lnet/minecraft/world/level/block/state/BlockState;)Ljava/util/Map;", since = "3.1.0", isStatic = true, replacement = "ChaosHitboxes.of and ChaosHitboxProvider")
+@ChaosApi.Removed(name = "animatedBoneDeltas", descriptor = "(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Ldev/elifian/chaoslib/common/api/block/ChaosRetainedBlock;)Ljava/util/Map;", since = "3.1.0", isStatic = true, replacement = "ChaosHitboxes.of and ChaosHitboxProvider")
+@ChaosApi.Removed(name = "resolveLocalFace", descriptor = "(Ldev/elifian/chaoslib/common/api/block/ChaosRetainedBlock;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/Direction;)Lnet/minecraft/core/Direction;", since = "3.1.0", isStatic = true, replacement = "ChaosHitboxes.of and ChaosHitboxProvider")
+@ChaosApi.Removed(name = "resolveWorldFace", descriptor = "(Ldev/elifian/chaoslib/common/api/block/ChaosRetainedBlock;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/Direction;)Lnet/minecraft/core/Direction;", since = "3.1.0", isStatic = true, replacement = "ChaosHitboxes.of and ChaosHitboxProvider")
 public final class ChaosRetainedBlockInteraction {
-    private static final Map<BlockState, Map<String, AABB>> PART_BOX_CACHE = new ConcurrentHashMap<>();
-    private static final double ANIMATED_HIT_TOLERANCE = 0.125d;
-
     private ChaosRetainedBlockInteraction() {
-    }
-
-    /** Drops cached rest-pose part boxes so they are rebuilt from the currently loaded models. */
-    public static void invalidateCaches() {
-        PART_BOX_CACHE.clear();
-        ChaosRetainedBlockParts.invalidateCaches();
-    }
-
-    /**
-     * Union of the interaction parts placed like the rendered instance (offset, yaw, scale, appearance root), or
-     * {@link Shapes#block()} if the block declares none. Rotated parts contribute their axis-aligned bounds.
-     */
-    public static VoxelShape buildShape(ChaosRetainedBlock block, BlockState state) {
-        String[] parts = block.getInteractionParts(state);
-        ChaosRetainedAppearance appearance = block.getAppearance(state);
-        if (parts.length == 0 || appearance == null) return Shapes.block();
-
-        Matrix4d placement = ChaosRetainedPlacement.modelToBlock(block, state, appearance);
-        VoxelShape shape = Shapes.empty();
-        for (String part : parts) {
-            Optional<AABB> local = ChaosRetainedBlockParts.boneBounds(appearance.model(), part);
-            if (local.isEmpty()) continue;
-            shape = Shapes.joinUnoptimized(shape, Shapes.create(ChaosRetainedPlacement.transformBox(local.get(), placement)), BooleanOp.OR);
-        }
-        return shape.isEmpty() ? Shapes.block() : shape.optimize();
-    }
-
-    /** Interaction part whose rest-pose bounds contain the hit location. */
-    public static Optional<String> resolvePart(ChaosRetainedBlock block, BlockState state, BlockHitResult hit) {
-        BlockPos pos = hit.getBlockPos();
-        Vec3 local = hit.getLocation().subtract(pos.getX(), pos.getY(), pos.getZ());
-        return resolvePart(block, state, local, hit.getDirection());
-    }
-
-    /**
-     * Interaction part whose rest-pose bounds contain localHit, the hit location minus the block position.
-     * worldFace does not restrict matching.
-     */
-    public static Optional<String> resolvePart(ChaosRetainedBlock block, BlockState state, Vec3 localHit, @Nullable Direction worldFace) {
-        String[] parts = block.getInteractionParts(state);
-        ChaosRetainedAppearance appearance = block.getAppearance(state);
-        if (parts.length == 0 || appearance == null) return Optional.empty();
-
-        Matrix4d placement = ChaosRetainedPlacement.modelToBlock(block, state, appearance);
-        for (String part : parts) {
-            Optional<AABB> local = ChaosRetainedBlockParts.boneBounds(appearance.model(), part);
-            if (local.isPresent() && ChaosRetainedPlacement.transformBox(local.get(), placement).inflate(1.0E-5).contains(localHit.x, localHit.y, localHit.z)) {
-                return Optional.of(part);
-            }
-        }
-        return Optional.empty();
-    }
-
-    public static @Nullable String resolvePartOrNull(ChaosRetainedBlock block, BlockState state, BlockHitResult hit) {
-        return resolvePart(block, state, hit).orElse(null);
-    }
-
-    /**
-     * Part the hit landed on, using the animated pose for parts with
-     * {@link ChaosRetainedBlock#usesAnimatedInteractionPose} and the rest pose for the others. Works on both sides;
-     * use it for animated blocks, whose parts leave their rest-pose bounds.
-     */
-    public static Optional<String> resolvePart(Level level, ChaosRetainedBlock block, BlockState state, BlockHitResult hit) {
-        Optional<ChaosRetainedBlockCollision.AnimatedPartHit> animated = ChaosRetainedBlockCollision.animatedPartAt(level, hit.getBlockPos(), hit.getLocation(), ANIMATED_HIT_TOLERANCE);
-        if (animated.isPresent()) return Optional.of(animated.get().partName());
-        return resolvePart(block, state, hit);
-    }
-
-    /**
-     * Clicked face in the part's own orientation: animated parts follow the current animation, so a spinning part
-     * reports the side actually hit.
-     */
-    public static Direction resolveLocalFace(Level level, ChaosRetainedBlock block, BlockState state, BlockHitResult hit) {
-        return ChaosRetainedBlockCollision.animatedPartAt(level, hit.getBlockPos(), hit.getLocation(), ANIMATED_HIT_TOLERANCE).map(ChaosRetainedBlockCollision.AnimatedPartHit::localFace).orElseGet(() -> resolveLocalFace(block, state, hit.getDirection()));
-    }
-
-    /**
-     * Interaction part boxes by bone name in block-local coordinates, placed like the rendered instance, for debug
-     * views. Cached per block state, so calling it every frame for thousands of blocks is cheap.
-     */
-    public static Map<String, AABB> resolvePartBoxes(ChaosRetainedBlock block, BlockState state) {
-        Map<String, AABB> cached = PART_BOX_CACHE.get(state);
-        if (cached != null) return cached;
-
-        String[] parts = block.getInteractionParts(state);
-        ChaosRetainedAppearance appearance = block.getAppearance(state);
-        Map<String, AABB> boxes;
-        if (parts.length == 0 || appearance == null) {
-            boxes = Map.of();
-        } else {
-            boxes = new LinkedHashMap<>();
-            Matrix4d placement = ChaosRetainedPlacement.modelToBlock(block, state, appearance);
-            for (String part : parts) {
-                ChaosRetainedBlockParts.boneBounds(appearance.model(), part).ifPresent(local -> boxes.put(part, ChaosRetainedPlacement.transformBox(local, placement)));
-            }
-        }
-        PART_BOX_CACHE.put(state, boxes);
-        return boxes;
-    }
-
-    /**
-     * For every part with {@link ChaosRetainedBlock#usesAnimatedInteractionPose}, the block-local matrix, in blocks
-     * from the block's minimum corner, that carries the part's rest-pose geometry to its current animated pose,
-     * with offset, yaw, scale and appearance root included. Client side only; empty if nothing animates.
-     */
-    public static Map<String, Matrix4f> animatedBoneDeltas(BlockPos pos, BlockState state, ChaosRetainedBlock block) {
-        return ChaosAnimatedBlockInteraction.boneDeltas(pos, state, block);
-    }
-
-    /**
-     * Hit face in the model's unrotated orientation, undoing {@link ChaosRetainedBlock#getYawSteps}, so the model's
-     * front stays the front for every placed facing. Up and down pass through.
-     */
-    public static Direction resolveLocalFace(ChaosRetainedBlock block, BlockState state, Direction worldFace) {
-        return rotateFace(worldFace, -(block.getYawSteps(state) & 3));
-    }
-
-    /** World face a placed instance shows for its model-local face; the inverse of {@link #resolveLocalFace}. */
-    public static Direction resolveWorldFace(ChaosRetainedBlock block, BlockState state, Direction localFace) {
-        return rotateFace(localFace, block.getYawSteps(state) & 3);
-    }
-
-    private static Direction rotateFace(Direction face, int yawSteps) {
-        if (face.getAxis() == Direction.Axis.Y) return face;
-        double angle = yawSteps * (Math.PI * 0.5);
-        double cosAngle = Math.cos(angle);
-        double sinAngle = Math.sin(angle);
-        double faceX = face.getStepX();
-        double faceZ = face.getStepZ();
-        int rotatedX = (int) Math.round(cosAngle * faceX + sinAngle * faceZ);
-        int rotatedZ = (int) Math.round(-sinAngle * faceX + cosAngle * faceZ);
-        for (Direction candidate : Direction.Plane.HORIZONTAL) {
-            if (candidate.getStepX() == rotatedX && candidate.getStepZ() == rotatedZ) return candidate;
-        }
-        return face;
     }
 }

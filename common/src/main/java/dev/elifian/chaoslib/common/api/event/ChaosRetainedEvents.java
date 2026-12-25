@@ -1,7 +1,7 @@
 package dev.elifian.chaoslib.common.api.event;
 
 import dev.elifian.chaoslib.common.api.ChaosApi;
-import dev.elifian.chaoslib.common.platform.Services;
+import dev.elifian.chaoslib.common.platform.ClientServices;
 import dev.elifian.chaoslib.common.platform.render.ChaosWorldRenderStageListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionResult;
@@ -18,18 +18,20 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * (server or client main thread, or the render thread for render stages) and must not block.
  */
 @ChaosApi.Since("2.2.0")
+@ChaosApi.Removed(name = "onPartUse", descriptor = "(Ldev/elifian/chaoslib/common/api/event/ChaosRetainedEvents$PartUse;)V", since = "3.1.0", isStatic = true, replacement = "ChaosHitboxProvider.use")
+@ChaosApi.Removed(name = "firePartUse", descriptor = "(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/player/Player;Ljava/lang/String;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;", since = "3.1.0", isStatic = true, replacement = "ChaosHitboxProvider.use")
+@ChaosApi.Removed(name = "hasPartUseListeners", descriptor = "()Z", since = "3.1.0", isStatic = true, replacement = "ChaosHitboxProvider.use")
 public final class ChaosRetainedEvents {
-    private static final List<PartUse> PART_USE = new CopyOnWriteArrayList<>();
     private static final List<AnimationFinished> ANIMATION_FINISHED = new CopyOnWriteArrayList<>();
     private static final List<ColoredLightChanged> COLORED_LIGHT_CHANGED = new CopyOnWriteArrayList<>();
 
     private ChaosRetainedEvents() {
     }
 
-    /** A player used a retained block; part is the resolved interaction part or null. */
+    /** Link stub for mods built against 3.0; never fired. A block's part use goes to ChaosHitboxProvider.use. */
+    @Deprecated(forRemoval = true)
     @FunctionalInterface
     public interface PartUse {
-        /** Returns {@link InteractionResult#PASS} to let other listeners and the block handle the use. */
         InteractionResult onPartUse(Level level, BlockPos pos, BlockState state, Player player, String part, BlockHitResult hit);
     }
 
@@ -45,10 +47,6 @@ public final class ChaosRetainedEvents {
         void onColoredLightChanged(Level level, BlockPos min, BlockPos max);
     }
 
-    public static void onPartUse(PartUse listener) {
-        PART_USE.add(listener);
-    }
-
     public static void onAnimationFinished(AnimationFinished listener) {
         ANIMATION_FINISHED.add(listener);
     }
@@ -59,16 +57,7 @@ public final class ChaosRetainedEvents {
 
     /** Registers a listener invoked at each world render stage. Client side only. */
     public static void onRenderStage(ChaosWorldRenderStageListener listener) {
-        Services.RENDER_EVENTS.registerWorldRenderStageListener(listener);
-    }
-
-    /** Fires {@link PartUse}; returns the first non-PASS result or PASS. */
-    public static InteractionResult firePartUse(Level level, BlockPos pos, BlockState state, Player player, String part, BlockHitResult hit) {
-        for (PartUse listener : PART_USE) {
-            InteractionResult result = listener.onPartUse(level, pos, state, player, part, hit);
-            if (result != InteractionResult.PASS) return result;
-        }
-        return InteractionResult.PASS;
+        ClientServices.RENDER_EVENTS.registerWorldRenderStageListener(listener);
     }
 
     public static void fireAnimationFinished(Level level, BlockPos pos, BlockState state, float cycle) {
@@ -77,9 +66,5 @@ public final class ChaosRetainedEvents {
 
     public static void fireColoredLightChanged(Level level, BlockPos min, BlockPos max) {
         for (ColoredLightChanged listener : COLORED_LIGHT_CHANGED) listener.onColoredLightChanged(level, min, max);
-    }
-
-    public static boolean hasPartUseListeners() {
-        return !PART_USE.isEmpty();
     }
 }

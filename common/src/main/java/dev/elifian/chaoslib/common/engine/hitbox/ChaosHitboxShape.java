@@ -1,36 +1,60 @@
-package dev.elifian.chaoslib.common.engine.block;
+package dev.elifian.chaoslib.common.engine.hitbox;
 
 import dev.elifian.chaoslib.common.api.block.ChaosRetainedCollisionSettings;
+import dev.elifian.chaoslib.common.api.hitbox.ChaosHitbox;
 import dev.elifian.chaoslib.common.api.multipart.GeoMultipartSweepResult;
 import dev.elifian.chaoslib.common.multipart.interaction.GeoMultipartHitboxMath;
+import java.util.List;
 import java.util.Optional;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.ArrayVoxelShape;
 import net.minecraft.world.phys.shapes.BitSetDiscreteVoxelShape;
+import org.jetbrains.annotations.Nullable;
 //#if MC >= 26.3
 //$$ import it.unimi.dsi.fastutil.doubles.DoubleArrayList;
 //$$ import it.unimi.dsi.fastutil.doubles.DoubleList;
 //$$ import net.minecraft.world.phys.shapes.VoxelShape;
 //#endif
 
+/**
+ * Shape of oriented {@link ChaosHitbox} parts. Its voxel bounds are the enclosing box, so broad-phase checks stay
+ * vanilla; {@link #collide} sweeps and {@link #clip} rays against the turned boxes themselves. Parts are in world
+ * coordinates, so collide works on the unmoved shape the hitbox collision path adds, and clip on the block shape
+ * vanilla hands to {@code BlockGetter.clip} without moving it.
+ */
 //#if MC >= 26.3
-//$$ public final class ChaosRetainedBlockVoxelShape extends VoxelShape {
+//$$ public final class ChaosHitboxShape extends VoxelShape {
 //#else
-public final class ChaosRetainedBlockVoxelShape extends ArrayVoxelShape {
+public final class ChaosHitboxShape extends ArrayVoxelShape {
 //#endif
     private static final double CONTACT_BACKOFF = 1.0E-7d;
-    private final ChaosRetainedBlockCollision.Part part;
-    private final AABB envelope;
+    private final List<ChaosHitbox> parts;
 
-    public ChaosRetainedBlockCollision.Part part() {
-        return this.part;
+    public List<ChaosHitbox> parts() {
+        return this.parts;
+    }
+
+    @Override
+    public @Nullable BlockHitResult clip(Vec3 from, Vec3 to, BlockPos pos) {
+        Optional<ChaosHitboxRays.Hit> hit = ChaosHitboxRays.nearest(this.parts, null, from, to, 0.0d);
+        if (hit.isEmpty()) return null;
+        Vec3 location = hit.get().location();
+        return new BlockHitResult(location, ChaosHitboxRays.face(hit.get().part(), location), pos, false);
     }
 
     @Override
     public double collide(Direction.Axis axis, AABB collisionBox, double desiredOffset) {
-        if (Math.abs(desiredOffset) < 1.0E-7d || !overlapsOnOtherAxes(axis, collisionBox, desiredOffset)) {
+        double offset = desiredOffset;
+        for (ChaosHitbox part : this.parts) offset = collide(part, axis, collisionBox, offset);
+        return offset;
+    }
+
+    private double collide(ChaosHitbox part, Direction.Axis axis, AABB collisionBox, double desiredOffset) {
+        if (Math.abs(desiredOffset) < 1.0E-7d || !overlapsOnOtherAxes(part.enclosingBox(), axis, collisionBox, desiredOffset)) {
             return desiredOffset;
         }
         Vec3 center = collisionBox.getCenter();
@@ -40,27 +64,27 @@ public final class ChaosRetainedBlockVoxelShape extends ArrayVoxelShape {
             case Y -> new Vec3(0.0d, desiredOffset, 0.0d);
             case Z -> new Vec3(0.0d, 0.0d, desiredOffset);
         };
-        Optional<GeoMultipartSweepResult> hit = GeoMultipartHitboxMath.sweepAabbAgainstOrientedBox(this.part.pose(), this.part.width(), this.part.height(), this.part.depth(), center, half.x, half.y, half.z, movement);
+        Optional<GeoMultipartSweepResult> hit = GeoMultipartHitboxMath.sweepAabbAgainstOrientedBox(part.pose(), part.width(), part.height(), part.depth(), center, half.x, half.y, half.z, movement);
         if (hit.isEmpty()) return desiredOffset;
         if (hit.get().time() <= 0.0d) {
-            Double stuckOffset = this.escapeOffsetIfStuck(axis, center, half, desiredOffset);
+            Double stuckOffset = escapeOffsetIfStuck(part, axis, center, half, desiredOffset);
             if (stuckOffset != null) return stuckOffset;
         }
         double contactTime = Math.max(0.0d, hit.get().time() - CONTACT_BACKOFF / Math.max(Math.abs(desiredOffset), 1.0E-9d));
         return desiredOffset * contactTime;
     }
 
-    private boolean overlapsOnOtherAxes(Direction.Axis axis, AABB collisionBox, double desiredOffset) {
+    private static boolean overlapsOnOtherAxes(AABB envelope, Direction.Axis axis, AABB collisionBox, double desiredOffset) {
         AABB sweptBox = switch (axis) {
             case X -> collisionBox.expandTowards(desiredOffset, 0.0d, 0.0d);
             case Y -> collisionBox.expandTowards(0.0d, desiredOffset, 0.0d);
             case Z -> collisionBox.expandTowards(0.0d, 0.0d, desiredOffset);
         };
-        return sweptBox.intersects(this.envelope);
+        return sweptBox.intersects(envelope);
     }
 
-    private Double escapeOffsetIfStuck(Direction.Axis axis, Vec3 center, Vec3 halfExtents, double desiredOffset) {
-        Vec3 penetration = GeoMultipartHitboxMath.penetrationVector(this.part.pose(), this.part.width(), this.part.height(), this.part.depth(), center, halfExtents.x, halfExtents.y, halfExtents.z);
+    private static @Nullable Double escapeOffsetIfStuck(ChaosHitbox part, Direction.Axis axis, Vec3 center, Vec3 halfExtents, double desiredOffset) {
+        Vec3 penetration = GeoMultipartHitboxMath.penetrationVector(part.pose(), part.width(), part.height(), part.depth(), center, halfExtents.x, halfExtents.y, halfExtents.z);
         double contactSkin = ChaosRetainedCollisionSettings.get().contactSkin();
         if (penetration.lengthSqr() <= contactSkin * contactSkin) return null;
         double penetrationOnAxis = switch (axis) {
@@ -98,20 +122,19 @@ public final class ChaosRetainedBlockVoxelShape extends ArrayVoxelShape {
         //$$ };
     //$$ }
 //$$
-    //$$ public ChaosRetainedBlockVoxelShape(ChaosRetainedBlockCollision.Part part) {
+    //$$ public ChaosHitboxShape(List<ChaosHitbox> parts, AABB bounds) {
         //$$ super(fullCell());
-        //$$ AABB box = part.enclosingBox();
+        //$$ AABB box = bounds;
         //$$ this.xs = DoubleArrayList.wrap(new double[]{box.minX, box.maxX});
         //$$ this.ys = DoubleArrayList.wrap(new double[]{box.minY, box.maxY});
         //$$ this.zs = DoubleArrayList.wrap(new double[]{box.minZ, box.maxZ});
-        //$$ this.part = part;
-        //$$ this.envelope = part.enclosingBox();
+        //$$ this.parts = parts;
     //$$ }
 //#else
-    public ChaosRetainedBlockVoxelShape(ChaosRetainedBlockCollision.Part part) {
-        super(fullCell(), new double[]{part.enclosingBox().minX, part.enclosingBox().maxX}, new double[]{part.enclosingBox().minY, part.enclosingBox().maxY}, new double[]{part.enclosingBox().minZ, part.enclosingBox().maxZ});
-        this.part = part;
-        this.envelope = part.enclosingBox();
+    /** bounds is the voxel box: the parts' enclosing box, moved into the cell for block shapes. */
+    public ChaosHitboxShape(List<ChaosHitbox> parts, AABB bounds) {
+        super(fullCell(), new double[]{bounds.minX, bounds.maxX}, new double[]{bounds.minY, bounds.maxY}, new double[]{bounds.minZ, bounds.maxZ});
+        this.parts = parts;
     }
 //#endif
 

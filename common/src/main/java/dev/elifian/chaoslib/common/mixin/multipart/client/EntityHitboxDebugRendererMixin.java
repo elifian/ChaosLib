@@ -1,7 +1,7 @@
 //#file-if MC >= 26.3
 package dev.elifian.chaoslib.common.mixin.multipart.client;
 
-import dev.elifian.chaoslib.common.client.block.ChaosRetainedBlockZoneDebugRenderer;
+import dev.elifian.chaoslib.common.client.hitbox.ChaosHitboxDebugRenderer;
 import dev.elifian.chaoslib.common.client.multipart.GeoMultipartDebugRenderer;
 import dev.elifian.chaoslib.common.multipart.hook.GeoMultipartClientHooks;
 import net.minecraft.client.renderer.culling.Frustum;
@@ -24,6 +24,6 @@ abstract class EntityHitboxDebugRendererMixin {
     @Inject(method = "emitGizmos", at = @At("TAIL"))
     private void emitMultipartHitboxGizmos(double camX, double camY, double camZ, DebugValueAccess debugValues, Frustum frustum, float partialTicks, CallbackInfo ci) {
         GeoMultipartDebugRenderer.emitGizmos(new Vec3(camX, camY, camZ), frustum, partialTicks);
-        ChaosRetainedBlockZoneDebugRenderer.emitGizmos();
+        ChaosHitboxDebugRenderer.emitGizmos();
     }
 }
