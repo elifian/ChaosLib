@@ -1,0 +1,85 @@
+{
+  "name": {
+    "en": "ChaosLib",
+    "ru": "ChaosLib"
+  },
+  "modId": "chaoslib",
+  "icon": "icon.png",
+  "repo": {
+    "owner": "elifian",
+    "name": "chaoslib",
+    "branch": "main"
+  },
+  "source": "en_us",
+  "compareDefault": "ru_ru",
+  "workFolder": "chaoslib_translation",
+  "lang": {
+    "files": [
+      {
+        "path": "common/src/main/resources/assets/chaoslib/lang/{locale}.json",
+        "packPath": "assets/chaoslib/lang/{locale}.json"
+      },
+      {
+        "path": "common/src/main/resources/assets/chaoslib_core/lang/{locale}.json",
+        "packPath": "assets/chaoslib_core/lang/{locale}.json"
+      }
+    ],
+    "sameAsEnglish": [
+      "chaoslib.sodium.debug.title",
+      "chaoslib.sodium.debug.render_backend.chaos",
+      "chaoslib.sodium.debug.render_backend.minecraft",
+      "chaoslib.sodium.debug.skinning_effective",
+      "chaoslib.sodium.debug.path.gpu_live",
+      "chaoslib.sodium.debug.path.cpu"
+    ],
+    "groups": {
+      "sodium": {
+        "en": "Sodium pages",
+        "ru": "Страницы Sodium"
+      },
+      "block_visuals": {
+        "en": "Blocks on the GPU",
+        "ru": "Блоки на GPU"
+      },
+      "config": {
+        "en": "Options",
+        "ru": "Параметры"
+      },
+      "settings": {
+        "en": "Settings screen",
+        "ru": "Экран настроек"
+      },
+      "commands": {
+        "en": "Commands",
+        "ru": "Команды"
+      },
+      "block": {
+        "en": "Blocks",
+        "ru": "Блоки"
+      },
+      "item": {
+        "en": "Items",
+        "ru": "Предметы"
+      },
+      "entity": {
+        "en": "Entities",
+        "ru": "Существа"
+      },
+      "container": {
+        "en": "Containers",
+        "ru": "Контейнеры"
+      }
+    }
+  },
+  "pack": {
+    "minFormat": 15,
+    "maxFormat": 97,
+    "description": "ChaosLib translation: {locale}",
+    "fileName": "ChaosLib {locale}.zip"
+  },
+  "package": {
+    "archive": "chaoslib-translation-kit",
+    "output": "../../build/translate-kit",
+    "icon": "../../common/src/main/resources/assets/chaoslib/icon/128.png"
+  }
+}

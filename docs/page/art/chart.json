@@ -1,0 +1,88 @@
+{
+  "performance": {
+    "en": {
+      "caption": "4800 and 2640 block entities, RTX 4060, 1920x1080",
+      "note": "Approximate figures: average FPS and frame time.",
+      "bars": [
+        {
+          "label": "Vanilla, chests",
+          "fps": 137,
+          "ms": 7.4,
+          "own": false
+        },
+        {
+          "label": "ChaosLib, chests",
+          "fps": 1129,
+          "ms": 0.9,
+          "own": true
+        },
+        {
+          "label": "Vanilla, mixed",
+          "fps": 135,
+          "ms": 7.4,
+          "own": false
+        },
+        {
+          "label": "ChaosLib, mixed",
+          "fps": 1187,
+          "ms": 0.8,
+          "own": true
+        }
+      ]
+    },
+    "ru": {
+      "caption": "4800 и 2640 block entity, RTX 4060, 1920x1080",
+      "note": "Примерные подсчёты: средний FPS и время кадра.",
+      "bars": [
+        {
+          "label": "Ваниль, сундуки",
+          "fps": 137,
+          "ms": 7.4,
+          "own": false
+        },
+        {
+          "label": "ChaosLib, сундуки",
+          "fps": 1129,
+          "ms": 0.9,
+          "own": true
+        },
+        {
+          "label": "Ваниль, смесь",
+          "fps": 135,
+          "ms": 7.4,
+          "own": false
+        },
+        {
+          "label": "ChaosLib, смесь",
+          "fps": 1187,
+          "ms": 0.8,
+          "own": true
+        }
+      ]
+    }
+  },
+  "translations": {
+    "title": {
+      "en": "Interface translation",
+      "ru": "Перевод интерфейса"
+    },
+    "locales": {
+      "en_us": "English",
+      "ru_ru": "Русский",
+      "uk_ua": "Українська",
+      "cs_cz": "Čeština",
+      "de_de": "Deutsch",
+      "es_es": "Español",
+      "pl_pl": "Polski",
+      "tr_tr": "Türkçe",
+      "it_it": "Italiano",
+      "pt_br": "Português (BR)",
+      "fr_fr": "Français",
+      "nl_nl": "Nederlands",
+      "ja_jp": "日本語",
+      "ko_kr": "한국어",
+      "zh_cn": "简体中文",
+      "zh_tw": "繁體中文"
+    }
+  }
+}

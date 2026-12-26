@@ -1,0 +1,56 @@
+{
+  "palette": {
+    "outline": "#020000",
+    "face_top": "#fff0ee",
+    "face_bottom": "#e3a3a3",
+    "side_top": "#93101a",
+    "side_bottom": "#5c0d12",
+    "tagline": "#efcaca"
+  },
+  "title": {
+    "en": {
+      "name": "ChaosLib",
+      "tagline": "Animated creatures of any complexity."
+    },
+    "ru": {
+      "name": "ChaosLib",
+      "tagline": "Анимированные существа любой сложности."
+    }
+  },
+  "sections": {
+    "en": {
+      "blocks": "Blocks on the GPU",
+      "rendering": "Rendering for mods",
+      "animation": "Animation",
+      "performance": "Performance",
+      "server": "Server",
+      "hitboxes": "Hitboxes",
+      "creatures": "Creatures",
+      "block_data": "Block Data",
+      "shader_packs": "Shader Packs",
+      "settings": "Settings",
+      "compatibility": "Compatibility",
+      "versions": "Versions",
+      "translations": "Translations",
+      "documentation": "Documentation",
+      "license": "License"
+    },
+    "ru": {
+      "blocks": "Блоки на GPU",
+      "rendering": "Рендер для модов",
+      "animation": "Анимация",
+      "performance": "Производительность",
+      "server": "Сервер",
+      "hitboxes": "Хитбоксы",
+      "creatures": "Существа",
+      "block_data": "Данные блоков",
+      "shader_packs": "Шейдерпаки",
+      "settings": "Настройки",
+      "compatibility": "Совместимость",
+      "versions": "Версии",
+      "translations": "Переводы",
+      "documentation": "Документация",
+      "license": "Лицензия"
+    }
+  }
+}
