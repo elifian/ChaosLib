@@ -9,7 +9,7 @@ displayName = "ChaosLib"
 authors = "Elifian"
 contact.email = "main@elifian.ru"
 contact.homepage = "https://elifian.ru"
-description = "ChaosLib is a library focused on GPU-oriented computation and optimization, with the highest priority placed on minimizing server-side logic work. That performance model is the core goal and primary task of this library."
+description = "Animation library for mods that goes further than GeckoLib: it carries crowds of animated mobs, spares the server and gives mobs multiple hitboxes. It also draws vanilla block entities on the GPU."
 logoFile = "assets/chaoslib/icon/128.png"
 displayTest = "IGNORE_ALL_VERSION"
 
