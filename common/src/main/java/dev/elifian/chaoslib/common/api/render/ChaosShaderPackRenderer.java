@@ -24,6 +24,15 @@ public interface ChaosShaderPackRenderer {
         return isActive();
     }
 
+    /**
+     * Whether the pack shades the engine's meshes. When false the engine leaves entities and block entities to their
+     * usual renderers while a pack is loaded, and never calls bindRetainedProgram or bindEffectProgram. Any thread.
+     */
+    @ChaosApi.Since("26.1")
+    default boolean shadesRetainedGeometry() {
+        return true;
+    }
+
     boolean isRenderingShadow();
 
     /** Whether the pack can shade a second world inside a window of its own frame (see enterSecondaryRegion). */

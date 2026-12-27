@@ -41,7 +41,7 @@ public final class ChaosShaderPackRendering {
 
     public static @Nullable ChaosShaderPackRenderer activeRenderer() {
         ChaosShaderPackRenderer current = renderer;
-        return current != null && current.isActive() ? current : null;
+        return current != null && current.shadesRetainedGeometry() && current.isActive() ? current : null;
     }
 
     /** Whether a shader pack owns the world frame, hosted by a {@link ChaosShaderPackRenderer} or run by Iris or Oculus. */
@@ -50,11 +50,14 @@ public final class ChaosShaderPackRendering {
     }
 
     /**
-     * Whether Iris or Oculus runs a shader pack that no {@link ChaosShaderPackRenderer} hosts, so retained draws would
-     * miss the pack's passes and those renderers keep their usual path. Any thread.
+     * Whether a shader pack runs that does not shade retained geometry: one of Iris or Oculus, or one whose
+     * {@link ChaosShaderPackRenderer#shadesRetainedGeometry} is false. Retained draws would miss the pack's passes.
+     * Any thread.
      */
     public static boolean isForeignShaderPackActive() {
-        if (IRIS_SHADER_PACK_IN_USE == null || activeRenderer() != null) return false;
+        ChaosShaderPackRenderer current = renderer;
+        if (current != null && current.isLoaded()) return !current.shadesRetainedGeometry();
+        if (IRIS_SHADER_PACK_IN_USE == null) return false;
         try {
             return (boolean) IRIS_SHADER_PACK_IN_USE.invokeExact();
         } catch (Throwable throwable) {
@@ -119,8 +122,8 @@ public final class ChaosShaderPackRendering {
     }
 
     public static boolean isRenderingShadow() {
-        ChaosShaderPackRenderer current = activeRenderer();
-        return current != null && current.isRenderingShadow();
+        ChaosShaderPackRenderer current = renderer;
+        return current != null && current.isActive() && current.isRenderingShadow();
     }
 
 //#if MC < 26.3
