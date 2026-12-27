@@ -10,9 +10,9 @@ ChaosLib works alone and as a library for other mods. The jar goes into the `mod
 |---|---|---|---|
 | 1.21.1 | NeoForge 21.1+, Fabric | 21 | Main version |
 | 1.20.1 | Forge 47+, Fabric | 17 | |
-| 26.3 | NeoForge | 25 | Beta |
+| 26.3 | NeoForge, Fabric | 25 | Beta |
 
-On Fabric, ChaosLib needs Fabric API and Fabric Loader 0.16 or newer on 1.21.1, 0.15 or newer on 1.20.1.
+On Fabric, ChaosLib needs Fabric API and Fabric Loader 0.19 or newer on 26.3, 0.16 or newer on 1.21.1, 0.15 or newer on 1.20.1.
 
 ## What ChaosLib does by itself
 

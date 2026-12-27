@@ -10,9 +10,9 @@ ChaosLib работает и одна, и как библиотека для д�
 |---|---|---|---|
 | 1.21.1 | NeoForge 21.1+, Fabric | 21 | Основная версия |
 | 1.20.1 | Forge 47+, Fabric | 17 | |
-| 26.3 | NeoForge | 25 | Бета |
+| 26.3 | NeoForge, Fabric | 25 | Бета |
 
-На Fabric ChaosLib нужны Fabric API и Fabric Loader 0.16 или новее на 1.21.1 и 0.15 или новее на 1.20.1.
+На Fabric ChaosLib нужны Fabric API и Fabric Loader 0.19 или новее на 26.3, 0.16 или новее на 1.21.1 и 0.15 или новее на 1.20.1.
 
 ## Что ChaosLib делает сама
 

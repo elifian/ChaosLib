@@ -1,6 +1,6 @@
 # ChaosLib Wiki
 
-ChaosLib is an animation library for mods: GeckoLib-compatible models and animations, many animated units drawn cheaply, hitboxes on bones with per-part damage and collision, and data stored at block positions. These pages cover ChaosLib 3.1 on 1.20.1 Forge and Fabric, 1.21.1 NeoForge and Fabric, and 26.3 NeoForge.
+ChaosLib is an animation library for mods: GeckoLib-compatible models and animations, many animated units drawn cheaply, hitboxes on bones with per-part damage and collision, and data stored at block positions. These pages cover ChaosLib 26.1 on 1.20.1 Forge and Fabric, 1.21.1 NeoForge and Fabric, and 26.3 NeoForge and Fabric.
 
 ## Players
 

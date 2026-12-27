@@ -1,7 +1,9 @@
-apply plugin: 'fabric-loom'
-
 def mc = project.minecraft_version
 def legacy = mc == '1.20.1'
+// Minecraft before 26.1 ships obfuscated and needs Loom's remapping plugin; 26.1 and later run as compiled.
+def obfuscated = mc.startsWith('1.')
+
+apply plugin: obfuscated ? 'net.fabricmc.fabric-loom-remap' : 'net.fabricmc.fabric-loom'
 
 loom {
     if (legacy) {
@@ -36,14 +38,17 @@ if (legacy) {
 
 dependencies {
     minecraft "com.mojang:minecraft:${mc}"
-    mappings loom.layered {
-        officialMojangMappings()
-        parchment "org.parchmentmc.data:parchment-${project.parchment_minecraft_version}:" +
-                "${project.parchment_mappings_version}@zip"
+    if (obfuscated) {
+        mappings loom.layered {
+            officialMojangMappings()
+            parchment "org.parchmentmc.data:parchment-${project.parchment_minecraft_version}:${project.parchment_mappings_version}@zip"
+        }
+        modImplementation "net.fabricmc:fabric-loader:${project.fabric_loader_version}"
+        modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+    } else {
+        implementation "net.fabricmc:fabric-loader:${project.fabric_loader_version}"
+        implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
     }
-
-    modImplementation "net.fabricmc:fabric-loader:${project.fabric_loader_version}"
-    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
     compileOnly "org.ow2.asm:asm:9.7"
 
     if (legacy) {
@@ -53,7 +58,9 @@ dependencies {
     } else {
         compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:0.4.1"))
         compileOnly sodiumModJar
-        compileOnly "curse.maven:chloride-931925:${project.chloride_file}"
+        if (project.hasProperty('chloride_file')) {
+            compileOnly "curse.maven:chloride-931925:${project.chloride_file}"
+        }
     }
 
     compatMods "maven.modrinth:sodium:${project.sodium_fabric_version}"
@@ -74,15 +81,17 @@ tasks.matching { it.name in ['runClient', 'runServer'] }.configureEach {
     }
 }
 
-tasks.named('remapSourcesJar') {
-    destinationDirectory = shippedLibs
-}
+if (obfuscated) {
+    tasks.named('remapSourcesJar') {
+        destinationDirectory = shippedLibs
+    }
 
-// Loom remaps into the existing archive, so entries removed from the dev jar would otherwise stay in it.
-['remapJar', 'remapSourcesJar'].each { name ->
-    tasks.named(name) { task ->
-        doFirst {
-            delete task.archiveFile
+    // Loom remaps into the existing archive, so entries removed from the dev jar would otherwise stay in it.
+    ['remapJar', 'remapSourcesJar'].each { name ->
+        tasks.named(name) { task ->
+            doFirst {
+                delete task.archiveFile
+            }
         }
     }
 }

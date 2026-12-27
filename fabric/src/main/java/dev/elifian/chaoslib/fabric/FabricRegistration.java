@@ -24,6 +24,10 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import java.util.function.BiConsumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+//#if MC >= 26.3
+//$$ import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+//$$ import net.minecraft.server.level.TicketType;
+//#endif
 
 public final class FabricRegistration implements Registration {
     @Override
@@ -77,12 +81,25 @@ public final class FabricRegistration implements Registration {
     }
 
     @Override
-    public <T extends BlockEntity> void registerBlockEntityRenderer(Supplier<BlockEntityType<T>> type, BlockEntityRendererProvider<T> renderer) {
-        BlockEntityRendererRegistry.register(type.get(), renderer);
-    }
-
-    @Override
     public void onRegisterRenderers(Runnable task) {
         task.run();
     }
+
+//#if MC >= 26.3
+    //$$ @Override
+    //$$ public <T extends BlockEntity, S extends BlockEntityRenderState> void registerBlockEntityRenderer(Supplier<BlockEntityType<T>> type, BlockEntityRendererProvider<T, S> renderer) {
+        //$$ BlockEntityRendererRegistry.register(type.get(), renderer);
+    //$$ }
+//$$
+    //$$ @Override
+    //$$ public Supplier<TicketType> registerTicketType(ResourceLocation id, TicketType type) {
+        //$$ TicketType registered = Registry.register(BuiltInRegistries.TICKET_TYPE, id, type);
+        //$$ return () -> registered;
+    //$$ }
+//#else
+    @Override
+    public <T extends BlockEntity> void registerBlockEntityRenderer(Supplier<BlockEntityType<T>> type, BlockEntityRendererProvider<T> renderer) {
+        BlockEntityRendererRegistry.register(type.get(), renderer);
+    }
+//#endif
 }

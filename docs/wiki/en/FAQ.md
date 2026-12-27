@@ -4,7 +4,7 @@
 Yes, if another mod requires it: it is a library that mods build animated creatures and hitboxes on. Without such mods it only speeds up drawing of vanilla block entities and dropped items, see [Getting Started](Getting-Started.md#what-chaoslib-does-by-itself).
 
 **Which versions?**
-Minecraft 1.21.1 on NeoForge and Fabric, 1.20.1 on Forge and Fabric, and 26.3 on NeoForge as a beta.
+Minecraft 1.21.1 on NeoForge and Fabric, 1.20.1 on Forge and Fabric, and 26.3 on NeoForge and Fabric as a beta.
 
 **Client or server?**
 Both, when the mod that uses it runs on both. On Fabric, Fabric API is needed too.

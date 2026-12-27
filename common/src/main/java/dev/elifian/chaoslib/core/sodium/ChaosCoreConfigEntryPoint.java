@@ -1,4 +1,4 @@
-//#file-if MC >= 1.21.1 && MC < 26.3
+//#file-if MC >= 1.21.1
 //$$ package dev.elifian.chaoslib.core.sodium;
 //$$
 //$$ import net.caffeinemc.mods.sodium.api.config.ConfigEntryPoint;

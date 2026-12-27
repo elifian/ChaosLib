@@ -2,7 +2,8 @@ plugins {
     id 'base'
     id 'net.neoforged.moddev' apply false
     id 'net.neoforged.moddev.legacyforge' apply false
-    id 'fabric-loom' apply false
+    id 'net.fabricmc.fabric-loom' apply false
+    id 'net.fabricmc.fabric-loom-remap' apply false
 }
 
 nexa.api {
@@ -40,7 +41,12 @@ configure(nexa.nodes) {
     version = project.mod_version
 
     base {
-        archivesName = "${project.archives_name}-${nexaNode.loader}-${project.minecraft_version}"
+        archivesName = "${project.archives_name}-${project.mod_version}-${nexaNode.loader}-mc${project.minecraft_version}"
+    }
+
+    // archivesName already holds the version. AbstractArchiveTask, because Loom's remap tasks do not extend Jar.
+    tasks.withType(AbstractArchiveTask).matching { it.name in ['jar', 'sourcesJar', 'remapJar', 'remapSourcesJar'] }.configureEach {
+        archiveVersion = ''
     }
 
     repositories {

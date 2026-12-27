@@ -20,7 +20,7 @@
 <p style="text-align: center;"><img src="https://raw.githubusercontent.com/elifian/ChaosLib/main/docs/page/images/settings.png" alt="Settings"/></p>
 <h3 style="text-align: center;">The settings live in the Sodium or Embeddium video settings, and on NeoForge and Forge also in the mod list. There <b>Distant Model Simplification</b>, <b>Occlusion Culling</b> and <b>GPU Block Entities</b> can be switched off, and the blocks ChaosLib draws can be chosen.</h3>
 <p style="text-align: center;"><img src="https://raw.githubusercontent.com/elifian/ChaosLib/main/docs/page/images/versions.png" alt="Versions"/></p>
-<h3 style="text-align: center;"><b>1.21.1</b>: NeoForge and Fabric, the main version</br><b>1.20.1</b>: Forge and Fabric</br><b>26.3</b>: NeoForge, beta</h3>
+<h3 style="text-align: center;"><b>1.21.1</b>: NeoForge and Fabric, the main version</br><b>1.20.1</b>: Forge and Fabric</br><b>26.3</b>: NeoForge and Fabric, beta</h3>
 <p style="text-align: center;"><img src="https://raw.githubusercontent.com/elifian/ChaosLib/main/docs/page/images/translations.png" alt="Translations"/></p>
 <p style="text-align: center;"><img src="https://raw.githubusercontent.com/elifian/ChaosLib/main/docs/page/images/translations_chart.png" alt="Interface translation by language"/></p>
 <h3 style="text-align: center;">The interface is in English and Russian. How to add a language is on the Translating page of the <a href="https://github.com/elifian/ChaosLib/wiki/Translating">wiki</a>.</h3>

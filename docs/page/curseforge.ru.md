@@ -20,7 +20,7 @@
 <p style="text-align: center;"><img src="https://raw.githubusercontent.com/elifian/ChaosLib/main/docs/page/images/settings_ru.png" alt="Настройки"/></p>
 <h3 style="text-align: center;">Настройки лежат в настройках графики Sodium или Embeddium, а на NeoForge и Forge ещё и в списке модов. Там можно выключить <b>«Упрощение дальних моделей»</b>, <b>«Отсечение невидимых объектов»</b> и <b>«Block entity на GPU»</b> и выбрать, какие блоки рисует ChaosLib.</h3>
 <p style="text-align: center;"><img src="https://raw.githubusercontent.com/elifian/ChaosLib/main/docs/page/images/versions_ru.png" alt="Версии"/></p>
-<h3 style="text-align: center;"><b>1.21.1</b>: NeoForge и Fabric, основная версия</br><b>1.20.1</b>: Forge и Fabric</br><b>26.3</b>: NeoForge, бета</h3>
+<h3 style="text-align: center;"><b>1.21.1</b>: NeoForge и Fabric, основная версия</br><b>1.20.1</b>: Forge и Fabric</br><b>26.3</b>: NeoForge и Fabric, бета</h3>
 <p style="text-align: center;"><img src="https://raw.githubusercontent.com/elifian/ChaosLib/main/docs/page/images/translations_ru.png" alt="Переводы"/></p>
 <p style="text-align: center;"><img src="https://raw.githubusercontent.com/elifian/ChaosLib/main/docs/page/images/translations_chart_ru.png" alt="Перевод интерфейса по языкам"/></p>
 <h3 style="text-align: center;">Интерфейс есть на английском и русском. Как добавить свой язык, написано на странице «Перевод» в <a href="https://github.com/elifian/ChaosLib/wiki/Translating-ru">вики</a>.</h3>

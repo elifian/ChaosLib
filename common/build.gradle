@@ -1,5 +1,5 @@
 def legacy = project.minecraft_version == '1.20.1'
-apply plugin: legacy ? 'fabric-loom' : 'net.neoforged.moddev'
+apply plugin: legacy ? 'net.fabricmc.fabric-loom-remap' : 'net.neoforged.moddev'
 
 if (legacy) {
     loom {
@@ -54,6 +54,7 @@ dependencies {
     testImplementation platform("org.junit:junit-bom:5.10.2")
     testImplementation "org.junit.jupiter:junit-jupiter"
     testImplementation "org.junit.jupiter:junit-jupiter-params"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher"
 }
 
 // The executor scenarios shared with the NeoForge self check run on GL contexts in ChaosGlExecutorContextTest.

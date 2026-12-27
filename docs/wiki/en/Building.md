@@ -10,7 +10,9 @@ How to build ChaosLib from source: version nodes, Gradle commands, switching the
 |---|---|---|
 | 1.20.1 | `:1.20.1:common`, `:1.20.1:fabric`, `:1.20.1:forge` | 17 |
 | 1.21.1 | `:1.21.1:common`, `:1.21.1:fabric`, `:1.21.1:neoforge` | 21 |
-| 26.3 | `:26.3:common`, `:26.3:neoforge` | 25 |
+| 26.3 | `:26.3:common`, `:26.3:fabric`, `:26.3:neoforge` | 25 |
+
+Gradle itself runs on Java 25. Without one installed it downloads its own, as it does for the Java of each node.
 
 ## Commands
 

@@ -10,7 +10,8 @@ pluginManagement {
     plugins {
         id 'net.neoforged.moddev' version moddev_version
         id 'net.neoforged.moddev.legacyforge' version moddev_version
-        id 'fabric-loom' version loom_version
+        id 'net.fabricmc.fabric-loom' version loom_version
+        id 'net.fabricmc.fabric-loom-remap' version loom_version
     }
 }
 
@@ -21,7 +22,7 @@ buildscript {
 }
 
 plugins {
-    id 'org.gradle.toolchains.foojay-resolver-convention' version '0.8.0'
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
 }
 
 apply plugin: 'dev.elifian.nexa.settings'
