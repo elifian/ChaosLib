@@ -7,6 +7,7 @@ import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuPipelineDescriptor;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuResourceBinding;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuShaderSource;
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.security.MessageDigest;
@@ -33,6 +34,8 @@ final class ChaosGlProgramCache {
     private static final long MAX_BINARY_BYTES = 64L << 20;
     // Compressed bytes: one dimension of a heavy shader pack takes about 3.5 MB, and 966 entries of five packs 14.4 MB.
     private static final long MAX_DISK_BYTES = 32L << 20;
+    /** A disk entry is the binary format as a little-endian int, then the binary. */
+    private static final int ENTRY_FORMAT_BYTES = Integer.BYTES;
 
     /** Resolved on first use, after the host has set up its directories. */
     private final Supplier<Path> directory;
@@ -117,30 +120,13 @@ final class ChaosGlProgramCache {
         return true;
     }
 
-    /** Loads a binary a compile helper built and stores it like one linked here; false when the driver refuses it. */
-    boolean loadEntry(int program, String key, byte[] entry) {
-        Binary binary = binary(entry);
-        ARBGetProgramBinary.glProgramBinary(program, binary.format(), binary.data());
-        MemoryUtil.memFree(binary.data());
-        if (GL20.glGetProgrami(program, GL20.GL_LINK_STATUS) == GL11.GL_FALSE) {
-            ChaosGlShaderDiagnostics.cacheRejected();
-            return false;
-        }
-        this.disk.write(key, entry);
-        return true;
-    }
-
     private @Nullable Binary readDisk(String key) {
         byte[] entry = this.disk.read(key);
-        if (entry == null || entry.length <= ChaosGlCompileProtocol.ENTRY_FORMAT_BYTES) return null;
-        return binary(entry);
-    }
-
-    private static Binary binary(byte[] entry) {
-        int length = entry.length - ChaosGlCompileProtocol.ENTRY_FORMAT_BYTES;
+        if (entry == null || entry.length <= ENTRY_FORMAT_BYTES) return null;
+        int length = entry.length - ENTRY_FORMAT_BYTES;
         ByteBuffer data = MemoryUtil.memAlloc(length);
-        data.put(entry, ChaosGlCompileProtocol.ENTRY_FORMAT_BYTES, length).flip();
-        return new Binary(ChaosGlCompileProtocol.entryFormat(entry), data);
+        data.put(entry, ENTRY_FORMAT_BYTES, length).flip();
+        return new Binary(ByteBuffer.wrap(entry).order(ByteOrder.LITTLE_ENDIAN).getInt(), data);
     }
 
     void prepareLink(int program) {
@@ -158,7 +144,9 @@ final class ChaosGlProgramCache {
         int[] format = new int[1];
         ARBGetProgramBinary.glGetProgramBinary(program, written, format, data);
         data.limit(written[0]);
-        this.disk.write(key, ChaosGlCompileProtocol.entry(format[0], data));
+        byte[] entry = new byte[ENTRY_FORMAT_BYTES + data.remaining()];
+        ByteBuffer.wrap(entry).order(ByteOrder.LITTLE_ENDIAN).putInt(format[0]).put(data);
+        this.disk.write(key, entry);
         MemoryUtil.memFree(data);
     }
 

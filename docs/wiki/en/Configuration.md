@@ -6,7 +6,7 @@ Every key of ChaosLib's config files, with its default, limits and effect. The f
 |---|---|---|
 | `chaoslib-client.json5` | Client | Rendering, the Sodium pages and per-object settings |
 | `chaoslib-common.json5` | Client and server | Example content |
-| `chaoslib-core.json5` | Client | Shader compilation, and tweaks of Sodium's video settings screen |
+| `chaoslib-core.json5` | Client | Tweaks of Sodium's video settings screen, on 1.21.1 and 26.3 |
 
 ChaosLib reads the files at start and writes them back at once, so a missing key gets its default and every key gets a comment line. Values outside the limits are moved to the nearest limit. A file that cannot be read is replaced with defaults, and the log names it. The settings screens write to the same files, so edit them with the game closed.
 
@@ -74,11 +74,10 @@ The examples are listed in [Getting Started](Getting-Started.md#what-chaoslib-do
 
 ## chaoslib-core.json5
 
-`shaderCompileHelpers` works on OpenGL. The `additional` keys are on the Additional Tweaks page and act only with Sodium.
+Only 1.21.1 and 26.3 have this file. The `additional` keys are on the Additional Tweaks page and act only with Sodium.
 
 | Key | Setting | Default | Range | Effect |
 |---|---|---|---|---|
-| `shaderCompileHelpers` | Compile in Helper Processes | `true` | | Builds shader programs that are not cached yet in up to four separate processes, so the game does not freeze while a shader pack loads. Each one uses about 350 MB of memory and closes after 10 seconds without work. With little free memory fewer are started. |
 | `additional.wideSodiumVideoSettings` | Wide Video Settings Screen | `true` | | Sodium's video settings fill the window instead of a narrow centred column. Takes effect the next time the screen opens. |
 | `additional.rememberSodiumScrollPosition` | Remember Scroll Position | `true` | | Sodium's video settings reopen where they were left instead of at the top. The position is kept until the game closes. |
 

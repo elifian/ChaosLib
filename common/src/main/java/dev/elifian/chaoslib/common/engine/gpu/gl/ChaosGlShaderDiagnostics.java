@@ -64,7 +64,7 @@ final class ChaosGlShaderDiagnostics {
         return report.toString();
     }
 
-    /** @param isBinary loaded from a cached binary or one a compile helper built, so no driver log exists */
+    /** @param isBinary loaded from a cached binary, so no driver log exists */
     static void ready(String pipeline, long stallNanos, boolean isBinary, int program) {
         long millis = stallNanos / 1_000_000L;
         if (millis >= SLOW_STALL_MILLIS) LOGGER.warn("Pipeline {} blocked the render thread for {} ms{}", pipeline, millis, isBinary ? " (program binary)" : "");

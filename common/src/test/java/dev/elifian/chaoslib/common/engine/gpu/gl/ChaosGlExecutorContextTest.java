@@ -3,7 +3,6 @@ package dev.elifian.chaoslib.common.engine.gpu.gl;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -12,7 +11,6 @@ import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuBindings;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuColorAttachment;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuDiskCache;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuFeature;
-import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuPendingPipeline;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuPipeline;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuPipelineDescriptor;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuRenderPass;
@@ -61,12 +59,11 @@ class ChaosGlExecutorContextTest {
             if (!RenderSystem.isOnRenderThread()) RenderSystem.initRenderThread();
             ChaosGlInterop.forgetHostProgram = () -> {
             };
-            ChaosGlExecutor executor = new ChaosGlExecutor(() -> this.cacheDirectory, () -> false);
+            ChaosGlExecutor executor = new ChaosGlExecutor(() -> this.cacheDirectory);
             System.out.println("ChaosGlExecutorContextTest on " + executor.version() + " / " + executor.renderer());
             scenarios(executor);
             samplerBindings(executor);
             diskCache(executor);
-            compileHelpers(executor);
             executor.flushDeletions();
         } finally {
             GLFW.glfwMakeContextCurrent(0L);
@@ -108,42 +105,16 @@ class ChaosGlExecutorContextTest {
         ChaosGpuDiskCache.flush();
         assertTrue(countEntries() > 0, "cold run stored no program binary");
 
-        ChaosGlExecutor warm = new ChaosGlExecutor(() -> this.cacheDirectory, () -> false);
+        ChaosGlExecutor warm = new ChaosGlExecutor(() -> this.cacheDirectory);
         drawCached(warm, descriptor);
 
         try (DirectoryStream<Path> files = Files.newDirectoryStream(this.cacheDirectory, "*.v2")) {
             for (Path file : files) Files.write(file, new byte[] {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17});
         }
-        ChaosGlExecutor corrupted = new ChaosGlExecutor(() -> this.cacheDirectory, () -> false);
+        ChaosGlExecutor corrupted = new ChaosGlExecutor(() -> this.cacheDirectory);
         drawCached(corrupted, descriptor);
         ChaosGpuDiskCache.flush();
         assertTrue(countEntries() > 0, "corrupted entry was not replaced");
-    }
-
-    /**
-     * A program missing from the cache builds in a helper process and draws like one built here; a broken one fails
-     * with the message of a build in the game.
-     */
-    private void compileHelpers(ChaosGlExecutor local) throws IOException {
-        if (!local.supports(ChaosGpuFeature.PROGRAM_CACHE)) return;
-        Path directory = Files.createDirectories(this.cacheDirectory.resolve("helpers"));
-        ChaosGlExecutor helped = new ChaosGlExecutor(() -> directory, () -> true);
-        ChaosGpuPipelineDescriptor descriptor = ChaosGpuPipelineDescriptor.draw("helped", ChaosGpuScenarios.fullscreen(), ChaosGpuScenarios.fragment("helped", "out vec4 color; void main() { color = vec4(0.125, 0.25, 0.5, 1.0); }"));
-        ChaosGpuPendingPipeline pending = helped.beginPipeline(descriptor);
-        long deadline = System.nanoTime() + 30_000_000_000L;
-        while (!pending.isReady() && System.nanoTime() < deadline) Thread.onSpinWait();
-        assertTrue(pending.isReady(), "helper build never became ready");
-        draw(helped, pending.finish());
-        assertTrue(ProcessHandle.current().children().findAny().isPresent(), "no helper process serves the build");
-
-        // A killed helper costs its build a local one, never the program.
-        ProcessHandle.current().children().forEach(ProcessHandle::destroyForcibly);
-        draw(helped, helped.beginPipeline(ChaosGpuPipelineDescriptor.draw("after kill", ChaosGpuScenarios.fullscreen(), ChaosGpuScenarios.fragment("after kill", "out vec4 color; void main() { color = vec4(0.125, 0.25, 0.5, 1.0); }"))).finish());
-
-        ChaosGpuPipelineDescriptor broken = ChaosGpuPipelineDescriptor.draw("broken", ChaosGpuScenarios.fullscreen(), ChaosGpuScenarios.fragment("broken", "out vec4 color; void main() { color = undefinedValue; }"));
-        String localMessage = assertThrows(IllegalStateException.class, () -> local.createPipeline(broken)).getMessage();
-        ChaosGpuPendingPipeline failing = helped.beginPipeline(broken);
-        assertEquals(localMessage, assertThrows(IllegalStateException.class, failing::finish).getMessage());
     }
 
     private static void drawCached(ChaosGlExecutor executor, ChaosGpuPipelineDescriptor descriptor) {

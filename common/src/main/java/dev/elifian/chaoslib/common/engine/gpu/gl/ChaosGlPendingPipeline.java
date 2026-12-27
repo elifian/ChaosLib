@@ -7,10 +7,7 @@ import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuPipelineDescriptor;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuResourceBinding;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuShaderSource;
 import dev.elifian.chaoslib.common.gpu.debug.ChaosGlDebug;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.opengl.ARBParallelShaderCompile;
 import org.lwjgl.opengl.GL;
@@ -27,13 +24,10 @@ import org.lwjgl.opengl.KHRParallelShaderCompile;
 final class ChaosGlPendingPipeline implements ChaosGpuPendingPipeline {
     private static final int DRIVER_THREADS = Math.max(1, Runtime.getRuntime().availableProcessors() - 1);
     private static final int MAX_STAGES = 6;
-    /** Longest wait for a helper build the caller needs before it is ready; Complementary's slowest build takes 2.5 s. */
-    private static final long HELPER_WAIT_NANOS = TimeUnit.SECONDS.toNanos(10);
     private static Boolean compilesInParallel;
 
     private final ChaosGlExecutor executor;
     private final ChaosGlProgramCache programCache;
-    private final @Nullable ChaosGlCompilePool compilePool;
     private final ChaosGpuPipelineDescriptor descriptor;
     private final String cacheKey;
     /** The live program of another pipeline built from the same key, which this one shares instead of building. */
@@ -42,28 +36,24 @@ final class ChaosGlPendingPipeline implements ChaosGpuPendingPipeline {
     private final int[] shaders = new int[MAX_STAGES];
     private final ChaosGpuShaderSource[] shaderSources = new ChaosGpuShaderSource[MAX_STAGES];
     private int shaderCount;
-    /** Loaded from a cached binary or one a compile helper built, so there is no link to check. */
+    /** Loaded from a cached binary, so there is no link to check. */
     private boolean isLoadedFromBinary;
-    /** A helper builds the program; no GL call touches it before the answer. */
-    private ChaosGlCompilePool.@Nullable Job helperBuild;
     private long stallNanos;
     private boolean isFinished;
 
-    private ChaosGlPendingPipeline(ChaosGlExecutor executor, ChaosGlProgramCache programCache, @Nullable ChaosGlCompilePool compilePool, ChaosGpuPipelineDescriptor descriptor) {
+    private ChaosGlPendingPipeline(ChaosGlExecutor executor, ChaosGlProgramCache programCache, ChaosGpuPipelineDescriptor descriptor) {
         this.executor = executor;
         this.programCache = programCache;
-        this.compilePool = compilePool;
         this.descriptor = descriptor;
         this.cacheKey = programCache.key(descriptor);
     }
 
-    /** @param compilePool helpers that build a program missing from the cache, or null to build it here */
-    static ChaosGlPendingPipeline begin(ChaosGlExecutor executor, ChaosGlProgramCache programCache, @Nullable ChaosGlCompilePool compilePool, ChaosGpuPipelineDescriptor descriptor) {
+    static ChaosGlPendingPipeline begin(ChaosGlExecutor executor, ChaosGlProgramCache programCache, ChaosGpuPipelineDescriptor descriptor) {
         if (!descriptor.specializationConstants().isEmpty()) {
             throw new UnsupportedOperationException("Pipeline " + descriptor.label() + " uses specialization constants, which OpenGL lacks");
         }
         enableParallelCompile();
-        ChaosGlPendingPipeline pending = new ChaosGlPendingPipeline(executor, programCache, compilePool, descriptor);
+        ChaosGlPendingPipeline pending = new ChaosGlPendingPipeline(executor, programCache, descriptor);
         long startNanos = System.nanoTime();
         try {
             pending.start();
@@ -77,14 +67,7 @@ final class ChaosGlPendingPipeline implements ChaosGpuPendingPipeline {
 
     @Override
     public boolean isReady() {
-        if (this.shared != null || this.isLoadedFromBinary) return true;
-        if (this.helperBuild != null) {
-            if (!this.helperBuild.isDone()) return false;
-            if (this.helperBuild.entry() != null) return true;
-            this.helperBuild = null;
-            startLink();
-        }
-        return !compilesInParallel || GL20.glGetProgrami(this.program, ARBParallelShaderCompile.GL_COMPLETION_STATUS_ARB) == GL11.GL_TRUE;
+        return this.shared != null || this.isLoadedFromBinary || !compilesInParallel || GL20.glGetProgrami(this.program, ARBParallelShaderCompile.GL_COMPLETION_STATUS_ARB) == GL11.GL_TRUE;
     }
 
     @Override
@@ -97,8 +80,7 @@ final class ChaosGlPendingPipeline implements ChaosGpuPendingPipeline {
         if (this.shared != null) return pipeline(label, this.shared);
         long finishStartNanos = System.nanoTime();
         try {
-            if (this.helperBuild != null) finishHelperBuild(label);
-            else if (!this.isLoadedFromBinary) checkLinked(label);
+            if (!this.isLoadedFromBinary) checkLinked(label);
         } catch (RuntimeException exception) {
             release();
             throw exception;
@@ -150,7 +132,6 @@ final class ChaosGlPendingPipeline implements ChaosGpuPendingPipeline {
     public void cancel() {
         if (this.isFinished) return;
         this.isFinished = true;
-        if (this.helperBuild != null) this.compilePool.cancel(this.helperBuild);
         release();
     }
 
@@ -165,62 +146,22 @@ final class ChaosGlPendingPipeline implements ChaosGpuPendingPipeline {
         ChaosGlShaderDiagnostics.logDriver(compilesInParallel, threads);
     }
 
-    /** Shares a live program built from the same key, else loads its binary, else hands it to a helper, else builds it here. */
+    /** Shares a live program built from the same key, else loads its binary, else builds it from source. */
     private void start() {
         this.shared = this.programCache.acquire(this.cacheKey);
         if (this.shared != null) return;
         this.program = GL20.glCreateProgram();
-        if (!this.programCache.isAvailable()) {
-            startLink();
-            return;
-        }
-        if (this.programCache.load(this.program, this.cacheKey)) {
-            this.isLoadedFromBinary = true;
-            return;
-        }
-        if (this.compilePool != null) this.helperBuild = this.compilePool.submit(helperRequest());
-        if (this.helperBuild == null) startLink();
-    }
-
-    /**
-     * Loads the helper's binary, waiting for it when the caller needs the program before it is ready. A failed build,
-     * a refused binary or a helper that gave up builds here, which also gives a failed compile today's message.
-     */
-    private void finishHelperBuild(String label) {
-        byte[] entry = this.helperBuild.isDone() ? this.helperBuild.entry() : this.compilePool.await(this.helperBuild, HELPER_WAIT_NANOS);
-        this.helperBuild = null;
-        if (entry != null && this.programCache.loadEntry(this.program, this.cacheKey, entry)) {
-            this.isLoadedFromBinary = true;
-            return;
-        }
-        startLink();
-        checkLinked(label);
-    }
-
-    private ChaosGlCompileProtocol.Request helperRequest() {
-        List<ChaosGlCompileProtocol.Stage> stages = new ArrayList<>(MAX_STAGES);
-        for (Stage stage : stages(this.descriptor)) stages.add(new ChaosGlCompileProtocol.Stage(stage.type(), stage.source().text().toString()));
-        return new ChaosGlCompileProtocol.Request(stages, this.descriptor.attributeLocations(), this.descriptor.fragmentOutputs(), this.descriptor.feedbackVaryings());
-    }
-
-    /** The descriptor's stages in link order. */
-    private static List<Stage> stages(ChaosGpuPipelineDescriptor descriptor) {
-        List<Stage> stages = new ArrayList<>(MAX_STAGES);
-        addStage(stages, GL43.GL_COMPUTE_SHADER, descriptor.compute());
-        addStage(stages, GL20.GL_VERTEX_SHADER, descriptor.vertex());
-        addStage(stages, GL40.GL_TESS_CONTROL_SHADER, descriptor.tessellationControl());
-        addStage(stages, GL40.GL_TESS_EVALUATION_SHADER, descriptor.tessellationEvaluation());
-        addStage(stages, GL32.GL_GEOMETRY_SHADER, descriptor.geometry());
-        addStage(stages, GL20.GL_FRAGMENT_SHADER, descriptor.fragment());
-        return stages;
-    }
-
-    private static void addStage(List<Stage> stages, int type, @Nullable ChaosGpuShaderSource source) {
-        if (source != null) stages.add(new Stage(type, source));
+        this.isLoadedFromBinary = this.programCache.isAvailable() && this.programCache.load(this.program, this.cacheKey);
+        if (!this.isLoadedFromBinary) startLink();
     }
 
     private void startLink() {
-        for (Stage stage : stages(this.descriptor)) addStage(stage.type(), stage.source());
+        addStage(GL43.GL_COMPUTE_SHADER, this.descriptor.compute());
+        addStage(GL20.GL_VERTEX_SHADER, this.descriptor.vertex());
+        addStage(GL40.GL_TESS_CONTROL_SHADER, this.descriptor.tessellationControl());
+        addStage(GL40.GL_TESS_EVALUATION_SHADER, this.descriptor.tessellationEvaluation());
+        addStage(GL32.GL_GEOMETRY_SHADER, this.descriptor.geometry());
+        addStage(GL20.GL_FRAGMENT_SHADER, this.descriptor.fragment());
         compileStages();
         for (Map.Entry<String, Integer> attribute : this.descriptor.attributeLocations().entrySet()) {
             GL20.glBindAttribLocation(this.program, attribute.getValue(), attribute.getKey());
@@ -236,7 +177,8 @@ final class ChaosGlPendingPipeline implements ChaosGpuPendingPipeline {
         GL20.glLinkProgram(this.program);
     }
 
-    private void addStage(int type, ChaosGpuShaderSource source) {
+    private void addStage(int type, @Nullable ChaosGpuShaderSource source) {
+        if (source == null) return;
         int shader = GL20.glCreateShader(type);
         this.shaders[this.shaderCount] = shader;
         this.shaderSources[this.shaderCount] = source;
@@ -285,8 +227,5 @@ final class ChaosGlPendingPipeline implements ChaosGpuPendingPipeline {
             GL20.glDeleteShader(this.shaders[index]);
         }
         this.shaderCount = 0;
-    }
-
-    private record Stage(int type, ChaosGpuShaderSource source) {
     }
 }

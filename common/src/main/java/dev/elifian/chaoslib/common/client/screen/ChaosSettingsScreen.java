@@ -5,8 +5,6 @@ import dev.elifian.chaoslib.common.config.ChaosLibClientConfig;
 import dev.elifian.chaoslib.common.config.ChaosLibClientOptions;
 import dev.elifian.chaoslib.common.config.ChaosLibSettings;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
-import dev.elifian.chaoslib.core.config.ChaosCoreConfig;
-import dev.elifian.chaoslib.core.config.ChaosCoreSettings;
 import dev.elifian.chaoslib.core.config.ChaosSetting;
 import dev.elifian.chaoslib.core.screen.ChaosPagedSettingsScreen;
 import dev.elifian.chaoslib.core.screen.ChaosPalette;
@@ -22,6 +20,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+//#if MC >= 1.21.1
+//$$ import dev.elifian.chaoslib.core.config.ChaosCoreConfig;
+//$$ import dev.elifian.chaoslib.core.config.ChaosCoreSettings;
+//#endif
 
 /** ChaosLib's own settings, opened from the mod list; shows the same settings as its Sodium pages, without needing Sodium. */
 @ClientOnly
@@ -55,9 +57,6 @@ public final class ChaosSettingsScreen extends ChaosPagedSettingsScreen {
         Runnable saveOptions = () -> ChaosLibSettings.save(options);
         List<Page> pages = new ArrayList<>();
         pages.add(page(ChaosLibSettings.generalPage(), options, saveOptions, changes, pendingSaves));
-//#if MC < 26.3
-        pages.add(page(ChaosCoreSettings.shaderPage(), ChaosCoreConfig.get(), ChaosCoreConfig::save, changes, pendingSaves));
-//#endif
 //#if MC >= 1.21.1
         //$$ pages.add(page(ChaosCoreSettings.additionalPage(), ChaosCoreConfig.get().additional, ChaosCoreConfig::save, changes, pendingSaves));
 //#endif

@@ -29,10 +29,6 @@ public final class ChaosCoreSodiumOptions {
         return page(builder, ChaosCoreSettings.additionalPage(), ChaosCoreConfig.get().additional, ChaosCoreConfig::save);
     }
 
-    public static OptionPageBuilder shaderPage(ConfigBuilder builder) {
-        return page(builder, ChaosCoreSettings.shaderPage(), ChaosCoreConfig.get(), ChaosCoreConfig::save);
-    }
-
     /** Binds every setting of {@code page} to {@code data}; Sodium calls {@code save} after it wrote changed values. */
     public static <D> OptionPageBuilder page(ConfigBuilder builder, ChaosSetting.Page<D> page, D data, Runnable save) {
         OptionPageBuilder pageBuilder = builder.createOptionPage().setName(page.title());

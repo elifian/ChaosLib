@@ -44,7 +44,6 @@ import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuVertexInput;
 import dev.elifian.chaoslib.common.engine.gpu.ChaosGpuVertexInputDescriptor;
 import dev.elifian.chaoslib.common.gpu.debug.ChaosGlDebug;
 import dev.elifian.chaoslib.common.platform.ClientOnly;
-import dev.elifian.chaoslib.core.config.ChaosCoreConfig;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
@@ -54,7 +53,6 @@ import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
@@ -122,7 +120,6 @@ public final class ChaosGlExecutor implements ChaosGpuExecutor {
     private final ChaosGlHostGlobals hostGlobals = new ChaosGlHostGlobals(this);
     private final Map<ChaosGpuTextureFormat, Boolean> colorRenderableFormats = new EnumMap<>(ChaosGpuTextureFormat.class);
     final ChaosGlProgramCache programCache;
-    private final ChaosGlCompilePool compilePool;
     /** Vertex source of priming draws, which read no vertex. */
     private int primeBuffer;
     ChaosGpuCommandCounter commandCounter;
@@ -142,18 +139,12 @@ public final class ChaosGlExecutor implements ChaosGpuExecutor {
     private Boolean hasObjectLabels;
 
     public ChaosGlExecutor() {
-        this(() -> Minecraft.getInstance().gameDirectory.toPath().resolve("cache/chaoslib/gl"), () -> ChaosCoreConfig.get().shaderCompileHelpers);
+        this(() -> Minecraft.getInstance().gameDirectory.toPath().resolve("cache/chaoslib/gl"));
     }
 
-    /**
-     * Executor whose program binaries and compile helper files live under {@code programCacheDirectory}; tests point it
-     * away from the game.
-     *
-     * @param usesCompileHelpers read at each program cache miss of {@link #beginPipeline}
-     */
-    ChaosGlExecutor(Supplier<Path> programCacheDirectory, BooleanSupplier usesCompileHelpers) {
+    /** Executor whose program binaries live under {@code programCacheDirectory}; tests point it away from the game. */
+    ChaosGlExecutor(Supplier<Path> programCacheDirectory) {
         this.programCache = new ChaosGlProgramCache(programCacheDirectory, this.deletions);
-        this.compilePool = new ChaosGlCompilePool(programCacheDirectory, usesCompileHelpers);
     }
 
     @Override
@@ -1167,13 +1158,12 @@ public final class ChaosGlExecutor implements ChaosGpuExecutor {
 
     @Override
     public ChaosGpuPipeline createPipeline(ChaosGpuPipelineDescriptor descriptor) {
-        // The caller waits anyway; a helper would add its queue and process start to the wait.
-        return ChaosGlPendingPipeline.begin(this, this.programCache, null, descriptor).finish();
+        return beginPipeline(descriptor).finish();
     }
 
     @Override
     public ChaosGpuPendingPipeline beginPipeline(ChaosGpuPipelineDescriptor descriptor) {
-        return ChaosGlPendingPipeline.begin(this, this.programCache, this.compilePool, descriptor);
+        return ChaosGlPendingPipeline.begin(this, this.programCache, descriptor);
     }
 
     /**

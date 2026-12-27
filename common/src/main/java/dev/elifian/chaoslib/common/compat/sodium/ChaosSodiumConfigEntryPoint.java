@@ -30,7 +30,6 @@ public class ChaosSodiumConfigEntryPoint implements ConfigEntryPoint {
                 .setNonTintedIcon(ICON)
                 .setColorTheme(builder.createColorTheme().setBaseThemeRGB(THEME_RGB))
                 .addPage(ChaosCoreSodiumOptions.page(builder, ChaosLibSettings.generalPage(), data, storage::save))
-                .addPage(ChaosCoreSodiumOptions.shaderPage(builder))
                 .addPage(ChaosCoreSodiumOptions.additionalPage(builder));
 
         ChaosSetting.Page<ChaosLibClientOptions> individualPage = ChaosLibSettings.individualPage();
